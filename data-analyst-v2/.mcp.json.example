@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "metabase": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@cognitionai/metabase-mcp-server"
+      ],
+      "env": {
+        "METABASE_API_KEY": "YOUR_METABASE_API_KEY",
+        "METABASE_URL": "https://metabase.example.com"
+      }
+    }
+  }
+}
