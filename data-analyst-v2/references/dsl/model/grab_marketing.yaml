@@ -1,0 +1,65 @@
+source_file: app/internal/model/grab_marketing.go
+line_count: 22
+imports:
+  - time
+
+structs:
+  - name: GrabMarketingDailyData
+    comment: "Grab广告数据每日统计"
+    table_name: grab_marketing_daily_data
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: AdvertiserId
+        type: string
+        column: advertiser_id
+        json: advertiser_id
+        comment: "广告主ID"
+      - name: StoreId
+        type: string
+        column: store_id
+        json: store_id
+        comment: "门店ID 关联point_takeaway表"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位ID"
+      - name: Date
+        type: string
+        column: date
+        json: date
+        comment: "日期 YYYY-MM-DD"
+      - name: AdUqImpressions
+        type: int32
+        column: ad_uq_impressions
+        json: ad_uq_impressions
+        comment: "曝光量"
+      - name: AdUqClicks
+        type: int32
+        column: ad_uq_clicks
+        json: ad_uq_clicks
+        comment: "点击量"
+      - name: AdUqAddToCart
+        type: int32
+        column: ad_uq_add_to_cart
+        json: ad_uq_add_to_cart
+        comment: "加购数"
+      - name: AdUqConversions
+        type: int32
+        column: ad_uq_conversions
+        json: ad_uq_conversions
+        comment: "转化数"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

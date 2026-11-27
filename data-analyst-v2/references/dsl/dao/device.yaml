@@ -1,0 +1,1834 @@
+source_file: app/internal/dao/device.go
+line_count: 2730
+methods:
+  - name: GetErrorDeviceList
+    line: 30
+    receiver: "*Device"
+    params: "ctx context.Context, companyId int32, status int32"
+    returns: "[]*model.AiDevice, []int32, error"
+    sql: "SELECT * FROM ai_device WHERE status=? AND company_id=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status=?", "company_id=?"]
+    notes: "返回设备列表+点位ID列表"
+
+  - name: GetDeviceList
+    line: 45
+    receiver: "*Device"
+    params: "ctx context.Context, status int32, deviceType int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE status=? AND device_type=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status=?", "device_type=?"]
+    notes: ""
+
+  - name: GetDeviceListByTmpId
+    line: 54
+    receiver: "*Device"
+    params: "ctx context.Context, tmpId, spiceCabinetType int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE tmp_id=? AND spice_cabinet_type=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["tmp_id=?", "spice_cabinet_type=?"]
+    notes: ""
+
+  - name: GetDeviceListByDrinkTmpId
+    line: 63
+    receiver: "*Device"
+    params: "ctx context.Context, drinkTmpId, spiceCabinetType int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE drink_tmp_id=? AND spice_cabinet_type=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["drink_tmp_id=?", "spice_cabinet_type=?"]
+    notes: ""
+
+  - name: GetDeviceListBySpiceCabinetType
+    line: 72
+    receiver: "*Device"
+    params: "ctx context.Context, spiceCabinetType int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE spice_cabinet_type=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["spice_cabinet_type=?"]
+    notes: ""
+
+  - name: GetAdyenDeviceList
+    line: 81
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE pay_device!=''"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["pay_device!=''"]
+    notes: ""
+
+  - name: GetDeviceListByWaveType
+    line: 90
+    receiver: "*Device"
+    params: "ctx context.Context, waveType int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE wave_type=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["wave_type=?"]
+    notes: ""
+
+  - name: GetDeviceListByMagnetic
+    line: 99
+    receiver: "*Device"
+    params: "ctx context.Context, companyId int32"
+    returns: "[]string"
+    sql: "SELECT * FROM ai_device WHERE status!=0 AND magnetic_num>0 AND company_id=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status!=0", "magnetic_num>0", "company_id=?"]
+    notes: "返回设备ID字符串列表"
+
+  - name: GetDeviceListByCookHot
+    line: 112
+    receiver: "*Device"
+    params: "ctx context.Context, companyId int32"
+    returns: "[]string"
+    sql: "SELECT * FROM ai_device WHERE status!=0 AND cook_num>0 AND company_id=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status!=0", "cook_num>0", "company_id=?"]
+    notes: ""
+
+  - name: GetAllOnlineDeviceList
+    line: 125
+    receiver: "*Device"
+    params: "ctx context.Context, deviceType int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE status!=DeviceStatusUnBind AND device_type=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status!=0(unbound)", "device_type=?"]
+    notes: ""
+
+  - name: GetAllActiveOnlineDeviceList
+    line: 134
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE status!=DeviceStatusUnBind AND heartbeat_time>=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status!=unbound", "heartbeat_time>=2min_ago"]
+    notes: ""
+
+  - name: GetAllActiveOnlineScreenDeviceList
+    line: 144
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDeviceScreen, error"
+    sql: "SELECT screen_id FROM ai_device_screen WHERE status=0 AND heartbeat_time>=? AND point_id>0 AND device_id>0"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["status=0", "heartbeat_time>=3min_ago", "point_id>0", "device_id>0"]
+    notes: ""
+
+  - name: GetAllBingingDeviceList
+    line: 154
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE status!=DeviceStatusUnBind"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status!=unbound"]
+    notes: ""
+
+  - name: GetAllBingingDeviceListWithPointIdAndHeartbeatTime
+    line: 163
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE status!=DeviceStatusUnBind AND point_id!=0 AND heartbeat_time>?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status!=unbound", "point_id!=0", "heartbeat_time>24h_ago"]
+    notes: ""
+
+  - name: GetDeviceListByVersion
+    line: 172
+    receiver: "*Device"
+    params: "ctx context.Context, firmwareVersion string"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE firmware_version!=? AND status=DeviceStatusHasBind"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["firmware_version!=?", "status=bound"]
+    notes: ""
+
+  - name: GetDeviceBySearch
+    line: 181
+    receiver: "*Device"
+    params: "ctx context.Context, searchKey string"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE name LIKE '%...%' OR id=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["name LIKE ? OR id=?"]
+    notes: ""
+
+  - name: GetDeviceBySearchByName
+    line: 191
+    receiver: "*Device"
+    params: "ctx context.Context, searchKey string"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE name LIKE '%...%'"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["name LIKE ?"]
+    notes: ""
+
+  - name: GetDeviceListByIds
+    line: 201
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE id IN (?)"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: GetDeviceMapByIds
+    line: 213
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "map[int32]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE id IN (?)"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: GetPointIdListByDevice
+    line: 229
+    receiver: "*Device"
+    params: "ctx context.Context, companyId int32, deviceIds []int32, deviceModel int32"
+    returns: "[]int32"
+    sql: "SELECT * FROM ai_device WHERE company_id=? [AND id IN (?)] [AND device model filters]"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["company_id=?", "device model switch"]
+    notes: "设备机型: 1:X1.3, 2:X1.3丰巢柜, 3:Xmini, 4:Xmini双微波, 5:X1.3重构, 6:X1.5, 7:自研饮料柜, 8:X1.3重构丰巢柜"
+
+  - name: GetDeviceContainerListByIds
+    line: 268
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "[]*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container WHERE device_id IN (?)"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["device_id IN (?)"]
+    notes: ""
+
+  - name: GetAllDeviceContainerMap
+    line: 277
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "map[int32]map[int32]*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container [WHERE device_id IN (?)]"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["device_id IN (?) optional"]
+    notes: "返回 map[deviceId]map[containerType]container"
+
+  - name: GetDeviceContainerById
+    line: 297
+    receiver: "*Device"
+    params: "ctx context.Context, containerId int32"
+    returns: "*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container WHERE id=? LIMIT 1"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: GetDeviceContainerByDeviceId
+    line: 306
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, containerType int32"
+    returns: "*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container WHERE device_id=? AND container_type=?"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["device_id=?", "container_type=?"]
+    notes: ""
+
+  - name: BatchGetDeviceContainerByIds
+    line: 315
+    receiver: "*Device"
+    params: "ctx context.Context, containerIds []int32"
+    returns: "map[int32]*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container WHERE id IN (?)"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: DelDeviceContainerById
+    line: 331
+    receiver: "*Device"
+    params: "ctx context.Context, containerId int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      DELETE FROM ai_device_container WHERE id=?;
+      DELETE FROM ai_device_container_shelf WHERE container_id=?;
+      COMMIT;
+    sql_type: TRANSACTION
+    table: ai_device_container, ai_device_container_shelf
+    conditions: ["id=?", "container_id=?"]
+    notes: ""
+
+  - name: UpdateDeviceType
+    line: 350
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, deviceType int32, tmpId int32"
+    returns: "error"
+    sql: "UPDATE ai_device SET device_type=?, tmp_id=? WHERE id=?"
+    sql_type: UPDATE
+    table: ai_device
+    conditions: ["id=?"]
+    notes: "删除缓存"
+
+  - name: GetDeviceSearch
+    line: 359
+    receiver: "*Device"
+    params: "ctx context.Context, req *proto.AdminDeviceListReq, pointIds []int32, companyId int32"
+    returns: "[]*model.AiDevice, int64, error"
+    sql: "SELECT * FROM ai_device WHERE 1=1 [AND company_id=?] [AND id=?] [AND imei LIKE ?] [AND name LIKE ? OR id=?] [AND tmp_id=?] [AND device_type=?] [AND tmp_id>0/=0] [AND point_id IN (?)] [AND heartbeat_time>?/<? for wifi] [AND status=?] [AND point_id>0/=0] [AND id IN (SELECT device_id FROM ai_device_tag WHERE tag_id=?)] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["dynamic conditions"]
+    notes: "分页，多条件搜索"
+
+  - name: GetDeviceInfo
+    line: 438
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE id=? LIMIT 1"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["id=?"]
+    notes: "有Redis缓存"
+
+  - name: CheckDeviceCook
+    line: 455
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId, cookerType, times int32"
+    returns: "bool, error"
+    sql: "SELECT a.* FROM devicex_cook_report_log AS a LEFT JOIN order_product AS b ON a.order_product_id=b.id WHERE a.device_id=? AND a.create_time>=? AND b.cooker_type=? AND b.device_id=? AND b.create_time>? AND a.cook_state>=2 AND a.cook_state<=10 LIMIT 1"
+    sql_type: SELECT
+    table: devicex_cook_report_log JOIN order_product
+    conditions: ["a.device_id=?", "a.create_time>=15min_ago", "b.cooker_type=?", "cook_state 2-10"]
+    notes: ""
+
+  - name: GetDeviceListByDeviceModel
+    line: 470
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, deviceModel int32, companyId int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE company_id=? [AND id=?] [AND device model filters]"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["company_id=?", "device model switch"]
+    notes: ""
+
+  - name: GetDeviceInfoByDeviceNumber
+    line: 502
+    receiver: "*Device"
+    params: "ctx context.Context, deviceNumber string"
+    returns: "*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE device_number=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["device_number=?"]
+    notes: ""
+
+  - name: GetDeviceListByPayDeviceList
+    line: 511
+    receiver: "*Device"
+    params: "ctx context.Context, payDevice []string"
+    returns: "map[string]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE pay_device IN (?)"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["pay_device IN (?)"]
+    notes: ""
+
+  - name: BatchGetDeviceMap
+    line: 527
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "map[int32]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE id IN (?)"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: GetDeviceInfoByPointId
+    line: 543
+    receiver: "*Device"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE point_id=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["point_id=?"]
+    notes: "有Redis缓存3秒"
+
+  - name: GetDeviceAllHasPoint
+    line: 559
+    receiver: "*Device"
+    params: "ctx context.Context, companyId int32"
+    returns: "map[int32]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE company_id=? AND point_id>0"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["company_id=?", "point_id>0"]
+    notes: "返回 map[pointId]device"
+
+  - name: GetDeviceInfoByIp
+    line: 572
+    receiver: "*Device"
+    params: "ctx context.Context, lastIp string"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE last_ip=? LIMIT 1"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["last_ip=?"]
+    notes: ""
+
+  - name: GetDeviceListByPointId
+    line: 581
+    receiver: "*Device"
+    params: "ctx context.Context, pointId int32"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE point_id=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["point_id=?"]
+    notes: ""
+
+  - name: UpdateDeviceInfo
+    line: 593
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE ai_device SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: ai_device
+    conditions: ["id=?"]
+    notes: "删除缓存"
+
+  - name: CheckDeviceDrinkBoxStock
+    line: 602
+    receiver: "*Device"
+    params: "ctx context.Context, deviceInfo *model.AiDevice, containerType int32"
+    returns: "bool"
+    sql: "SELECT * FROM inventory_shelf WHERE device_id=? AND cabinet_id IN (SELECT id FROM ai_device_container WHERE device_id=? AND container_type=?)"
+    sql_type: SELECT
+    table: inventory_shelf, ai_device_container
+    conditions: ["device_id=?", "container_type=?"]
+    notes: "检查是否有库存"
+
+  - name: UpdateDeviceDrinkBox
+    line: 617
+    receiver: "*Device"
+    params: "ctx context.Context, deviceInfo *model.AiDevice, drinkTmpId int32"
+    returns: "error"
+    sql: "(complex transaction: delete+create container/shelf/inventory)"
+    sql_type: TRANSACTION
+    table: ai_device_container, ai_device_container_shelf, inventory_shelf
+    conditions: []
+    notes: "更新外置调料柜模板"
+
+  - name: UpdateDeviceSelfTmpId
+    line: 704
+    receiver: "*Device"
+    params: "ctx context.Context, deviceInfo *model.AiDevice, selfTmpId int32"
+    returns: "error"
+    sql: "(complex transaction: delete+create container/shelf/inventory)"
+    sql_type: TRANSACTION
+    table: ai_device_container, ai_device_container_shelf, inventory_shelf
+    conditions: []
+    notes: "更新内置调料柜模板"
+
+  - name: UpdateDevicePointId
+    line: 791
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, paramMap map[string]interface{}"
+    returns: "error"
+    sql: |
+      BEGIN;
+      UPDATE ai_device SET ..., update_time=NOW() WHERE id=?;
+      UPDATE inventory_shelf SET ... WHERE device_id=?;
+      UPDATE ai_device_screen SET ... WHERE device_id=?;
+      COMMIT;
+    sql_type: TRANSACTION
+    table: ai_device, inventory_shelf, ai_device_screen
+    conditions: ["id/device_id=?"]
+    notes: ""
+
+  - name: DeviceBinding
+    line: 813
+    receiver: "*Device"
+    params: "ctx context.Context, device *model.AiDevice"
+    returns: "error"
+    sql: "UPDATE ai_device SET status=?, imei=?, bind_time=? WHERE id=?"
+    sql_type: UPDATE
+    table: ai_device
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: DeviceHeartbeatTime
+    line: 821
+    receiver: "*Device"
+    params: "ctx *qms.Context, device *model.AiDevice"
+    returns: "error"
+    sql: "UPDATE ai_device SET heartbeat_time=?, status=?, error_code=?, error_time=?, version_code=?, last_ip=? WHERE id=?"
+    sql_type: UPDATE
+    table: ai_device
+    conditions: ["id=?"]
+    notes: "饮料机同时更新ai_device_screen心跳"
+
+  - name: GetDeviceInfoByImei
+    line: 836
+    receiver: "*Device"
+    params: "ctx context.Context, imei string"
+    returns: "*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE imei=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["imei=?"]
+    notes: ""
+
+  - name: GetContainerByDeviceId
+    line: 845
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "[]*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container WHERE device_id=? LIMIT 10"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["device_id=?"]
+    notes: "使用master库"
+
+  - name: BatchGetContainerByDeviceId
+    line: 857
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "map[int32][]*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container WHERE device_id IN (?)"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["device_id IN (?)"]
+    notes: "使用master库"
+
+  - name: GetColdContainerByDeviceId
+    line: 873
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container WHERE device_id=? AND container_type=DeviceContainerTypeCold LIMIT 1"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["device_id=?", "container_type=cold"]
+    notes: ""
+
+  - name: GetDeviceContainerByContainerType
+    line: 881
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId, containerType int32"
+    returns: "*model.AiDeviceContainer, error"
+    sql: "SELECT * FROM ai_device_container WHERE device_id=? AND container_type=? LIMIT 1"
+    sql_type: SELECT
+    table: ai_device_container
+    conditions: ["device_id=?", "container_type=?"]
+    notes: ""
+
+  - name: GetContainerShelfByContainerId
+    line: 890
+    receiver: "*Device"
+    params: "ctx context.Context, containerId int32"
+    returns: "[]*model.AiDeviceContainerShelf, error"
+    sql: "SELECT * FROM ai_device_container_shelf WHERE container_id=?"
+    sql_type: SELECT
+    table: ai_device_container_shelf
+    conditions: ["container_id=?"]
+    notes: ""
+
+  - name: GetContainerShelf
+    line: 899
+    receiver: "*Device"
+    params: "ctx context.Context, containerId int32, shelfId int32"
+    returns: "*model.AiDeviceContainerShelf, error"
+    sql: "SELECT * FROM ai_device_container_shelf WHERE container_id=? AND shelf_id=? LIMIT 1"
+    sql_type: SELECT
+    table: ai_device_container_shelf
+    conditions: ["container_id=?", "shelf_id=?"]
+    notes: ""
+
+  - name: GetContainerShelfByContainerIds
+    line: 908
+    receiver: "*Device"
+    params: "ctx context.Context, containerIds []int32"
+    returns: "map[int32]map[int32]*model.AiDeviceContainerShelf, error"
+    sql: "SELECT * FROM ai_device_container_shelf WHERE container_id IN (?)"
+    sql_type: SELECT
+    table: ai_device_container_shelf
+    conditions: ["container_id IN (?)"]
+    notes: "返回 map[deviceId]map[channelNum]shelf"
+
+  - name: GetContainerShelfTakeBox
+    line: 924
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "*model.AiDeviceContainerShelf, error"
+    sql: "SELECT * FROM ai_device_container_shelf WHERE device_id=? AND shelf_type=ContainerShelfTypeTake"
+    sql_type: SELECT
+    table: ai_device_container_shelf
+    conditions: ["device_id=?", "shelf_type=take"]
+    notes: ""
+
+  - name: UpdateContainerShelfMap
+    line: 933
+    receiver: "*Device"
+    params: "ctx context.Context, id int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE ai_device_container_shelf SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: ai_device_container_shelf
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: UpdateContainerShelfStatus
+    line: 945
+    receiver: "*Device"
+    params: "ctx context.Context, containerId int32, shelfId int32, status int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      UPDATE ai_device_container_shelf SET status=?, update_time=NOW() WHERE container_id=? AND shelf_id=?;
+      UPDATE inventory_shelf SET shelf_status=?, update_time=NOW() WHERE cabinet_id=? AND shelf_id=?;
+      COMMIT;
+    sql_type: TRANSACTION
+    table: ai_device_container_shelf, inventory_shelf
+    conditions: ["container_id=?", "shelf_id=?"]
+    notes: ""
+
+  - name: UpdateContainerShelfStatusDeviceOnly
+    line: 970
+    receiver: "*Device"
+    params: "ctx context.Context, containerId int32, shelfId int32, status int32"
+    returns: "error"
+    sql: "UPDATE ai_device_container_shelf SET status=?, update_time=NOW() WHERE container_id=? AND shelf_id=?"
+    sql_type: UPDATE
+    table: ai_device_container_shelf
+    conditions: ["container_id=?", "shelf_id=?"]
+    notes: "仅更新设备表，不更新库存表"
+
+  - name: GetContainerShelfMap
+    line: 984
+    receiver: "*Device"
+    params: "ctx context.Context, containerId []int32"
+    returns: "map[string]int32"
+    sql: "SELECT * FROM ai_device_container_shelf WHERE container_id IN (?)"
+    sql_type: SELECT
+    table: ai_device_container_shelf
+    conditions: ["container_id IN (?)"]
+    notes: "返回 map[containerId:shelfId]channelNum"
+
+  - name: UpdateContainerShelf
+    line: 997
+    receiver: "*Device"
+    params: "ctx context.Context, containerShelf *model.AiDeviceContainerShelf"
+    returns: "error"
+    sql: "UPDATE ai_device_container_shelf SET status=?, update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: ai_device_container_shelf
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: CreateDevice
+    line: 1005
+    receiver: "*Device"
+    params: "ctx context.Context, req *proto.AdminDeviceCreateReq, deviceType int32, tmp *model.AiTemplate, companyId int32"
+    returns: "int32, error"
+    sql: "INSERT INTO ai_device (...) VALUES (...)"
+    sql_type: INSERT
+    table: ai_device
+    conditions: []
+    notes: "同时创建设备扩展"
+
+  - name: CreateDeviceV2
+    line: 1046
+    receiver: "*Device"
+    params: "ctx context.Context, param *model.AiDevice"
+    returns: "error"
+    sql: "INSERT INTO ai_device (...) VALUES (...)"
+    sql_type: INSERT
+    table: ai_device
+    conditions: []
+    notes: ""
+
+  - name: UpdateDevice
+    line: 1054
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE ai_device SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: ai_device
+    conditions: ["id=?"]
+    notes: "删除缓存"
+
+  - name: InitContainer
+    line: 1067
+    receiver: "*Device"
+    params: "ctx context.Context, container *model.AiDeviceContainer, tmpShelfList []*model.AiTemplateContainerShelf, companyId int32, pointId int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO ai_device_container (...);
+      INSERT INTO ai_device_container_shelf (...);
+      INSERT INTO inventory_shelf (...);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: ai_device_container, ai_device_container_shelf, inventory_shelf
+    conditions: []
+    notes: "初始化子柜+货道+库存"
+
+  - name: GetOfflineDeviceList
+    line: 1118
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE status=DeviceStatusHasBind AND heartbeat_time<=? LIMIT 1000"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["status=bound", "heartbeat_time<=5min_ago"]
+    notes: ""
+
+  - name: SaveReportLog
+    line: 1128
+    receiver: "*Device"
+    params: "ctx context.Context, param *model.DevicexReportLog"
+    returns: "error"
+    sql: "INSERT INTO devicex_report_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: devicex_report_log
+    conditions: []
+    notes: ""
+
+  - name: SearchReportLog
+    line: 1133
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, orderNo string, page int"
+    returns: "[]*model.DevicexReportLog, error"
+    sql: "SELECT * FROM devicex_report_log WHERE id>0 [AND device_id=?] [AND order_no=?] ORDER BY id DESC LIMIT ?,10"
+    sql_type: SELECT
+    table: devicex_report_log
+    conditions: ["device_id=? optional", "order_no=? optional"]
+    notes: "分页"
+
+  - name: DeleteDevicePreheatPlan
+    line: 1157
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "error"
+    sql: "DELETE FROM ai_device_preheat_plan WHERE device_id=?"
+    sql_type: DELETE
+    table: ai_device_preheat_plan
+    conditions: ["device_id=?"]
+    notes: ""
+
+  - name: CreateDevicePreheatPlan
+    line: 1168
+    receiver: "*Device"
+    params: "ctx context.Context, param []*model.AiDevicePreheatPlan"
+    returns: "error"
+    sql: "INSERT INTO ai_device_preheat_plan (...) VALUES (...)"
+    sql_type: INSERT
+    table: ai_device_preheat_plan
+    conditions: []
+    notes: ""
+
+  - name: SearchDevicePreheatPlan
+    line: 1179
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "[]*model.AiDevicePreheatPlan, error"
+    sql: "SELECT * FROM ai_device_preheat_plan WHERE device_id=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: ai_device_preheat_plan
+    conditions: ["device_id=?"]
+    notes: ""
+
+  - name: SearchDevicePreheatPlanByWeekday
+    line: 1188
+    receiver: "*Device"
+    params: "ctx context.Context, weekDay string"
+    returns: "[]*model.AiDevicePreheatPlan, error"
+    sql: "SELECT * FROM ai_device_preheat_plan WHERE week_day=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: ai_device_preheat_plan
+    conditions: ["week_day=?"]
+    notes: ""
+
+  - name: GetDevicexCookReportLog
+    line: 1197
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductId int32"
+    returns: "map[int32]*model.DevicexCookReportLog, error"
+    sql: "SELECT * FROM devicex_cook_report_log WHERE order_product_id=?"
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    conditions: ["order_product_id=?"]
+    notes: "返回 map[cookState]log"
+
+  - name: GetDevicexCookReportMax
+    line: 1213
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductId int32"
+    returns: "*model.DevicexCookReportLog, error"
+    sql: "SELECT * FROM devicex_cook_report_log WHERE order_product_id=? ORDER BY cook_state DESC, id DESC"
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    conditions: ["order_product_id=?"]
+    notes: ""
+
+  - name: GetDevicexCookReportLatest
+    line: 1221
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductId int32"
+    returns: "*model.DevicexCookReportLog, error"
+    sql: "SELECT * FROM devicex_cook_report_log WHERE order_product_id=? ORDER BY report_time DESC LIMIT 1"
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    conditions: ["order_product_id=?"]
+    notes: ""
+
+  - name: GetDevicexMcuActLog
+    line: 1230
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductIds []int32"
+    returns: "map[int32]*model.DevicexCookReportLog, error"
+    sql: "SELECT * FROM devicex_cook_report_log WHERE order_product_id IN (?) AND cook_state=1 GROUP BY order_product_id"
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    conditions: ["order_product_id IN (?)", "cook_state=1"]
+    notes: ""
+
+  - name: InsertDevicexCookReportLogList
+    line: 1246
+    receiver: "*Device"
+    params: "ctx context.Context, param []*model.DevicexCookReportLog"
+    returns: "error"
+    sql: "INSERT INTO devicex_cook_report_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: devicex_cook_report_log
+    conditions: []
+    notes: ""
+
+  - name: GetAllDevicexCookReportLogList
+    line: 1256
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductIds []int32"
+    returns: "[]*model.DevicexCookReportLog, error"
+    sql: "SELECT * FROM devicex_cook_report_log WHERE order_product_id IN (?) ORDER BY create_time DESC, cook_state DESC"
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    conditions: ["order_product_id IN (?)"]
+    notes: ""
+
+  - name: GetDevicexCookReportLogPutinBox
+    line: 1265
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductIds []int32"
+    returns: "map[int32]*model.DevicexCookReportLog, error"
+    sql: "SELECT * FROM devicex_cook_report_log WHERE order_product_id IN (?) AND cook_state=CookStateSaveFoodOk"
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    conditions: ["order_product_id IN (?)", "cook_state=saveFoodOk"]
+    notes: ""
+
+  - name: GetAllDevicexCookReportLogListById
+    line: 1280
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductIds []int32"
+    returns: "map[int32][]*model.DevicexCookReportLog, error"
+    sql: "(calls GetAllDevicexCookReportLogList)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "返回 map[orderProductId][]logs"
+
+  - name: GetDevicexCookReportLogList
+    line: 1293
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductIds []int32"
+    returns: "map[string]*model.DevicexCookReportLog, error"
+    sql: "(calls GetAllDevicexCookReportLogList)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "返回 map[productId-cookState]log"
+
+  - name: GetCookReportLogMaxTime
+    line: 1310
+    receiver: "*Device"
+    params: "ctx context.Context, orderProductIds []int32"
+    returns: "map[int32]int64, error"
+    sql: "SELECT MAX(create_time) AS create_time, order_product_id FROM devicex_cook_report_log WHERE order_product_id IN (?) GROUP BY order_product_id"
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    conditions: ["order_product_id IN (?)"]
+    notes: ""
+
+  - name: GetCookReportLogsByOrderNos
+    line: 1324
+    receiver: "*Device"
+    params: "ctx context.Context, orderNos []string"
+    returns: "map[string]time.Time, error"
+    sql: "SELECT log.order_no, log.create_time FROM devicex_cook_report_log AS log INNER JOIN order_product AS op ON log.order_product_id=op.id WHERE log.order_no IN (?) AND log.cook_state=3 AND op.commodity_type NOT IN (1,2) ORDER BY log.create_time ASC"
+    sql_type: SELECT
+    table: devicex_cook_report_log JOIN order_product
+    conditions: ["log.order_no IN (?)", "cook_state=3", "commodity_type NOT IN (1,2)"]
+    notes: "批量获取出餐时间，排除盒菜和米饭"
+
+  - name: CountTmpDeviceNum
+    line: 1358
+    receiver: "*Device"
+    params: "ctx context.Context, companyId int32, tmpIdList []int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT tmp_id, COUNT(id) AS total FROM ai_device WHERE tmp_id IN (?) AND company_id=? GROUP BY tmp_id UNION SELECT drink_tmp_id AS tmp_id, COUNT(id) AS total FROM ai_device WHERE drink_tmp_id IN (?) AND company_id=? GROUP BY drink_tmp_id"
+    sql_type: RAW SELECT
+    table: ai_device
+    conditions: ["tmp_id/drink_tmp_id IN (?)", "company_id=?"]
+    notes: "使用GetMasterDb().Raw()"
+
+  - name: CountDeviceSelfTmpId
+    line: 1376
+    receiver: "*Device"
+    params: "ctx context.Context, selfTmpIdList []int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT self_tmp_id AS tmp_id, COUNT(id) AS total FROM ai_device WHERE self_tmp_id IN (?) GROUP BY self_tmp_id"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["self_tmp_id IN (?)"]
+    notes: ""
+
+  - name: CountDeviceShelfNum
+    line: 1394
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIdList []int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT device_id, COUNT(id) AS total FROM ai_device_container_shelf WHERE device_id IN (?) GROUP BY device_id"
+    sql_type: SELECT
+    table: ai_device_container_shelf
+    conditions: ["device_id IN (?)"]
+    notes: ""
+
+  - name: SearchDeviceScreenByPointId
+    line: 1407
+    receiver: "*Device"
+    params: "ctx context.Context, pointId int32"
+    returns: "[]*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE point_id=?"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["point_id=?"]
+    notes: ""
+
+  - name: GetOneScreenByPointId
+    line: 1419
+    receiver: "*Device"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE point_id=? ORDER BY heartbeat_time DESC"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["point_id=?"]
+    notes: ""
+
+  - name: GetLatestScreenByPointId
+    line: 1431
+    receiver: "*Device"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32]*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE point_id IN (?) ORDER BY heartbeat_time DESC GROUP BY point_id"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["point_id IN (?)"]
+    notes: ""
+
+  - name: SearchDeviceScreenByPointIds
+    line: 1444
+    receiver: "*Device"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "[]*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["point_id IN (?)"]
+    notes: ""
+
+  - name: SearchDeviceScreenListHasBind
+    line: 1456
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE device_id!=0"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["device_id!=0"]
+    notes: ""
+
+  - name: SearchActiveDeviceScreenList
+    line: 1465
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE heartbeat_time>=?"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["heartbeat_time>=30min_ago"]
+    notes: ""
+
+  - name: SearchActiveAiDeviceList
+    line: 1475
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE heartbeat_time>=?"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["heartbeat_time>=30min_ago"]
+    notes: ""
+
+  - name: SearchDeviceScreenByImei
+    line: 1485
+    receiver: "*Device"
+    params: "ctx context.Context, imei string"
+    returns: "*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE imei=?"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["imei=?"]
+    notes: ""
+
+  - name: BindDeviceScreenByImei
+    line: 1494
+    receiver: "*Device"
+    params: "ctx context.Context, param *model.AiDeviceScreen"
+    returns: "error"
+    sql: "INSERT INTO ai_device_screen (...) VALUES (...)"
+    sql_type: INSERT
+    table: ai_device_screen
+    conditions: []
+    notes: ""
+
+  - name: SearchDeviceScreenById
+    line: 1502
+    receiver: "*Device"
+    params: "ctx context.Context, screenId int32"
+    returns: "*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE screen_id=?"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["screen_id=?"]
+    notes: ""
+
+  - name: SearchDeviceScreenByDeviceId
+    line: 1511
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE device_id=? AND status=0 ORDER BY id DESC"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["device_id=?", "status=0"]
+    notes: ""
+
+  - name: SearchDeviceScreenMapByScreenIds
+    line: 1520
+    receiver: "*Device"
+    params: "ctx context.Context, screenIds []int32"
+    returns: "map[int32]*model.AiDeviceScreen, error"
+    sql: "SELECT * FROM ai_device_screen WHERE screen_id IN (?)"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["screen_id IN (?)"]
+    notes: ""
+
+  - name: SearchDeviceScreenListByDeviceId
+    line: 1536
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "[]*model.AiDeviceScreen, int32, error"
+    sql: "SELECT * FROM ai_device_screen WHERE device_id=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["device_id=?"]
+    notes: "含COUNT"
+
+  - name: UpdateDeviceScreenById
+    line: 1550
+    receiver: "*Device"
+    params: "ctx context.Context, param map[string]interface{}, id int32"
+    returns: "error"
+    sql: "UPDATE ai_device_screen SET ... WHERE id=?"
+    sql_type: UPDATE
+    table: ai_device_screen
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: SearchDeviceScreenList
+    line: 1558
+    receiver: "*Device"
+    params: "ctx context.Context, req *proto.AdminDeviceScreenListReq, pointIds []int32"
+    returns: "[]*model.AiDeviceScreen, int32, error"
+    sql: "SELECT * FROM ai_device_screen LEFT JOIN ai_device ON ai_device_screen.device_id=ai_device.id WHERE ai_device_screen.device_id>0 AND ai_device.device_type!=DeviceTypeDrink [AND filters] ORDER BY ai_device_screen.id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: ai_device_screen JOIN ai_device
+    conditions: ["device_id>0", "device_type!=drink"]
+    notes: "分页"
+
+  - name: SearchDeviceList
+    line: 1582
+    receiver: "*Device"
+    params: "ctx context.Context, req *proto.AdminDeviceScreenListReq, pointIds []int32"
+    returns: "[]*model.AiDevice, int32, error"
+    sql: "SELECT a.* FROM ai_device AS a LEFT JOIN point AS b ON a.point_id=b.id WHERE 1=1 [AND filters by deviceType] ORDER BY b.is_monitor DESC, a.id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: ai_device JOIN point
+    conditions: ["device type switch"]
+    notes: "分页，设备类型: 2:X1取餐屏 4:点餐屏 5:Xmini ... 11:X2"
+
+  - name: SearchMaxDeviceScreenId
+    line: 1631
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "int32"
+    sql: "SELECT * FROM ai_device_screen ORDER BY screen_id DESC"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: []
+    notes: "默认10000000"
+
+  - name: GetNewScreenId
+    line: 1642
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "int32"
+    sql: "(calls SearchMaxDeviceScreenId + 1)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: ""
+
+  - name: GetDeviceMapByPointId
+    line: 1648
+    receiver: "*Device"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["point_id IN (?)"]
+    notes: "返回 map[pointId]device"
+
+  - name: GetAllDeviceList
+    line: 1664
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device"
+    sql_type: SELECT
+    table: ai_device
+    conditions: []
+    notes: ""
+
+  - name: GetAllDeviceMapByPointId
+    line: 1672
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "map[int32]*model.AiDevice, error"
+    sql: "SELECT * FROM ai_device"
+    sql_type: SELECT
+    table: ai_device
+    conditions: []
+    notes: "返回 map[pointId]device (skip pointId=0)"
+
+  - name: GetDeviceIdsByPointId
+    line: 1688
+    receiver: "*Device"
+    params: "ctx context.Context, pointIdStrs []string"
+    returns: "[]int32"
+    sql: "SELECT * FROM ai_device WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: ai_device
+    conditions: ["point_id IN (?)"]
+    notes: "返回设备ID列表"
+
+  - name: GetDeviceScreenByPointId
+    line: 1713
+    receiver: "*Device"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32]*DeviceScreenNum, error"
+    sql: "SELECT COUNT(id) AS num, point_id FROM ai_device_screen WHERE point_id IN (?) GROUP BY point_id"
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions: ["point_id IN (?)"]
+    notes: ""
+
+  - name: ClearDevicePoint
+    line: 1729
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      UPDATE ai_device SET point_id=0, update_time=NOW() WHERE id IN (?);
+      UPDATE inventory_shelf SET point_id=0, update_time=NOW() WHERE device_id IN (?);
+      UPDATE ai_device_screen SET point_id=0, update_time=NOW() WHERE device_id IN (?);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: ai_device, inventory_shelf, ai_device_screen
+    conditions: ["id/device_id IN (?)"]
+    notes: "设备解绑点位"
+
+  - name: GetCookFirmware
+    line: 1756
+    receiver: "*Device"
+    params: "ctx context.Context, version string, deviceType int32"
+    returns: "*model.CookFirmware, error"
+    sql: "SELECT * FROM cook_firmware WHERE version=? AND device_type=?"
+    sql_type: SELECT
+    table: cook_firmware
+    conditions: ["version=?", "device_type=?"]
+    notes: ""
+
+  - name: SaveCookFirmware
+    line: 1765
+    receiver: "*Device"
+    params: "ctx context.Context, param *model.CookFirmware"
+    returns: "error"
+    sql: "INSERT INTO cook_firmware (...) VALUES (...)"
+    sql_type: INSERT
+    table: cook_firmware
+    conditions: []
+    notes: ""
+
+  - name: SelectCookFirmware
+    line: 1773
+    receiver: "*Device"
+    params: "ctx context.Context, deviceType int32"
+    returns: "*model.CookFirmware, error"
+    sql: "SELECT * FROM cook_firmware WHERE device_type=? ORDER BY id DESC LIMIT 1"
+    sql_type: SELECT
+    table: cook_firmware
+    conditions: ["device_type=?"]
+    notes: ""
+
+  - name: AddUpgradeLog
+    line: 1781
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId, oldVersionCode, newVersionCode string, appType, deviceType, state int32"
+    returns: "error"
+    sql: "INSERT INTO device_upgrage_logs (...) VALUES (...)"
+    sql_type: INSERT
+    table: device_upgrage_logs
+    conditions: []
+    notes: "state=2时同时更新DeviceUpgrade完成"
+
+  - name: GetUpgradeByDeviceId
+    line: 1814
+    receiver: "*Device"
+    params: "ctx context.Context, deviceType, appType, cType int32, deviceId string"
+    returns: "*model.DeviceUpgrage, error"
+    sql: "SELECT * FROM device_upgrage WHERE [device_id=?] AND type=? AND state=1 AND device_type=? AND app_type=? ORDER BY id DESC LIMIT 1"
+    sql_type: SELECT
+    table: device_upgrage
+    conditions: ["type=?", "state=1", "device_type=?", "app_type=?"]
+    notes: ""
+
+  - name: GetUpgradeByDeviceIdNew
+    line: 1829
+    receiver: "*Device"
+    params: "ctx context.Context, deviceType, appType, cType int32, deviceId string, state int32"
+    returns: "*model.DeviceUpgrage, error"
+    sql: "SELECT * FROM device_upgrage WHERE [device_id=?] AND type=? AND state=? AND device_type=? AND app_type=? ORDER BY id DESC LIMIT 1"
+    sql_type: SELECT
+    table: device_upgrage
+    conditions: ["type=?", "state=?", "device_type=?", "app_type=?"]
+    notes: ""
+
+  - name: GetUpgradeVersionById
+    line: 1844
+    receiver: "*Device"
+    params: "ctx context.Context, id int64"
+    returns: "*model.DeviceVersionList, error"
+    sql: "SELECT * FROM device_version_list WHERE id=? LIMIT 1"
+    sql_type: SELECT
+    table: device_version_list
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: CreateDeviceContainerTemperature
+    line: 1854
+    receiver: "*Device"
+    params: "ctx context.Context, param []*model.AiDeviceContainerTemperature"
+    returns: "error"
+    sql: "INSERT INTO ai_device_container_temperature_YYYYMM (...) VALUES (...)"
+    sql_type: INSERT
+    table: ai_device_container_temperature (分表)
+    conditions: []
+    notes: "按月分表，自动建表"
+
+  - name: GetDeviceContainerTemperatureLastOne
+    line: 1868
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, containerId int32"
+    returns: "*model.AiDeviceContainerTemperature, error"
+    sql: "SELECT * FROM ai_device_container_temperature_YYYYMM WHERE device_id=? AND container_id=? ORDER BY id DESC LIMIT 1"
+    sql_type: SELECT
+    table: ai_device_container_temperature (分表)
+    conditions: ["device_id=?", "container_id=?"]
+    notes: ""
+
+  - name: GetDeviceContainerTemperature
+    line: 1878
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, containerId int32, beginTime, endTime string, eventType int32"
+    returns: "[]int32, map[int32]int32, map[int32][]*model.AiDeviceContainerTemperature, error"
+    sql: "SELECT * FROM ai_device_container_temperature_YYYYMM WHERE device_id=? AND create_time>=? AND create_time<? [AND container_id=?] [AND event_type=?]"
+    sql_type: SELECT
+    table: ai_device_container_temperature (分表)
+    conditions: ["device_id=?", "create_time range"]
+    notes: ""
+
+  - name: GetDeviceContainerTypeTemperature
+    line: 1912
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, containerType int32, beginTime, endTime string"
+    returns: "[]*model.AiDeviceContainerTemperature, error"
+    sql: "SELECT * FROM ai_device_container_temperature_YYYYMM WHERE device_id=? AND container_type=? AND create_time>=? AND create_time<?"
+    sql_type: SELECT
+    table: ai_device_container_temperature (分表)
+    conditions: ["device_id=?", "container_type=?", "create_time range"]
+    notes: "使用master_cli"
+
+  - name: GetDevicePreheatPlanLog
+    line: 1929
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, curDay, planTime string"
+    returns: "*model.DevicePreheatPlanLog, error"
+    sql: "SELECT * FROM device_preheat_plan_log WHERE device_id=? AND cur_day=? AND plan_time=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: device_preheat_plan_log
+    conditions: ["device_id=?", "cur_day=?", "plan_time=?"]
+    notes: ""
+
+  - name: GetDevicePreheatPlanLogById
+    line: 1938
+    receiver: "*Device"
+    params: "ctx context.Context, id int64"
+    returns: "*model.DevicePreheatPlanLog, error"
+    sql: "SELECT * FROM device_preheat_plan_log WHERE id=?"
+    sql_type: SELECT
+    table: device_preheat_plan_log
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: SaveDevicePreheatPlanLog
+    line: 1947
+    receiver: "*Device"
+    params: "ctx context.Context, param *model.DevicePreheatPlanLog"
+    returns: "error"
+    sql: "INSERT INTO device_preheat_plan_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: device_preheat_plan_log
+    conditions: []
+    notes: ""
+
+  - name: GetDevicePreheatPlanLogTwoHour
+    line: 1955
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.DevicePreheatPlanLog, error"
+    sql: "SELECT * FROM device_preheat_plan_log WHERE create_time>=? AND status=1"
+    sql_type: SELECT
+    table: device_preheat_plan_log
+    conditions: ["create_time>=2h_ago", "status=1"]
+    notes: ""
+
+  - name: UpdateDevicePreheatPlanLog
+    line: 1965
+    receiver: "*Device"
+    params: "ctx context.Context, id int64, paramMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE device_preheat_plan_log SET ... WHERE id=?"
+    sql_type: UPDATE
+    table: device_preheat_plan_log
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: GetDeviceHeartErrorList
+    line: 1972
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDeviceAlarm, error"
+    sql: "SELECT a.id AS device_id, b.point_name, a.heartbeat_time, b.alarm_email, a.point_id, b.order_notify_email, a.version_code, b.status FROM ai_device AS a LEFT JOIN point AS b ON a.point_id=b.id WHERE b.is_monitor=1 AND a.heartbeat_time<?"
+    sql_type: SELECT
+    table: ai_device JOIN point
+    conditions: ["b.is_monitor=1", "a.heartbeat_time<HeartbeatTimeSecond_ago"]
+    notes: ""
+
+  - name: GetDeviceScreenHeartErrorList
+    line: 1982
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.AiDeviceAlarm, error"
+    sql: "SELECT a.screen_id AS device_id, b.point_name, a.heartbeat_time, b.alarm_email, a.point_id, b.order_notify_email, b.status FROM ai_device_screen AS a LEFT JOIN point AS b ON a.point_id=b.id WHERE b.is_monitor=1 AND b.status=1 AND a.heartbeat_time<? ORDER BY device_id DESC, a.heartbeat_time DESC"
+    sql_type: SELECT
+    table: ai_device_screen JOIN point
+    conditions: ["b.is_monitor=1", "b.status=1", "a.heartbeat_time<threshold"]
+    notes: ""
+
+  - name: CreateDeviceMcuLog
+    line: 1993
+    receiver: "*Device"
+    params: "ctx context.Context, param []*model.DeviceMcuLog"
+    returns: "error"
+    sql: "INSERT INTO device_mcu_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: device_mcu_log
+    conditions: []
+    notes: ""
+
+  - name: GetDeviceMcuLog
+    line: 2004
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, page, pageSize int32"
+    returns: "[]*model.DeviceMcuLog, int64, error"
+    sql: "SELECT * FROM device_mcu_log WHERE device_id=? ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: device_mcu_log
+    conditions: ["device_id=?"]
+    notes: "分页"
+
+  - name: CreateDeviceSignalLog
+    line: 2019
+    receiver: "*Device"
+    params: "ctx context.Context, param *model.DeviceOperationSignalingLog"
+    returns: "error"
+    sql: "INSERT INTO device_operation_signaling_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: device_operation_signaling_log
+    conditions: []
+    notes: ""
+
+  - name: GetDeviceSignalLogInfo
+    line: 2030
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, reqId string"
+    returns: "*model.DeviceOperationSignalingLog, error"
+    sql: "SELECT * FROM device_operation_signaling_log WHERE device_id=? AND req_id=?"
+    sql_type: SELECT
+    table: device_operation_signaling_log
+    conditions: ["device_id=?", "req_id=?"]
+    notes: ""
+
+  - name: BatchGetDeviceSignalLogInfo
+    line: 2039
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, reqIds []string"
+    returns: "[]*model.DeviceOperationSignalingLog, error"
+    sql: "SELECT * FROM device_operation_signaling_log WHERE device_id=? AND req_id IN (?)"
+    sql_type: SELECT
+    table: device_operation_signaling_log
+    conditions: ["device_id=?", "req_id IN (?)"]
+    notes: ""
+
+  - name: GetDeviceSignalLogByCode
+    line: 2048
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, sendCode string, status int32"
+    returns: "*model.DeviceOperationSignalingLog, error"
+    sql: "SELECT * FROM device_operation_signaling_log WHERE device_id=? AND send_code=? [AND status=?] ORDER BY id DESC"
+    sql_type: SELECT
+    table: device_operation_signaling_log
+    conditions: ["device_id=?", "send_code=?", "status=? optional"]
+    notes: ""
+
+  - name: UpdateDeviceSignalLogInfo
+    line: 2061
+    receiver: "*Device"
+    params: "ctx context.Context, id int32, status int32, paramMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE device_operation_signaling_log SET ... WHERE id=? [AND status=0]"
+    sql_type: UPDATE
+    table: device_operation_signaling_log
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: CreateDeviceLightPlan
+    line: 2073
+    receiver: "*Device"
+    params: "ctx context.Context, param []*model.AiDeviceLightPlan"
+    returns: "error"
+    sql: "INSERT INTO ai_device_light_plan (...) VALUES (...)"
+    sql_type: INSERT
+    table: ai_device_light_plan
+    conditions: []
+    notes: ""
+
+  - name: SearchDeviceLightPlan
+    line: 2084
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "[]*model.AiDeviceLightPlan, error"
+    sql: "SELECT * FROM ai_device_light_plan WHERE device_id=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: ai_device_light_plan
+    conditions: ["device_id=?"]
+    notes: ""
+
+  - name: SearchDeviceLightPlanByWeekday
+    line: 2093
+    receiver: "*Device"
+    params: "ctx context.Context, weekDay string"
+    returns: "[]*model.AiDeviceLightPlan, error"
+    sql: "SELECT * FROM ai_device_light_plan WHERE week_day=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: ai_device_light_plan
+    conditions: ["week_day=?"]
+    notes: ""
+
+  - name: DeleteDeviceLightPlan
+    line: 2102
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "error"
+    sql: "DELETE FROM ai_device_light_plan WHERE device_id=?"
+    sql_type: DELETE
+    table: ai_device_light_plan
+    conditions: ["device_id=?"]
+    notes: ""
+
+  - name: GetDeviceMotorConfig
+    line: 2113
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.DeviceMotorConfig, error"
+    sql: "SELECT * FROM device_motor_config WHERE status=1 ORDER BY sort ASC"
+    sql_type: SELECT
+    table: device_motor_config
+    conditions: ["status=1"]
+    notes: ""
+
+  - name: CreateDeviceStorageBox
+    line: 2122
+    receiver: "*Device"
+    params: "ctx context.Context, param *model.AiDeviceStorageBox"
+    returns: "error, []*model.OrderProduct"
+    sql: "SELECT * FROM ai_device_storage_box WHERE device_id=? AND shelf_id=?; INSERT/UPDATE ai_device_storage_box"
+    sql_type: SELECT+INSERT/UPDATE
+    table: ai_device_storage_box
+    conditions: ["device_id=?", "shelf_id=?"]
+    notes: "新订单可覆盖老订单"
+
+  - name: UpdateDeviceStorageBox
+    line: 2153
+    receiver: "*Device"
+    params: "ctx context.Context, orderNo string, mappingCode int32, param *model.AiDeviceStorageBox"
+    returns: "error"
+    sql: "SELECT * FROM ai_device_storage_box WHERE device_id=? AND order_no=? AND mapping_code=?; UPDATE ai_device_storage_box SET ... WHERE id=?"
+    sql_type: SELECT+UPDATE
+    table: ai_device_storage_box
+    conditions: ["device_id=?", "order_no=?", "mapping_code=?"]
+    notes: ""
+
+  - name: UpdateDeviceStorageBoxByShelfId
+    line: 2174
+    receiver: "*Device"
+    params: "ctx context.Context, shelfId int32, param *model.AiDeviceStorageBox"
+    returns: "error"
+    sql: "UPDATE ai_device_storage_box SET ... WHERE shelf_id=? AND device_id=?"
+    sql_type: UPDATE
+    table: ai_device_storage_box
+    conditions: ["shelf_id=?", "device_id=?"]
+    notes: ""
+
+  - name: BatchUpdateDeviceStorageBox
+    line: 2185
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, param []*model.AiDeviceStorageBox"
+    returns: "error"
+    sql: "SELECT * FROM ai_device_storage_box WHERE device_id=?; UPDATE/INSERT per shelf"
+    sql_type: SELECT+UPDATE+INSERT
+    table: ai_device_storage_box
+    conditions: ["device_id=?"]
+    notes: ""
+
+  - name: GetDeviceStorageBoxDetail
+    line: 2220
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, shelfId int32"
+    returns: "[]*model.AiDeviceStorageBox, error"
+    sql: "SELECT * FROM ai_device_storage_box WHERE device_id=? [AND shelf_id=?]"
+    sql_type: SELECT
+    table: ai_device_storage_box
+    conditions: ["device_id=?", "shelf_id=? (99=all)"]
+    notes: ""
+
+  - name: GetDeviceMotorCate
+    line: 2236
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*model.DeviceMotorCate, error"
+    sql: "SELECT * FROM device_motor_cate WHERE status=1 ORDER BY sort ASC"
+    sql_type: SELECT
+    table: device_motor_cate
+    conditions: ["status=1"]
+    notes: ""
+
+  - name: GetDeviceStorageBoxExpired
+    line: 2245
+    receiver: "*Device"
+    params: "ctx context.Context, expiredSeconds int64, deviceIds []int32"
+    returns: "[]*model.AiDeviceStorageBox, error"
+    sql: "SELECT * FROM ai_device_storage_box WHERE order_no!='' AND mapping_code>0 AND putin_time<=? [AND device_id IN (?)] ORDER BY putin_time ASC"
+    sql_type: SELECT
+    table: ai_device_storage_box
+    conditions: ["order_no!=''", "mapping_code>0", "putin_time<=expired"]
+    notes: ""
+
+  - name: GetDeviceStorageBoxIdleNum
+    line: 2264
+    receiver: "*Device"
+    params: "ctx context.Context"
+    returns: "[]*DeviceStorageBoxIdleNum, error"
+    sql: "SELECT COUNT(id) AS total_num, device_id FROM ai_device_storage_box WHERE order_no!='' AND mapping_code>0 GROUP BY device_id"
+    sql_type: SELECT
+    table: ai_device_storage_box
+    conditions: ["order_no!=''", "mapping_code>0"]
+    notes: ""
+
+  - name: GetDeviceStorageBoxExpiredByDevice
+    line: 2274
+    receiver: "*Device"
+    params: "ctx context.Context, expiredSeconds int64, deviceIds []int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT * FROM ai_device_storage_box WHERE order_no!='' AND mapping_code>0 AND putin_time<=? [AND device_id IN (?)]"
+    sql_type: SELECT
+    table: ai_device_storage_box
+    conditions: ["expired filter"]
+    notes: "返回 map[deviceId]count"
+
+  - name: GetDeviceStorageBoxDetailByOrderNo
+    line: 2320
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, orderNo string"
+    returns: "map[int32]*model.AiDeviceStorageBox, error"
+    sql: "SELECT * FROM ai_device_storage_box WHERE device_id=? AND order_no=?"
+    sql_type: SELECT
+    table: ai_device_storage_box
+    conditions: ["device_id=?", "order_no=?"]
+    notes: "返回 map[mappingCode]box"
+
+  - name: GetDeviceStorageBoxOrderByDeviceId
+    line: 2337
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "[]*model.AiDeviceStorageBox, error"
+    sql: "SELECT * FROM ai_device_storage_box WHERE device_id=?"
+    sql_type: SELECT
+    table: ai_device_storage_box
+    conditions: ["device_id=?"]
+    notes: ""
+
+  - name: BatchGetDeviceStorageBoxOrderByDeviceId
+    line: 2347
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "map[int32][]*model.AiDeviceStorageBox, error"
+    sql: "SELECT * FROM ai_device_storage_box WHERE device_id IN (?)"
+    sql_type: SELECT
+    table: ai_device_storage_box
+    conditions: ["device_id IN (?)"]
+    notes: ""
+
+  - name: InsertDeviceTotalPower
+    line: 2360
+    receiver: "*Device"
+    params: "ctx context.Context, param *model.DeviceTotalPower"
+    returns: "error"
+    sql: "INSERT INTO device_total_power (...) VALUES (...)"
+    sql_type: INSERT
+    table: device_total_power
+    conditions: []
+    notes: ""
+
+  - name: InsertDeviceOperateLog
+    line: 2371
+    receiver: "*Device"
+    params: "ctx context.Context, param []*model.DeviceOperateLog"
+    returns: "error"
+    sql: "INSERT INTO device_operate_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: device_operate_log
+    conditions: []
+    notes: ""
+
+  - name: InsertDeviceShelfReportLog
+    line: 2382
+    receiver: "*Device"
+    params: "ctx context.Context, param []*model.DevicexShelfReportLog"
+    returns: "error"
+    sql: "INSERT INTO devicex_shelf_report_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: devicex_shelf_report_log
+    conditions: []
+    notes: ""
+
+  - name: GetDevicePowerUsageTotal
+    line: 2393
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, startDate time.Time, endDate time.Time"
+    returns: "string, error"
+    sql: "SELECT CAST(MAX(CAST(total_power AS DECIMAL(10,2))) - MIN(CAST(total_power AS DECIMAL(10,2))) AS CHAR) AS power_usage FROM device_total_power WHERE device_id=? AND create_time>=? AND create_time<? AND total_power>0"
+    sql_type: SELECT
+    table: device_total_power
+    conditions: ["device_id=?", "create_time range", "total_power>0"]
+    notes: "XMini设备额外加total_wave_power"
+
+  - name: GetDevicePowerUsageTotalMap
+    line: 2423
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32, startDate time.Time, endDate time.Time"
+    returns: "map[int32]struct{Usage,WaveUsage float64}, error"
+    sql: "SELECT device_id, (MAX-MIN total_power) AS power_usage, (MAX-MIN total_wave_power) AS wave_power_usage FROM device_total_power WHERE device_id IN (?) AND total_power>0 AND (create_time ranges) GROUP BY device_id"
+    sql_type: SELECT
+    table: device_total_power
+    conditions: ["device_id IN (?)", "total_power>0"]
+    notes: "批量获取，使用首尾6小时区间"
+
+  - name: GetDevicePowerUsageDailyList
+    line: 2475
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, startDate time.Time, endDate time.Time"
+    returns: "[]struct{Date, Usage string}, error"
+    sql: "SELECT ... AS power_usage, DATE_FORMAT(create_time, '%Y-%m-%d') AS date, ... AS power_usage_wb FROM device_total_power WHERE device_id=? AND create_time>=? AND create_time<? AND total_power>0 GROUP BY DATE_FORMAT(...) ORDER BY date"
+    sql_type: SELECT
+    table: device_total_power
+    conditions: ["device_id=?", "create_time range"]
+    notes: "按天汇总用电量"
+
+  - name: GetDevicePowerListByDay
+    line: 2513
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32, day string"
+    returns: "map[int32][]*model.DeviceTotalPower, error"
+    sql: "SELECT MIN(id)/MAX(id) FROM device_total_power WHERE device_id IN (?) AND create_time range AND total_power>0 GROUP BY device_id; SELECT * FROM device_total_power WHERE id IN (?)"
+    sql_type: SELECT
+    table: device_total_power
+    conditions: ["device_id IN (?)", "day range"]
+    notes: "每个设备取首尾两条记录"
+
+  - name: GetAddDeviceExt
+    line: 2572
+    receiver: "*Device"
+    params: "ctx context.Context, device *model.AiDevice"
+    returns: "*model.AiDeviceExt, error"
+    sql: "(calls GetAddDeviceExtInfo)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: ""
+
+  - name: GetAddDeviceExtInfo
+    line: 2577
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "*model.AiDeviceExt, error"
+    sql: "SELECT * FROM ai_device_ext WHERE device_id=?"
+    sql_type: SELECT
+    table: ai_device_ext
+    conditions: ["device_id=?"]
+    notes: "不存在则自动创建"
+
+  - name: BatchGetDeviceExtInfo
+    line: 2598
+    receiver: "*Device"
+    params: "ctx context.Context, deviceIds []int32"
+    returns: "map[int32]*model.AiDeviceExt, error"
+    sql: "SELECT * FROM ai_device_ext WHERE device_id IN (?)"
+    sql_type: SELECT
+    table: ai_device_ext
+    conditions: ["device_id IN (?)"]
+    notes: ""
+
+  - name: UpdateDeviceExt
+    line: 2615
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE ai_device_ext SET ..., update_time=NOW() WHERE device_id=?"
+    sql_type: UPDATE
+    table: ai_device_ext
+    conditions: ["device_id=?"]
+    notes: ""
+
+  - name: CheckDeviceCanUpgrade
+    line: 2627
+    receiver: "*Device"
+    params: "ctx *qms.Context, deviceInfo *model.AiDevice"
+    returns: "bool"
+    sql: "(no SQL, reads Redis cache)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "检查设备是否可升级（无正在炒制的餐盒）"
+
+  - name: CondimentCabinetTempChange
+    line: 2659
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32, shelfList, inventoryList, deviceUpdate"
+    returns: "error"
+    sql: |
+      BEGIN;
+      UPDATE ai_device SET ... WHERE id=?;
+      UPDATE ai_device_container_shelf SET shelf_type=?, shelf_types=?, lane_type=? WHERE id=?;
+      UPDATE inventory_shelf SET shelf_type=?, shelf_types=?, shelf_max=? WHERE id=?;
+      COMMIT;
+    sql_type: TRANSACTION
+    table: ai_device, ai_device_container_shelf, inventory_shelf
+    conditions: []
+    notes: "调料柜温控变更"
+
+  - name: GetDeviceShelfTypes
+    line: 2702
+    receiver: "*Device"
+    params: "ctx context.Context, deviceId int32"
+    returns: "[]int32, error"
+    sql: "SELECT shelf_type, shelf_types FROM inventory_shelf WHERE device_id=?"
+    sql_type: SELECT
+    table: inventory_shelf
+    conditions: ["device_id=?"]
+    notes: "返回去重的货道规格列表"

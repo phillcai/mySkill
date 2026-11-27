@@ -1,0 +1,121 @@
+service_file: incident_repurchase.go
+package: feedback
+description: 事故订单复购分析服务，从 Zendesk 获取事故工单，关联订单和手机号，计算复购率
+
+structs:
+  - name: UserIncidentHistory
+    fields:
+      - name: IncidentOrderNo
+        type: string
+        description: 事故订单号
+      - name: IncidentOrderTime
+        type: time.Time
+        description: 事故下单时间
+      - name: HasSubsequentOrder
+        type: bool
+        description: 是否有后续订单
+      - name: UpdatedAt
+        type: time.Time
+
+  - name: IncidentRepurchaseStats
+    fields:
+      - name: TotalIncidentCustomers
+        type: int
+        description: 总事故客户数
+      - name: RepurchaseCustomers
+        type: int
+        description: 再下单客户数
+      - name: RepurchaseRate
+        type: float64
+        description: 再下单比例
+      - name: UserHistories
+        type: "map[string][]UserIncidentHistory"
+        description: 按手机号分组的事故历史
+      - name: UpdatedAt
+        type: time.Time
+
+  - name: IncidentRepurchaseService
+    fields:
+      - name: zendeskClient
+        type: "*zendesk.Client"
+
+methods:
+
+  - name: NewIncidentRepurchaseService
+    line: 38
+    receiver: "(constructor)"
+    params: []
+    returns: ["*IncidentRepurchaseService"]
+    logic: >
+      构造函数。初始化 zendeskClient。
+    deps:
+      - zendesk.NewClient
+
+  - name: GetIncidentRepurchaseStats
+    line: 46
+    receiver: "*IncidentRepurchaseService"
+    params: [ctx context.Context, startDate string, endDate string]
+    returns: ["*IncidentRepurchaseStats", error]
+    logic: >
+      获取事故工单复购统计（日期格式 YYYY-MM-DD）。
+      1) BuildIncidentRangeQuery 构建 Zendesk 查询。
+      2) SearchTickets 搜索事故工单。
+      3) ExtractTicketInfo 提取工单信息→获取 order_no（多单取第一个）。
+      4) GetOrderByOrderNos 批量查订单获取手机号。
+         订单无手机号→尝试从 Zendesk requester 获取。
+      5) normalizePhoneNumber 标准化手机号（去+、空格、-）。
+      6) 按手机号分组→逐个事故订单调用 hasSubsequentOrders 检查后续订单。
+      7) calculateRepurchaseStats 计算复购率。
+      复购定义：多次事故(len>1) 或 单次事故但有后续订单。
+    deps:
+      - self.zendeskClient.BuildIncidentRangeQuery
+      - self.zendeskClient.SearchTickets
+      - self.zendeskClient.ExtractTicketInfo
+      - dao.OrderDao.GetOrderByOrderNos
+      - self.hasSubsequentOrders
+      - self.calculateRepurchaseStats
+      - self.extractFirstOrderNo
+      - self.normalizePhoneNumber
+
+  - name: hasSubsequentOrders
+    line: 191
+    receiver: "*IncidentRepurchaseService"
+    params: [ctx context.Context, normalizedPhone string, incidentTime time.Time]
+    returns: [bool, error]
+    logic: >
+      检查用户在事故时间之后是否有新订单。
+      SQL: REPLACE 去掉手机号中的 +/空格/- 后匹配，create_time > incidentTime。
+      ⚠️ 注意：直接使用 dao.GormDB，REPLACE 函数无法利用索引，大数据量时可能较慢。
+    deps:
+      - dao.GormDB
+
+  - name: calculateRepurchaseStats
+    line: 210
+    receiver: "*IncidentRepurchaseService"
+    params: [userHistories "map[string][]UserIncidentHistory", updatedAt time.Time]
+    returns: ["*IncidentRepurchaseStats"]
+    logic: >
+      计算复购率。遍历用户历史：
+      多次事故(len>1)→算复购（说明客户至少回来过一次）。
+      单次事故且 HasSubsequentOrder=true→算复购。
+      repurchaseRate = repurchaseCount / totalCustomers。
+    deps: []
+
+  - name: extractFirstOrderNo
+    line: 240
+    receiver: "*IncidentRepurchaseService"
+    params: [orderNoStr string]
+    returns: [string]
+    logic: >
+      从多单格式 "11111 / 22222 / 3333" 中提取第一个订单号。
+    deps: []
+
+  - name: normalizePhoneNumber
+    line: 252
+    receiver: "*IncidentRepurchaseService"
+    params: [phone string]
+    returns: [string]
+    logic: >
+      标准化手机号格式：去除 +、-、空格。
+      如 "+65 9276 2313" → "6592762313"。
+    deps: []

@@ -1,0 +1,172 @@
+service_file: takeaway.go
+package: device_service
+description: 外卖平台配置管理与外卖订单创建服务（DoorDash/Uber/Grab）
+
+structs:
+  - name: TakeawayService
+    fields: []
+
+variables:
+  - name: Takeaway
+    type: "*TakeawayService"
+
+methods:
+
+  - name: AdminPointTakeawaySave
+    line: 27
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, req *proto.AdminPointTakeawaySaveReq]
+    returns: ["*proto.PointTakeawaySuccessResp", error]
+    logic: >
+      点位外卖平台配置-保存。校验 PointId>0 且 PlatformType>0。
+      构建 PointTakeaway model 参数。初次绑定(ConfId==0)且平台为 Uber 时，
+      调 TakeawayUber.UberGetStoreDetails 校验门店是否真实存在。
+      编辑(ConfId>0)时，先查原记录校验 PointId 匹配，保留 StoreMenuUuid。
+      最后调 dao.TakeawayDao.SaveTakeaway 保存。
+    validation: "PointId>0, PlatformType>0"
+    deps:
+      - dao.TakeawayDao.GetTakeawayById
+      - dao.TakeawayDao.SaveTakeaway
+      - TakeawayUber.UberGetStoreDetails
+
+  - name: AdminPointTakeawaySearch
+    line: 71
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, req *proto.AdminPointTakeawaySearchReq]
+    returns: ["*proto.AdminPointTakeawaySearchResp", error]
+    logic: >
+      点位外卖平台配置-查看。校验 PointId>0。
+      查询点位所有外卖配置列表，对每个门店查询营业时间(GetTakeawayBusinessTimeByStoreId)，
+      组装返回数据，包含 ConfId、PlatformType、StoreName、StoreId、StoreKey、
+      DeveloperId、SigningSecret、MenuId、BusinessTimeList。
+    validation: "PointId>0"
+    deps:
+      - dao.TakeawayDao.GetTakeawayByPointId
+      - dao.AdminDao.GetTakeawayBusinessTimeByStoreId
+
+  - name: AdminPointTakeawayDelete
+    line: 117
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, req *proto.AdminPointTakeawayDeleteReq]
+    returns: ["*proto.PointTakeawaySuccessResp", error]
+    logic: >
+      点位外卖平台配置-删除。校验 PointId>0 且 ConfId>0。
+      查原记录校验 PointId 匹配后，调 dao.TakeawayDao.DeleteTakeawayById 删除。
+    validation: "PointId>0, ConfId>0"
+    deps:
+      - dao.TakeawayDao.GetTakeawayById
+      - dao.TakeawayDao.DeleteTakeawayById
+
+  - name: AdminTakeawayCommodityList
+    line: 134
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, req *proto.AdminTakeawayCommodityListReq]
+    returns: ["*proto.AdminTakeawayCommodityListResp", error]
+    logic: >
+      查询外卖门店商品列表。注意：整个方法体被注释，直接返回空成功响应。
+      原逻辑包含查询外卖商品列表、绑定映射关系、匹配自有菜单商品状态等。
+    note: 方法体已注释，当前为空实现
+
+  - name: AdminTakeawayCommodityBindSave
+    line: 213
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, req *proto.AdminTakeawayCommodityBindSaveReq]
+    returns: ["*proto.PointTakeawaySuccessResp", error]
+    logic: >
+      外卖门店商品-绑定菜单商品。注意：整个方法体被注释，直接返回空成功响应。
+      原逻辑包含校验 TakeawayCommodityId>0，构建 TakeawayCommodityBinding 列表并保存。
+    note: 方法体已注释，当前为空实现
+
+  - name: DeviceOrderCreateByTakeAway
+    line: 234
+    receiver: "*OrderService"
+    params:
+      - ctx *qms.Context
+      - pointInfo *model.Point
+      - deviceId int32
+      - source int32
+      - productQty map[int32]int32
+      - opTake string
+      - opOrderNo string
+      - userId int32
+      - paid int32
+    returns: ["*proto.DeviceXCreateOrderData", error]
+    logic: >
+      外卖平台创建智能柜订单（source: 6=DoorDash, 7=Uber）。
+      1) 校验点位状态(status==1)和设备可下单(CheckDeviceCanOrder)。
+      2) 生成 orderNo、takeCode(A+序号)，获取价格单位。
+      3) 查菜单商品列表和商品详情，构建 menuCommodityMap 和 commodityMap。
+      4) 遍历 productQty，校验商品在菜单内且存在，计算 TotalPrice、CostPrice，
+         处理自定义名称/价格、投资商供货价、调料(spices)关联。
+      5) 餐具分配：统计盒菜/米饭数量取较大值，检查餐具库存，自动添加到订单。
+      6) 库存校验：校验虚拟库存和设备货架库存(isSmart==1时)。
+      7) 构建 Order 和 OrderProduct 列表，设置 PaymentType=3(外卖)。
+      8) 若 PaymentType==1 则创建微信支付订单。
+      9) 调 Inventory.ApiLock 锁定库存，InsertOrder 入库，SendOrderToDevice 分配。
+    note: "source=6 DoorDash, source=7 Uber; PaymentType=3 外卖"
+    deps:
+      - dao.AdminDao.SearchPointInfoById
+      - Devicex.CheckDeviceCanOrder
+      - cache.GetOrderTakeCode
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.Commodity.GetByIds
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetCraftDishesDetail
+      - dao.Commodity.GetInvestorCommodityByInvestorId
+      - Inventory.GetCommodityStocks
+      - dao.Inventory.GetPointShelfStockListByPointId
+      - dao.BookedDao.GetAllList
+      - wechat_pay.Pay.CreateOrder
+      - Inventory.ApiLock
+      - dao.OrderDao.InsertOrder
+      - Order.SendOrderToDevice
+
+  - name: UpdateTakeawayBusinessTime
+    line: 610
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, req *proto.UpdateTakeawayBusinessTimeReq]
+    returns: ["*proto.UpdateTakeawayBusinessTimeResp", error]
+    logic: >
+      更新外卖营业时间。
+      1) 验证 storeId 对应的外卖配置存在。
+      2) 校验营业时间列表必须包含7天，BusinessType=2 时时间格式须为 HH:MM(5位)。
+      3) 构建 PointTakeawayBusinessTime 列表，保存到数据库。
+      4) 根据平台类型调用对应更新方法：Grab 调 TakeawayGrab.UpdateGrabDeliveryHours。
+    validation: "BusinessTimeList 必须7天; BusinessType=2 时间格式 HH:MM"
+    deps:
+      - dao.TakeawayDao.GetTakeawayByStoreId
+      - dao.AdminDao.SaveTakeawayBusinessTimeByStoreId
+      - TakeawayGrab.UpdateGrabDeliveryHours
+
+  - name: UpdateTakeawayStoreStatus
+    line: 698
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, pointId int32, active bool, opType int32]
+    returns: [error]
+    logic: >
+      暂停/恢复外卖门店。active=true 恢复营业，false 暂停。
+      1) 获取点位所有外卖配置。
+      2) 恢复营业时，先调 checkBusinessTime 检查当前是否在营业时间内。
+      3) 遍历配置，根据平台类型调用对应方法：Grab 调 GrabUpdateStoreStatus。
+      4) 恢复营业后(active=true 且 opType 非 3/7/8)，等待40秒后异步调 TakeawayReferStock 同步菜单库存。
+    deps:
+      - dao.TakeawayDao.GetTakeawayByPointId
+      - TakeawayGrab.GrabUpdateStoreStatus
+      - s.checkBusinessTime
+      - s.TakeawayReferStock
+
+  - name: checkBusinessTime
+    line: 750
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, storeId string]
+    returns: [bool, error]
+    logic: >
+      检查当前时间是否在营业时间内。
+      1) 获取门店营业时间配置，无配置则返回 false。
+      2) 获取当前星期(英文名)和时间(HH:MM)。
+      3) 查找对应星期配置：
+         BusinessType=0 全天营业 → true；
+         BusinessType=1 全天不营业 → false；
+         BusinessType=2 区间范围 → 检查 currentTime 是否在 [BeginTime, EndTime] 内。
+    deps:
+      - dao.AdminDao.GetTakeawayBusinessTimeByStoreId

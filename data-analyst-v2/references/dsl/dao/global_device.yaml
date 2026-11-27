@@ -1,0 +1,197 @@
+file: global_device.go
+receiver: GlobalDevice
+singleton: GlobalDeviceDao
+
+methods:
+  - name: GetGlobalDeviceVersionList
+    line: 23
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, deviceType int32]
+    returns: ["[]*model.GlobalDeviceVersion", error]
+    sql_type: SELECT
+    table: global_device_version
+    sql: "SELECT * FROM global_device_version WHERE status=1 [AND device_type=?] ORDER BY id DESC"
+    conditions:
+      - "status = 1（constconfig.MysqlStatusOpen）"
+      - "device_type = ?（可选，deviceType>0）"
+    notes: ""
+
+  - name: GetGlobalDeviceVersionInfo
+    line: 36
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, deviceVersion string]
+    returns: ["*model.GlobalDeviceVersion", error]
+    sql_type: SELECT
+    table: global_device_version
+    sql: "SELECT * FROM global_device_version WHERE device_version=?"
+    conditions:
+      - "device_version = ?"
+    notes: ""
+
+  - name: GetGlobalDeviceByImei
+    line: 45
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, imei string]
+    returns: ["*model.GlobalDeviceList", error]
+    sql_type: SELECT
+    table: global_device_list
+    sql: "SELECT * FROM global_device_list WHERE imei=?"
+    conditions:
+      - "imei = ?"
+    notes: ""
+
+  - name: GetGlobalDeviceByDeviceNumber
+    line: 53
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, deviceNumber string]
+    returns: ["*model.GlobalDeviceList", error]
+    sql_type: SELECT
+    table: global_device_list
+    sql: "SELECT * FROM global_device_list WHERE device_number=?"
+    conditions:
+      - "device_number = ?"
+    notes: ""
+
+  - name: InitGlobalDevice
+    line: 62
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, param "*model.GlobalDeviceList"]
+    returns: [error]
+    sql_type: INSERT
+    table: global_device_list
+    sql: "INSERT INTO global_device_list (...) VALUES (...)"
+    conditions: []
+    notes: "DeviceNumber或DeviceVersion为空时直接返回nil，设置 create_time, update_time=NOW()"
+
+  - name: UpdateGlobalDevice
+    line: 75
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, id int32, param "map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: global_device_list
+    sql: "UPDATE global_device_list SET ... WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "id<=0 或 param 为空时直接返回nil"
+
+  - name: GetDeviceSignalIdsByVersion
+    line: 86
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, deviceVersion string]
+    returns: ["[]int32", error]
+    sql_type: SELECT
+    table: global_device_signal_version
+    sql: "SELECT device_signal_id FROM global_device_signal_version WHERE device_version=? AND status=1"
+    conditions:
+      - "device_version = ?"
+      - "status = 1"
+    notes: "Pluck 提取 device_signal_id 列"
+
+  - name: GetDeviceSignalList
+    line: 97
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, ids "[]int32"]
+    returns: ["map[int32][]*model.GlobalDeviceSignalConfig", "[]int32", error]
+    sql_type: SELECT
+    table: global_device_signal_config
+    sql: "SELECT * FROM global_device_signal_config WHERE id IN (?) AND status=1 ORDER BY sort ASC, id ASC"
+    conditions:
+      - "id IN (?)"
+      - "status = 1"
+    notes: "返回 map[cate_id => signals] 和 cateIds 列表，空 ids 直接返回空"
+
+  - name: GetDeviceMotorIdsByVersion
+    line: 123
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, deviceVersion string]
+    returns: ["[]int32", error]
+    sql_type: SELECT
+    table: global_device_motor_version
+    sql: "SELECT device_motor_id FROM global_device_motor_version WHERE device_version=? AND status=1"
+    conditions:
+      - "device_version = ?"
+      - "status = 1"
+    notes: "Pluck 提取 device_motor_id 列"
+
+  - name: GetDeviceSignalListByMotorId
+    line: 134
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, motorIds "[]int32"]
+    returns: ["map[int32][]*model.GlobalDeviceSignalConfig", error]
+    sql_type: SELECT
+    table: global_device_signal_config
+    sql: "SELECT * FROM global_device_signal_config WHERE motor_id IN (?) AND status=1 ORDER BY sort ASC, id ASC"
+    conditions:
+      - "motor_id IN (?)"
+      - "status = 1"
+    notes: "返回 map[motor_id => signals]，空 motorIds 直接返回空"
+
+  - name: GetDeviceMotorList
+    line: 152
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, ids "[]int32"]
+    returns: ["map[int32][]*model.GlobalDeviceMotorConfig", "[]int32", error]
+    sql_type: SELECT
+    table: global_device_motor_config
+    sql: "SELECT * FROM global_device_motor_config WHERE id IN (?) AND status=1 ORDER BY sort ASC, id ASC"
+    conditions:
+      - "id IN (?)"
+      - "status = 1"
+    notes: "返回 map[cate_id => motors] 和 cateIds 列表，空 ids 直接返回空"
+
+  - name: GetDeviceCateList
+    line: 178
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, ids "[]int32", catType int32]
+    returns: ["[]*model.GlobalDeviceCate", error]
+    sql_type: SELECT
+    table: global_device_cate
+    sql: "SELECT * FROM global_device_cate WHERE id IN (?) AND status=1 [AND type=?] ORDER BY sort ASC, id ASC"
+    conditions:
+      - "id IN (?)"
+      - "status = 1"
+      - "type = ?（可选，catType != GlobalDeviceCateTypeAll）"
+    notes: "空 ids 直接返回空"
+
+  - name: GetTranslateList
+    line: 196
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context]
+    returns: ["map[string]*model.GlobalTranslate", error]
+    sql_type: SELECT
+    table: global_translate
+    sql: "SELECT * FROM global_translate"
+    conditions: []
+    notes: "带本地缓存(cache.LocalCache)，命中缓存直接返回。返回 map[name => translate]"
+
+  - name: GetTranslation
+    line: 217
+    receiver: "*GlobalDevice"
+    params: [ctx "*qms.Context", name string]
+    returns: [string]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "非DB方法。调用 GetTranslateList 获取翻译map，按语言(zh/en)返回对应翻译文本，未找到返回 name 原值"
+
+  - name: DeleteGlobalDeviceImei
+    line: 241
+    receiver: "*GlobalDevice"
+    params: [ctx context.Context, imei string]
+    returns: [error]
+    sql_type: UPDATE(事务)
+    table: global_device_list, ai_device, ai_device_screen
+    sql: |
+      -- 事务内操作：
+      -- 1. 先查 ai_device: SELECT * FROM ai_device WHERE imei=?
+      -- 2. UPDATE global_device_list SET imei='{imei}-{timestamp}', update_time=NOW() WHERE imei=?
+      -- 3. UPDATE ai_device SET imei='{imei}-{timestamp}', update_time=NOW() WHERE imei=?
+      -- 4. 如果 device.DeviceType==DeviceTypeDrink: UPDATE ai_device_screen SET imei='{imei}-{timestamp}', update_time=NOW() WHERE imei=?
+    conditions:
+      - "imei = ?"
+    notes: >
+      逻辑删除 IMEI：将 imei 改为 '{原imei}-{unix时间戳}' 使其失效。
+      事务操作涉及3张表（饮品设备还会更新 ai_device_screen）。
+      imei 为空直接返回nil。

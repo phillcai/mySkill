@@ -1,0 +1,399 @@
+source_file: app/internal/model/device_upgrade.go
+line_count: 126
+
+structs:
+  - name: DeviceUpgrage
+    table_name: device_upgrage
+    fields:
+      - name: ID
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "1 按设备升级 2:全部升级"
+      - name: DeviceId
+        type: string
+        json: device_id
+        gorm: "column:device_id"
+        comment: "设备id(一体机id或点餐屏id)"
+      - name: DeviceType
+        type: int32
+        json: device_type
+        gorm: "column:device_type"
+        comment: "2:X1取餐屏 4:点餐屏 5:Xmini取餐屏 6:X1.3重构取餐屏 7:X1.5取餐屏 8:双微波取餐屏 9:自研冷食柜"
+      - name: AppType
+        type: int32
+        json: app_type
+        gorm: "column:app_type"
+        comment: "1.apk 2.发热仓固件,3:主控 4:丰巢柜 5:自研冷食柜主控"
+      - name: VersionCode
+        type: string
+        json: version_code
+        gorm: "column:version_code"
+        comment: "升级后app版本号"
+      - name: IsForce
+        type: int32
+        json: is_force
+        gorm: "column:is_force"
+        comment: "0:手动 1:立即 2:定时"
+      - name: UpgradeTime
+        type: time.Time
+        json: upgrade_time
+        gorm: "column:upgrade_time"
+        comment: "定时升级时间is_force：2有效"
+      - name: Url
+        type: string
+        json: url
+        gorm: "column:url"
+        comment: "升级包地址"
+      - name: ApkMd5
+        type: string
+        json: apk_md5
+        gorm: "column:apk_md5"
+        comment: "升级包md5"
+      - name: VersionId
+        type: int64
+        json: version_id
+        gorm: "column:version_id"
+        comment: "版本id"
+      - name: Address
+        type: int32
+        json: address
+        gorm: "column:address"
+        comment: "地址：如发热仓序号"
+      - name: State
+        type: int32
+        json: state
+        gorm: "column:state"
+        comment: "是否开启 -1失效,1:开启, 2:已完成 3:失败"
+      - name: UpdateAt
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: CreateAt
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+
+  - name: DeviceUpgrageLogs
+    table_name: device_upgrage_logs
+    fields:
+      - name: ID
+        type: int32
+        json: id
+        gorm: "column:id"
+      - name: DeviceId
+        type: string
+        json: device_id
+        gorm: "column:device_id"
+      - name: DeviceType
+        type: int32
+        json: device_type
+        gorm: "column:device_type"
+      - name: AppType
+        type: int32
+        json: app_type
+        gorm: "column:app_type"
+      - name: OldVersionCode
+        type: string
+        json: old_version_code
+        gorm: "column:old_version_code"
+      - name: NewVersionCode
+        type: string
+        json: new_version_code
+        gorm: "column:new_version_code"
+      - name: State
+        type: int32
+        json: state
+        gorm: "column:state"
+        comment: "1:版本下发成功，2：版本升级成功 3:版本下载成功"
+      - name: UpdateTime
+        type: string
+        json: update_time
+        gorm: "column:update_time"
+      - name: CreateTime
+        type: string
+        json: create_time
+        gorm: "column:create_time"
+
+  - name: DeviceVersionList
+    table_name: device_version_list
+    fields:
+      - name: ID
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: DeviceType
+        type: int32
+        json: device_type
+        gorm: "column:device_type"
+        comment: "设备类型 2:X1取餐屏 4:点餐屏 5:Xmini取餐屏 6:X1.3重构取餐屏 7:X1.5取餐屏 8:双微波取餐屏 9:自研冷食柜"
+      - name: AppType
+        type: int32
+        json: app_type
+        gorm: "column:app_type"
+        comment: "1.apk 2.发热仓固件,3:主控 4:丰巢 5:自研冷食柜主控"
+      - name: VersionCode
+        type: string
+        json: version_code
+        gorm: "column:version_code"
+      - name: IsToAllMachinesVersion
+        type: bool
+        json: is_to_all_machines_version
+        gorm: "column:is_to_all_machines_version"
+        comment: "是否升级到所有机器版本 0:否 1:是"
+      - name: Url
+        type: string
+        json: url
+        gorm: "column:url"
+      - name: ApkMd5
+        type: string
+        json: apk_md5
+        gorm: "column:apk_md5"
+      - name: Content
+        type: string
+        json: content
+        gorm: "column:content"
+      - name: State
+        type: int32
+        json: state
+        gorm: "column:state"
+      - name: UpdateAt
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: CreateAt
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+
+  - name: AppUpgrage
+    table_name: app_upgrage
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+      - name: PackageType
+        type: int32
+        json: package_type
+        gorm: "column:package_type"
+      - name: Platform
+        type: int32
+        json: platform
+        gorm: "column:platform"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+      - name: Uids
+        type: string
+        json: uids
+        gorm: "column:uids"
+      - name: VersionCode
+        type: int32
+        json: version_code
+        gorm: "column:version_code"
+      - name: IsForce
+        type: int32
+        json: is_force
+        gorm: "column:is_force"
+      - name: NotifyType
+        type: int32
+        json: notify_type
+        gorm: "column:notify_type"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+      - name: Content
+        type: string
+        json: content
+        gorm: "column:content"
+      - name: State
+        type: int32
+        json: state
+        gorm: "column:state"
+      - name: EffectiveTime
+        type: time.Time
+        json: effective_time
+        gorm: "column:effective_time"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: VersionCodeDesc
+        type: string
+        json: version_code_desc
+        gorm: "column:version_code_desc"
+        comment: "版本描述"
+
+  - name: AppHotUpgrade
+    table_name: app_hot_upgrade
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+      - name: PackageType
+        type: int32
+        json: package_type
+        gorm: "column:package_type"
+        comment: "1:自营 2:外部"
+      - name: Platform
+        type: int32
+        json: platform
+        gorm: "column:platform"
+        comment: "0:全部 1:Android 2:IOS"
+      - name: AppVersion
+        type: string
+        json: app_version
+        gorm: "column:app_version"
+        comment: "app版本号 1.37.1"
+      - name: VersionCode
+        type: int32
+        json: version_code
+        gorm: "column:version_code"
+        comment: "热更版本号,非app版本号"
+      - name: WhiteListType
+        type: int32
+        json: white_list_type
+        gorm: "column:white_list_type"
+        comment: "白名单类型 0:无白名单 1:uid白名单 2:ip白名单"
+      - name: WhiteListValue
+        type: string
+        json: white_list_value
+        gorm: "column:white_list_value"
+        comment: "白名单列表,英文逗号相隔 eg:21,23"
+      - name: Network
+        type: int32
+        json: network
+        gorm: "column:network"
+        comment: "网络条件 0:全部 1:WiFi"
+      - name: PaymentNumType
+        type: int32
+        json: payment_num_type
+        gorm: "column:payment_num_type"
+        comment: "订单数条件: 0:全部 1:订单数限制"
+      - name: PaymentNumValue
+        type: string
+        json: payment_num_value
+        gorm: "column:payment_num_value"
+        comment: '订单数 1:等于 2:大于 3:大于等于 4:小于 5:小于等于 {"operator_cmp":1, "operator_value":1}'
+      - name: Ab
+        type: int32
+        json: ab
+        gorm: "column:ab"
+        comment: "ab实验组(0~100)%"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "升级备注"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "状态 0:正常 1:删除"
+      - name: EffectiveTime
+        type: time.Time
+        json: effective_time
+        gorm: "column:effective_time"
+        comment: "发布时间"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: AppHotUpgradeLog
+    table_name: app_hot_upgrade_log
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+      - name: HotUpgradeId
+        type: int32
+        json: hot_upgrade_id
+        gorm: "column:hot_upgrade_id"
+        comment: "热更id"
+      - name: AppVersion
+        type: string
+        json: app_version
+        gorm: "column:app_version"
+        comment: "app版本号 1.37.1"
+      - name: OldVersionCode
+        type: int32
+        json: old_version_code
+        gorm: "column:old_version_code"
+        comment: "旧版本号"
+      - name: NewVersionCode
+        type: int32
+        json: new_version_code
+        gorm: "column:new_version_code"
+        comment: "新版本号"
+      - name: Platform
+        type: int32
+        json: platform
+        gorm: "column:platform"
+        comment: "0:全部 1:Android 2:IOS"
+      - name: Did
+        type: string
+        json: did
+        gorm: "column:did"
+        comment: "设备id 安卓 android_id  ios idfa"
+      - name: UserId
+        type: int32
+        json: user_id
+        gorm: "column:user_id"
+        comment: "用户id"
+      - name: IsHitAb
+        type: int32
+        json: is_hit_ab
+        gorm: "column:is_hit_ab"
+        comment: "是否命中ab, 0:否 1:是"
+      - name: IsHotUpgrade
+        type: int32
+        json: is_hot_upgrade
+        gorm: "column:is_hot_upgrade"
+        comment: "是否热更, 0:否 1:是"
+      - name: State
+        type: int32
+        json: state
+        gorm: "column:state"
+        comment: "热更状态 0:初始化 1:开始下载资源 2:下载资源完成 3:开始热更 4:热更完成 5:热更失败"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "备注信息,如失败原因"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+constants: []
+type_aliases: []

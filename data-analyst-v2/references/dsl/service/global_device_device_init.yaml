@@ -1,0 +1,248 @@
+service_file: device_init.go
+package: global_device
+description: 设备初始化服务，包含硬件版本查询、设备初始化（新设备/旧设备/技改）、SN编码生成、环境切换、跨环境同步（中国↔新加坡/美国）
+
+structs:
+  - name: DeviceInitService
+    fields: []
+
+variables:
+  - name: DeviceInit
+    type: "*DeviceInitService"
+
+methods:
+
+  - name: GetMachineType
+    line: 34
+    receiver: "*DeviceInitService"
+    params: [tmp *model.AiTemplate, device *model.AiDevice, needSix bool]
+    returns: [int32]
+    logic: >
+      根据模板或设备信息计算机器类型。优先使用 tmp，其次 device，都为 nil 返回 1。
+      DeviceType=1 时：PutoutNum=4→2(丰巢)，否则→1(x1.3滑道)。
+      DeviceType=5 时：WeiboNum=2→3(双微波)，TemporaryNum=12且needSix→6(xmini-12暂存位)，否则→5(Xmini)。
+      DeviceType=7/8/11/DeviceTypeSmoothie 直接返回对应值。
+    deps: []
+
+  - name: GlobalDeviceVersionList
+    line: 81
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceVersionListReq]
+    returns: ["*proto.GlobalDeviceVersionListResp", error]
+    logic: >
+      设备初始化-查询硬件版本号。仅限国内或测试环境(prd/qa)。
+      1) 查 GlobalDeviceVersionList 获取版本列表，收集 tmpIds/drinkTmpIds。
+      2) 批量获取模板信息(GetTmpListByTmpIds)和货道类型统计(CountTmpShelfTypeNum)。
+      3) 遍历版本列表，组装 oneItem（含 CookNum/WeiboNum/BufferNum/MachineType 等）。
+         自研饮料柜(SpiceCabinetTypeSelf)额外查 container→shelf 获取 SelfDrinkFloorList。
+      4) 统计 DishesNum（shelfType 1/2/28 累加）。
+      5) 按 MachineType 分类：5=Xmini, 1=x1.3滑道, 2=x1.3丰巢, 3=Xmini双微波, 6=Xmini-12暂存位, 7=X1.5, 8=饮料机, 9=果昔机, 11=X2机器。
+      6) 查外置调料柜(device_type=8, spice_cabinet_type in 1-5)和内置调料柜(spice_cabinet_type=6)。
+      7) 按 DeviceType 排序返回。
+    validation: "service_env in [prd, qa]"
+    deps:
+      - dao.GlobalDeviceDao.GetGlobalDeviceVersionList
+      - dao.TmpDao.GetTmpListByTmpIds
+      - dao.TmpDao.CountTmpShelfTypeNum
+      - dao.TmpDao.GetContainerByTmpId
+      - dao.TmpDao.GetOpenShelfByContainerId
+      - device_service.Devicex.GetDeviceXSelfDrinkFloorList
+      - dao.TmpDao.GetTmpListByDeviceTypeAndSpiceCabinetTypes
+
+  - name: getChannelStr
+    line: 253
+    receiver: "*DeviceInitService"
+    params: [serviceEnv string]
+    returns: [string]
+    logic: >
+      根据环境返回频道字符串。dev/qa→ch_test, prd→ch_cn, prd-sg→ch_sg, prd-usa→ch_usa, default→ch_sg。
+      serviceEnv 为空时从 conf 读取 service_env 默认 qa。
+    deps: []
+
+  - name: GlobalDeviceVersionInit
+    line: 277
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceVersionInitReq]
+    returns: ["*proto.GlobalDeviceVersionInitResp", error]
+    logic: >
+      设备初始化-初始化中。校验 Imei 非空。
+      新加坡/美国环境(prd-sg/prd-usa)→调用中国环境查询(GetDeviceByImeiTooChina)：
+        中国有设备且环境一致→直接返回；环境不同→调 GlobalDeviceInitByEnv 切换环境，
+        InitType=0 时还通知中国更新 deviceList。
+      国内环境按 InitType 分支：
+        0(查询旧设备)：按 imei 查 globalDevice，查设备信息。
+          版本号>=25041148 且环境不同→更新环境并返回当前环境数据。否则返回 globalDevice 记录的环境。
+        1(新设备初始化)：仅限 prd/qa。已初始化过→返回已有数据。
+          查版本→生成 SN 编码(GetNewDeviceNumber)→插入 globalDevice→
+          调 GlobalDeviceInitByEnv 创建设备→更新 device_id。
+        2(技改换版本)：预留未实现。
+    validation: "Imei != ''"
+    deps:
+      - dao.GlobalDeviceDao.GetGlobalDeviceByImei
+      - dao.DeviceDao.GetDeviceInfoByDeviceNumber
+      - dao.GlobalDeviceDao.UpdateGlobalDevice
+      - dao.GlobalDeviceDao.GetGlobalDeviceVersionInfo
+      - dao.GlobalDeviceDao.InitGlobalDevice
+      - self.GetDeviceByImeiTooChina
+      - self.GlobalDeviceInitByEnv
+      - self.UpdateDeviceEnvTooChina
+      - self.GetNewDeviceNumber
+      - self.GetMachineType
+      - self.GetEnvBaseUrl
+      - self.getChannelStr
+      - self.GetDefaultEnv
+      - middleware.GetUserVersion
+
+  - name: GlobalDeviceTmpByVersion
+    line: 441
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceTmpByVersionReq]
+    returns: ["*proto.GlobalDeviceTmpByVersionResp", error]
+    logic: >
+      设备初始化-版本查询模板信息（仅国内环境 prd/qa）。
+      1) 按 DeviceNumber 查 globalDevice，再查 globalVersion。
+      2) 查模板信息(TmpId)，填充 data（CookNum/WeiboNum/PackNum 等）。
+      3) 查冷柜容器模板(GetContainerByTmpId)，排除已指定外置/内置调料柜的容器。
+      4) 如指定 DrinkTmpId/SelfTmpId，追加对应容器列表。
+      5) 遍历容器→获取货道列表(GetAllShelfByContainerId)→组装 ContainerList。
+    validation: "service_env in [prd, qa]"
+    deps:
+      - dao.GlobalDeviceDao.GetGlobalDeviceByDeviceNumber
+      - dao.GlobalDeviceDao.GetGlobalDeviceVersionInfo
+      - dao.TmpDao.GetTmpById
+      - dao.TmpDao.GetContainerByTmpId
+      - dao.TmpDao.GetAllShelfByContainerId
+
+  - name: GlobalDeviceInitByEnv
+    line: 536
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceInitByEnvReq]
+    returns: ["*proto.GlobalDeviceInitByEnvResp", error]
+    logic: >
+      设备初始化-根据环境生成设备ID。校验 DeviceNumber 非空。
+      1) 按 DeviceNumber 查本地设备，已存在→直接返回。
+      2) 调用中国环境获取模板(GetGlobalDeviceTmpByVersionTooChina)。
+      3) 创建 AiDevice 记录（含完整硬件配置信息），设置默认值：
+         Status=HasBind, PackageType=2, OpenConfigSync=1, ControlSystem=App。
+         饮料机(DeviceTypeDrink)且 DrinkTmpId=0→设为 TmpId。
+         X/X1.5/X2 默认 ControlStock=App。
+      4) CreateDeviceV2 插入设备。饮料机额外补满打包袋库存。
+      5) 遍历容器列表→创建容器和货道(InitContainer)。
+      6) 有暂存位(StorageNum>0)→批量创建 StorageBox。
+      7) 通知中国更新环境(UpdateDeviceEnvTooChina)。
+    validation: "DeviceNumber != ''"
+    deps:
+      - dao.DeviceDao.GetDeviceInfoByDeviceNumber
+      - dao.DeviceDao.CreateDeviceV2
+      - dao.DeviceDao.InitContainer
+      - dao.DeviceDao.BatchUpdateDeviceStorageBox
+      - dao.Inventory.AddFullInventoryDevicePackage
+      - self.GetGlobalDeviceTmpByVersionTooChina
+      - self.UpdateDeviceEnvTooChina
+      - self.GetMachineType
+      - self.GetDefaultCompanyId
+
+  - name: GetNewDeviceNumber
+    line: 660
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, deviceType int32, tryTime int32]
+    returns: [string, error]
+    logic: >
+      生成设备SN编码。格式："0" + deviceType(2位十六进制) + 日期(YYMMDD) + 序号(5位十六进制)。
+      Redis 原子递增获取序号(GetGlobalDeviceNumber)。重复时最多重试一次。
+    deps:
+      - cache.GetGlobalDeviceNumber
+      - dao.GlobalDeviceDao.GetGlobalDeviceByDeviceNumber
+
+  - name: GetEnvBaseUrl
+    line: 675
+    receiver: "*DeviceInitService"
+    params: [env string]
+    returns: [string]
+    logic: >
+      根据环境返回 API Base URL。dev/qa→ApiBaseUrlQa, prd→ApiBaseUrlChina, prd-sg→ApiBaseUrlSg, prd-usa→ApiBaseUrlUsa。
+    deps: []
+
+  - name: GetDefaultEnv
+    line: 691
+    receiver: "*DeviceInitService"
+    params: []
+    returns: [string]
+    logic: >
+      获取默认环境。dev/qa→qa, 其他→prd。
+    deps: []
+
+  - name: GetDefaultCompanyId
+    line: 700
+    receiver: "*DeviceInitService"
+    params: []
+    returns: [int32]
+    logic: >
+      获取环境默认商户ID。prd-usa→2, 其他(dev/qa/prd/prd-sg)→1。
+    deps: []
+
+  - name: GetGlobalDeviceTmpByVersionTooChina
+    line: 717
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceTmpByVersionReq]
+    returns: ["*proto.GlobalDeviceTmpByVersionResp", error]
+    logic: >
+      从国内同步查询模板。POST 请求国内环境 /device/globalDeviceTmpByVersion。
+      dev/qa→ApiBaseUrlQa，其他→ApiBaseUrlChina。
+    deps:
+      - http.PostJsonWithOutSidecar
+
+  - name: UpdateDeviceEnvTooChina
+    line: 728
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceUpdateDeviceEnvReq]
+    returns: ["*proto.GlobalDeviceUpdateDeviceEnvResp", error]
+    logic: >
+      通知国内或测试修改 deviceList。POST /device/globalDeviceUpdateDeviceEnv。
+      附加 Timestamp 和 Sign（MD5签名）。
+    deps:
+      - http.PostJsonWithOutSidecar
+      - utils.Md5V2
+
+  - name: GetDeviceByImeiTooChina
+    line: 741
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceVersionInitReq]
+    returns: ["*proto.GlobalDeviceVersionInitResp", error]
+    logic: >
+      通过 IMEI 查询国内 deviceList 是否存在。POST /device/globalDeviceVersionInit。
+    deps:
+      - http.PostJsonWithOutSidecar
+
+  - name: GlobalDeviceUpdateDeviceEnv
+    line: 752
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceUpdateDeviceEnvReq]
+    returns: ["*proto.GlobalDeviceUpdateDeviceEnvResp", error]
+    logic: >
+      取餐屏切换环境后通知国内环境修改 deviceList（仅限服务端使用）。
+      校验 DeviceNumber 非空和 Sign 签名。按 DeviceNumber 查 globalDevice，
+      更新 device_id、service_env、update_time。
+    validation: "DeviceNumber != '', Sign 签名验证"
+    deps:
+      - dao.GlobalDeviceDao.GetGlobalDeviceByDeviceNumber
+      - dao.GlobalDeviceDao.UpdateGlobalDevice
+      - utils.Md5V2
+
+  - name: GlobalDeviceOldImeiDelete
+    line: 777
+    receiver: "*DeviceInitService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceOldImeiDeleteReq]
+    returns: ["*proto.GlobalDeviceOldImeiDeleteResp", error]
+    logic: >
+      设备删除 IMEI，中国新加坡美国各调一下。
+      校验 uid>0 和 Sign（"cooker2025:日期" 的 MD5）。
+      删除本地 globalDevice IMEI 记录。
+      如果是 prd 环境→转发新加坡(ApiBaseUrlSg)和美国(ApiBaseUrlUsa)，
+      美国时区用 America/Los_Angeles 重新计算签名。
+    validation: "uid > 0, Imei != '', Sign 验证"
+    deps:
+      - middleware.GetUidByToken
+      - dao.GlobalDeviceDao.DeleteGlobalDeviceImei
+      - http.PostJsonWithOutSidecar
+      - utils.Md5V2

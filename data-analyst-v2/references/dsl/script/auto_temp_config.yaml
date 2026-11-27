@@ -1,0 +1,172 @@
+file: app/subcmd/scripts/auto_temp_config.go
+package: scripts
+description: 自动温度配置生成器，基于 7 天历史数据分析每个设备的温度特征，生成个性化 TempConfig 保存到 Redis（有效期 14 天）
+receiver_struct: AutoTempConfigCmd
+
+structs:
+  - name: AutoTempConfigCmd
+    fields: []
+
+  - name: TempDataRow
+    fields:
+      - { name: Temperature, type: float64 }
+      - { name: Timestamp, type: int64 }
+      - { name: EventType, type: int32 }
+
+  - name: DeviceTempConfig
+    fields:
+      - { name: NormalMin, type: float64, json: normal_min, comment: 正常温度下限 }
+      - { name: NormalMax, type: float64, json: normal_max, comment: 正常温度上限 }
+      - { name: HighTempThresh, type: float64, json: high_temp_thresh, comment: 高温阈值 }
+      - { name: HasDefrost, type: bool, json: has_defrost, comment: 是否有除霜 }
+      - { name: MinFluctuation, type: float64, json: min_fluctuation, comment: 最小波动范围 }
+      - { name: MaxFluctuation, type: float64, json: max_fluctuation, comment: 最大波动范围 }
+      - { name: UpdateTime, type: int64, json: update_time }
+      - { name: DataPoints, type: int, json: data_points, comment: 分析数据点数 }
+
+  - name: TempStats
+    fields:
+      - { name: Temps, type: "[]float64" }
+      - { name: Times, type: "[]int64" }
+      - { name: EventTypes, type: "[]int32" }
+      - { name: Mean, type: float64 }
+      - { name: StdDev, type: float64 }
+      - { name: Min, type: float64 }
+      - { name: Max, type: float64 }
+      - { name: Median, type: float64 }
+      - { name: P25, type: float64, comment: 25 分位数 }
+      - { name: P75, type: float64, comment: 75 分位数 }
+      - { name: P95, type: float64, comment: 95 分位数 }
+      - { name: NormalRangeRatio, type: float64, comment: 正常范围占比 }
+      - { name: HasDefrostCycle, type: bool, comment: 是否有除霜周期 }
+
+functions:
+  - name: NewAutoTempConfig
+    returns: "*AutoTempConfigCmd"
+
+  - name: Command
+    receiver: "*AutoTempConfigCmd"
+    returns: cli.Command
+    cli:
+      name: auto_temp_config
+      aliases: [atc]
+      usage: "自动生成设备温度配置（基于7天历史数据）"
+
+  - name: Flags
+    receiver: "*AutoTempConfigCmd"
+    returns: "[]cli.Flag"
+    logic: 仅 c(string) 兼容框架参数
+
+  - name: Action
+    receiver: "*AutoTempConfigCmd"
+    returns: cli.ActionFunc
+    logic: 调用 cmd.Execute()
+
+  - name: Execute
+    receiver: "*AutoTempConfigCmd"
+    returns: error
+    logic: 调用 AutoTempConfig(ctx)
+
+  - name: AutoTempConfig
+    receiver: null
+    params:
+      - { name: ctx, type: "*qms.Context" }
+    returns: error
+    comment: 主函数
+    steps:
+      - 获取所有活跃设备 dao.DeviceDao.SearchActiveAiDeviceList
+      - 遍历设备，分析冷柜(containerType=1)
+      - 若有调料柜(SpiceCabinetType>0)，分析调料柜(containerType=2)
+      - 统计成功/失败数
+
+  - name: analyzeAndSaveConfig
+    receiver: null
+    params:
+      - { name: ctx, type: "*qms.Context" }
+      - { name: deviceId, type: int32 }
+      - { name: containerType, type: int32 }
+      - { name: spiceCabinetType, type: int32 }
+    returns: error
+    steps:
+      - 获取 7 天历史数据 getTempStats
+      - 数据点 < 100 则跳过
+      - generateConfig 生成配置
+      - saveConfigToRedis 保存到 Redis
+
+  - name: getTempStats
+    params:
+      - { name: ctx, type: "*qms.Context" }
+      - { name: deviceId, type: int32 }
+      - { name: containerType, type: int32 }
+    returns: "(*TempStats, error)"
+    logic:
+      - dao.DeviceDao.GetDeviceContainerTypeTemperature 获取 7 天数据
+      - filterAnomalies 过滤异常
+      - calculateStats 计算统计指标
+
+  - name: filterAnomalies
+    params:
+      - { name: rows, type: "[]*model.AiDeviceContainerTemperature" }
+    returns: "[]*model.AiDeviceContainerTemperature"
+    logic:
+      - 少于 10 条直接返回
+      - 计算 IQR（四分位距），使用 3 倍 IQR 作为异常值边界（宽松，保留化霜数据）
+      - 过滤超出边界的数据
+
+  - name: calculateStats
+    params:
+      - { name: stats, type: "*TempStats" }
+    logic:
+      - 排序计算 Min/Max/Median/P25/P75/P95
+      - 计算均值和标准差
+      - 检测除霜周期（温度 > 15°C）
+      - 计算正常范围占比（P25-1 ~ P75+1）
+
+  - name: percentile
+    params:
+      - { name: sortedData, type: "[]float64" }
+      - { name: p, type: float64 }
+    returns: float64
+    logic: 线性插值计算分位数
+
+  - name: generateConfig
+    params:
+      - { name: ctx, type: "*qms.Context" }
+      - { name: deviceId, type: int32 }
+      - { name: containerType, type: int32 }
+      - { name: spiceCabinetType, type: int32 }
+      - { name: stats, type: "*TempStats" }
+    returns: "*DeviceTempConfig"
+    logic:
+      - 排除化霜(>10°C)后用 P5-P95 确定正常范围，最小范围 2°C
+      - 有除霜 → 高温阈值 = NormalMax+4（最低 10）
+      - 无除霜 → 高温阈值 = P95+2（最低 8）
+      - 滑窗(30)计算波动范围
+      - adjustConfigByDeviceType 兜底微调
+
+  - name: adjustConfigByDeviceType
+    params:
+      - { name: config, type: "*DeviceTempConfig" }
+      - { name: containerType, type: int32 }
+      - { name: spiceCabinetType, type: int32 }
+    logic:
+      - 冷柜(1)：NormalMin 最高 2，NormalMax 最低 5.5
+      - 赤普调料柜(2)：0-5°C，无除霜，高温阈值最高 8
+      - 赤普饮料柜(4)：0-10°C，无除霜，高温阈值最高 12
+
+  - name: saveConfigToRedis
+    params:
+      - { name: ctx, type: "*qms.Context" }
+      - { name: deviceId, type: int32 }
+      - { name: containerType, type: int32 }
+      - { name: config, type: "*DeviceTempConfig" }
+    returns: error
+    logic: Redis key = temp_config_{deviceId}_{containerType}，TTL = 14 天
+
+  - name: GetConfigFromRedis
+    params:
+      - { name: ctx, type: "*qms.Context" }
+      - { name: deviceId, type: int32 }
+      - { name: containerType, type: int32 }
+    returns: "(*DeviceTempConfig, error)"
+    logic: 从 Redis 读取并反序列化

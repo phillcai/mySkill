@@ -1,0 +1,94 @@
+file: app/subcmd/scripts/location_intent.go
+package: scripts
+description: 点位意图（Location Intent）同步到 Lark 多维表格
+receiver_struct: LocationIntentSchedule
+
+structs:
+  - name: LocationIntentSchedule
+    fields: []
+
+  - name: LocationIntentBitableRecord
+    fields:
+      - { name: RecordID, type: string, comment: Lark 记录 ID }
+      - { name: LocationName, type: string }
+      - { name: LocationCategory, type: string }
+      - { name: MachineType, type: string }
+      - { name: CondimentCabinet, type: string }
+      - { name: Address, type: string }
+      - { name: LocationSpecificDetails, type: string }
+      - { name: LocationSpecificDetailsCustomized, type: string, json: Other }
+      - { name: Postal, type: string }
+      - { name: ForecastMonth, type: string }
+      - { name: ForecastSales, type: string }
+      - { name: OperationHour, type: string }
+      - { name: Description, type: string }
+      - { name: PowerSupply, type: string }
+      - { name: PermissionToAccess, type: string }
+      - { name: FoodReplenishmentTiming, type: string }
+      - { name: PointSalesRestrictions, type: string }
+      - { name: Rental, type: string }
+      - { name: Utility, type: string }
+      - { name: GTOComm, type: string }
+      - { name: Image, type: string }
+      - { name: Video, type: string }
+      - { name: Remarks, type: string }
+      - { name: AccountManager, type: string }
+      - { name: Status, type: string }
+
+  - name: BitableConfig
+    fields:
+      - { name: FileId, type: string }
+      - { name: TableId, type: string }
+
+functions:
+  - name: FromBitableRecord
+    receiver: "*LocationIntentBitableRecord"
+    params:
+      - { name: tableRecord, type: "*larkbitable.AppTableRecord" }
+    returns: "*LocationIntentBitableRecord"
+    comment: 从 Lark 表格记录转换
+
+  - name: FromModel
+    receiver: "*LocationIntentBitableRecord"
+    params:
+      - { name: m, type: model.LocationIntent }
+      - { name: manager, type: string }
+    returns: "*LocationIntentBitableRecord"
+    comment: 从数据库模型转换（金额单位分→元 /100.0）
+
+  - name: ToBitableRecord
+    receiver: LocationIntentBitableRecord
+    returns: "map[string]any"
+    comment: 转为 Lark 表格写入格式（Rental/Utility 转 float）
+
+  - name: EqToModel
+    receiver: LocationIntentBitableRecord
+    params:
+      - { name: m, type: model.LocationIntent }
+      - { name: manager, type: string }
+    returns: bool
+    comment: 比较 Lark 记录与数据库模型是否一致
+
+  - name: GetLocationIntentBitableConfig
+    receiver: LocationIntentSchedule
+    params:
+      - { name: ctx, type: "*qms.Context" }
+    returns: "(*BitableConfig, error)"
+    comment: 从 admin_config("LocationIntentBitableConfig") 读取配置（按环境区分）
+
+  - name: SyncLocationIntentBitable
+    receiver: LocationIntentSchedule
+    returns: error
+    comment: 同步点位意图到 Lark 表格
+    steps:
+      - 读取 Lark 表格现有记录
+      - 读取数据库所有 LocationIntent
+      - 已存在但不一致 → UpdateBitableRecord
+      - 不存在 → InsertBitableRecord
+      - 数据库中已删除 → DeleteBitableRecord
+
+  - name: SyncLocationIntentStatus
+    receiver: LocationIntentSchedule
+    returns: error
+    comment: 同步点位意图审批状态
+    logic: locationintent.LocationIntentServiceInstance.SyncApprovalsStatus(ctx)

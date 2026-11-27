@@ -1,0 +1,188 @@
+dao_file: cs_dashboard_fulfillment.go
+package: dao
+receiver_type: CsDashboardFulfillmentDAO
+singleton: CsDashboardFulfillmentDao = CsDashboardFulfillmentDAO{}
+tables:
+  - order_product (as op)
+  - "`order` (as o)"
+  - ai_device (as d, JOIN)
+  - point (as pt, JOIN)
+
+type_aliases:
+  - CsDashboardFulfillmentCrossRow = model.CsDashboardFulfillmentCross
+  - CsDashboardFulfillmentGroupRow = model.CsDashboardFulfillmentGroup
+  - CsDashboardFulfillmentDateGroupRow = model.CsDashboardFulfillmentDateGroup
+
+structs:
+  - name: CsDashboardDecompositionRow
+    line: 23
+    fields:
+      - { name: Dimension,         type: string, column: dimension }
+      - { name: GroupKey,          type: string, column: group_key }
+      - { name: OrderCount,        type: int64,  column: order_count }
+      - { name: CompletedProducts, type: int64,  column: completed_products }
+      - { name: ValidProducts,     type: int64,  column: valid_products }
+    table_name: order_product
+
+common_filter: &common_filter
+  - { field: o.create_time, op: ">=", param: filter.StartDate }
+  - { field: o.create_time, op: "< DATE_ADD(?, INTERVAL 1 DAY)", param: filter.EndDate }
+  - { field: o.status, op: "NOT IN", value: "[0, -4]" }
+  - { field: o.pay_time, op: ">", value: "'2020-01-01'" }
+  - { field: o.point_id, op: "=", param: filter.PointId, when: "PointId > 0" }
+  - { field: o.source, op: "=", param: filter.OrderSource, when: "OrderSource > 0" }
+  - { field: d.device_type, op: "=", param: filter.DeviceType, when: "DeviceType > 0", join: "ai_device as d ON o.device_id = d.id" }
+
+methods:
+  - name: GetDailyFulfillmentOverview
+    line: 37
+    receiver: "*CsDashboardFulfillmentDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: [results []*model.CsDashboardFulfillmentDaily, err error]
+    sql_type: SELECT (aggregate)
+    table: order_product JOIN `order`
+    sql: |
+      SELECT DATE(o.create_time) as date,
+             COUNT(DISTINCT o.order_no) as order_count,
+             COUNT(*) as total_products,
+             SUM(CASE WHEN op.status = 8 THEN 1 ELSE 0 END) as completed_products,
+             SUM(CASE WHEN op.error_num = -1 THEN 1 ELSE 0 END) as anomaly_products
+        FROM order_product as op
+        INNER JOIN `order` as o ON op.order_no = o.order_no
+        [INNER JOIN ai_device as d ON o.device_id = d.id]
+       WHERE o.create_time >= :start AND o.create_time < DATE_ADD(:end, INTERVAL 1 DAY)
+         AND o.status NOT IN (0, -4) AND o.pay_time > '2020-01-01'
+         [AND o.point_id = :pointId]
+         [AND o.source = :orderSource]
+         [AND d.device_type = :deviceType]
+       GROUP BY DATE(o.create_time)
+       ORDER BY date ASC;
+    conditions: *common_filter
+    notes: "每日订单履约概览; completed=status=8, anomaly=error_num=-1"
+
+  - name: GetProductDeviceHeatmap
+    line: 73
+    receiver: "*CsDashboardFulfillmentDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: [results []*model.CsDashboardFulfillmentCross, err error]
+    sql_type: SELECT (aggregate)
+    table: order_product JOIN `order` JOIN ai_device
+    sql: |
+      SELECT CAST(op.commodity_type AS CHAR) as row_key,
+             CAST(d.device_type AS CHAR) as col_key,
+             SUM(CASE WHEN op.status = 8 THEN 1 ELSE 0 END) as completed_products,
+             SUM(CASE WHEN op.error_num != -1 THEN 1 ELSE 0 END) as valid_products
+        FROM order_product as op
+        INNER JOIN `order` as o ON op.order_no = o.order_no
+        INNER JOIN ai_device as d ON o.device_id = d.id
+       WHERE <common_filter>
+       GROUP BY op.commodity_type, d.device_type;
+    conditions: *common_filter
+    notes: "商品类型 x 设备类型 履约率热力图; row_key=commodity_type, col_key=device_type"
+
+  - name: GetOrderTypeFulfillment
+    line: 107
+    receiver: "*CsDashboardFulfillmentDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: [results []*model.CsDashboardFulfillmentGroup, err error]
+    sql_type: SELECT (aggregate)
+    table: order_product JOIN `order`
+    sql: |
+      SELECT CAST(o.source AS CHAR) as group_key,
+             COUNT(DISTINCT o.order_no) as order_count,
+             SUM(CASE WHEN op.status = 8 THEN 1 ELSE 0 END) as completed_products,
+             SUM(CASE WHEN op.error_num != -1 THEN 1 ELSE 0 END) as valid_products
+        FROM order_product as op
+        INNER JOIN `order` as o ON op.order_no = o.order_no
+        [INNER JOIN ai_device as d ON o.device_id = d.id]
+       WHERE <common_filter>
+       GROUP BY o.source;
+    conditions: *common_filter
+    notes: "按订单来源(order.source)统计履约率"
+
+  - name: GetFulfillmentTrendByDimension
+    line: 141
+    receiver: "*CsDashboardFulfillmentDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, dimension string]
+    returns: [results []*model.CsDashboardFulfillmentDateGroup, err error]
+    sql_type: SELECT (aggregate)
+    table: order_product JOIN `order` [JOIN ai_device] [JOIN point]
+    sql: |
+      SELECT :dateBucket as date, :groupKeyExpr as group_key,
+             SUM(CASE WHEN op.status = 8 THEN 1 ELSE 0 END) as completed_products,
+             SUM(CASE WHEN op.error_num != -1 THEN 1 ELSE 0 END) as valid_products
+        FROM order_product as op
+        INNER JOIN `order` as o ON op.order_no = o.order_no
+        [INNER JOIN ai_device as d ON o.device_id = d.id]
+        [INNER JOIN point as pt ON o.point_id = pt.id]
+       WHERE <common_filter>
+       GROUP BY :dateBucket, :groupKeyExpr
+       ORDER BY date ASC;
+    conditions: *common_filter
+    notes: |
+      按维度获取每日履约率趋势; 维度 dimension 对应 groupKeyExpr:
+        device_type   → CAST(d.device_type AS CHAR), 需 ai_device JOIN
+        product_type  → CAST(op.commodity_type AS CHAR)
+        order_type    → CAST(o.source AS CHAR)
+        store_age     → CASE DATEDIFF(o.create_time, pt.create_time) 分桶(<30d/30-90d/90-180d/>180d), 需 point JOIN
+        point_category → CAST(o.point_id AS CHAR)
+        user_type     → CASE WHEN o.is_first_order=1 THEN 'new' ELSE 'returning' END
+      dateBucket 由 buildDateBucket(o.create_time, filter.StartDate, filter.GroupDays) 生成
+
+  - name: GetFulfillmentDecomposition
+    line: 213
+    receiver: "*CsDashboardFulfillmentDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: [allRows []*CsDashboardDecompositionRow, err error]
+    sql_type: SELECT (aggregate x5)
+    table: order_product JOIN `order` [JOIN ai_device]
+    sql: |
+      -- 5个维度分别查询, 内存合并 (不支持 UNION ALL):
+      -- 每个维度:
+      SELECT ':dim_name' as dimension, :dim_expr as group_key,
+             COUNT(DISTINCT o.order_no) as order_count,
+             SUM(CASE WHEN op.status = 8 THEN 1 ELSE 0 END) as completed_products,
+             SUM(CASE WHEN op.error_num != -1 THEN 1 ELSE 0 END) as valid_products
+        FROM order_product as op
+        INNER JOIN `order` as o ON op.order_no = o.order_no
+        [INNER JOIN ai_device as d ON o.device_id = d.id]
+       WHERE <common_filter>
+       GROUP BY :dim_expr;
+    conditions: *common_filter
+    notes: |
+      5个维度: device_type(需 ai_device JOIN), product_type, order_type, user_type, point_category
+      因 QMS GORM 不支持 UNION ALL, 执行固定5次查询后内存合并
+
+  - name: GetCrossTable
+    line: 270
+    receiver: "*CsDashboardFulfillmentDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, rowDim string, colDim string]
+    returns: [results []*model.CsDashboardFulfillmentCross, err error]
+    sql_type: SELECT (aggregate)
+    table: order_product JOIN `order` [JOIN ai_device] [JOIN point]
+    sql: |
+      SELECT :rowExpr as row_key, :colExpr as col_key,
+             SUM(CASE WHEN op.status = 8 THEN 1 ELSE 0 END) as completed_products,
+             SUM(CASE WHEN op.error_num != -1 THEN 1 ELSE 0 END) as valid_products
+        FROM order_product as op
+        INNER JOIN `order` as o ON op.order_no = o.order_no
+        [INNER JOIN ai_device as d ON o.device_id = d.id]
+        [INNER JOIN point as pt ON o.point_id = pt.id]
+       WHERE <common_filter>
+       GROUP BY :rowExpr, :colExpr;
+    conditions: *common_filter
+    notes: |
+      任意两个维度的交叉统计; rowDim/colDim 通过 dimensionExpr() 转换:
+        device_type    → CAST(d.device_type AS CHAR), needDev=true
+        product_type   → CAST(op.commodity_type AS CHAR)
+        order_type     → CAST(o.source AS CHAR)
+        store_age      → CASE DATEDIFF 分桶, needPoint=true
+        user_type      → CASE is_first_order
+        point_category → CAST(o.point_id AS CHAR)
+
+helper_functions:
+  - name: dimensionExpr
+    line: 313
+    params: [dim string]
+    returns: [expr string, needDeviceJoin bool, needPointJoin bool]
+    notes: "维度名转 SQL 表达式的映射函数; 支持: device_type, product_type, order_type, store_age, user_type, point_category"

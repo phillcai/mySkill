@@ -1,0 +1,68 @@
+service_file: global_device.go
+package: global_device
+description: 全局设备服务，包含测试窗口信号配置查询、设备类型查询、运维工具电机配置查询
+
+structs:
+  - name: GlobalDeviceService
+    fields: []
+
+variables:
+  - name: GlobalDevice
+    type: "*GlobalDeviceService"
+
+methods:
+
+  - name: GlobalDeviceSignalConfigList
+    line: 20
+    receiver: "*GlobalDeviceService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceSignalConfigListReq]
+    returns: ["*proto.GlobalDeviceSignalConfigListResp", error]
+    logic: >
+      测试窗口-获取全部信号。
+      1) 获取设备信息(GetDeviceInfo)取 DeviceVersion。
+      2) 通过版本获取信号ID列表(GetDeviceSignalIdsByVersion)。
+      3) 获取信号列表(GetDeviceSignalList)和分类ID列表。
+      4) 获取分类列表(GetDeviceCateList, type=All)。
+      5) 遍历分类→匹配信号→解析 Display JSON→组装返回数据。
+         信号标题和分类标题通过 GetTranslation 翻译。
+    deps:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.GlobalDeviceDao.GetDeviceSignalIdsByVersion
+      - dao.GlobalDeviceDao.GetDeviceSignalList
+      - dao.GlobalDeviceDao.GetDeviceCateList
+      - dao.GlobalDeviceDao.GetTranslation
+
+  - name: GlobalDeviceCateTypeList
+    line: 83
+    receiver: "*GlobalDeviceService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceCateTypeListReq]
+    returns: ["*proto.GlobalDeviceCateTypeListResp", error]
+    logic: >
+      测试窗口-获取设备类型。
+      遍历固定分类列表 [ColdBox, SecondBox, SecondBoxDoor]，
+      从 GlobalDeviceCateTypeMap 获取名称，通过 GetTranslation 翻译后返回。
+    deps:
+      - dao.GlobalDeviceDao.GetTranslation
+
+  - name: GlobalDeviceMotorConfigList
+    line: 103
+    receiver: "*GlobalDeviceService"
+    params: [ctx *qms.Context, req *proto.GlobalDeviceMotorConfigListReq]
+    returns: ["*proto.GlobalDeviceMotorConfigListResp", error]
+    logic: >
+      运维工具-获取电机列表。
+      1) 获取设备信息(GetDeviceInfo)取 DeviceVersion。
+      2) 通过版本获取电机ID列表(GetDeviceMotorIdsByVersion)。
+      3) 通过电机ID获取信号列表(GetDeviceSignalListByMotorId)。
+      4) 获取电机列表(GetDeviceMotorList)和分类ID列表。
+      5) 获取分类列表(GetDeviceCateList, type=req.Type)。
+      6) 三层嵌套遍历：分类→电机→信号。
+         解析电机和信号的 Display JSON，翻译标题。
+         电机包含 MotorType、ActionType、DeviceAddr、MotorControlType。
+    deps:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.GlobalDeviceDao.GetDeviceMotorIdsByVersion
+      - dao.GlobalDeviceDao.GetDeviceSignalListByMotorId
+      - dao.GlobalDeviceDao.GetDeviceMotorList
+      - dao.GlobalDeviceDao.GetDeviceCateList
+      - dao.GlobalDeviceDao.GetTranslation

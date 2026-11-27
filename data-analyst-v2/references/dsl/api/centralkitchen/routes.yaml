@@ -1,0 +1,355 @@
+# Auto-generated from smart-cooker/app/api/centralkitchen/route.go + service.go
+# Source proto: central_kitchen.proto
+# Package: centralkitchen
+# Total active routes: 7 (+ 20 commented-out tallyman routes)
+# Total interface methods: 24
+
+service:
+  struct: Service
+  delegate: central_kitchen.CentralKitchen  # most methods delegate here
+  imports:
+    - central_kitchen: "git.geebento.com/go/smart-cooker/app/service/central_kitchen"
+    - common: "git.geebento.com/go/smart-cooker/app/service/common"
+
+routes:
+
+  # ===== Active routes (registered in RegisterHTTP) =====
+
+  - path: /admin/centralKitchenInventoryList
+    method: POST
+    handler: CentralKitchenInventoryList
+    summary: "库存列表"
+    tags: [CentralKitchen]
+    request: proto.CentralKitchenInventoryListReq
+    response: proto.CentralKitchenInventoryListResp
+    bind: ShouldBindJSON
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenInventoryList
+
+  - path: /admin/centralKitchenInventoryLogList
+    method: POST
+    handler: CentralKitchenInventoryLogList
+    summary: "库存日志列表"
+    tags: [CentralKitchen]
+    request: proto.CentralKitchenInventoryLogListReq
+    response: proto.CentralKitchenInventoryLogListResp
+    bind: ShouldBindJSON
+    service_delegate: HARDCODED  # service.go returns hardcoded mock data (Orange Chicken with Rice)
+    notes: "service.go 直接返回硬编码数据，未调用后端服务"
+
+  - path: /inner/centralKitchenProductionList
+    method: POST
+    handler: CentralKitchenProductionList
+    summary: "央厨生产单列表(内部)"
+    tags: [CentralKitchen]
+    request: proto.CentralKitchenProductionListReq
+    response: proto.CentralKitchenProductionListResp
+    bind: ShouldBindJSON
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenProductionList
+
+  - path: /admin/centralKitchenProductionList
+    method: POST
+    handler: CentralKitchenProductionList
+    summary: "央厨生产单列表(后台)"
+    tags: [CentralKitchen]
+    request: proto.CentralKitchenProductionListReq
+    response: proto.CentralKitchenProductionListResp
+    bind: ShouldBindJSON
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenProductionList
+    notes: "与 /inner/centralKitchenProductionList 共用同一 handler"
+
+  - path: /admin/centralKitchenTemperatureQuery
+    method: POST
+    handler: CentralKitchenTemperatureQuery
+    summary: "查询央厨温度数据（统一接口）"
+    description: "查询央厨/分拣车温度（type=0央厨，1分拣车；op_id为node_id(1,2,3)或car_no；date=YYYY-MM-DD）"
+    tags: [CentralKitchen]
+    request: proto.CentralKitchenTemperatureQueryReq
+    response: proto.CentralKitchenTemperatureQueryResp
+    bind: ShouldBindJSON
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenTemperatureQuery
+
+  - path: /tallyman/centralKitchenCommon
+    method: POST
+    handler: CentralKitchenCommon
+    summary: "tallyman通用请求转发"
+    tags: [CentralKitchen]
+    request: proto.GlobalCommonReq
+    response: proto.GlobalCommonResp
+    bind: NONE  # handler does not call ShouldBindJSON
+    output_mode: RAW_JSON  # ctx.Render with FixJSON{Data: output.Data}
+    service_delegate: common.TallymanCommon
+    notes: "不绑定请求体，通过 common.TallymanCommon 转发；输出用 util.FixJSON 直接渲染原始 JSON"
+
+  # ===== Commented-out tallyman routes (在 route.go 中被注释) =====
+  # 这些路由原本指向 h.CentralKitchenCommon（通用转发），现已全部注释掉
+  # 保留记录以便追溯历史路由
+
+  - path: /tallyman/centralKitchenHome
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "央厨首页"
+    request: proto.CentralKitchenHomeReq
+    response: proto.CentralKitchenHomeResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenHome
+
+  - path: /tallyman/centralKitchenInventoryList
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "库存列表(tallyman)"
+
+  - path: /tallyman/centralKitchenInventoryLogList
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "库存日志列表(tallyman)"
+
+  - path: /tallyman/centralKitchenCarList
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "车辆列表"
+
+  - path: /tallyman/centralKitchenProductionList
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "央厨生产单列表"
+
+  - path: /tallyman/centralKitchenProductionInbound
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "生产单入库&手动入库"
+
+  - path: /tallyman/centralKitchenProductionInboundInfo
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "查询商品入库信息"
+
+  - path: /tallyman/centralKitchenPickingTaskStateUpdate
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "更新央厨分拣任务状态"
+
+  - path: /tallyman/brandList
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "商品品牌列表"
+
+  - path: /tallyman/centralKitchenPickingTaskProductionInfo
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "央厨分拣任务信息-商品视图"
+
+  - path: /tallyman/centralKitchenPickingTaskFrameInfo
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "央厨分拣任务信息-货道视图"
+
+  - path: /tallyman/centralKitchenProductionExport
+    method: GET
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "导出央厨生产单"
+
+  - path: /tallyman/centralKitchenPickingTaskCreate
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "创建央厨分拣任务"
+
+  - path: /tallyman/centralKitchenCallBackTaskHandle
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "处理央厨回库任务"
+
+  - path: /tallyman/centralKitchenPickingTaskCreateDebug
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "Debug 创建央厨分拣任务"
+
+  - path: /tallyman/centralKitchenPickingTaskBalance
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "央厨分拣单调平"
+
+  - path: /tallyman/centralKitchenInventoryBalance
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "央厨库存调平"
+
+  - path: /tallyman/centralKitchenPickingTaskList
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "央厨分拣单列表"
+
+  - path: /tallyman/centralKitchenCallBackVirtualTask
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "处理央厨虚拟车回库任务"
+
+  - path: /tallyman/centralKitchenAddVirtualCar
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "手动生成虚拟车辆"
+
+  - path: /tallyman/centralKitchenDelVirtualCar
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "手动删除虚拟车辆"
+
+  - path: /tallyman/centralKitchenUpdateVirtualCar
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "手动修改虚拟车辆"
+
+  - path: /tallyman/centralKitchenVirtualPointList
+    method: POST
+    handler: CentralKitchenCommon
+    status: COMMENTED_OUT
+    summary: "查询所有虚拟车点位"
+
+# ===== Interface methods (HTTPServer) not directly registered but defined =====
+# These handler functions exist in route.go but their routes are commented out.
+# They would be callable if re-enabled via the tallyman common proxy.
+
+interface_methods:
+  - name: CentralKitchenHome
+    summary: "央厨首页"
+    request: proto.CentralKitchenHomeReq
+    response: proto.CentralKitchenHomeResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenHome
+
+  - name: CentralKitchenCarList
+    summary: "车辆列表"
+    request: proto.CentralKitchenCarListReq
+    response: proto.CentralKitchenCarListResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenCarList
+
+  - name: CentralKitchenProductionInbound
+    summary: "生产单入库&手动入库"
+    request: proto.CentralKitchenProductionInboundReq
+    response: proto.CentralKitchenProductionInboundResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenProductionInbound
+
+  - name: CentralKitchenProductionInboundInfo
+    summary: "查询商品入库信息"
+    request: proto.CentralKitchenProductionInboundInfoReq
+    response: proto.CentralKitchenProductionInboundInfoResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenProductionInboundInfo
+
+  - name: CentralKitchenPickingTaskStateUpdate
+    summary: "更新央厨分拣任务状态"
+    request: proto.CentralKitchenPickingTaskStateUpdateReq
+    response: proto.CentralKitchenPickingTaskStateUpdateResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenPickingTaskStateUpdate
+    notes: "service.go 中 state==4 时直接返回空成功，不调用后端"
+
+  - name: CentralKitchenBrandList
+    summary: "商品品牌列表"
+    request: proto.CentralKitchenBrandListReq
+    response: proto.CentralKitchenBrandListResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenBrandList
+
+  - name: CentralKitchenPickingTaskProductionInfo
+    summary: "央厨分拣任务信息-商品视图"
+    request: proto.CentralKitchenPickingTaskProductionInfoReq
+    response: proto.CentralKitchenPickingTaskProductionInfoResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenPickingTaskProductionInfo
+
+  - name: CentralKitchenPickingTaskFrameInfo
+    summary: "央厨分拣任务信息-货道视图"
+    request: proto.CentralKitchenPickingTaskFrameInfoReq
+    response: proto.CentralKitchenPickingTaskFrameInfoResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenPickingTaskFrameInfo
+
+  - name: CentralKitchenProductionExport
+    summary: "导出央厨生产单"
+    request: proto.CentralKitchenProductionListReq
+    response: proto.CentralKitchenProductionExportResp
+    bind: ShouldBindQuery  # GET route
+    output_mode: JSONPB
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenProductionExport
+
+  - name: CentralKitchenPickingTaskCreate
+    summary: "创建央厨分拣任务"
+    request: proto.CentralKitchenPickingTaskCreateReq
+    response: proto.CentralKitchenPickingTaskCreateResp
+    service_delegate: central_kitchen.CentralKitchen.CreateAndNotifyCentralKitchenPickingTask
+    notes: "service.go 用 copier.Copy 转为 dto.CentralKitchenPickingTaskCreateReq 后调用"
+
+  - name: CentralKitchenCallBackTaskHandle
+    summary: "处理央厨回库任务"
+    request: proto.CentralKitchenCallBackTaskHandleReq
+    response: proto.CentralKitchenCallBackTaskHandleResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenCallBackTaskHandle
+
+  - name: CentralKitchenPickingTaskCreateDebug
+    summary: "Debug 创建央厨分拣任务"
+    request: proto.CentralKitchenPickingTaskCreateDebugReq
+    response: proto.CentralKitchenPickingTaskCreateResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenPickingTaskCreateDebug
+
+  - name: CentralKitchenPickingTaskBalance
+    summary: "央厨分拣单调平"
+    request: proto.CentralKitchenPickingTaskBalanceReq
+    response: proto.CentralKitchenPickingTaskBalanceResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenPickingTaskBalance
+
+  - name: CentralKitchenInventoryBalance
+    summary: "央厨库存调平"
+    request: proto.CentralKitchenInventoryBalanceReq
+    response: proto.CentralKitchenInventoryBalanceResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenInventoryBalance
+
+  - name: CentralKitchenPickingTaskList
+    summary: "央厨分拣单列表"
+    request: proto.CentralKitchenPickingTaskListReq
+    response: proto.CentralKitchenPickingTaskListResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenPickingTaskList
+
+  - name: CentralKitchenCallBackVirtualTask
+    summary: "处理央厨虚拟车回库任务"
+    request: proto.CentralKitchenCallBackVirtualTaskReq
+    response: proto.CentralKitchenCallBackVirtualTaskResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenCallBackVirtualTask
+
+  - name: CentralKitchenAddVirtualCar
+    summary: "手动生成虚拟车辆"
+    request: proto.CentralKitchenAddVirtualCarReq
+    response: proto.CentralKitchenAddVirtualCarResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenAddVirtualCar
+
+  - name: CentralKitchenDelVirtualCar
+    summary: "手动删除虚拟车辆"
+    request: proto.CentralKitchenDelVirtualCarReq
+    response: proto.CentralKitchenDelVirtualCarResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenDelVirtualCar
+
+  - name: CentralKitchenUpdateVirtualCar
+    summary: "手动修改虚拟车辆"
+    request: proto.CentralKitchenUpdateVirtualCarReq
+    response: proto.CentralKitchenUpdateVirtualCarResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenUpdateVirtualCar
+
+  - name: CentralKitchenVirtualPointList
+    summary: "查询所有虚拟车点位"
+    request: proto.CentralKitchenVirtualPointListReq
+    response: proto.CentralKitchenVirtualPointListResp
+    service_delegate: central_kitchen.CentralKitchen.CentralKitchenVirtualPointList

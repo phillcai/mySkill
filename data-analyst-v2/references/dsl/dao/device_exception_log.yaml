@@ -1,0 +1,18 @@
+dao_file: device_exception_log.go
+receiver: ~
+struct_var: ~
+notes_global: 包级函数，非方法（无 receiver）
+methods:
+
+  - name: CreateDeviceExceptionLogTx
+    line: 12
+    receiver: ~
+    params: [ctx context.Context, param *model.DeviceExceptionLog]
+    returns: [error]
+    sql_type: insert
+    table: device_exception_log
+    sql: "INSERT INTO device_exception_log (...) VALUES (...)"
+    conditions: []
+    notes: >
+      事务内（GormTx）包级函数。
+      自动设置 create_time 和 update_time 为 time.Now()。

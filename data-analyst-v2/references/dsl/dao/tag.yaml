@@ -1,0 +1,126 @@
+file: tag.go
+receiver: Tag
+singleton: TagDao
+
+methods:
+  - name: GetTagList
+    line: 16
+    receiver: "*Tag"
+    params: [ctx context.Context, tagType int32, tagName string, page int32, pageSize int32]
+    returns: ["[]*model.Tag", int64, error]
+    sql_type: SELECT
+    table: tag
+    sql: "SELECT * FROM tag [WHERE tag_type=?] [AND tag_name LIKE '%?%'] ORDER BY id DESC LIMIT ?,?"
+    conditions:
+      - "tag_type = ?（可选，tagType>0）"
+      - "tag_name LIKE '%?%'（可选，tagName非空）"
+    notes: "分页查询，先COUNT再OFFSET+LIMIT"
+
+  - name: CreateTag
+    line: 38
+    receiver: "*Tag"
+    params: [ctx context.Context, info "*model.Tag"]
+    returns: [error]
+    sql_type: INSERT
+    table: tag
+    sql: "INSERT INTO tag (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: GetTagListByDeviceId
+    line: 46
+    receiver: "*Tag"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["[]*model.Tag", error]
+    sql_type: SELECT
+    table: ai_device_tag, tag
+    sql: >
+      SELECT t.*
+      FROM ai_device_tag
+      INNER JOIN tag AS t ON ai_device_tag.tag_id = t.id
+      WHERE ai_device_tag.device_id = ?
+    conditions:
+      - "ai_device_tag.device_id = ?"
+    notes: "deviceId==0 时返回空列表。通过 ai_device_tag 关联表查询设备的标签"
+
+  - name: GetTagListByDeviceIds
+    line: 60
+    receiver: "*Tag"
+    params: [ctx context.Context, deviceIds "[]int32"]
+    returns: ["map[int32][]*model.Tag", error]
+    sql_type: SELECT(两次查询)
+    table: ai_device_tag, tag
+    sql: |
+      -- 第一步：查关联表
+      SELECT * FROM ai_device_tag WHERE device_id IN (?)
+      -- 第二步：查标签详情
+      SELECT * FROM tag WHERE id IN (?)
+    conditions:
+      - "device_id IN (?)"
+      - "id IN (?)"
+    notes: >
+      返回 map[device_id => tags]。
+      Go后处理：先查 ai_device_tag 获取 device_id => tag_id 映射，
+      去重 tagIds 后调用 GetTagMap 批量查标签详情，再按 device_id 组装结果。
+
+  - name: GetTagMap
+    line: 104
+    receiver: "*Tag"
+    params: [ctx context.Context, tagIds "[]int32"]
+    returns: ["map[int32]*model.Tag", error]
+    sql_type: SELECT
+    table: tag
+    sql: "SELECT * FROM tag WHERE id IN (?)"
+    conditions:
+      - "id IN (?)"
+    notes: "返回 map[id => tag]，空 tagIds 返回空map"
+
+  - name: GetTagListByDeviceVersionIds
+    line: 120
+    receiver: "*Tag"
+    params: [ctx context.Context, deviceVersionIds "[]int32"]
+    returns: ["map[int32][]*model.Tag", error]
+    sql_type: SELECT(两次查询)
+    table: ai_device_version_tag, tag
+    sql: |
+      -- 第一步：查版本标签关联表
+      SELECT * FROM ai_device_version_tag WHERE device_version_id IN (?)
+      -- 第二步：查标签详情（调用 GetTagMap）
+      SELECT * FROM tag WHERE id IN (?)
+    conditions:
+      - "device_version_id IN (?)"
+      - "id IN (?)"
+    notes: >
+      返回 map[device_version_id => tags]。
+      与 GetTagListByDeviceIds 逻辑相同，但关联表为 ai_device_version_tag。
+
+  - name: GetDeviceListByTagId
+    line: 162
+    receiver: "*Tag"
+    params: [ctx context.Context, tagId int32]
+    returns: ["[]*model.AiDevice", error]
+    sql_type: SELECT
+    table: ai_device_tag, ai_device
+    sql: >
+      SELECT ai_device.*
+      FROM ai_device_tag
+      INNER JOIN ai_device ON ai_device.id = ai_device_tag.device_id
+      WHERE ai_device_tag.tag_id = ?
+    conditions:
+      - "ai_device_tag.tag_id = ?"
+    notes: "反向查询：通过标签ID获取关联的设备列表"
+
+  - name: UpdateDeviceTag
+    line: 175
+    receiver: "*Tag"
+    params: [ctx context.Context, deviceId int32, tagIds "[]int32"]
+    returns: [error]
+    sql_type: DELETE+INSERT(事务)
+    table: ai_device_tag
+    sql: |
+      -- 事务内：
+      DELETE FROM ai_device_tag WHERE device_id = ?
+      INSERT INTO ai_device_tag (device_id, tag_id) VALUES (?,?), ...
+    conditions:
+      - "device_id = ?"
+    notes: "先删后插（全量替换模式），tagIds 为空时只删除不插入"

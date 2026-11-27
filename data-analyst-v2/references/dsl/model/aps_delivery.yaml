@@ -1,0 +1,301 @@
+source_file: app/internal/model/aps_delivery.go
+line_count: 184
+
+structs:
+  - name: ApsOrderDeliveryStatus
+    table_name: aps_order_delvery_status
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: OrderNo
+        type: string
+        json: order_no
+        gorm: "column:order_no"
+      - name: State
+        type: int32
+        json: state
+        gorm: "column:state"
+      - name: CreateTime
+        type: string
+        json: create_time
+        gorm: "column:create_time"
+
+  - name: ApsOrderDelivery
+    table_name: aps_order_delivery
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: Date
+        type: int32
+        json: date
+        gorm: "column:date"
+        comment: "日期"
+      - name: PointId
+        type: int64
+        json: point_id
+        gorm: "column:point_id"
+        comment: "点位id"
+      - name: DeviceId
+        type: int64
+        json: device_id
+        gorm: "column:device_id"
+        comment: "点位id"
+      - name: OrderNo
+        type: string
+        json: order_no
+        gorm: "column:order_no"
+      - name: OrderUser
+        type: string
+        json: order_user
+        gorm: "column:order_user"
+        comment: "订单用户"
+      - name: OrderType
+        type: int32
+        json: order_type
+        gorm: "column:order_type"
+        comment: "0:小程序订单 1:美团外卖，2:饿了么外卖 3:异常单店员下单 4：店员工作餐"
+      - name: TakeCode
+        type: string
+        json: take_code
+        gorm: "column:take_code"
+        comment: "取餐号"
+      - name: OpTakeCode
+        type: string
+        json: op_take_code
+        gorm: "column:op_take_code"
+        comment: "外卖取餐号"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "1:待生产 2:待打包 3 已出餐"
+      - name: NeedUserCooker
+        type: int32
+        json: need_user_cooker
+        gorm: "column:need_user_cooker"
+        comment: "0:订单不需要人工生成 1:需要人工生产"
+      - name: TakeTime
+        type: time.Time
+        json: take_time
+        gorm: "column:take_time"
+        comment: "取餐时间，默认支付成功+10分钟"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+
+  - name: ApsOrderDeliveryProducts
+    table_name: aps_order_delivery_products
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: DeliveryId
+        type: int64
+        json: delivery_id
+        gorm: "column:delivery_id"
+        comment: "排产id"
+      - name: SkuId
+        type: int64
+        json: sku_id
+        gorm: "column:sku_id"
+        comment: "标准商品id"
+      - name: OrderNo
+        type: string
+        json: order_no
+        gorm: "column:order_no"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+      - name: CommodityName
+        type: string
+        json: commodity_name
+        gorm: "column:commodity_name"
+      - name: CommodityImage
+        type: string
+        json: commodity_image
+        gorm: "column:commodity_image"
+      - name: Num
+        type: int32
+        json: num
+        gorm: "column:num"
+      - name: CookerNum
+        type: int32
+        json: cooker_num
+        gorm: "column:cooker_num"
+      - name: CookerType
+        type: int32
+        json: cooker_type
+        gorm: "column:cooker_type"
+        comment: "1炒菜机/2微波炉"
+      - name: CookerStatus
+        type: int32
+        json: cooker_status
+        gorm: "column:cooker_status"
+        comment: "cooker_type:1（1:待炒制 2：炒制中 3：待取餐）cooker_type:2（1：待炒制 3：已炒制）"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+
+  - name: TakeOutOrder
+    table_name: take_out_order
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id;primary_key"
+      - name: OrderNo
+        type: string
+        json: order_no
+        gorm: "column:order_no"
+      - name: PointId
+        type: int64
+        json: point_id
+        gorm: "column:point_id"
+        comment: "点位id"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "0:接收订单 1:发送成功，2:发送失败"
+      - name: SendMsg
+        type: string
+        json: send_msg
+        gorm: "column:send_msg"
+      - name: UserPhone
+        type: string
+        json: user_phone
+        gorm: "column:user_phone"
+        comment: "手机号"
+      - name: TakeCode
+        type: string
+        json: take_code
+        gorm: "column:take_code"
+        comment: "取餐号"
+      - name: UserName
+        type: string
+        json: user_name
+        gorm: "column:user_name"
+        comment: "用户昵称"
+      - name: UserLabelNum
+        type: int32
+        json: user_label_num
+        gorm: "column:user_label_num"
+        comment: "1:外卖首单"
+      - name: GoodItems
+        type: string
+        json: good_items
+        gorm: "column:good_items"
+        comment: "商品"
+      - name: DeliveryType
+        type: int32
+        json: delivery_type
+        gorm: "column:delivery_type"
+        comment: "总金额-分"
+      - name: DeliveryTime
+        type: string
+        json: delivery_time
+        gorm: "column:delivery_time"
+        comment: "配送时间"
+      - name: Source
+        type: int32
+        json: source
+        gorm: "column:source"
+        comment: "订单来源 1：美团外卖"
+      - name: Paid
+        type: int32
+        json: paid
+        gorm: "column:paid"
+        comment: "实付金额-分"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "备注"
+      - name: OrderTime
+        type: string
+        json: order_time
+        gorm: "column:order_time"
+        comment: "外卖下单时间"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+
+  - name: TakeOutMapItems
+    table_name: take_out_map_items
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id;primary_key"
+      - name: PointId
+        type: int64
+        json: point_id
+        gorm: "column:point_id"
+        comment: "点位id"
+      - name: Source
+        type: int32
+        json: source
+        gorm: "column:source"
+        comment: "来源 1：美团外卖"
+      - name: Name
+        type: string
+        json: name
+        gorm: "column:name"
+        comment: "外卖商品名称"
+      - name: CommodityId
+        type: int64
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: CommodityName
+        type: string
+        json: commodity_name
+        gorm: "column:commodity_name"
+        comment: "商品名称-分"
+      - name: SkuId
+        type: int64
+        json: sku_id
+        gorm: "column:sku_id"
+        comment: "标准商品id"
+      - name: Count
+        type: int32
+        json: count
+        gorm: "column:count"
+        comment: "数量"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "1 正常，2:删除"
+      - name: CreateTime
+        type: string
+        json: create_time
+        gorm: "column:create_time"
+      - name: UpdateTime
+        type: string
+        json: update_time
+        gorm: "column:update_time"
+
+constants: []
+type_aliases: []

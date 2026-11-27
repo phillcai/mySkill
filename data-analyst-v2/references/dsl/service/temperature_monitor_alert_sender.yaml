@@ -1,0 +1,35 @@
+source_file: app/service/temperature_monitor/alert_sender.go
+line_count: 68
+package: temperature_monitor
+
+interfaces:
+  - name: AlertSender
+    methods: ["Send(ctx *qms.Context, title string, message string) error"]
+
+methods:
+  - name: NewLarkAlertSender
+    line: 19
+    receiver: ""
+    params: ""
+    returns: "*LarkAlertSender"
+
+  - name: LarkAlertSender.Send
+    line: 24
+    receiver: "*LarkAlertSender"
+    params: "ctx *qms.Context, title string, message string"
+    returns: "error"
+    logic: "获取commonNoticeClient → 按环境选群聊(qa/prd) → SendCardMsgToChat"
+    notes: "qa=oc_569bc30fa00ac335da0ae66fbeec2a11 / prd=oc_4b5e2177e2a81f2f898317530a10ca4e"
+
+  - name: NewMultiChannelAlertSender
+    line: 50
+    receiver: ""
+    params: "channels ...AlertSender"
+    returns: "*MultiChannelAlertSender"
+
+  - name: MultiChannelAlertSender.Send
+    line: 57
+    receiver: "*MultiChannelAlertSender"
+    params: "ctx *qms.Context, title string, message string"
+    returns: "error"
+    logic: "遍历channels调用Send;返回最后一个error"

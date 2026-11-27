@@ -1,0 +1,1015 @@
+source_file: investor.go
+line_count: 4158
+method_count: 59
+methods:
+  - name: AdminInvestorSearchOrder
+    line: 36
+    end_line: 165
+    line_count: 130
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorSearchOrderReq"
+    returns: "(*proto.AdminInvestorSearchOrderResp, error)"
+    logic:
+      - pagination
+      - db_transaction
+      - multi_loop_3
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestorById
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.OrderDao.SearchOrder
+      - dao.ReportDao.SearchInvestorOrderProductV6
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminOrderRefundList
+    line: 166
+    end_line: 237
+    line_count: 72
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorSearchOrderReq"
+    returns: "(*proto.AdminOrderRefundListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.OrderDao.SearchRefundOrder
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorTallymanRecord
+    line: 238
+    end_line: 324
+    line_count: 87
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorTallymanRecordReq"
+    returns: "(*proto.AdminInvestorTallymanRecordResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.BatchAdminUserTallymanByIds
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.BatchGetDeviceContainerByIds
+      - dao.TallymanDao.SearchRecordDetailCommodityList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorCommodityList
+    line: 325
+    end_line: 400
+    line_count: 76
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorCommodityListReq"
+    returns: "(*proto.AdminInvestorCommodityListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+      - multi_loop_3
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.Commodity.GetCommoditySalePriceList
+      - dao.Commodity.GetInvestorCommodityByCommodityIds
+      - dao.Commodity.GetList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorCommodityDetail
+    line: 401
+    end_line: 467
+    line_count: 67
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorCommodityDetailReq"
+    returns: "(*proto.AdminInvestorCommodityDetailResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.Commodity.GetById
+      - dao.Commodity.GetCommoditySalePriceList
+      - dao.Commodity.GetImagesByCid
+      - dao.Commodity.GetInvestorCommodityByCommodityIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportManage
+    line: 468
+    end_line: 577
+    line_count: 110
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorReportManageReq"
+    returns: "(*proto.AdminInvestorReportManageResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.ReportDao.SearchCommodityReport
+      - dao.ReportDao.SearchPointReport
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportManageToday
+    line: 578
+    end_line: 700
+    line_count: 123
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, investorId int32, searchPointId []int32, reqPointId int32"
+    returns: "(*proto.AdminInvestorReportManageResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - json_marshal_unmarshal
+      - multi_loop_3
+    dao_calls:
+      - cache.GetReportToday
+      - cache.SetReportToday
+      - dao.PointDao.SearchPointSliceByIds
+      - dao.ReportDao.GetDateCommodityReportToday
+      - dao.ReportDao.GetDatePointReportGlobal
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorPointList
+    line: 701
+    end_line: 759
+    line_count: 59
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorPointListReq"
+    returns: "(*proto.AdminInvestorPointListResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointListByInvestorId
+      - dao.AdminDao.GetPointMapByCompanyId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.DeviceDao.GetDeviceMapByPointId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportMonth
+    line: 760
+    end_line: 816
+    line_count: 57
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorReportMonthReq"
+    returns: "(*proto.AdminInvestorReportMonthResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointListByInvestorId
+      - dao.ReportDao.SearchPointMonthList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportMonthDetail
+    line: 817
+    end_line: 900
+    line_count: 84
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorReportMonthDetailReq"
+    returns: "(*proto.AdminInvestorReportMonthDetailResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+      - multi_loop_3
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.OrderDao.GetOrderListByPayed
+      - dao.OrderDao.SearchRefundOrder
+      - dao.ReportDao.SearchPointMonthDetail
+      - dao.TallymanDao.SearchRecordDetailCommodityList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorDownloadCommodity
+    line: 901
+    end_line: 956
+    line_count: 56
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorDownloadCommodityReq"
+    returns: "(*proto.AdminInvestorDownloadCommodityResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportDao.SearchCommodityReportList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorDownloadCommodityV2
+    line: 957
+    end_line: 1012
+    line_count: 56
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorDownloadCommodityReq"
+    returns: "(*proto.AdminInvestorDownloadCommodityResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportDao.SearchCommodityReportListV2
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: toOrderCsvV2
+    line: 1013
+    end_line: 1040
+    line_count: 28
+    receiver: "*AdminService"
+    params: "date string, title []string, dataList []*model.ReportCommodityDayV2, pointMap map[int32]*model.Point"
+    returns: "(string, string, error)"
+    logic:
+      - excel_csv_export
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: toOrderCsv
+    line: 1041
+    end_line: 1065
+    line_count: 25
+    receiver: "*AdminService"
+    params: "date string, title []string, dataList []*model.ReportCommodityDay, pointMap map[int32]*model.Point"
+    returns: "(string, string, error)"
+    logic:
+      - excel_csv_export
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminImportRefundOrderExcel
+    line: 1066
+    end_line: 1206
+    line_count: 141
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminImportRefundOrderExcelReq"
+    returns: "(*proto.AdminImportRefundOrderExcelResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+      - excel_csv_export
+      - multi_loop_4
+    dao_calls:
+      - dao.DeviceDao.GetDeviceListByPayDeviceList
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.OrderDao.MatchRefundOrder
+      - dao.OrderDao.SearchOrderRefundByRefundNo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportWeekList
+    line: 1207
+    end_line: 1270
+    line_count: 64
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorReportWeekListReq"
+    returns: "(*proto.AdminInvestorReportWeekListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointListByInvestorId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.ReportDao.SearchPointWeekList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportManageV2
+    line: 1271
+    end_line: 1334
+    line_count: 64
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorReportManageReq"
+    returns: "(*proto.AdminInvestorReportManageV2Resp, error)"
+    logic:
+      - param_validation
+      - deep_copy_copier
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.ReportDao.SearchPointReportDayV2
+      - dao.ReportDao.SearchReportCommodityDayV2
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportManageTodayV2
+    line: 1335
+    end_line: 1373
+    line_count: 39
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, searchPointId []int32, companyId int32"
+    returns: "(*proto.AdminInvestorReportManageV2Resp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - cache_read_write
+      - json_marshal_unmarshal
+      - deep_copy_copier
+    dao_calls:
+      - cache.GetPointDayReportData
+      - cache.SetPointDayReportData
+    service_calls:
+      - Inventory.CalculateOneDayPointReport
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportWeekListV2
+    line: 1374
+    end_line: 1453
+    line_count: 80
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorReportWeekListReq"
+    returns: "(*proto.AdminInvestorReportWeekListV2Resp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.ReportDao.SearchPointReportWeekV2
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorDownloadReportManageV2
+    line: 1454
+    end_line: 1530
+    line_count: 77
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorReportManageReq"
+    returns: "(*proto.AdminInvestorReportManageV2Resp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.ReportDao.SearchPointReportDayV2List
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: toReportManageV2
+    line: 1531
+    end_line: 1582
+    line_count: 52
+    receiver: "*AdminService"
+    params: "date string, title []string, dataList []*model.ReportPointDayV2, pointMap map[int32]*model.Point"
+    returns: "(string, string, error)"
+    logic:
+      - excel_csv_export
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorSearchSupplyInfo
+    line: 1583
+    end_line: 1610
+    line_count: 28
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorSearchSupplyInfoReq"
+    returns: "(*proto.AdminInvestorSearchSupplyInfoResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.Commodity.GetAllCommodityMapByCompanyId
+      - dao.Commodity.GetInvestorCommodityByInvestorId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorOrderRefundListExport
+    line: 1611
+    end_line: 1652
+    line_count: 42
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorSearchOrderReq"
+    returns: "(*proto.AdminInvestorOrderRefundListExportResp, error)"
+    logic:
+      - db_transaction
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: toReportOrderRefundList
+    line: 1653
+    end_line: 1684
+    line_count: 32
+    receiver: "*AdminService"
+    params: "date string, title []string, dataList []*proto.AdminOrderRefundListItem"
+    returns: "(string, string, error)"
+    logic:
+      - excel_csv_export
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetPaymentTypeStr
+    line: 1685
+    end_line: 1694
+    line_count: 10
+    receiver: "*AdminService"
+    params: "source int32, paymentType int32"
+    returns: string
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetOrderRefundStatusStr
+    line: 1695
+    end_line: 1702
+    line_count: 8
+    receiver: "*AdminService"
+    params: status int32
+    returns: string
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorExportOrderProduct
+    line: 1703
+    end_line: 1819
+    line_count: 117
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorSearchOrderReq"
+    returns: "(*proto.AdminInvestorExportOrderProductResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointListByInvestorId
+      - dao.ReportDao.SearchInvestorOrderProduct
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportManageV5
+    line: 1820
+    end_line: 1886
+    line_count: 67
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorReportManageReq"
+    returns: "(*proto.AdminInvestorReportManageV5Resp, error)"
+    logic:
+      - param_validation
+      - deep_copy_copier
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.ReportDao.SearchPointReportDayV5
+      - dao.ReportDao.SearchReportCommodityDayV5
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorReportManageTodayV5
+    line: 1887
+    end_line: 1933
+    line_count: 47
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, pointIds []int32, startTime, endTime string"
+    returns: "(*proto.AdminInvestorReportManageV5Resp, error)"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - json_marshal_unmarshal
+      - deep_copy_copier
+      - multi_loop_3
+    dao_calls:
+      - cache.GetPointDayReportData
+      - cache.SetPointDayReportData
+      - dao.ReportDao.GetPointInvestorDataV5
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorDownloadCommodityV5
+    line: 1934
+    end_line: 2011
+    line_count: 78
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorDownloadCommodityReq"
+    returns: "(*proto.AdminInvestorDownloadCommodityResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportDao.SearchCommodityReportListV5
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorLoginPhoneSendCode
+    line: 2012
+    end_line: 2049
+    line_count: 38
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorLoginPhoneSendCodeReq"
+    returns: "(resp *proto.AdminInvestorLoginPhoneSendCodeResp, err error)"
+    logic:
+      - param_validation
+      - cache_read_write
+    dao_calls:
+      - cache.CheckFrequency
+      - cache.GetVerifyCodeCache
+      - cache.SetVerifyCodeCache
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: isBrandAdminUser
+    line: 2050
+    end_line: 2054
+    line_count: 5
+    receiver: ""
+    params: "phoneRegion, phone string"
+    returns: bool
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorLoginPhoneVerifyCode
+    line: 2055
+    end_line: 2141
+    line_count: 87
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorLoginPhoneVerifyCodeReq"
+    returns: "(resp *proto.AdminInvestorLoginPhoneVerifyCodeResp, err error)"
+    logic:
+      - param_validation
+      - cache_read_write
+    dao_calls:
+      - cache.GetVerifyCodeCache
+      - dao.AdminDao.GetAdminUserBrand
+      - dao.AdminDao.GetAdminUserBrandInfo
+      - dao.AdminDao.GetAdminUserInvestorByPhone
+      - dao.BrandDao.GetBrandById
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getAdminBrandAccount
+    line: 2142
+    end_line: 2154
+    line_count: 13
+    receiver: "*AdminService"
+    params: "ctx *qms.Context"
+    returns: "(info *model.AdminUserBrandManagerConf, err error)"
+    logic:
+      - param_validation
+      - json_marshal_unmarshal
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorHome
+    line: 2155
+    end_line: 2325
+    line_count: 171
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorHomeReq"
+    returns: "(resp *proto.AdminInvestorHomeResp, err error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - db_transaction
+      - errgroup_parallel
+      - multi_loop_4
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetNewsList
+      - dao.AdminDao.GetPointListByInvestorId
+      - dao.LogDao.BatchGetLastPointCloseLog
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminBrandHome
+    line: 2326
+    end_line: 2436
+    line_count: 111
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminBrandHomeReq"
+    returns: "(resp *proto.AdminBrandHomeResp, err error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - db_transaction
+      - errgroup_parallel
+      - multi_loop_5
+    dao_calls:
+      - dao.AdminDao.GetNewsList
+      - dao.BrandDao.GetBrandCommodityList
+      - dao.BrandDao.GetPointCommoditySales
+      - dao.BrandDao.GetPointIds
+      - dao.PointDao.GetPointExtList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminBrandPointList
+    line: 2437
+    end_line: 2483
+    line_count: 47
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminBrandPointListReq"
+    returns: "(resp *proto.AdminBrandPointListResp, err error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - db_transaction
+    dao_calls:
+      - dao.BrandDao.GetPointIds
+      - dao.PointDao.SearchPointListByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminBrandPointDataOverview
+    line: 2484
+    end_line: 2608
+    line_count: 125
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminBrandPointDataOverviewReq"
+    returns: "(resp *proto.AdminBrandPointDataOverviewResp, err error)"
+    logic:
+      - result_sorting
+      - db_transaction
+      - multi_loop_7
+    dao_calls:
+      - dao.BrandDao.GetBrandCommodityList
+      - dao.BrandDao.GetPointCommoditySales
+      - dao.BrandDao.GetPointIds
+      - dao.Commodity.GetByIds
+      - dao.PointDao.GetPointExtList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorPointDataOverview
+    line: 2609
+    end_line: 2642
+    line_count: 34
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorPointDataOverviewReq"
+    returns: "(resp *proto.AdminInvestorPointDataOverviewResp, err error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PointDao.GetPointExtInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorPointDataItemsSalesRanking
+    line: 2643
+    end_line: 2751
+    line_count: 109
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorPointDataItemsSalesRankingReq"
+    returns: "(resp *proto.AdminInvestorPointDataItemsSalesRankingResp, err error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetInvestorCommodityByCommodityIds
+      - dao.Commodity.GetMenuCommodityList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorStatementList
+    line: 2752
+    end_line: 2895
+    line_count: 144
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorStatementListReq"
+    returns: "(resp *proto.AdminInvestorStatementListResp, err error)"
+    logic:
+      - param_validation
+      - errgroup_parallel
+      - multi_loop_6
+    dao_calls:
+      - dao.AdminDao.GetPointListByInvestorIdAndPointId
+      - dao.PointDao.GetPointExtList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorStatementDetail
+    line: 2896
+    end_line: 2936
+    line_count: 41
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorStatementDetailReq"
+    returns: "(resp *proto.AdminInvestorStatementDetailResp, err error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PointDao.GetPointExtInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorStatementDetailExport
+    line: 2937
+    end_line: 3017
+    line_count: 81
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorStatementDetailReq"
+    returns: "(resp *proto.AdminInvestorStatementDetailExportResp, err error)"
+    logic: []
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: formatMoney
+    line: 3018
+    end_line: 3024
+    line_count: 7
+    receiver: ""
+    params: value int32
+    returns: string
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: formatRate
+    line: 3025
+    end_line: 3032
+    line_count: 8
+    receiver: ""
+    params: rate int32
+    returns: string
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorPointDataAnalysis
+    line: 3033
+    end_line: 3261
+    line_count: 229
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorPointDataAnalysisReq"
+    returns: "(resp *proto.AdminInvestorPointDataAnalysisResp, err error)"
+    logic: []
+    dao_calls:
+      - dao.ReportDao.GetInvestorAnalysisDataFromBI
+      - dao.ReportDao.SearchPointReportDayV5
+      - dao.ReportDao.SearchRefPointReportDayV5
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorInventoryRestockingRecord
+    line: 3262
+    end_line: 3351
+    line_count: 90
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorInventoryRestockingRecordReq"
+    returns: "(resp *proto.AdminInvestorInventoryRestockingRecordResp, err error)"
+    logic:
+      - param_validation
+      - multi_loop_4
+    dao_calls:
+      - dao.Commodity.GetCommodityTypeByIds
+      - dao.TallymanDao.GetInventoryPointFlowMap
+      - dao.TallymanDao.GetTallymanOperationRecordByPointId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getAdminInvestorPointDataOverview
+    line: 3352
+    end_line: 3638
+    line_count: 287
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, pointExt *model.PointExt, adminId, investorId, companyId, pointId int32, cycleType int32, startTimeStr, endTimeStr string"
+    returns: "(overview *proto.AdminInvestorPointDataStatement, err error)"
+    logic: []
+    dao_calls:
+      - dao.ReportDao.GetReportPointMonthConfig
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getNormalSalesDetail
+    line: 3639
+    end_line: 3718
+    line_count: 80
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, productList, lastProductList []*proto.AdminInvestorReportManageItem"
+    returns: "(payPriceList, supplyPriceList []*proto.AdminInvestorPointDataNum)"
+    logic:
+      - multi_loop_3
+    dao_calls:
+      - dao.Commodity.GetByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getUserInfos
+    line: 3719
+    end_line: 3739
+    line_count: 21
+    receiver: "*AdminService"
+    params: "ctx *qms.Context"
+    returns: "(adminUser *model.AdminUser, userInvestor *model.AdminUserInvestor, err error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.SearchAdminUserByUserId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getReportData
+    line: 3740
+    end_line: 3780
+    line_count: 41
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, adminId, investorId, companyId, pointId int32, startTime, endTime time.Time"
+    returns: "(data *proto.AdminInvestorReportManageV5Data, err error)"
+    logic:
+      - param_validation
+      - deep_copy_copier
+    dao_calls:
+      - dao.ReportDao.SearchPointReportDayV5
+      - dao.ReportDao.SearchReportCommodityDayV5
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getCommodityCookTime
+    line: 3781
+    end_line: 3829
+    line_count: 49
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, pointId int32, commodityList map[int32]*model.Commodity"
+    returns: "(cookTime map[int32]int32, err error)"
+    logic: []
+    dao_calls:
+      - dao.Commodity.GetCraftDishesDetailByIds
+      - dao.DeviceDao.GetDeviceInfoByPointId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorNewPointSave
+    line: 3830
+    end_line: 3883
+    line_count: 54
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorNewPointSaveReq"
+    returns: "(*proto.AdminInvestorNewPointSaveResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.AdminDao.CreateInvestorPoint
+      - dao.AdminDao.GetInvestorPointAgainList
+      - dao.AdminDao.GetInvestorPointById
+      - dao.AdminDao.UpdateInvestorPointById
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorNewPointList
+    line: 3884
+    end_line: 3924
+    line_count: 41
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorNewPointListReq"
+    returns: "(*proto.AdminInvestorNewPointListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+    dao_calls:
+      - dao.AdminDao.SearchInvestorPointList
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.SearchPointListByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorCollectPoint
+    line: 3925
+    end_line: 3957
+    line_count: 33
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorCollectPointReq"
+    returns: "(resp *proto.AdminInvestorCollectPointResp, err error)"
+    logic: []
+    dao_calls:
+      - dao.PointApprovalDao.CreateInvestorPointFavorite
+      - dao.PointApprovalDao.DeleteInvestorPointFavorite
+      - dao.PointApprovalDao.GetInvestorPointFavorite
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorSelectablePointList
+    line: 3958
+    end_line: 4025
+    line_count: 68
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorSelectablePointListReq"
+    returns: "(resp *proto.AdminInvestorSelectablePointListResp, err error)"
+    logic:
+      - pagination
+      - json_marshal_unmarshal
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.LarkDao.GetSelectablePointList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminInvestorSelectablePointDetail
+    line: 4026
+    end_line: 4093
+    line_count: 68
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminInvestorSelectablePointDetailReq"
+    returns: "(resp *proto.AdminInvestorSelectablePointDetailResp, err error)"
+    logic:
+      - json_marshal_unmarshal
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.LarkDao.GetSelectablePointDetail
+      - dao.PointApprovalDao.GetInvestorPointFavoriteMap
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminBrandSwitchList
+    line: 4094
+    end_line: 4128
+    line_count: 35
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminBrandSwitchListReq"
+    returns: "(resp *proto.AdminBrandSwitchListResp, err error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetAdminUserBrandInfo
+      - dao.BrandDao.GetAllBrandList
+      - dao.BrandDao.GetBrandListByUserId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getBrandId
+    line: 4129
+    end_line: 4158
+    line_count: 30
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, brandUserId int32"
+    returns: "(brandId int32, err error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetAdminUserBrandInfo
+      - dao.BrandDao.GetBrandListByUserId
+    service_calls: []
+    post_process: []
+    notes: ""

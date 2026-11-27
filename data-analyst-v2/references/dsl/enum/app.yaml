@@ -1,0 +1,217 @@
+source_file: constant/app.go
+line_count: 126
+constants:
+  - group: "WhiteListType"
+    comment: "白名单类型"
+    line: 3
+    values:
+      - name: WhiteListTypeAll
+        value: 0
+        comment: "无白名单"
+      - name: WhiteListTypeUid
+        value: 1
+        comment: "uid白名单"
+      - name: WhiteListTypeIp
+        value: 2
+        comment: "IP白名单"
+
+  - group: "PaymentNumType"
+    comment: "订单数限制"
+    line: 8
+    values:
+      - name: PaymentNumTypeNotLimit
+        value: 0
+        comment: "无订单数限制"
+      - name: PaymentNumTypeLimit
+        value: 1
+        comment: "有订单数限制"
+
+  - group: "LarkBitableIds"
+    comment: "Lark多维表格ID"
+    line: 13
+    values:
+      - name: LarkBitableCustomerContact
+        value: "NrNzb7illama9wsJx0buMNGYssc"
+        comment: "lark多维表格：潜在客户联系表"
+      - name: LarkTableCustomerContactSg
+        value: "tblnJdqVKS3kDAx6"
+        comment: "sg潜在客户联系表"
+      - name: LarkTableCustomerContactUsa
+        value: "tbltv0ZBwpJoe0FI"
+        comment: "usa潜在客户联系表"
+      - name: LarkBitableFranchiseLeadsRecord
+        value: "CtsnbS4aaapc6dsMZwuurkdnskb"
+        comment: "lark多维表格：加盟商潜在客户联系表"
+      - name: LarkTableFranchiseLeadsRecord
+        value: "tbl5o3lSU06q7bdC"
+        comment: "加盟商潜在客户联系表"
+      - name: LarkBitableChefgenieContact
+        value: "CtsnbS4aaapc6dsMZwuurkdnskb"
+        comment: "lark多维表格：Chefgenie网站客户联系表"
+      - name: LarkTableChefgenieContact
+        value: "tblgLpIpPIRryy2N"
+        comment: "Chefgenie潜在客户联系表"
+      - name: LarkTableLocationRecordSg
+        value: "tblCoZQLh13Y8QWg"
+        comment: "location.instachef247.com"
+      - name: InvestorApprovalFileToken
+        value: "LuTdbPA69aXKILscm6wl0BhNgog"
+        comment: "投资商候选表文件(PRD)"
+      - name: InvestorApprovalTableId
+        value: "tblTeB3uMPOuYkHr"
+        comment: "GeniePlus App(PRD)"
+      - name: InvestorApprovalFileTokenQA
+        value: "VXlmbOw2maqJYQs3z1tlT33mg5c"
+        comment: "QA: 投资商候选表文件"
+      - name: InvestorApprovalTableIdQA
+        value: "tblLJyGddnx9Vfkz"
+        comment: "QA: GeniePlus App"
+
+  - group: "LarkBitableSource"
+    comment: "Lark多维表格来源"
+    line: 32
+    values:
+      - name: LarkBitableSourceCustomer
+        value: 1
+        comment: "客户扫码"
+      - name: LarkBitableSourceOperator
+        value: 2
+        comment: "手动添加"
+
+  - group: "CustomerContactStatus"
+    comment: "状态 0:未联络 1:已联络,无意向 2:已联络,有意向 3:待签订合同 4:已合作"
+    line: 46
+    values:
+      - name: CustomerContactStatusNoContact
+        value: 0
+        comment: "未联络"
+      - name: CustomerContactStatusNoIntention
+        value: 1
+        comment: "已联络,无意向"
+      - name: CustomerContactStatusIntention
+        value: 2
+        comment: "已联络,有意向"
+      - name: CustomerContactStatusWaitSign
+        value: 3
+        comment: "待签订合同"
+      - name: CustomerContactStatusCooperate
+        value: 4
+        comment: "已合作"
+
+  - group: "InvestorApprovalStatus"
+    comment: "投资商候选表状态 0:未联络 1:已联络,无意向 2:已联络,有意向 3:待签订合同 4:已合作"
+    line: 70
+    values:
+      - name: InvestorApprovalStatusNoContact
+        value: 0
+        comment: "未联络"
+      - name: InvestorApprovalStatusContacted
+        value: 1
+        comment: "已联络,无意向"
+      - name: InvestorApprovalStatusInterested
+        value: 2
+        comment: "已联络,有意向"
+      - name: InvestorApprovalStatusWaitSign
+        value: 3
+        comment: "待签订合同"
+      - name: InvestorApprovalStatusCooperate
+        value: 4
+        comment: "已合作"
+
+variables:
+  - name: LarkBitableSourceMap
+    type: "map[int32]string"
+    line: 36
+    entries:
+      1: "QR Code"
+      2: "Manual Add"
+
+  - name: LarkBitableSourceKeyMap
+    type: "map[string]int32"
+    line: 40
+    entries:
+      "QR Code": 1
+      "Manual Add": 2
+
+  - name: CustomerContactStatusMap
+    type: "map[int32]string"
+    line: 54
+    entries:
+      0: "Not contacted yet"
+      1: "Not interested"
+      2: "Interested, forward to Commerical"
+      3: "待签订合同"
+      4: "Convert to Franchisee"
+
+  - name: CustomerContactStatusKeyMap
+    type: "map[string]int32"
+    line: 61
+    entries:
+      "Not contacted yet": 0
+      "Not interested": 1
+      "Interested, forward to Commerical": 2
+      "待签订合同": 3
+      "Convert to Franchisee": 4
+
+  - name: InvestorApprovalStatusMap
+    type: "map[int32]string"
+    line: 78
+    entries:
+      0: "Not contacted yet"
+      1: "Not interested"
+      2: "Interested, forward to Commerical"
+      3: "Pending Agreement"
+      4: "Convert to Franchisee"
+
+  - name: InvestorApprovalStatusKeyMap
+    type: "map[string]int32"
+    line: 85
+    entries:
+      "Not contacted yet": 0
+      "Not interested": 1
+      "Interested, forward to Commerical": 2
+      "Pending Agreement": 3
+      "Convert to Franchisee": 4
+
+  - name: FranchiseLeadsRecordKeyMap
+    type: "map[string]struct{}"
+    comment: "加盟商线索记录字段集合"
+    line: 93
+    entries:
+      "Name": "{}"
+      "Email": "{}"
+      "Contact No.": "{}"
+      "Why Are You Interested in Franchising with Us?": "{}"
+      "When Are You Looking to Start?": "{}"
+      "Preferred Area or Location:": "{}"
+      "Investment Capacity": "{}"
+      "Do You Have Previous Business Experience?": "{}"
+      "Source": "{}"
+
+  - name: FranchiseSgLeadsRecordKeyMap
+    type: "map[string]struct{}"
+    comment: "SG加盟商线索记录字段集合"
+    line: 105
+    entries:
+      "Name": "{}"
+      "Last name": "{}"
+      "Email Address": "{}"
+      "Mobile Number": "{}"
+      "What best describes you?": "{}"
+      "How many outlets or locations are you exploring this for?": "{}"
+      "When are you looking to get started?": "{}"
+      "Source": "{}"
+
+  - name: FranchiseLoctionSgLeadsRecordKeyMap
+    type: "map[string]struct{}"
+    comment: "SG加盟商Location线索记录字段集合"
+    line: 116
+    entries:
+      "Full Name": "{}"
+      "Email Address": "{}"
+      "Phone Number": "{}"
+      "Do you have any location at hand now?": "{}"
+      "Location Type": "{}"
+      "What is the location type you have at hand now?": "{}"
+      "Source": "{}"
+      "Do you have previous business experience?": "{}"

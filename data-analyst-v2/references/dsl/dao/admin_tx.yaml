@@ -1,0 +1,17 @@
+dao_file: admin_tx.go
+receiver: Admin
+struct_var: ~
+notes_global: 事务内的管理端查询方法，挂在 Admin receiver 上
+methods:
+
+  - name: SearchPointInfoByIdTx
+    line: 10
+    receiver: "*Admin"
+    params: [ctx context.Context, pointId int32]
+    returns: [*model.Point, error]
+    sql_type: select
+    table: point
+    sql: "SELECT * FROM point WHERE id = ? LIMIT 1"
+    conditions:
+      - id = ?
+    notes: 事务内（GormTx），使用 First()

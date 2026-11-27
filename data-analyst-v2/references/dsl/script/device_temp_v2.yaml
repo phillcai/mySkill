@@ -1,0 +1,261 @@
+source_file: app/subcmd/scripts/device_temp_v2.go
+line_count: 1172
+package: scripts
+description: 历史温度监控分析V2（CLI工具）：使用新算法分析指定时间点前N小时的温度预警情况，输出CSV文件
+
+structs:
+  - name: DeviceTempV2
+    line: 18
+    fields: []
+
+  - name: TempWindowV2
+    line: 387
+    fields:
+      - {name: Temps, type: "[]float64"}
+      - {name: Times, type: "[]int64"}
+      - {name: EventTypes, type: "[]int32"}
+      - {name: MaxLength, type: int}
+
+  - name: TempThresholdV2
+    line: 395
+    fields:
+      - {name: NormalMin, type: float64}
+      - {name: NormalMax, type: float64}
+      - {name: HighTempThresh, type: float64}
+      - {name: DefrostTemp, type: float64}
+      - {name: HasDefrost, type: bool}
+      - {name: MinStdDev, type: float64}
+      - {name: MaxStdDev, type: float64}
+      - {name: DefrostCycleMin, type: int64}
+      - {name: DefrostCycleMax, type: int64}
+      - {name: DoorRecoveryTime, type: "int64 (秒)"}
+      - {name: DefrostRecoveryTime, type: "int64 (秒)"}
+      - {name: HighTempDropTime, type: "int64 (秒)"}
+
+  - name: DefrostEventV2
+    line: 411
+    fields:
+      - {name: StartTime, type: int64}
+      - {name: EndTime, type: int64}
+      - {name: MaxTemp, type: float64}
+      - {name: Duration, type: int64}
+
+  - name: DoorEventV2
+    line: 419
+    fields:
+      - {name: Time, type: int64}
+      - {name: EventType, type: int32}
+      - {name: TempBefore, type: float64}
+      - {name: TempPeak, type: float64}
+
+  - name: HighTempEventV2
+    line: 427
+    fields:
+      - {name: Time, type: int64}
+      - {name: Peak, type: float64}
+
+  - name: TempAlertV2
+    line: 433
+    fields:
+      - {name: DeviceID, type: int32}
+      - {name: PointID, type: int32}
+      - {name: PointName, type: string}
+      - {name: ContainerType, type: int32}
+      - {name: SpiceCabinetType, type: int32}
+      - {name: AlertCode, type: int32}
+      - {name: AlertType, type: string}
+      - {name: CheckTime, type: time.Time}
+      - {name: WindowStart, type: time.Time}
+      - {name: WindowEnd, type: time.Time}
+      - {name: Details, type: string}
+      - {name: Temperature, type: float64}
+      - {name: Threshold, type: float64}
+
+functions:
+
+  - name: NewDeviceTempV2
+    line: 21
+    params: []
+    returns: ["*DeviceTempV2"]
+    description: 创建实例
+
+  - name: Command
+    line: 26
+    receiver: "*DeviceTempV2"
+    params: []
+    returns: [cli.Command]
+    description: >
+      CLI命令注册：名称 device_temp_v2 / dtv2
+    flags:
+      - {name: time, type: string, default: "", usage: "检查时间点 2006-01-02 15:04:05"}
+      - {name: hours, type: int, default: 6, usage: "检查前N小时"}
+      - {name: output, type: string, default: "device_temp_v2_alerts.csv", usage: "输出CSV文件名"}
+
+  - name: Flags
+    line: 37
+    receiver: "*DeviceTempV2"
+    params: []
+    returns: ["[]cli.Flag"]
+
+  - name: Action
+    line: 61
+    receiver: "*DeviceTempV2"
+    params: []
+    returns: [cli.ActionFunc]
+
+  - name: Execute
+    line: 77
+    receiver: "*DeviceTempV2"
+    params: [timeStr string, hours int, outputFile string]
+    returns: [error]
+    description: >
+      执行分析主逻辑：获取所有活跃设备，逐设备分析冷柜(containerType=1)和调料柜(containerType=2)。
+    logic:
+      - dao: dao.DeviceDao.SearchActiveAiDeviceList(ctx)
+      - step: 遍历设备，获取点位信息（跳过isMonitor!=1）
+      - call: analyzeDeviceTempV2(ctx, device, pointInfo, containerType, checkTime, hours)
+      - call: exportToCSVV2(ctx, allAlerts, outputFile)
+
+  - name: analyzeDeviceTempV2
+    line: 144
+    params: [ctx, device, pointInfo, containerType int32, checkTime time.Time, hours int]
+    returns: ["[]*TempAlertV2"]
+    description: >
+      分析单个设备温度数据：取最近6小时数据，构建温度窗口，运行监控规则。
+    logic:
+      - dao: dao.DeviceDao.GetDeviceContainerTypeTemperature(ctx, deviceId, containerType, start, end)
+      - call: buildTempWindowV2(tempData, threshold) — 排除开门/除霜事件
+      - call: runMonitoringRulesV2(ctx, ...) — 运行5项检测规则
+
+  - name: detectDefrostEventsInWindow
+    line: 194
+    params: [tempData "[]*model.AiDeviceContainerTemperature", threshold "*TempThresholdV2"]
+    returns: ["[]int64"]
+    description: >
+      在温度数据中检测除霜事件：识别升温到8-30度后快速下降到正常温度的最高点时间戳。
+    notes: 用于 buildTempWindowV2 排除除霜事件附近数据
+
+  - name: buildTempWindowV2
+    line: 253
+    params: [tempData "[]*model.AiDeviceContainerTemperature", threshold "*TempThresholdV2"]
+    returns: ["*TempWindowV2"]
+    description: >
+      构建温度窗口：排除开门事件前10分钟后20分钟 + 除霜前10分钟后10分钟的温度数据。
+
+  - name: runMonitoringRulesV2
+    line: 321
+    params: [ctx, device, pointInfo, containerType, window, threshold, checkTime]
+    returns: ["[]*TempAlertV2"]
+    description: >
+      运行所有V2监控规则：
+    logic:
+      - step: 检测除霜事件 detectDefrostEventV2
+      - step: 检测开门事件 detectDoorEventsV2
+      - step: 检测高温下降事件 detectHighTempEventsV2
+      - step: 判断是否在排除期（除霜恢复/开门恢复/高温下降恢复）
+      - step: "非排除期: 持续高温检测 checkHighTempAnomalyV2Batch (alertCode -201/-211)"
+      - step: "非排除期: 温度波动检测 checkTempFluctuationAnomalyV2Batch (alertCode -203/-213)"
+      - step: 除霜异常检测 checkDefrostAnomalyV2Batch (alertCode -202/-212)
+      - step: "非排除期: 温度范围检测 checkTempRangeAnomalyV2Batch (alertCode -115/-125)"
+      - step: 制冷效率检测 checkCoolingEfficiencyV2Batch (alertCode -204/-214)
+
+  - name: getTempThresholdV2
+    line: 451
+    params: [spiceCabinetType int32, containerType int32]
+    returns: ["*TempThresholdV2"]
+    description: >
+      获取温度阈值配置，按容器类型和调料柜类型区分。
+    config:
+      containerType_1_冷柜: {NormalMin: -1, NormalMax: 5.5, HighTempThresh: 8, HasDefrost: true, DoorRecoveryTime: 1200, DefrostRecoveryTime: 600, HighTempDropTime: 600}
+      spiceCabinetType_1_旧五易: {NormalMin: 0, NormalMax: 5.5, HasDefrost: true}
+      spiceCabinetType_2_赤普调料柜: {NormalMin: 0, NormalMax: 5, HasDefrost: false, MinStdDev: 0.6}
+      spiceCabinetType_3_伍易: {NormalMin: 0, NormalMax: 5.5, HasDefrost: true}
+      spiceCabinetType_4_赤普饮料柜: {NormalMin: 0, NormalMax: 10, HasDefrost: false, MinStdDev: 0.6}
+      spiceCabinetType_5_自研冷食柜: {NormalMin: -1, NormalMax: 5.5, HasDefrost: true}
+
+  - name: detectDefrostEventV2
+    line: 568
+    params: [window "*TempWindowV2", threshold "*TempThresholdV2"]
+    returns: ["*DefrostEventV2"]
+    description: >
+      检测除霜事件（从最新数据向前搜索）：温度升到8-30°C后快速下降到正常温度。
+      验证条件：maxTemp在8-30, duration 60-1800秒, endIdx > startIdx。
+
+  - name: detectDoorEventsV2
+    line: 640
+    params: [window, threshold, now int64]
+    returns: ["[]*DoorEventV2"]
+    description: >
+      检测最近30分钟内的开门事件：EventType > 1。
+
+  - name: isInDefrostRecoveryV2
+    line: 680
+    params: [defrost "*DefrostEventV2", now int64, threshold]
+    returns: [bool]
+    description: 判断当前是否在除霜恢复期（EndTime后 DefrostRecoveryTime 秒内）。
+
+  - name: detectHighTempEventsV2
+    line: 689
+    params: [window, threshold]
+    returns: ["[]*HighTempEventV2"]
+    description: >
+      检测高温开始下降事件：温度超过HighTempThresh后，下降超过1°C时记录。
+
+  - name: isInHighTempDropRecoveryV2
+    line: 744
+    params: [highTempEvents, now int64, threshold]
+    returns: [bool]
+    description: 判断当前是否在高温下降恢复期（前后 HighTempDropTime 秒内）。
+
+  - name: isInDoorRecoveryV2
+    line: 756
+    params: [doorEvents, now int64, threshold]
+    returns: [bool]
+    description: 判断当前是否在开门恢复期（前10分钟+后20分钟）。
+
+  - name: checkHighTempAnomalyV2Batch
+    line: 767
+    params: [ctx, device, pointInfo, containerType, window, threshold, alertCode, now]
+    returns: ["*TempAlertV2"]
+    description: >
+      持续高温异常检测：最近30分钟内，数据点>=30且>80%时间温度高于 HighTempThresh。
+
+  - name: checkTempFluctuationAnomalyV2Batch
+    line: 807
+    params: [ctx, device, pointInfo, containerType, window, threshold, alertCode, now]
+    returns: ["*TempAlertV2"]
+    description: >
+      温度波动异常检测（1小时窗口）：
+      - 非赤普(非2/4): variance<0.15且range<1.5→波动过小; variance>5.0→波动过大
+      - 赤普(2/4): range<MinStdDev→波动过小; range>MaxStdDev且variance>5.0→波动过大
+
+  - name: checkTempRangeAnomalyV2Batch
+    line: 925
+    params: [ctx, device, pointInfo, containerType, window, threshold, alertCode, now]
+    returns: ["*TempAlertV2"]
+    description: >
+      温度范围异常检测：最近60分钟内正常温度占比<70%（排除除霜期间8-30°C的数据点）。
+
+  - name: checkDefrostAnomalyV2Batch
+    line: 985
+    params: [ctx, device, pointInfo, containerType, defrost, threshold, alertCode]
+    returns: ["*TempAlertV2"]
+    description: >
+      除霜异常检测：duration<60秒(过短) / >1800秒(过长) / maxTemp<8(温度过低) / maxTemp>30(温度过高)。
+
+  - name: checkCoolingEfficiencyV2Batch
+    line: 1063
+    params: [ctx, device, pointInfo, containerType, window, lastDefrost, doorEvents, threshold, alertCode, now]
+    returns: ["*TempAlertV2"]
+    description: >
+      制冷效率检测：
+      - 除霜后 DefrostRecoveryTime~+600秒 若温度仍>NormalMax+2 → 制冷效率下降
+      - 开门后 DoorRecoveryTime~+600秒 若温度仍>HighTempThresh → 制冷效率下降
+
+  - name: exportToCSVV2
+    line: 1118
+    params: [ctx, alerts "[]*TempAlertV2", filename string]
+    returns: [error]
+    description: >
+      导出到CSV文件（UTF-8 BOM），列：设备ID/点位ID/点位名称/柜子类型/调料柜类型/
+      告警码/告警类型/检测时间/窗口开始时间/窗口结束时间/当前温度/阈值/详细信息。

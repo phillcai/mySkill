@@ -1,0 +1,778 @@
+# central_kitchen.go DAO DSL — auto-generated from smart-cooker/app/internal/dao/central_kitchen.go
+# receiver: *CentralKitchen  |  var CentralKitchenDao = CentralKitchen{}
+
+methods:
+
+  - name: GetCentralKitchenProductionCommodity
+    line: 29
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, productionType int32]
+    returns: ["[]int32"]
+    sql: |
+      SELECT * FROM central_kitchen_production WHERE id > 0
+        AND production_date >= ? AND production_date <= ?
+    sql_type: SELECT
+    table: central_kitchen_production
+    conditions: ["production_date范围(本周/下周)"]
+    notes: "获取生产单商品ID列表，productionType: 1=本周 2=下周"
+
+  - name: GetCentralKitchenProduction
+    line: 56
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, productionDate string, "commodityId, productionType int32"]
+    returns: ["*model.CentralKitchenProduction", error]
+    sql: "SELECT * FROM central_kitchen_production WHERE production_date = ? AND commodity_id = ? AND `type` = ?"
+    sql_type: SELECT
+    table: central_kitchen_production
+    conditions: [production_date, commodity_id, type]
+    notes: ""
+
+  - name: GetCentralKitchenProductionList
+    line: 65
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, productionDate string, productionType int32]
+    returns: ["[]*model.CentralKitchenProduction", error]
+    sql: "SELECT * FROM central_kitchen_production WHERE production_date = ? AND `type` = ? ORDER BY commodity_id DESC"
+    sql_type: SELECT
+    table: central_kitchen_production
+    conditions: [production_date, type]
+    notes: ""
+
+  - name: GetCentralKitchenProductionByProductionDate
+    line: 74
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, productionDate []string]
+    returns: ["[]*model.CentralKitchenProduction", error]
+    sql: "SELECT * FROM central_kitchen_production WHERE production_date IN (?)"
+    sql_type: SELECT
+    table: central_kitchen_production
+    conditions: ["production_date IN (productionDate)"]
+    notes: ""
+
+  - name: SyncCentralKitchenProduction
+    line: 83
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "productionList []*model.CentralKitchenProduction", productionType int32]
+    returns: [error]
+    sql: |
+      DELETE FROM central_kitchen_production WHERE production_date IN (?) AND `type` = ?
+      INSERT INTO central_kitchen_production ...
+    sql_type: DELETE/INSERT
+    table: central_kitchen_production
+    conditions: ["production_date IN (?)", type]
+    notes: "事务：同步Lark生产单至数据库"
+
+  - name: GetAllCentralKitchenInventoryList
+    line: 114
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context]
+    returns: ["[]*model.CentralKitchenInventory", error]
+    sql: "SELECT * FROM central_kitchen_inventory WHERE qty > 0"
+    sql_type: SELECT
+    table: central_kitchen_inventory
+    conditions: ["qty > 0"]
+    notes: ""
+
+  - name: GetCentralKitchenInventoryListByExpiryDate
+    line: 123
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, expiryDate string, inventoryType int32]
+    returns: ["map[int32][]*model.CentralKitchenInventory", error]
+    sql: "SELECT * FROM central_kitchen_inventory WHERE `type` = ? AND qty > 0 [AND expired_date = ?] ORDER BY expired_date DESC"
+    sql_type: SELECT
+    table: central_kitchen_inventory
+    conditions: [type, "qty > 0", "expired_date (可选)"]
+    notes: ""
+
+  - name: GetCentralKitchenInventory
+    line: 140
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, productionDate string, "commodityId, inventoryType int32"]
+    returns: ["*model.CentralKitchenInventory", error]
+    sql: "SELECT * FROM central_kitchen_inventory WHERE production_date = ? AND commodity_id = ? AND `type` = ?"
+    sql_type: SELECT
+    table: central_kitchen_inventory
+    conditions: [production_date, commodity_id, type]
+    notes: ""
+
+  - name: GetCentralKitchenInventoryByCommodityId
+    line: 150
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, commodityIds []int32, inventoryType int32]
+    returns: ["[]*model.CentralKitchenInventory", error]
+    sql: |
+      SELECT * FROM central_kitchen_inventory
+      WHERE expired_date >= ? AND (qty - lock_qty) > 0
+        [AND `type` = ?] [AND commodity_id IN (?)]
+      ORDER BY production_date ASC
+    sql_type: SELECT
+    table: central_kitchen_inventory
+    conditions: ["expired_date >= today", "(qty - lock_qty) > 0", "type (可选)", "commodity_id IN (可选)"]
+    notes: ""
+
+  - name: GetCentralKitchenInventoryByCommodityIdAll
+    line: 166
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, commodityId []int32]
+    returns: ["[]*model.CentralKitchenInventory", error]
+    sql: "SELECT * FROM central_kitchen_inventory WHERE commodity_id IN (?) AND expired_date >= ? AND qty > 0 ORDER BY production_date ASC"
+    sql_type: SELECT
+    table: central_kitchen_inventory
+    conditions: ["commodity_id IN (?)", "expired_date >= today", "qty > 0"]
+    notes: ""
+
+  - name: UpdateCentralKitchenInventory
+    line: 179
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, inventoryType int32, "inventory *model.CentralKitchenInventory", "productionId, qty, adminId int32", adminName string]
+    returns: [error]
+    sql: |
+      -- 事务
+      UPDATE central_kitchen_production SET actual_prod = actual_prod + ?, update_time = ? WHERE id = ?
+      UPDATE central_kitchen_inventory SET qty = qty + ?, update_time = ? WHERE id = ?
+      INSERT INTO central_kitchen_flow ...
+    sql_type: UPDATE/INSERT
+    table: central_kitchen_production, central_kitchen_inventory, central_kitchen_flow
+    conditions: [productionId, inventory.Id]
+    notes: "更新央厨库存（入库），含生产单动态产量更新"
+
+  - name: UpdateCentralKitchenPickingTask
+    line: 231
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, pickingNo string, "params map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE central_kitchen_picking_task SET ..., update_time = NOW() WHERE picking_no = ?"
+    sql_type: UPDATE
+    table: central_kitchen_picking_task
+    conditions: [picking_no]
+    notes: ""
+
+  - name: GetCentralKitchenPickingTask
+    line: 240
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId int32, shiftNumber int32, "startTime, endTime string"]
+    returns: ["*model.CentralKitchenPickingTask", error]
+    sql: |
+      SELECT * FROM central_kitchen_picking_task
+      WHERE car_id = ? AND shift_number = ? AND create_time >= ? AND create_time <= ? AND state != ?
+      ORDER BY id DESC
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: [car_id, shift_number, create_time范围, "state != Deleted"]
+    notes: ""
+
+  - name: GetCentralKitchenPickingTaskListByCarId
+    line: 249
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId int32, "startTime, endTime string"]
+    returns: ["[]*model.CentralKitchenPickingTask", error]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE car_id = ? AND create_time >= ? AND create_time <= ? AND state != ? ORDER BY id DESC"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: [car_id, create_time范围, "state != Deleted"]
+    notes: ""
+
+  - name: GetCentralKitchenPickingTaskPendingList
+    line: 258
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "startTime, endTime string"]
+    returns: ["[]*model.CentralKitchenPickingTask", error]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE create_time >= ? AND create_time <= ? AND state = ? ORDER BY id DESC"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: [create_time范围, "state = Pending"]
+    notes: "获取未分拣的任务列表"
+
+  - name: UpdateCentralKitchenPickingTaskQty
+    line: 267
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, pickingNo string, qty string]
+    returns: [error]
+    sql: "UPDATE central_kitchen_picking_task SET qty = ?, update_time = NOW() WHERE picking_no = ?"
+    sql_type: UPDATE
+    table: central_kitchen_picking_task
+    conditions: [picking_no]
+    notes: ""
+
+  - name: UpdateCentralKitchenPickingTaskFrameInventory
+    line: 275
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, pickingNo string, "frameInventoryList []*model.CentralKitchenFrameInventory"]
+    returns: [error]
+    sql: "UPDATE central_kitchen_picking_task SET frame_inventory_info = ?, update_time = NOW() WHERE picking_no = ?"
+    sql_type: UPDATE
+    table: central_kitchen_picking_task
+    conditions: [picking_no]
+    notes: ""
+
+  - name: CreateCentralKitchenInventory
+    line: 284
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, inventoryType int32, "inventory *model.CentralKitchenInventory", "productionId, adminId int32", adminName string]
+    returns: [error]
+    sql: |
+      -- 事务
+      UPDATE central_kitchen_production SET actual_prod = actual_prod + ?, update_time = ? WHERE id = ?
+      INSERT INTO central_kitchen_inventory ...
+      INSERT INTO central_kitchen_flow ...
+    sql_type: INSERT/UPDATE
+    table: central_kitchen_inventory, central_kitchen_production, central_kitchen_flow
+    conditions: [productionId]
+    notes: "新增央厨库存记录，含生产单产量更新"
+
+  - name: CreateCentralKitchenPickingTask
+    line: 334
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "pickingTask *model.CentralKitchenPickingTask"]
+    returns: [error]
+    sql: |
+      INSERT INTO central_kitchen_picking_task ...
+      INSERT INTO central_kitchen_task_log ...
+    sql_type: INSERT
+    table: central_kitchen_picking_task, central_kitchen_task_log
+    conditions: []
+    notes: "事务：创建分拣任务+写日志"
+
+  - name: GetLatestCentralKitchenPickingTaskByCarId
+    line: 363
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId int32]
+    returns: ["*model.CentralKitchenPickingTask", error]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE car_id = ? AND state != ? ORDER BY id DESC"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: [car_id, "state != Deleted"]
+    notes: ""
+
+  - name: CountNotStartedPickingTask
+    line: 371
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carType int32]
+    returns: [int64, error]
+    sql: "SELECT COUNT(*) FROM central_kitchen_picking_task WHERE car_type = ? AND state = ?"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: [car_type, "state = Pending"]
+    notes: ""
+
+  - name: GetCentralKitchenPickingTaskListByTime
+    line: 381
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "startTime, endTime string"]
+    returns: ["[]*model.CentralKitchenPickingTask", error]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE create_time >= ? AND create_time <= ? AND state != ?"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: [create_time范围, "state != Deleted"]
+    notes: ""
+
+  - name: GetCentralKitchenPickingCommodityMap
+    line: 390
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId []int32, "allCommodityMap map[int32]*model.Commodity"]
+    returns: ["map[int32]int32"]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE create_time >= ? AND state IN (2,3) AND car_id IN (?)"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: ["create_time >= 3天前", "state IN (2,3)", "car_id IN (carId)"]
+    notes: "获取车辆待分拣/已分拣的数据，Go层解析JSON ext/actual_ext"
+
+  - name: GetCentralKitchenPickingVirtualCar
+    line: 418
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId int32, startTime string]
+    returns: ["*model.CentralKitchenPickingTask"]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE create_time >= ? AND state > 0 AND car_id = ?"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: ["create_time >= startTime", "state > 0", car_id]
+    notes: "获取虚拟车的任务"
+
+  - name: GetCentralKitchenPickingTaskList
+    line: 430
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "page, pageSize int32"]
+    returns: ["[]*model.CentralKitchenPickingTask", int64, error]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE state != ? ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: ["state != Deleted"]
+    notes: "带分页"
+
+  - name: DeleteOldCentralKitchenPickingTask
+    line: 445
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "carId, shiftNumber int32"]
+    returns: [error]
+    sql: "UPDATE central_kitchen_picking_task SET state = ?, update_time = NOW() WHERE car_id = ? AND state = ? [AND shift_number = ?]"
+    sql_type: UPDATE
+    table: central_kitchen_picking_task
+    conditions: [car_id, "state = Pending", "shiftNumber (可选)"]
+    notes: "将分拣任务置为删除"
+
+  - name: GetTodayCentralKitchenPickingTaskList
+    line: 464
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId int32]
+    returns: ["[]*model.CentralKitchenPickingTask", error]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE car_id = ? AND state != ? AND create_time >= ? AND create_time <= ?"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: [car_id, "state != Deleted", "create_time = 当日"]
+    notes: ""
+
+  - name: GetCentralKitchenTaskLogList
+    line: 476
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, taskType int32, "startTime, endTime string"]
+    returns: ["map[int32][]*model.CentralKitchenTaskLog", error]
+    sql: "SELECT * FROM central_kitchen_task_log WHERE task_type = ? AND create_time >= ? AND create_time <= ?"
+    sql_type: SELECT
+    table: central_kitchen_task_log
+    conditions: [task_type, create_time范围]
+    notes: ""
+
+  - name: GetCentralKitchenTaskLogListByTaskIds
+    line: 489
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, taskType int32, taskIds []int32]
+    returns: ["map[int32][]*model.CentralKitchenTaskLog", error]
+    sql: "SELECT * FROM central_kitchen_task_log WHERE task_type = ? AND task_id IN (?)"
+    sql_type: SELECT
+    table: central_kitchen_task_log
+    conditions: [task_type, "task_id IN (taskIds)"]
+    notes: ""
+
+  - name: GetCentralKitchenPickingTaskByPickingNo
+    line: 502
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, pickingNo string]
+    returns: ["*model.CentralKitchenPickingTask", error]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE picking_no = ?"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: [picking_no]
+    notes: ""
+
+  - name: GetCentralKitchenPickingTaskListByPickingNos
+    line: 511
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, pickingNos []string]
+    returns: ["map[string]*model.CentralKitchenPickingTask", error]
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE picking_no IN (?)"
+    sql_type: SELECT
+    table: central_kitchen_picking_task
+    conditions: ["picking_no IN (pickingNos)"]
+    notes: ""
+
+  - name: CentralKitchenPickingTaskCompleted
+    line: 524
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "pickingTask *model.CentralKitchenPickingTask", "frameInventoryList, frameInventoryListSnapshot []*model.CentralKitchenFrameInventory", "adminUser *model.AdminUserTallyman"]
+    returns: [error]
+    sql: |
+      -- 事务：分拣完成
+      UPDATE central_kitchen_picking_task SET state = ?, actual_ext = ?, update_time = ? WHERE picking_no = ?
+      INSERT INTO central_kitchen_task_log ...
+      UPDATE central_kitchen_inventory SET qty = qty - ?, lock_qty = lock_qty - ?, update_time = ? WHERE production_date = ? AND commodity_id = ? AND type = ?
+      INSERT INTO central_kitchen_flow ...
+      INSERT INTO central_kitchen_frame_inventory ...
+      INSERT INTO central_kitchen_frame_flow ...
+    sql_type: UPDATE/INSERT
+    table: central_kitchen_picking_task, central_kitchen_task_log, central_kitchen_inventory, central_kitchen_flow, central_kitchen_frame_inventory, central_kitchen_frame_flow
+    conditions: [picking_no, production_date, commodity_id, type]
+    notes: "完成央厨分拣任务：更新状态、扣减库存、保存货架库存"
+
+  - name: CentralKitchenPickingTaskCarCompleted
+    line: 709
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "pickingTask *model.CentralKitchenPickingTask", "adminUser *model.AdminUserTallyman"]
+    returns: [error]
+    sql: |
+      UPDATE central_kitchen_picking_task SET state = ?, update_time = ? WHERE picking_no = ?
+      INSERT INTO central_kitchen_task_log ...
+    sql_type: UPDATE/INSERT
+    table: central_kitchen_picking_task, central_kitchen_task_log
+    conditions: [picking_no]
+    notes: "事务：装车完成"
+
+  - name: CentralKitchenPickingTaskStart
+    line: 741
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "pickingTask *model.CentralKitchenPickingTask", frameIds []int32, "frameInventoryList []*model.CentralKitchenFrameInventory", "adminUser *model.AdminUserTallyman"]
+    returns: [error]
+    sql: |
+      -- 事务：开始分拣
+      UPDATE central_kitchen_inventory SET lock_qty = lock_qty + ?, update_time = ? WHERE commodity_id = ? AND production_date = ? AND type = ?
+      UPDATE central_kitchen_picking_task SET state = ?, frame_ids = ?, frame_inventory_info = ?, actual_ext = ?, update_time = ? WHERE picking_no = ?
+      INSERT INTO central_kitchen_frame_flow ...
+      INSERT INTO central_kitchen_task_log ...
+      INSERT INTO central_kitchen_car_frame ...
+      UPDATE central_kitchen_frame SET state = ?, name = ?, update_time = ? WHERE id = ? AND postion = ?
+    sql_type: UPDATE/INSERT
+    table: central_kitchen_inventory, central_kitchen_picking_task, central_kitchen_frame_flow, central_kitchen_task_log, central_kitchen_car_frame, central_kitchen_frame
+    conditions: [picking_no, commodity_id, production_date, frame_id]
+    notes: "事务：开始分拣任务（锁定库存、绑定货架）"
+
+  - name: GetCentralKitchenFrameList
+    line: 905
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "state, postion int32", frameType []int32]
+    returns: ["[]*model.CentralKitchenFrame", error]
+    sql: "SELECT * FROM central_kitchen_frame WHERE state = ? AND postion = ? [AND `type` IN (?)]"
+    sql_type: SELECT
+    table: central_kitchen_frame
+    conditions: [state, postion, "type IN (可选)"]
+    notes: ""
+
+  - name: GetCentralKitchenFrameByType
+    line: 918
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, frameType int32]
+    returns: ["*model.CentralKitchenFrame", error]
+    sql: "SELECT * FROM central_kitchen_frame WHERE `type` = ?"
+    sql_type: SELECT
+    table: central_kitchen_frame
+    conditions: [type]
+    notes: ""
+
+  - name: GetCentralKitchenFrameListByFrameIds
+    line: 927
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, frameIds []int32]
+    returns: ["[]*model.CentralKitchenFrame", error]
+    sql: "SELECT * FROM central_kitchen_frame WHERE id IN (?)"
+    sql_type: SELECT
+    table: central_kitchen_frame
+    conditions: ["id IN (frameIds)"]
+    notes: ""
+
+  - name: GetCentralKitchenFrame
+    line: 936
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, frameId int32]
+    returns: ["*model.CentralKitchenFrame", error]
+    sql: "SELECT * FROM central_kitchen_frame WHERE id = ?"
+    sql_type: SELECT
+    table: central_kitchen_frame
+    conditions: [id]
+    notes: ""
+
+  - name: CreateCentralKitchenBluebox
+    line: 945
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context]
+    returns: ["*model.CentralKitchenFrame", error]
+    sql: "INSERT INTO central_kitchen_frame (type=FrameTypeBluebox, ...)"
+    sql_type: INSERT
+    table: central_kitchen_frame
+    conditions: []
+    notes: "创建蓝箱"
+
+  - name: CreateCentralKitchenTaskLog
+    line: 966
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "taskLog *model.CentralKitchenTaskLog"]
+    returns: [error]
+    sql: "INSERT INTO central_kitchen_task_log ..."
+    sql_type: INSERT
+    table: central_kitchen_task_log
+    conditions: []
+    notes: ""
+
+  - name: GetCentralKitchenCallBackTask
+    line: 973
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId int32, "startTime, endTime string"]
+    returns: ["[]*model.CentralKitchenCarTask", error]
+    sql: "SELECT * FROM central_kitchen_car_task WHERE task_type = ? AND state = ? AND create_time >= ? AND create_time <= ? [AND car_id = ?]"
+    sql_type: SELECT
+    table: central_kitchen_car_task
+    conditions: ["task_type = CallBack", "state = Complete", create_time范围, "car_id (可选)"]
+    notes: ""
+
+  - name: HandleCentralKitchenCallBackTask
+    line: 987
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "taskInfo *model.CentralKitchenCarTask", "callbackList []*proto.CentralKitchenCallBackList", "expiredList, damageList, otherList map[int32]int32", "adminUser *model.AdminUserTallyman"]
+    returns: [error]
+    sql: |
+      -- 大事务：央厨回库
+      -- 1. 回库到央厨库存
+      UPDATE central_kitchen_inventory SET qty = qty + ?, update_time = ? WHERE production_date = ? AND commodity_id = ? AND type = ?
+      -- 2. 清理货架库存
+      DELETE FROM central_kitchen_frame_inventory WHERE frame_id IN (?)
+      DELETE FROM central_kitchen_car_frame WHERE frame_id IN (?)
+      UPDATE central_kitchen_frame SET state = ?, update_time = ? WHERE id IN (?)
+      -- 3. 销货处理
+      DELETE FROM central_kitchen_car_point_expired_stock WHERE car_id = ?
+      INSERT INTO central_kitchen_expired_stock ...
+      -- 4. 更新任务状态
+      UPDATE central_kitchen_car_task SET state = ?, update_time = ? WHERE id = ?
+      INSERT INTO central_kitchen_task_log ...
+      INSERT INTO central_kitchen_flow ...
+    sql_type: UPDATE/DELETE/INSERT
+    table: central_kitchen_inventory, central_kitchen_frame_inventory, central_kitchen_car_frame, central_kitchen_frame, central_kitchen_car_point_expired_stock, central_kitchen_expired_stock, central_kitchen_car_task, central_kitchen_task_log, central_kitchen_flow
+    conditions: [taskInfo.Id, taskInfo.CarId, frame_id, production_date, commodity_id]
+    notes: "处理央厨回库任务（含回库/销货/释放货架等多步操作）"
+
+  - name: GetCentralKitchenCarPointExpiredStockList
+    line: 1255
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId int32, state int32]
+    returns: ["map[int32]map[int32][]*model.CentralKitchenCarPointExpiredStock", error]
+    sql: "SELECT * FROM central_kitchen_car_point_expired_stock WHERE car_id = ? AND state = ?"
+    sql_type: SELECT
+    table: central_kitchen_car_point_expired_stock
+    conditions: [car_id, state]
+    notes: "返回 map[expiredType][commodityId][]"
+
+  - name: GetCentralKitchenFrameInventoryFlowListByTaskId
+    line: 1274
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "taskType, taskId int32"]
+    returns: ["[]*model.CentralKitchenFrameFlow", error]
+    sql: "SELECT * FROM central_kitchen_frame_flow WHERE `type` = ? AND task_id = ? ORDER BY frame_id ASC, shelf_id ASC"
+    sql_type: SELECT
+    table: central_kitchen_frame_flow
+    conditions: [type, task_id]
+    notes: ""
+
+  - name: InventoryBalance
+    line: 1283
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "inventoryType, opType, reasonType int32", "remark, image_list, content string", "adminUser *model.AdminUserTallyman", "commodityQtyMap map[int32]map[string]int32"]
+    returns: [error]
+    sql: |
+      -- 事务：库存调平/销货
+      SELECT * FROM central_kitchen_inventory WHERE commodity_id IN (?) AND qty > 0
+      UPDATE central_kitchen_inventory SET qty = qty +/- ?, update_time = ? WHERE id = ?
+      INSERT INTO central_kitchen_flow ...
+      INSERT INTO central_kitchen_tallyman_operation ...
+    sql_type: SELECT/UPDATE/INSERT
+    table: central_kitchen_inventory, central_kitchen_flow, central_kitchen_tallyman_operation
+    conditions: ["commodity_id IN (?)", "qty > 0"]
+    notes: "库存调平/销货，按expiry_date匹配库存批次"
+
+  - name: GetCentralKitchenInventoryFlowList
+    line: 1402
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "startTime, endTime string"]
+    returns: ["[]*model.CentralKitchenFlow", error]
+    sql: "SELECT * FROM central_kitchen_flow WHERE create_time >= ? AND create_time <= ?"
+    sql_type: SELECT
+    table: central_kitchen_flow
+    conditions: [create_time范围]
+    notes: ""
+
+  - name: DeleteCentralKitchenInventorySnapshot
+    line: 1411
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, day string]
+    returns: [error]
+    sql: "DELETE FROM central_kitchen_inventory_snapshot WHERE day = ?"
+    sql_type: DELETE
+    table: central_kitchen_inventory_snapshot
+    conditions: [day]
+    notes: ""
+
+  - name: DeleteCentralKitchenProductionData
+    line: 1419
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, day string]
+    returns: [error]
+    sql: "DELETE FROM central_kitchen_production_data WHERE day = ?"
+    sql_type: DELETE
+    table: central_kitchen_production_data
+    conditions: [day]
+    notes: ""
+
+  - name: CreateCentralKitchenProductionData
+    line: 1427
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "data []*model.CentralKitchenProductionData"]
+    returns: [error]
+    sql: "INSERT INTO central_kitchen_production_data ..."
+    sql_type: INSERT
+    table: central_kitchen_production_data
+    conditions: []
+    notes: ""
+
+  - name: GetCentralKitchenProductionDataInfo
+    line: 1438
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, day string]
+    returns: ["[]*model.CentralKitchenProductionData", error]
+    sql: "SELECT * FROM central_kitchen_production_data WHERE day = ?"
+    sql_type: SELECT
+    table: central_kitchen_production_data
+    conditions: [day]
+    notes: ""
+
+  - name: GetCentralKitchenProductionDataByMonth
+    line: 1447
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "startDay, endDay string"]
+    returns: ["[]*model.CentralKitchenProductionData", error]
+    sql: |
+      SELECT commodity_id, MAX(commodity_name), MAX(production_type), MAX(commodity_type),
+             SUM(qty), SUM(total_price), SUM(point_sale_qty), SUM(point_real_sale_price),
+             SUM(point_discount_sale_price), SUM(point_repair_sale_qty), SUM(test_qty),
+             SUM(buy_qty), SUM(point_shelved_qty), SUM(point_shelved_qty_old),
+             SUM(point_adjust_qty), SUM(0-dispose_qty), SUM(ck_production_qty),
+             SUM(ck_adjust_qty), SUM(point_transfer_out_qty)
+      FROM central_kitchen_production_data
+      WHERE day >= ? AND day < ?
+      GROUP BY commodity_id
+    sql_type: SELECT
+    table: central_kitchen_production_data
+    conditions: ["day >= startDay", "day < endDay"]
+    notes: "按月聚合实际生产库存数据"
+
+  - name: StatisticCentralKitchenProductionData
+    line: 1524
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "startTime, endTime time.Time"]
+    returns: ["map[int32]*model.CentralKitchenProductionData", error]
+    sql: |
+      -- 大型Raw SQL，使用 GetMasterDb().Raw()
+      -- 主查询: order_product JOIN `order`
+      -- LEFT JOIN inventory_point_bak (当日点位库存)
+      -- LEFT JOIN central_kitchen_inventory_snapshot (央厨初始库存=前一天)
+      -- LEFT JOIN inventory_flow (上架/调整/销货)
+      -- LEFT JOIN central_kitchen_production (生产)
+      -- LEFT JOIN central_kitchen_flow (央厨调平)
+      -- LEFT JOIN central_kitchen_car_task (车辆库存, 使用JSON_EXTRACT)
+      -- 详细SQL约240行，见源码1530-1772
+    sql_type: RAW SELECT
+    table: order_product, "`order`", inventory_point_bak, central_kitchen_inventory_snapshot, inventory_flow, central_kitchen_production, central_kitchen_flow, central_kitchen_car_task, central_kitchen_car, point
+    conditions: ["b.create_time范围", "b.pay_time > '2025-01-01'", "a.is_wms_out = 1", "b.company_id = 1", "a.commodity_type != 4"]
+    notes: "统计生产库存数据（超大Raw SQL），使用 GetMasterDb 主库连接"
+
+  - name: BatchInsertCentralKitchenInventorySnapshot
+    line: 1786
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "infos []*model.CentralKitchenInventorySnapshot"]
+    returns: [error]
+    sql: "INSERT INTO central_kitchen_inventory_snapshot ..."
+    sql_type: INSERT
+    table: central_kitchen_inventory_snapshot
+    conditions: []
+    notes: ""
+
+  - name: GetCentralKitchenInventorySnapshot
+    line: 1797
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, day string, "inventoryType, page, pageSize int32"]
+    returns: ["[]*model.CentralKitchenInventorySnapshot", int64, error]
+    sql: |
+      -- 1. COUNT
+      SELECT COUNT(DISTINCT commodity_id) FROM central_kitchen_inventory_snapshot WHERE day = ? AND `type` = ?
+      -- 2. 分页取 commodity_id
+      SELECT commodity_id FROM ... GROUP BY commodity_id ORDER BY commodity_id ASC LIMIT ?,?
+      -- 3. 取所有批次
+      SELECT * FROM central_kitchen_inventory_snapshot WHERE day = ? AND `type` = ? AND commodity_id IN (?) ORDER BY commodity_id ASC, production_date ASC
+    sql_type: SELECT
+    table: central_kitchen_inventory_snapshot
+    conditions: [day, type]
+    notes: "三步查询实现分页"
+
+  - name: GetTodayCentralKitchenInventorySnapshot
+    line: 1839
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "inventoryType, page, pageSize int32"]
+    returns: ["[]*model.CentralKitchenInventory", int64, error]
+    sql: |
+      -- 1. COUNT
+      SELECT COUNT(DISTINCT commodity_id) FROM central_kitchen_inventory WHERE `type` = ? AND (qty - lock_qty) > 0
+      -- 2. 分页取 commodity_id
+      SELECT commodity_id FROM ... GROUP BY commodity_id ORDER BY commodity_id ASC LIMIT ?,?
+      -- 3. 取所有批次
+      SELECT * FROM central_kitchen_inventory WHERE `type` = ? AND (qty - lock_qty) > 0 AND commodity_id IN (?) ORDER BY commodity_id ASC, production_date ASC
+    sql_type: SELECT
+    table: central_kitchen_inventory
+    conditions: [type, "(qty - lock_qty) > 0"]
+    notes: "三步查询实现分页（实时库存）"
+
+  - name: BatchSaveDriverSchedule
+    line: 1880
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, "driverSchedules []*model.DriverSchedule"]
+    returns: [error]
+    sql: |
+      -- 事务：比对新旧排班数据
+      INSERT INTO driver_schedule ... (新增)
+      UPDATE driver_schedule SET tallyman_ids = ?, update_time = ? WHERE car_id = ? AND week_day = ? AND shift_number = ? (更新)
+      DELETE FROM driver_schedule WHERE id IN (?) (删除)
+    sql_type: INSERT/UPDATE/DELETE
+    table: driver_schedule
+    conditions: [car_id, week_day, shift_number]
+    notes: "事务：批量保存司机排班（新增/更新/删除三种操作）"
+
+  - name: GetAllDriverSchedule
+    line: 1997
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context]
+    returns: ["map[int32][]*model.DriverSchedule", error]
+    sql: "SELECT * FROM driver_schedule"
+    sql_type: SELECT
+    table: driver_schedule
+    conditions: []
+    notes: ""
+
+  - name: GetTallymanByDriverSchedule
+    line: 2013
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context]
+    returns: ["[]*model.AdminUserTallyman", error]
+    sql: "SELECT * FROM driver_schedule"
+    sql_type: SELECT
+    table: driver_schedule
+    conditions: []
+    notes: "获取所有排班，解析tallyman_ids，再通过TallymanDao查理货员详情"
+
+  - name: GetTodayNoCarDriverSchedule
+    line: 2030
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carId int32]
+    returns: ["[]int32"]
+    sql: "SELECT * FROM driver_schedule WHERE car_id = ? AND week_day = ?"
+    sql_type: SELECT
+    table: driver_schedule
+    conditions: [car_id, "week_day = 当前星期"]
+    notes: "获取车辆当日未排班的班次"
+
+  - name: HandleCentralKitchenVirtualCallBackTask
+    line: 2051
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carFrameIds []int32, "taskInfo *model.CentralKitchenCarTask", "callbackList []*proto.CentralKitchenCallBackList", "expiredList, damageList, otherList map[int32]int32", "adminUser *model.AdminUserTallyman"]
+    returns: [error]
+    sql: |
+      -- 大事务：虚拟车回库（与 HandleCentralKitchenCallBackTask 类似）
+      UPDATE central_kitchen_inventory SET qty = qty + ?, update_time = ? WHERE production_date = ? AND commodity_id = ? AND type = ?
+      DELETE FROM central_kitchen_frame_inventory WHERE frame_id IN (?)
+      DELETE FROM central_kitchen_car_frame WHERE frame_id IN (?)
+      UPDATE central_kitchen_frame SET state = ?, update_time = ? WHERE id IN (?)
+      DELETE FROM central_kitchen_car_point_expired_stock WHERE car_id = ?
+      INSERT INTO central_kitchen_expired_stock ...
+      UPDATE central_kitchen_car_task SET state = ?, update_time = ? WHERE id = ?
+      INSERT INTO central_kitchen_task_log ...
+      INSERT INTO central_kitchen_flow ...
+    sql_type: UPDATE/DELETE/INSERT
+    table: central_kitchen_inventory, central_kitchen_frame_inventory, central_kitchen_car_frame, central_kitchen_frame, central_kitchen_car_point_expired_stock, central_kitchen_expired_stock, central_kitchen_car_task, central_kitchen_task_log, central_kitchen_flow
+    conditions: [taskInfo.Id, carFrameIds, production_date, commodity_id]
+    notes: "处理虚拟车央厨回库任务"
+
+  - name: ClearVirtualCarFrameTask
+    line: 2264
+    receiver: "*CentralKitchen"
+    params: [ctx context.Context, carFrameIds []int32]
+    returns: [error]
+    sql: |
+      DELETE FROM central_kitchen_frame_inventory WHERE frame_id IN (?)
+      DELETE FROM central_kitchen_car_frame WHERE frame_id IN (?)
+      UPDATE central_kitchen_frame SET state = ?, update_time = ?, postion = ? WHERE id IN (?)
+    sql_type: DELETE/UPDATE
+    table: central_kitchen_frame_inventory, central_kitchen_car_frame, central_kitchen_frame
+    conditions: ["frame_id IN (carFrameIds)"]
+    notes: "事务：清空货架关系和库存，释放货架到央厨"

@@ -1,0 +1,126 @@
+source_file: app/subcmd/scripts/point_approval.go
+line_count: 1289
+functions:
+  - name: GetPointApprovalList
+    line: 39
+    receiver: "*SendOrder"
+    params: ["startTimeStr string"]
+    returns: [error]
+    logic: |
+      每5分钟获取一次点位审批记录(已废弃)。
+      1. 获取1小时内的Lark审批实例
+      2. 过滤数据库中已有的记录
+      3. 解析审批表单字段: LocationName, MenuType, MachineType, Address, PriceGroup等
+      4. 解析价格策略(Main/Drink/Dessert/Condiment price group)
+      5. 解析附件(上传到OSS)
+      6. 自动创建点位: AdminPointInfoSave
+      7. 更新点位开业状态(审核中/安装中/待开业)
+      8. 绑定菜单价格策略
+      9. 投资商点位发送邮件通知
+      10. 保存审批记录
+    dao_calls:
+      - dao.PointApprovalDao.GetPointApprovalListByInstanceIds
+      - dao.AdminDao.GetLarkUserMap
+      - dao.AdminDao.SearchPointByName
+      - dao.AdminDao.UpdatePointInfoByMap
+      - dao.PointDao.SavePointExtInfo
+      - dao.AdminDao.BindMenuPriceStrategy
+      - dao.EmailDao.GetEmailTemplateByCode
+      - dao.AdminDao.GetAllInvestorList
+      - dao.PointApprovalDao.CreatePointApproval
+    service_calls:
+      - lark.GetApprovalInstanceIds
+      - lark.GetApprovalInstanceDetail
+      - device_service.Admin.AdminPointInfoSave
+      - send_message.SendEmailByTemplate
+      - SyncPointListToLarkBitable
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: "Deprecated: 已废弃，请使用lark.go中的GetPointApprovalList"
+
+  - name: isShowInvestor
+    line: 523
+    receiver: null
+    params: ["approvalInfo *larkapproval.GetInstanceRespData", "pointApprovalTypeMap map[string]int32"]
+    returns: [int32]
+    logic: |
+      判断点位是否对投资商展示(已废弃)。
+      仅InstaChef类型且已通过/审批中的审批。
+      表单中"Open to Franchisee"=Yes -> isShowInvestor=1。
+      "Has the franchisee selected this location?"=Yes -> isShowInvestor=0。
+    dao_calls: []
+    service_calls: []
+    notes: "Deprecated"
+
+  - name: GetPointApprovalStatus
+    line: 573
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      每10分钟获取一次审批状态(已废弃)。
+      1. 获取审批中的列表
+      2. 获取审批详情并对比OpTime判断是否有更新
+      3. 更新点位信息(地址/营业时间/投资商展示等)
+      4. 绑定设备和POS机(bindDevicePos)
+      5. 绑定投资商(bindFranchisee)
+      6. 上传点位位置照片
+      7. 更新开业状态: 审核中->安装中->待开业->开业中
+      8. 安装完成发送Lark通知
+      9. 开业前24小时绑定补货车辆(Google Maps距离匹配)
+      10. 审批完成后核查: 广告配置/运营成本/折旧成本/菜单
+    dao_calls:
+      - dao.PointApprovalDao.GetPointApprovalListByStatus
+      - dao.FenJianCarDao.GetPointListByCentralKitchenCarPoint
+      - dao.FenJianCarDao.GetCarListByCentralKitchenCarPoint
+      - dao.AdminDao.UpdatePointInfoByMap
+      - dao.PointDao.DeletePointPhysical
+      - dao.AdminDao.GetAdPointList
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointApprovalDao.UpdatePointApproval
+    service_calls:
+      - lark.GetApprovalInstanceDetail
+      - device_service.Admin.AdminPointInfoSearch
+      - device_service.Admin.AdminPointInfoSave
+      - google_map.GetLatLngByAddress
+      - cache.PointGeo.GeoDistBetweenPoint
+      - alert_notice.AlertNotice.CommonNoticeLarkUser
+      - lark.AlertNoticeDevelop
+    notes: "Deprecated: 已废弃"
+
+  - name: bindDevicePos
+    line: 1016
+    receiver: "*SendOrder"
+    params: ["ctx *qms.Context", "pointInfo *proto.AdminPointInfoSearchData", "formListMap map[string]*PointApprovalForm"]
+    returns: ["int32", "error"]
+    logic: |
+      设备绑定POS机(已废弃)。
+      从表单获取设备ID和POS SN码 -> 校验设备 -> 绑定调料柜货道 -> 绑定POS机(长度必须20)。
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.UpdateDevice
+    service_calls:
+      - BindDeviceSpiceCabinet
+      - lark.AlertNoticeDevelop
+    notes: "Deprecated"
+
+  - name: bindFranchisee
+    line: 1084
+    receiver: "*SendOrder"
+    params: ["ctx *qms.Context", "pointInfo *proto.AdminPointInfoSearchData", "formListMap map[string]*PointApprovalForm", "bdSales string"]
+    returns: ["openingTime string", "franchiseeName string", "investorId int32", "carTypeLimit int32", "openBooked int32", "error"]
+    logic: |
+      绑定投资商(已废弃)。
+      1. 解析BD/Sales Verification: 开业时间/补货日期/补货时段/车辆限制/设备租金/预约
+      2. 解析Franchisee信息: 类型/名称/联系人
+      3. New Franchisee -> 创建投资商; 已有 -> 按名称查找
+      4. 绑定投资商到点位(10年)
+      5. 保存补货时间限制
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestorByName
+      - dao.PointDao.SavePointExtInfo
+      - dao.BIDao.UpdateDeliveryPointRestrictionsDetail
+    service_calls:
+      - device_service.Admin.AdminUserInvestorSave
+      - device_service.Admin.AdminInvestorNewPointSave
+      - lark.AlertNoticeDevelop
+    notes: "Deprecated"

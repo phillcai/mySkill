@@ -1,0 +1,84 @@
+source_files:
+  - app/api/check/route.go (139 lines)
+  - app/api/check/service.go (40 lines)
+package: check
+proto_source: check.proto
+tags: Check
+
+service_delegates:
+  - service: device_service.Check
+    methods:
+      - CheckAdminList
+      - CheckAdminDetail
+      - TallymanGetCheckList
+      - TallymanSubmitCheckList
+      - CheckAdminListExport
+
+routes:
+  - path: /admin/checkList
+    method: POST
+    handler: CheckAdminList
+    summary: 后台-点检列表
+    description: 后台-点检列表
+    request_type: proto.CheckAdminListReq
+    response_type: proto.CheckAdminListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Check.CheckAdminList
+    defaults:
+      page: 1
+      page_size: 20
+
+  - path: /admin/checkDetail
+    method: POST
+    handler: CheckAdminDetail
+    summary: 后台-点检明细
+    description: 后台-点检明细
+    request_type: proto.CheckAdminDetailReq
+    response_type: proto.CheckAdminDetailResp
+    bind: ShouldBindJSON
+    delegate: device_service.Check.CheckAdminDetail
+
+  - path: /tallyman/getCheckList
+    method: POST
+    handler: TallymanGetCheckList
+    summary: 理货员-查询点检任务
+    description: 理货员-查询点检任务
+    request_type: proto.TallymanGetCheckListReq
+    response_type: proto.TallymanGetCheckListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Check.TallymanGetCheckList
+
+  - path: /tallyman/submitCheckList
+    method: POST
+    handler: TallymanSubmitCheckList
+    summary: 理货员-提交点检任务
+    description: 理货员-提交点检任务
+    request_type: proto.TallymanSubmitCheckListReq
+    response_type: proto.TallymanSubmitCheckListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Check.TallymanSubmitCheckList
+
+  - path: /admin/checkListExport
+    method: GET
+    handler: CheckAdminListExport
+    summary: 后台-点检月报导出
+    description: 后台-用户列表-导出
+    request_type: proto.CheckAdminListExportReq
+    response_type: proto.CheckAdminListExportResp
+    bind: query_manual  # 手动从 ctx.Query 读取参数
+    delegate: device_service.Check.CheckAdminListExport
+    query_params:
+      - name: point_id
+        type: int32
+        source: ctx.Query("point_id")
+      - name: month
+        type: string
+        source: ctx.Query("month")
+
+handlers_with_pagination:
+  - handler: CheckAdminList
+    page_default: 1
+    page_size_default: 20
+    condition: "page <= 0 / pageSize <= 0"
+
+route_count: 5

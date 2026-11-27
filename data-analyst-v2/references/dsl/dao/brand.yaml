@@ -1,0 +1,267 @@
+dao: Brand
+receiver: "*Brand"
+var: "BrandDao = Brand{}"
+source_file: app/internal/dao/brand.go
+source_lines: 633
+
+methods:
+  - name: GetBrandList
+    line: 26
+    receiver: "*Brand"
+    params: [ctx context.Context, companyId int32, name string, isHalal int32, page int32, pageSize int32]
+    returns: ["[]*model.Brand", int64, error]
+    sql_type: select
+    table: brand
+    sql: >
+      SELECT * FROM brand WHERE company_id=? AND status=MysqlTableStatusOpen
+      [AND name LIKE '%?%'] [AND is_halal=?]
+      ORDER BY id DESC LIMIT pageSize OFFSET offset;
+      SELECT COUNT(*) FROM brand WHERE <same conditions>
+    conditions: ["company_id=?(必填)", "status=MysqlTableStatusOpen(必填)", "name LIKE(可选)", "is_halal=?(可选)"]
+    notes: 分页查品牌列表，默认page=1,pageSize=20
+
+  - name: GetBrandByName
+    line: 56
+    receiver: "*Brand"
+    params: [ctx context.Context, companyId int32, name string]
+    returns: ["*model.Brand", error]
+    sql_type: select
+    table: brand
+    sql: "SELECT * FROM brand WHERE company_id=? AND name=?"
+    conditions: ["company_id=?", "name=?"]
+    notes: 按品牌名精确查询
+
+  - name: GetAllBrandList
+    line: 64
+    receiver: "*Brand"
+    params: [ctx context.Context]
+    returns: ["[]*model.Brand", error]
+    sql_type: select
+    table: brand
+    sql: "SELECT * FROM brand WHERE status=MysqlTableStatusOpen ORDER BY id DESC"
+    conditions: ["status=MysqlTableStatusOpen"]
+    notes: 获取全部有效品牌
+
+  - name: GetBrandListByUserId
+    line: 74
+    receiver: "*Brand"
+    params: [ctx context.Context, brandUserId int32]
+    returns: ["[]*model.Brand", error]
+    sql_type: select
+    table: brand
+    sql: "SELECT * FROM brand WHERE status=MysqlTableStatusOpen AND brand_user_id=? ORDER BY id DESC"
+    conditions: ["status=MysqlTableStatusOpen", "brand_user_id=?"]
+    notes: 按品牌用户ID查品牌列表
+
+  - name: GetAllBrandListMap
+    line: 83
+    receiver: "*Brand"
+    params: [ctx context.Context]
+    returns: ["map[int32]*model.Brand", error]
+    sql_type: select
+    table: brand
+    sql: "SELECT * FROM brand WHERE status=MysqlTableStatusOpen"
+    conditions: ["status=MysqlTableStatusOpen"]
+    notes: 获取全部有效品牌，返回map[id]->brand
+
+  - name: GetBrandCommodityNumList
+    line: 97
+    receiver: "*Brand"
+    params: [ctx context.Context, brandIds "[]int32"]
+    returns: ["map[int32]int32", error]
+    sql_type: select
+    table: commodity
+    sql: "SELECT brand_id, COUNT(*) AS count FROM commodity WHERE brand_id IN (?) AND status=1 GROUP BY brand_id"
+    conditions: ["brand_id IN (?)", "status=1"]
+    notes: 统计品牌合作菜品数，空列表返回空map
+
+  - name: SaveBrand
+    line: 127
+    receiver: "*Brand"
+    params: [ctx context.Context, info "*model.Brand"]
+    returns: [error]
+    sql_type: insert_or_update
+    table: brand
+    sql: >
+      id==0: INSERT INTO brand (...) (status=Open, create_time=now)
+      id>0: UPDATE brand SET name,address,type,take_type,is_halal,brand_user_id,logo_image,desc,is_show,update_time
+      WHERE id=? AND company_id=?
+    conditions: ["id=? AND company_id=?(更新时)"]
+    notes: 新增或修改品牌。id=0时插入，否则按id+company_id更新
+
+  - name: DeleteBrand
+    line: 148
+    receiver: "*Brand"
+    params: [ctx context.Context, id int32, companyId int32]
+    returns: [error]
+    sql_type: update
+    table: brand
+    sql: "UPDATE brand SET name='{name}_{id}', status=MysqlTableStatusClose, update_time=NOW() WHERE id=? AND company_id=?"
+    conditions: ["id=?", "company_id=?"]
+    notes: 软删除品牌，name追加_id后缀防重名，status置为Close
+
+  - name: GetBrandById
+    line: 161
+    receiver: "*Brand"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.Brand", error]
+    sql_type: select
+    table: brand
+    sql: "SELECT * FROM brand WHERE id=?"
+    conditions: [id=?]
+    notes: 按ID查品牌
+
+  - name: GetBrandListByIds
+    line: 170
+    receiver: "*Brand"
+    params: [ctx context.Context, brandIds "[]int32"]
+    returns: ["map[int32]*model.Brand", error]
+    sql_type: select
+    table: brand
+    sql: "SELECT * FROM brand WHERE id IN (?)"
+    conditions: ["id IN (?)"]
+    notes: 批量按ID查品牌，返回map[id]->brand，空列表返回空map
+
+  - name: GetPointBrandIds
+    line: 187
+    receiver: "*Brand"
+    params: [ctx context.Context, pointIds "[]int32", versionCode int32]
+    returns: ["map[int32][]int32", bool, error]
+    sql_type: select
+    tables: [point, menu_commodity, commodity, inventory_device_shelf, commodity_meal]
+    sql: |
+      -- 盒菜品牌（新版，排除调料/餐具/饮料）
+      SELECT t1.id AS point_id, t3.brand_id
+      FROM point t1
+      INNER JOIN menu_commodity t2 ON t1.menu_id = t2.menu_id
+      INNER JOIN commodity t3 ON t2.commodity_id = t3.id
+      INNER JOIN inventory_device_shelf t4 ON t4.commodity_id = t2.commodity_id AND t4.point_id = t1.id
+      WHERE t1.id IN (?) AND t1.is_delete=0 AND t2.menu_commodity_type=1
+        AND t3.status=1 AND t3.brand_id>0
+        AND t3.commodity_type NOT IN (CommodityTypeRice, CommodityTypeSpices, CommodityTypeTableware)
+      GROUP BY t1.id, t3.brand_id
+      -- 套餐品牌（新版）
+      SELECT t1.id AS point_id, t3.brand_id
+      FROM point t1
+      INNER JOIN menu_commodity t2 ON t1.menu_id = t2.menu_id
+      INNER JOIN commodity_meal t4 ON t4.meal_id = t2.commodity_id
+      INNER JOIN commodity t3 ON t4.commodity_id = t3.id
+      INNER JOIN inventory_device_shelf t5 ON t5.commodity_id = t2.commodity_id AND t5.point_id = t1.id
+      WHERE t1.id IN (?) AND t1.is_delete=0 AND t2.menu_commodity_type=2
+        AND t3.status=1 AND t3.brand_id>0
+        AND t3.commodity_type NOT IN (CommodityTypeRice, CommodityTypeSpices, CommodityTypeTableware)
+      GROUP BY t1.id, t3.brand_id
+    conditions: ["point_id IN (?)", "is_delete=0", "menu_commodity_type=1/2", "status=1", "brand_id>0", "commodity_type NOT IN (Rice,Spices,Tableware)"]
+    notes: >
+      根据点位ID获取绑定货道的品牌ID列表。versionCode<25090987走旧版GetPointBrandIdsOld。
+      先查Redis缓存（PointBrandNewCacheKey），未命中查DB后写缓存（当日过期）。
+      盒菜+套餐去重合并。isRefresh=true表示有DB查询。
+
+  - name: GetPointBrandIdsOld
+    line: 304
+    receiver: "*Brand"
+    params: [ctx context.Context, pointIds "[]int32"]
+    returns: ["map[int32][]int32", bool, error]
+    sql_type: select
+    tables: [point, menu_commodity, commodity, inventory_device_shelf, commodity_meal]
+    sql: |
+      -- 盒菜品牌（旧版，仅commodity_type=1）
+      SELECT t1.id AS point_id, t3.brand_id
+      FROM point t1
+      INNER JOIN menu_commodity t2 ON t1.menu_id = t2.menu_id
+      INNER JOIN commodity t3 ON t2.commodity_id = t3.id
+      INNER JOIN inventory_device_shelf t4 ON t4.commodity_id = t2.commodity_id AND t4.point_id = t1.id
+      WHERE t1.id IN (?) AND t1.is_delete=0 AND t2.menu_commodity_type=1
+        AND t3.status=1 AND t3.brand_id>0 AND t3.commodity_type=1
+      GROUP BY t1.id, t3.brand_id
+      -- 套餐品牌（旧版）
+      ...同上但menu_commodity_type=2, 含commodity_meal JOIN
+    conditions: ["point_id IN (?)", "is_delete=0", "commodity_type=1(仅盒菜)"]
+    notes: >
+      旧版app。与GetPointBrandIds区别：commodity_type=1（仅盒菜），
+      而新版排除Rice/Spices/Tableware。缓存key用PointBrandCacheKey。
+
+  - name: GetPointIds
+    line: 417
+    receiver: "*Brand"
+    params: [ctx context.Context, brandIds "[]int32"]
+    returns: ["map[int32][]int32", error]
+    sql_type: select
+    tables: [point, menu_commodity, commodity, inventory_device_shelf]
+    sql: |
+      SELECT t1.id AS point_id, t3.brand_id
+      FROM point t1
+      INNER JOIN menu_commodity t2 ON t1.menu_id = t2.menu_id
+      INNER JOIN commodity t3 ON t2.commodity_id = t3.id
+      INNER JOIN inventory_device_shelf t4 ON t1.id = t4.point_id AND t2.commodity_id = t4.commodity_id
+      WHERE t3.brand_id IN (?) AND t1.is_delete=0 AND t3.status=1
+      GROUP BY t1.id, t3.brand_id
+    conditions: ["brand_id IN (?)", "is_delete=0", "status=1"]
+    notes: >
+      根据品牌ID获取点位ID列表（反向查询）。先查Redis缓存（BrandPointCacheKey），
+      未命中查DB后写缓存（当日过期）。返回map[brandId]->pointIds
+
+  - name: GetBrandIdsByAdminUserId
+    line: 503
+    receiver: "*Brand"
+    params: [ctx context.Context, brandUserId int32]
+    returns: ["[]int32", error]
+    sql_type: select
+    table: brand
+    sql: "SELECT id FROM brand WHERE brand_user_id=?"
+    conditions: ["brand_user_id=?"]
+    notes: 按管理员用户ID查品牌ID列表
+
+  - name: GetBrandCommodityList
+    line: 512
+    receiver: "*Brand"
+    params: [ctx context.Context, brandId int32, commodityType int32]
+    returns: ["[]*model.Commodity", error]
+    sql_type: select
+    table: commodity
+    sql: "SELECT * FROM commodity WHERE brand_id=? AND commodity_type=? AND status=1"
+    conditions: ["brand_id=?", "commodity_type=?", "status=1"]
+    notes: 获取品牌指定类型的商品列表
+
+  - name: GetPointCommoditySales
+    line: 521
+    receiver: "*Brand"
+    params: [ctx context.Context, pointIds "[]int32", commodityIds "[]int32", stratTime string, endTime string]
+    returns: ["map[int32]int32", "map[int32]int32", "map[int32]int32", "map[int32]int32", "map[int32]map[int32]int32", error]
+    sql_type: select
+    tables: ["`order`", order_product, inventory_flow]
+    sql: |
+      -- 品牌盒菜销售记录
+      SELECT a.point_id, b.*
+      FROM `order` a
+      LEFT JOIN order_product b ON a.order_no=b.order_no
+      WHERE a.point_id IN (?) AND b.commodity_id IN (?)
+        AND a.order_mode=1 AND a.create_time>=? AND a.create_time<=?
+        AND a.pay_time>'2020-01-01 00:00:00'
+      -- 全部盒菜销售记录
+      SELECT a.point_id, b.*
+      FROM `order` a
+      LEFT JOIN order_product b ON a.order_no=b.order_no
+      WHERE a.point_id IN (?) AND b.commodity_type=1
+        AND a.order_mode=1 AND a.create_time>=? AND a.create_time<=?
+        AND a.pay_time>'2020-01-01 00:00:00'
+    conditions: ["point_id IN (?)", "commodity_id IN (?)", "order_mode=1", "create_time范围", "pay_time>'2020-01-01'"]
+    notes: >
+      获取点位品牌盒菜销售数据。返回5个map：salesSkuMap(SKU数), itemLoadMap(上架数,来自Inventory.GetPointInventoryFlowList),
+      itemSoldMap(品牌菜销售数), totalSoldMap(全部盒菜销售数), commoditySoldMap(点位->菜品->销售数)。
+      上架数通过Inventory DAO获取（flow_type=10）。order表用反引号。
+
+  - name: GetIsHalalPointIds
+    line: 592
+    receiver: "*Brand"
+    params: [ctx context.Context]
+    returns: ["map[int32]int32"]
+    sql_type: logic
+    tables: []
+    notes: >
+      获取清真点位ID列表。无直接SQL，组合调用：
+      1) PointDao.SearchAllPointListHasMenu获取所有有菜单的点位
+      2) GetPointBrandIds获取点位品牌
+      3) GetBrandListByIds获取品牌详情
+      4) 如果点位所有品牌都是is_halal=1则为清真点位
+      结果缓存Redis（IsHalalPointIds key），600秒过期。

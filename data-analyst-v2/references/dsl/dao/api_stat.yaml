@@ -1,0 +1,30 @@
+dao_file: api_stat.go
+receiver: ApiState
+struct_var: ApiStateDao
+methods:
+
+  - name: ApiStateDeal
+    line: 17
+    receiver: "*ApiState"
+    params: [ctx context.Context, lastId int64]
+    returns: [int64]
+    sql_type: mixed
+    table: api_state_log + api_state_log_{月份}
+    sql: >
+      -- 1. 读取源表
+      SELECT * FROM api_state_log WHERE id >= ? AND day < ? ORDER BY id ASC LIMIT 500;
+      -- 2. 删除 day < 20230701 的记录
+      DELETE FROM api_state_log WHERE id IN (?);
+      -- 3. 按月份归档到 api_state_log_{YYYYMM} 表（使用 master_State 连接）
+      INSERT INTO api_state_log_{YYYYMM} (...) VALUES (...);
+      -- 4. 删除已归档且过期的源记录
+      DELETE FROM api_state_log WHERE id IN (?);
+    conditions:
+      - id >= lastId
+      - day < 60天前 (YYYYMMDD 格式)
+    notes: >
+      数据归档方法。lastId 默认 1675065。
+      将 api_state_log 中超过60天的数据按月归档到 api_state_log_{YYYYMM} 表。
+      day < 20230701 的直接删除。
+      归档使用 GormDB("master_State") 连接主库。
+      返回处理到的最新 lastId。

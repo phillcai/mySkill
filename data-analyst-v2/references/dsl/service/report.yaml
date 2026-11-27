@@ -1,0 +1,1096 @@
+source_file: app/service/device_service/report.go
+line_count: 7002
+package: device_service
+struct: ReportService
+singleton: "Report = &ReportService{}"
+
+methods:
+  # ============================================================
+  # V3 每日报表
+  # ============================================================
+  - name: AdminDayReportManageV3
+    line: 42
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV3Req]
+    returns: ["*proto.AdminDayReportManageV3Resp", error]
+    logic:
+      - 默认 BeginTime/EndTime 为昨天
+      - 通过 token 获取 uid→companyId；无 uid 则校验办公 IP
+      - 若查询当天数据，路由到 AdminDayReportManageTodayV3
+      - 查询选定日期的 V3 报表数据
+      - 查询上周同期（-7天）的 V3 报表数据做环比
+      - 查询 ActionV3 行为数据（UV/转化率等）
+      - 计算 AddCartUvPercent/PayShowUvPercent/DiyCallServerSuccessUvPercent
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.ReportDao.SearchPointReportDayV3
+      - dao.ReportDao.SearchPointReportDayActionV3
+    post_process:
+      - copier.Copy 将 model 拷贝到 proto
+      - UV 百分比 = UV/ShowUv*100 格式化为 "%.2f%%"
+    notes:
+      - 环比固定为上周同日（-7天），非上一自然日
+
+  - name: AdminDayReportManageTodayV3
+    line: 104
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV3Req]
+    returns: ["*proto.AdminDayReportManageV3Resp", error]
+    logic:
+      - 要求 PointId > 0
+      - 先查缓存 "todayV3:{pointId}"，命中直接返回
+      - 查今天 order 级数据（GetReportPayOrderByPointId）
+      - 调 Inventory.CalculateOneDayPointReportV3 补充库存/成本字段
+      - 计算 ErrorIncome = PayAmount - NormalIncome
+      - 计算 TotalIncome = NormalIncome + ErrorIncome - RefundAmount
+      - 计算 GrossProfit = TotalIncome - TotalProductCost
+      - 计算 SupplyGrossProfit = NormalIncome - SupplyTotalProductCost + CompanyActivity + CompanyTicket + CompanyGiftCard - FeePriceInvestor
+      - 查询上周同日 V3 报表做环比
+      - 写入缓存 5 分钟
+    dao_calls:
+      - dao.ReportDao.GetReportPayOrderByPointId
+      - dao.ReportDao.SearchPointReportDayV3
+    service_calls:
+      - Inventory.CalculateOneDayPointReportV3
+    notes:
+      - 金额单位分，前端需 /100
+      - 今日实时数据走 order 表直查，非 T+1 报表
+
+  - name: AdminDayReportManageV3ExportOnlyData
+    line: 172
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV3Req]
+    returns: ["*proto.AdminDayReportManageV3ExportResp", error]
+    logic:
+      - 导出不含同比数据的 V3 日报表 Excel
+      - 查 SearchPointReportDayV3List 获取列表
+      - 查全部点位做 pointMap
+      - 构建 Sheet1 导出，金额字段 /100 转 SGD
+    dao_calls:
+      - dao.ReportDao.SearchPointReportDayV3List
+      - dao.AdminDao.SearchAllPointList
+    post_process:
+      - 支持中英文文件名切换
+      - Excel 导出 util.ExportExcelSheets
+
+  - name: AdminDayReportManageV3Export
+    line: 252
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV3Req]
+    returns: ["*proto.AdminDayReportManageV3ExportResp", error]
+    logic:
+      - 若 req.OnlyData==1 路由到 ExportOnlyData
+      - 查询选定期和上周同期（-7天）的 V3 数据
+      - 查询 ActionV3 列表
+      - 构建3个 Sheet：财务指标(含同比)、炒制转化率、库存售罄率
+    dao_calls:
+      - dao.ReportDao.SearchPointReportDayV3List
+      - dao.ReportDao.SearchPointReportDayActionV3List
+      - dao.AdminDao.SearchAllPointList
+    post_process:
+      - 金额 /100 转 SGD
+      - 3 Sheet Excel 导出
+
+  # ============================================================
+  # V3 点位列表
+  # ============================================================
+  - name: AdminDayPointList
+    line: 449
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayPointListReq]
+    returns: ["*proto.AdminDayPointListResp", error]
+    logic:
+      - 获取 companyId
+      - 查 GetPointMapByCompanyId 获取点位列表
+      - 按 PointId 升序排列
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.GetPointMapByCompanyId
+
+  # ============================================================
+  # 电话预警
+  # ============================================================
+  - name: DoPhoneWarning
+    line: 487
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, pointInfo *model.Point, deviceInfo *model.AiDevice, alertCode/alertType/alertSubType/usePhone/alertLevel int32]
+    returns: [error]
+    logic:
+      - 检查 pointInfo.IsMonitor == 0 则跳过
+      - 检查点位是否休假/停电
+      - 异步发送 Lark 卡片通知
+      - 仅 prd-usa 环境执行（qa 直接 return）
+      - prd-usa 限制 7-22 点发送
+      - 根据 alertType(1设备/2物料/3网络/4POS/5故障/6超温/7调料柜) 生成中英文告警内容
+      - 查重复告警记录，已存在则跳过
+      - 插入 AlertLog
+      - 按告警时间配置发短信+语音电话
+      - 支持多号码轮询：首选号码失败则尝试备选号码
+      - 中国号码走阿里云语音模板+短信
+      - 海外号码走 Infobip 语音
+    dao_calls:
+      - dao.PointDao.CheckPointExtIsHolidayStop
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.PointDao.SearchCompanyAlertTimeByWeekDay
+      - dao.LogDao.GetAlertLogByPointAndAlertCode
+      - dao.LogDao.InsertAlertLog
+      - dao.LogDao.UpdateAlertLogMap
+      - dao.LogDao.InsertCallPhoneAlertLog
+    service_calls:
+      - alert_notice.AlertNotice.SendAlertCardNoticeFirst
+      - alert_notice.AlertNotice.CommonNoticeLarkUser
+      - send_message.Sms.SendCommonMessage
+      - infobip.SendVoice
+      - aliyun.SendTemplateVoice
+    env_branches:
+      qa: 直接 return nil
+      prd-usa: 仅 7-22 点发送语音
+    notes:
+      - alertCode -201/-202 物料预警直接 return（已注释）
+      - alertCode -106 超温恢复
+
+  # ============================================================
+  # V4 每日报表
+  # ============================================================
+  - name: AdminDayReportManageV4
+    line: 786
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV4Req]
+    returns: ["*proto.AdminDayReportManageV4Resp", error]
+    logic:
+      - 查询 V4 日报表（按渠道拆分：0小程序/5点餐屏/8grab/9app）
+      - 计算转化率：AddCarRate/OverallOrderRate/SubmitOrderRate/FinishOrderRate/FinishPayRate
+      - 计算同比：SelectType 1天→-1天 / 2周→-7天 / 3月→-1月
+      - 查商品出库（按 reasonType 映射: C1C2C3C7→销售, C4C5C6→补单, D1G→过期...）
+      - 查商品排行榜
+      - 查停业时间
+    dao_calls:
+      - dao.ReportDao.SearchPointReportDayV4
+      - dao.ReportDao.SearchPointReportCommodityDayV4
+      - dao.ReportDao.SearchPointReportCommoditySortV4
+      - dao.AdminDao.GetAllPointListByMonitorCompanyId
+      - dao.ReportDao.SearchPointReportCloseV4
+
+  - name: GetReasonIdByReasonType
+    line: 1021
+    receiver: (package-level)
+    params: [reasonType string]
+    returns: [int32]
+    logic:
+      - C1/C2/C3/C7 → 1(销售出库)
+      - C4/C5/C6 → 2(补单出库)
+      - D1/G1-G6 → 3(过期出库)
+      - E1-E6 → 4(调平出库)
+      - D2/D3 → 5(其他出库)
+      - Z1 → 6(系统校正)
+      - 其他 → 0(忽略)
+
+  - name: AdminHourReportManageV4
+    line: 1040
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV4Req]
+    returns: ["*proto.AdminHourReportManageV4Resp", error]
+    logic:
+      - V4 分小时销售数据
+      - 按小时查转化率
+      - 查商品分小时库存排行（排除餐具调料 CommodityTypeSpices/Tableware）
+      - 查分小时停业数据
+    dao_calls:
+      - dao.ReportDao.SearchPointReportHourV4
+      - dao.ReportDao.GetReportPointHour
+      - dao.Commodity.GetByIds
+      - dao.ReportDao.SearchPointReportCloseHourV4
+
+  - name: AdminHourReportManageCommodityV4
+    line: 1141
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV4Req]
+    returns: ["*proto.AdminHourReportManageCommodityV4Resp", error]
+    logic:
+      - V4 分小时菜品销售排行（仅 C1/C2/C3/C7 销售出库）
+    dao_calls:
+      - dao.ReportDao.SearchPointReportOneCommodityOutHourV4
+
+  - name: AdminReportCommodityListV4
+    line: 1181
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV4Req]
+    returns: ["*proto.AdminReportCommodityListV4Resp", error]
+    logic:
+      - V4 商品库列表（仅 C1/C2/C3/C7）
+    dao_calls:
+      - dao.ReportDao.SearchPointReportCommodityListV4
+
+  - name: AdminDayReportManageV4Export
+    line: 1212
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV4Req]
+    returns: ["*proto.AdminDayReportManageV4Resp", error]
+    logic:
+      - V4 销售数据导出 Excel（日期/小时/点位/渠道/客户身份/订单数/实付收入含税/销售商品数/履约数据）
+    dao_calls:
+      - dao.ReportDao.SearchPointReportHourExportV4
+
+  - name: GetHourStr
+    line: 1280
+    receiver: "*ReportService"
+    params: [hour int32]
+    returns: [string]
+    logic:
+      - 格式化小时为 "HH:00"
+
+  - name: AdminDayReportManageUvV4Export
+    line: 1285
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV4Req]
+    returns: ["*proto.AdminDayReportManageV4Resp", error]
+    logic:
+      - V4 转化率数据导出 Excel
+    dao_calls:
+      - dao.ReportDao.SearchPointReportHourAndDayV4
+
+  - name: AdminDayReportManageCommodityV4Export
+    line: 1371
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV4Req]
+    returns: ["*proto.AdminDayReportManageV4Resp", error]
+    logic:
+      - V4 菜品出库数据导出 Excel
+      - 查原始出库记录，按 reasonType 映射
+    dao_calls:
+      - dao.ReportDao.SearchPointReportCommodityListOriginV4
+
+  - name: AdminDayReportManagePointCloseV4Export
+    line: 1465
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminDayReportManageV4Req]
+    returns: ["*proto.AdminDayReportManageV4Resp", error]
+    logic:
+      - V4 停业数据导出 Excel
+    dao_calls:
+      - dao.ReportDao.SearchPointReportCloseDayHourV4
+
+  - name: GetUserIsNewStr
+    line: 1535
+    receiver: "*ReportService"
+    params: [isNewUser int32]
+    returns: [string]
+    logic:
+      - 0→"老用户" 1→"新用户"
+
+  # ============================================================
+  # V5 月度财务报表 - 口径A（商户/供货价视角）
+  # ============================================================
+  - name: AdminReportV5ManagerTotalA
+    line: 1544
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerTotalAReq]
+    returns: ["*proto.AdminReportV5ManagerTotalAResp", error]
+    logic:
+      - 商户汇总报告-口径A（加盟商供货价体系）
+      - 查 report_point_month_v5 表聚合
+      - 若仅1个月，则查上月做环比
+      - 盈利/亏损点位数统计
+    dao_calls:
+      - dao.PointDao.GetInvestorPointByCompany
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportDao.SearchPointReportDayV5Month
+
+  - name: TotalAOneItem
+    line: 1598
+    receiver: "*ReportService"
+    params: [list []*model.ReportPointMonthV5]
+    returns: ["*proto.AdminReportV5ManagerTotalDataItemA"]
+    logic:
+      - 聚合多条 V5 月度记录为口径A汇总
+      - 字段含：Orders/SaleProduct(Box/Dessert/Drink/Others)/CostSale/GrossTotal 等
+      - 毛利率 = GrossTotal / CostSale
+      - 盈利占比 = ProfitableOutlets / len(list)
+    notes:
+      - SaleProductOthers = Tableware + Seasoning + Rice
+
+  - name: AdminReportPointMonthConfig
+    line: 1674
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportPointMonthConfigReq]
+    returns: ["*proto.AdminReportPointMonthConfigResp", error]
+    logic:
+      - 获取点位12个月的财务配置
+      - 每月9号前查上月，之后查本月
+    dao_calls:
+      - dao.ReportDao.CheckPointMonthListByCompanyId
+      - dao.ReportDao.SearchPointMonthListByCompanyId
+
+  - name: AdminReportPointMonthConfigSave
+    line: 1698
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportPointMonthConfigSaveReq]
+    returns: ["*proto.AdminReportPointMonthConfigSaveResp", error]
+    logic:
+      - 修改点位月配置（ActualLogisticsCost/MaintenanceCost/StorageCost）
+    dao_calls:
+      - dao.ReportDao.UpdatePointMonthListById
+
+  - name: AdminMonthlyFinancialConfigUpdate
+    line: 1713
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminMonthlyFinancialConfigUpdateReq]
+    returns: ["*proto.AdminMonthlyFinancialConfigUpdateResp", error]
+    logic:
+      - 批量修改 report_point_month_config（UtilityCost/RentalCost/OperatingCost/SecurityDeposit）
+    dao_calls:
+      - dao.ReportDao.GetReportPointMonthConfigById
+      - dao.ReportDao.UpdateReportPointMonthConfigById
+
+  - name: AdminMonthlyFinancialConfig
+    line: 1752
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminMonthlyFinancialConfigReq]
+    returns: ["*proto.AdminMonthlyFinancialConfigResp", error]
+    logic:
+      - 月度财务配置查询（含分页、用电量、set up cost 分摊、GTO 配置）
+      - 批量取关店时间用于 set up cost 提前关店补差额
+      - 批量取设备用电量
+      - 批量取 GTO 配置
+    dao_calls:
+      - dao.ReportDao.SearchMonthlyFinancialConfig
+      - dao.PointDao.GetPointHandleLogList
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDevicePowerUsageTotalMap
+      - dao.PointDao.BatchGetPointGtoMap
+
+  - name: monthRange
+    line: 1919
+    receiver: (package-level)
+    params: [month string]
+    returns: [time.Time, time.Time, error]
+    logic:
+      - 解析 "YYYY-MM" 返回月初和下月初
+
+  - name: calcSetupCostAllocated
+    line: 1934
+    receiver: (package-level)
+    params: [total int32, openDate time.Time, closeDate *time.Time, targetMonth string]
+    returns: [int32]
+    logic:
+      - set up cost 按开业月份起算12个月分摊
+      - 首月按实际运营天数占比
+      - 满12个月第12月补差额
+      - 提前关店在关店月补足剩余差额
+      - 四舍五入保证总和=total
+
+  - name: OnePointV5ManagerTotalA
+    line: 2018
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, pointInfo *model.Point, month string]
+    returns: [error]
+    logic:
+      - 落库某个月的 V5 数据
+      - 查 pointExt/monthConfig
+      - 查 report_point_day_v5_v2 聚合月数据
+      - 计算支付手续费 = GetPayFeePrice(amount, taxRate, feeRate)
+      - 多个成本/收入公式计算
+      - 开业当月按天数比例折算运营/折旧/水电/租赁/固定成本
+      - SaleCommissionCost = SaleCommissionCost配置/10000 * SaleAmountPay
+      - AdTotal(加盟商收入) = CostSale + LogisticsRevenue + RentalRevenue + CostFee
+      - 写入 DB: dao.GormDB().Create
+    dao_calls:
+      - dao.PointDao.GetPointExtInfo
+      - dao.ReportDao.GetReportPointMonthConfigV2
+      - dao.ReportDao.SearchPointReportDayV5V2
+    notes:
+      - 金额单位分
+
+  - name: AllPointV5ManagerTotalA
+    line: 2124
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, companyId int32, month string]
+    returns: [error]
+    logic:
+      - 所有点位分摊实际物流和运营成本
+      - productM = SaleProductBox + SaleProductMember
+      - actualLogisticsRate = companyConf.ActualLogisticsCost / productM
+      - maintenanceRate = companyConf.MaintenanceCost / moneyM(SaleAmountPay)
+      - AfTotal = CostPlatform + CompanySubsidy + ActualLogisticsCost + MachineDepreciationCost + MaintenanceCost + PlatformCostFee
+    dao_calls:
+      - dao.ReportDao.CheckPointMonthListByCompanyId
+      - dao.ReportDao.SearchPointReportDayV5OneMonthList
+
+  - name: AdminReportV5ManagerOnePointA
+    line: 2152
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerOnePointAReq]
+    returns: ["*proto.AdminReportV5ManagerOnePointAResp", error]
+    logic:
+      - 口径A单点位多月查询
+    dao_calls:
+      - dao.ReportDao.SearchPointReportDayV5MonthOnePoint
+      - dao.PointDao.GetPointInfoById
+
+  - name: AdminReportV5ManagerMorePointA
+    line: 2175
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerMorePointAReq]
+    returns: ["*proto.AdminReportV5ManagerMorePointAResp", error]
+    logic:
+      - 口径A多点位多月（多月数据合并）
+    dao_calls:
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportDao.SearchPointReportDayV5Month
+
+  # ============================================================
+  # V5 口径B（加盟商统计/菜单价视角）
+  # ============================================================
+  - name: AdminReportV5ManagerTotalB
+    line: 2198
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerTotalBReq]
+    returns: ["*proto.AdminReportV5ManagerTotalBResp", error]
+    logic:
+      - 加盟商统计口径B（菜单价 - 加盟商补贴）
+      - 用 TotalOneItemDF("B") 计算 D/F
+      - D(B) = ProductPrice(Box+Drink+Dessert+Other) - Investor补贴
+      - F(B) = CostSale + LogisticsRevenue + RentalRevenue + CostFee
+    dao_calls:
+      - dao.PointDao.GetInvestorPointByCompany
+      - dao.ReportDao.BatchGetReportPointMonthConfig
+      - dao.ReportDao.SearchPointReportDayV5Month
+
+  - name: TotalOneItemDF
+    line: 2256
+    receiver: "*ReportService"
+    params: [param *model.ReportPointMonthV5, dfType string]
+    returns: [int32, int32]
+    logic:
+      - "B"/"C" 口径：D = ProductPrice合计 - Investor补贴; F = CostSale + LogisticsRevenue + RentalRevenue + CostFee
+      - "D" 口径：D = SaleAmountPay; F = CostPlatform + ActualLogisticsCost + MachineDepreciationCost + MaintenanceCost + PlatformCostFee + SaleCommissionCost + UtilityCost + LocationLeasingCost + FiexedCost
+
+  - name: TotalOneItemB
+    line: 2268
+    receiver: "*ReportService"
+    params: [list []*model.ReportPointMonthV5, monthConfigMap map[string]*model.ReportPointMonthConfig]
+    returns: ["*proto.AdminReportV5ManagerTotalDataItemB"]
+    logic:
+      - 聚合口径B汇总
+      - 含税收入计算 AdyenPayAndTax/NetsPayAndTax
+      - 毛利率(B) = (AdTotal - CostSale) / AdTotal
+      - 品类毛利率 = (ProductPrice - CostSale) / ProductPrice
+
+  - name: AdminReportV5ManagerOnePointB
+    line: 2345
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerOnePointAReq]
+    returns: ["*proto.AdminReportV5ManagerOnePointBResp", error]
+    logic:
+      - 口径B单点位多月
+    dao_calls:
+      - dao.ReportDao.SearchPointReportDayV5MonthOnePoint
+      - dao.ReportDao.BatchGetReportPointMonthConfig
+
+  - name: AdminReportV5ManagerMorePointB
+    line: 2372
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerMorePointAReq]
+    returns: ["*proto.AdminReportV5ManagerMorePointBResp", error]
+    logic:
+      - 口径B多点位多月
+    dao_calls:
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportDao.BatchGetReportPointMonthConfig
+      - dao.ReportDao.SearchPointReportDayV5Month
+
+  # ============================================================
+  # V5 口径C（自营门店/菜单价视角）
+  # ============================================================
+  - name: AdminReportV5ManagerTotalC
+    line: 2396
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerTotalBReq]
+    returns: ["*proto.AdminReportV5ManagerTotalCResp", error]
+    logic:
+      - 自营门店口径C（与B类似但 GetInvestorPointByCompany investorType=0）
+      - 用 TotalOneItemDF("C") 计算
+    dao_calls:
+      - dao.PointDao.GetInvestorPointByCompany (investorType=0)
+      - dao.ReportDao.BatchGetReportPointMonthConfig
+      - dao.ReportDao.SearchPointReportDayV5Month
+
+  - name: AdminReportV5ManagerOnePointC
+    line: 2458
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerOnePointAReq]
+    returns: ["*proto.AdminReportV5ManagerOnePointCResp", error]
+    logic:
+      - 口径C单点位多月
+    dao_calls:
+      - dao.ReportDao.SearchPointReportDayV5MonthOnePoint
+      - dao.ReportDao.BatchGetReportPointMonthConfig
+
+  - name: AdminReportV5ManagerMorePointC
+    line: 2482
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerMorePointAReq]
+    returns: ["*proto.AdminReportV5ManagerMorePointCResp", error]
+    logic:
+      - 口径C多点位多月
+
+  # ============================================================
+  # V5 口径D（自营点位/实付+央厨成本视角）
+  # ============================================================
+  - name: AdminReportPointList
+    line: 2508
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportPointListReq]
+    returns: ["*proto.AdminReportPointListResp", error]
+    logic:
+      - 查询报表点位列表（默认 investorType=1）
+    dao_calls:
+      - dao.PointDao.GetInvestorPointByCompany
+
+  - name: AdminReportV5ManagerTotalD
+    line: 2525
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerTotalBReq]
+    returns: ["*proto.AdminReportV5ManagerTotalDResp", error]
+    logic:
+      - 自营点位口径D（investorType=2）
+      - D(D) = SaleAmountPay; F(D) = 全成本
+    dao_calls:
+      - dao.PointDao.GetInvestorPointByCompany (investorType=2)
+      - dao.ReportDao.SearchPointReportDayV5Month
+
+  - name: AdminReportV5ManagerOnePointD
+    line: 2579
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerOnePointAReq]
+    returns: ["*proto.AdminReportV5ManagerOnePointDResp", error]
+    logic:
+      - 口径D单点位多月
+
+  - name: AdminReportV5ManagerMorePointD
+    line: 2601
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerMorePointAReq]
+    returns: ["*proto.AdminReportV5ManagerMorePointDResp", error]
+    logic:
+      - 口径D多点位多月
+
+  - name: TotalOneItemD
+    line: 2622
+    receiver: "*ReportService"
+    params: [list []*model.ReportPointMonthV5]
+    returns: ["*proto.AdminReportV5ManagerTotalDataItemD"]
+    logic:
+      - 聚合口径D汇总（含央厨供货价/物流/折旧/维护/GTO/水电/租赁/固定成本）
+      - 毛利率(D) = (SaleAmountPay - CostPlatform) / SaleAmountPay
+
+  # ============================================================
+  # V5 导出
+  # ============================================================
+  - name: AdminReportV5ManagerMorePointExport
+    line: 2683
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ManagerMorePointExportReq]
+    returns: ["*proto.AdminReportV5ManagerMorePointExportResp", error]
+    logic:
+      - ABCD数据多点位导出 Excel（3个Sheet: A/BC合并/D）
+    dao_calls:
+      - dao.PointDao.GetInvestorPointByCompany
+      - dao.ReportDao.SearchPointReportDayV5MonthMorePoint
+      - dao.ReportDao.BatchGetReportPointMonthConfig
+
+  - name: exportDataA
+    line: 2743
+    receiver: "*ReportService"
+    params: [list, pointMap]
+    returns: ["[][]interface{}"]
+    logic:
+      - 生成口径A的 Excel 数据行（金额/100转SGD）
+
+  - name: floatToTwoString
+    line: 2819
+    receiver: "*ReportService"
+    params: [param float32]
+    returns: [string]
+    logic:
+      - float 转2位小数去末尾0
+
+  - name: exportDataBC
+    line: 2822
+    receiver: "*ReportService"
+    params: [list, pointMap, reportPointMonthConfigMap]
+    returns: ["[][]interface{}"]
+    logic:
+      - 生成口径BC合并的 Excel 数据行
+
+  - name: exportDataD
+    line: 2897
+    receiver: "*ReportService"
+    params: [list, pointMap]
+    returns: ["[][]interface{}"]
+    logic:
+      - 生成口径D的 Excel 数据行
+
+  - name: transpose
+    line: 2962
+    receiver: (package-level)
+    params: [matrix [][]interface{}]
+    returns: ["[][]interface{}"]
+    logic:
+      - 转置二维数组
+
+  # ============================================================
+  # V5 活动补贴导出
+  # ============================================================
+  - name: AdminReportV5ActivitySubsidyExport
+    line: 2974
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5ActivitySubsidyExportReq]
+    returns: ["*proto.AdminReportV5ActivitySubsidyExportResp", error]
+    logic:
+      - 活动补贴明细导出 Excel
+      - 查订单→关联 order_product_ext 获取 ActivityPrice/TicketPrice 的商户/加盟商分摊
+      - 含会员免单/积分/折扣活动/优惠券/礼品卡
+    dao_calls:
+      - dao.OrderDao.SearchOrder
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderProductMapByOrderNos
+      - dao.OrderDao.BatchGetOrderProductExtByIdNew
+      - dao.AdminDao.GetAdminConfigValue ("memberNextMonthDessert")
+      - dao.MemberDao.GetMemberCompany
+      - dao.ActivityDao.GetActivityConfByIds
+      - dao.TicketDao.BatchGetTicketByOrderNos
+      - dao.ActivityDao.BatchGetGiftCardUseByOrder
+
+  # ============================================================
+  # V5 退款
+  # ============================================================
+  - name: AdminReportV5RefundList
+    line: 3200
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5RefundListReq]
+    returns: ["*proto.AdminReportV5RefundListResp", error]
+    logic:
+      - 退款列表分页查询
+      - RefundTotal = RefundPrice + RefundGiftCardPrice（整单退额外加 ActivityPrice + TicketPrice）
+      - WmsOut 出库状态：1已出库/2部分出库/3未出库
+    dao_calls:
+      - dao.ReportDao.BatchGetOrderRefund
+      - dao.PointDao.SearchPointListByIds
+      - dao.OrderDao.GetOrderProductMapByOrderNos
+      - dao.OrderDao.BatchGetOrderProductExtByIdNew
+
+  - name: AdminReportV5RefundListExport
+    line: 3282
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5RefundListReq]
+    returns: ["*proto.AdminReportV5RefundListResp", error]
+    logic:
+      - 退款列表导出 Excel（含原价/实付/各退款类型/出库状态/POS SN）
+    dao_calls:
+      - dao.ReportDao.BatchGetOrderRefund
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.OrderDao.GetOrderProductMapByOrderNos
+      - dao.OrderDao.BatchGetOrderProductExtByIdNew
+
+  - name: GetOrderRefundStatusStr
+    line: 3412
+    receiver: "*ReportService"
+    params: [status int32]
+    returns: [string]
+    logic:
+      - 退款状态枚举转文本
+
+  - name: GetPaymentTypeStr
+    line: 3418
+    receiver: "*ReportService"
+    params: [paymentType int32]
+    returns: [string]
+    logic:
+      - 支付方式枚举转文本
+
+  # ============================================================
+  # V5 会员订阅
+  # ============================================================
+  - name: AdminReportV5MemberOrderList
+    line: 3426
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5MemberOrderListReq]
+    returns: ["*proto.AdminReportV5MemberOrderListResp", error]
+    logic:
+      - 会员订阅订单列表（分页）
+      - 超时未支付(status=0且超过5分钟)标记为status=2
+      - PurchaseMode: 1合并购买(orderMap有记录) / 2单独购买
+    dao_calls:
+      - dao.MemberDao.BatchGetUserMemberOrderList
+      - dao.UserDao.BatchGetUserInfo
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.PointDao.SearchPointListByIds
+
+  - name: AdminReportV5MemberOrderListExport
+    line: 3504
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV5MemberOrderListReq]
+    returns: ["*proto.AdminReportV5MemberOrderListResp", error]
+    logic:
+      - 会员订阅订单导出 Excel
+
+  # ============================================================
+  # 库存快照
+  # ============================================================
+  - name: AdminReportStockDailySnapshot
+    line: 3619
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportStockDailySnapshotReq]
+    returns: ["*proto.AdminReportStockDailySnapshotResp", error]
+    logic:
+      - 库存快照明细（按商品级和点位级两个 Sheet 导出）
+      - 基于 inventory_shelf_bak 数据
+      - 按 tallyTime 判断过期/临期/有效
+    dao_calls:
+      - dao.Inventory.FindInventoryShelfBak
+      - dao.PointDao.SearchPointListByIds
+      - dao.Commodity.GetByIds
+
+  # ============================================================
+  # V5 优惠券报表
+  # ============================================================
+  - name: AdminReportTicketV5
+    line: 3785
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportTicketV5Req]
+    returns: ["*proto.AdminReportTicketV5Resp", error]
+    logic:
+      - 优惠券使用统计报表（发放数/使用数/过期数/APP/Offline 分拆）
+    dao_calls:
+      - dao.TicketDao.GetAllTicketSearch
+      - dao.TicketDao.GetAllTicketUserReport
+
+  # ============================================================
+  # 点位导出
+  # ============================================================
+  - name: AdminReportPointExport
+    line: 3841
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportPointExportReq]
+    returns: ["*proto.AdminReportPointExportResp", error]
+    logic:
+      - 点位信息导出 Excel（含设备信息/财务配置/点餐屏/投资商等）
+      - FatherId == -1 的跳过
+    dao_calls:
+      - dao.PointDao.SearchPointListByAll
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.DeviceDao.GetLatestScreenByPointId
+      - dao.AdminDao.GetAdminUserInvestorByIdList
+
+  - name: GetDeviceModelStr
+    line: 4084
+    receiver: (package-level)
+    params: [deviceModel int32]
+    returns: [string]
+    logic:
+      - 设备机型枚举：1→X1.3滑道, 2→X1.3丰巢, 3→XMIni, 4→XMIni双微波, 5→X1.3重构, 6→X1.5, 7→自研饮料柜, 8→X1.3重构丰巢柜
+
+  - name: getPointOpenStatus
+    line: 4106
+    receiver: (package-level)
+    params: [openStatus int32]
+    returns: [string]
+    logic:
+      - 开业状态：1审核中/2安装中/3待开业/4开业中/5已关店
+
+  # ============================================================
+  # 补货地图
+  # ============================================================
+  - name: AdminReportTaskInfoLog
+    line: 4122
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportTaskInfoLogReq]
+    returns: ["*proto.AdminReportTaskInfoLogResp", error]
+    logic:
+      - 补货地图数据查询
+      - 支持 carId>0 单车/ carId==-3 三号线路/ 其他全部
+      - 查 CentralKitchenCarTask、TaskLog、DriverTime
+      - 包含跳过点位、BI 推荐点位排序信息
+    dao_calls:
+      - dao.GormDB() 直接查 central_kitchen 相关表
+      - dao.FenJianCarDao 多个方法
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.GetPointExtInfo
+
+  - name: AdminReportTaskLog
+    line: 4448
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportTaskLogReq]
+    returns: ["*proto.AdminReportTaskLogResp", error]
+    logic:
+      - 补货任务日志导出 Excel（央厨分拣→各点位补货时间线）
+      - 计算路程时间/分拣时间/上架时间/距离
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+      - dao.GormDB() 查 TaskLog
+      - dao.PointDao.GetPointInfoById
+      - dao.Commodity.GetAllCommodity
+
+  - name: ConvertSecondsToHMSTime
+    line: 4668
+    receiver: (package-level)
+    params: [seconds int64]
+    returns: [string]
+    logic:
+      - 秒转 "X分Y秒" 格式
+
+  # ============================================================
+  # 商品报表
+  # ============================================================
+  - name: AdminReportProductSale
+    line: 4675
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportProductSaleReq]
+    returns: ["*proto.AdminReportProductSaleResp", error]
+    logic:
+      - 商品销量查询
+      - 用 serverEnv 获取默认 companyId
+    dao_calls:
+      - dao.ReportDao.SearchCommodityReport
+      - dao.Commodity.GetByIds
+    env_branches:
+      - 通过 constconfig.GetDefaultCompanyId(serverEnv) 动态取 companyId
+
+  - name: AdminReportProductSorting
+    line: 4712
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportProductSortingReq]
+    returns: ["*proto.AdminReportProductSortingResp", error]
+    logic:
+      - 商品分拣数据（从 central_kitchen_car_task.Ext 解析分拣明细）
+    dao_calls:
+      - dao.FenJianCarDao.BatchGetPointTaskByPointAndTime
+
+  - name: AdminReportKitchenInventory
+    line: 4745
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportKitchenInventoryReq]
+    returns: ["*proto.AdminReportKitchenInventoryResp", error]
+    logic:
+      - 央厨库存查询
+    dao_calls:
+      - dao.ReportDao.GetReportKitchenInventory
+      - dao.Commodity.GetByIds
+
+  # ============================================================
+  # V6 月度报表（P&L视角）
+  # ============================================================
+  - name: OnePointV6DayToMonth
+    line: 4768
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, pointInfo *model.Point, month string, totalPoint int64, totalRestockingNum int32, isCurrentMonth bool]
+    returns: [error]
+    logic:
+      - 落库 V6 月数据（从 report_point_day_v6 聚合）
+      - 大量 R/C 字段映射（R1_S正常销售收入/R5_S优惠平台分摊/C1_SP央厨成本 等）
+      - R12_P = OperatingCost * dayRate（按 investor_id 分摊）
+      - R13_F + R14_F 不能超过 R12_P
+      - R15_P = PowerCost/12 * dayRate（开业超12个月则为0）
+      - C5_SP = OneRestockingPrice * RestockingNum（饮料柜 *2/3）
+      - C6_SP 设备折旧按设备类型（X1.3=49014/XMini=31657/X1.5=37061/冷食柜=10210 + 调料柜附加）
+      - C8_SP = OneMaintenanceCost * 月天数 * 2 * dayRate（饮料柜 *1）
+      - C9_SF GTO成本：mode1按金额分层*比例, mode2按盒菜数*BoxPrice, 不低于MinAmount
+      - C18_SF 水电：type=1读表直接取值，否则按 dayRate 分摊
+      - C20_SF 固定成本 = SIM卡15+保险40/12+除虫28(2026-03起22)+POS机费用
+      - C21_SP = StorageCost / totalPoint * dayRate
+      - RS/CS 每日均值计算（含开业首日排除逻辑）
+      - 开业当月特殊处理：首次补货时间替代开业时间(>=2025-11)
+    dao_calls:
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointFirstStockTime
+      - dao.ReportDao.GetReportPointMonthConfigV2
+      - dao.PointDao.GetPointGtoByPointId
+      - dao.ReportDao.CheckPointMonthListByCompanyId
+      - dao.ReportDao.SumReportPointDayV6
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.ReportDao.InsertPointReportMonthV6
+    notes:
+      - ⚠️ 大量后处理逻辑，SQL 无法完全复现
+      - 除虫费 2026-03 起从 S$28 改为 S$22
+      - 当月数据用上月 monthConfig
+
+  - name: GetPointSubsidyRuleByPointId
+    line: 5219
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, pointId int32, month string]
+    returns: [int32]
+    logic:
+      - 查点位礼品卡补贴规则，汇总当月使用金额
+    dao_calls:
+      - dao.PointDao.GetPointSubsidyRuleByPointId
+      - dao.ActivityDao.SearchGiftCardUserListByMonth
+
+  - name: AdminReportV6ManagerOneMonth
+    line: 5238
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV6ManagerOneMonthReq]
+    returns: ["*proto.AdminReportV6ManagerOneMonthResp", error]
+    logic:
+      - V6 月度 P&L 报表查询
+      - CostRate 默认 0.6，动态计算 = TotalCost / EstimatedSalesAmount
+      - C1_SP/C3_SP/C4_SP 按 CostRate/0.6 调整
+      - 计算 R_S/R_F/R_P/C_S/C_F/C_P 等聚合字段
+      - 关联 V5 月数据获取 SoldItems
+      - E = SecurityDeposit * R12_P / OperatingCost
+      - Payout = R_F - C_F + E
+      - 含 GTO 列表
+    dao_calls:
+      - dao.ReportDao.SumReportPointMonthV6
+      - dao.AdminDao.GetAllAdminUserInvestorMap
+      - dao.ReportDao.SearchPointReportDayV5Month
+      - dao.PointDao.SearchPointListByIds
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.ReportDao.BatchGetReportPointMonthConfig
+      - dao.PointDao.GetPointGtoByCompanyId
+    notes:
+      - R_S = R1_S - R5_S - R8_S + R9_SP + R18_S
+      - C_S = C1_SP + C3_SP + C4_SP + C5_SP + C6_SP + C7_SP + C8_SP + C9_SF + C15_S + C16_S + C17_S + C18_SF + C19_SF + C20_SF + C21_SP + C22_S
+
+  - name: AdminReportGtoExport
+    line: 5477
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportGtoExportReq]
+    returns: ["*proto.AdminReportGtoExportResp", error]
+    logic:
+      - GTO 报表导出（单点位单月）
+      - 支持 mode1(Revenue Share) 和 mode2(Fixed Amount per Unit)
+      - 含商品级明细
+    dao_calls:
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointGtoByPointId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.ReportDao.SearchInvestorOrderProductV6
+    notes:
+      - 子点位(father_id>0)按设备ID查而非点位ID
+
+  - name: AdminReportV6ManagerBdOneMonth
+    line: 5657
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV6ManagerBdOneMonthReq]
+    returns: ["*proto.AdminReportV6ManagerBdOneMonthResp", error]
+    logic:
+      - V6 报表按 BD/Sales 聚合
+      - 跳过已关店点位(OpenStatus==5)
+      - 按 BDSales 分组累加所有 R/C 字段
+      - 计算 R_SDay（近6个月平均日收入）
+      - 新开店点位标记 AddPoints
+    dao_calls:
+      - dao.ReportDao.GetReportPointMonthV6List
+      - dao.PointDao.SearchPointListByIds
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.DeviceDao.GetDeviceMapByPointId
+
+  - name: getRSDayCSDay
+    line: 5980
+    receiver: (package-level)
+    params: [ctx *qms.Context, pointId int32, openDate time.Time]
+    returns: [int32, int32]
+    logic:
+      - 计算开业以来（最多6个月）的日均 RS/CS
+      - 加权按月天数计算
+    dao_calls:
+      - dao.ReportDao.GetReportPointMonthV6ListByPoint
+
+  - name: getCostRate
+    line: 6029
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, month string]
+    returns: [float64, error]
+    logic:
+      - 获取成本率：当月或上月初(day<8)默认0.6
+      - 其他月份 = TotalCost / EstimatedSalesAmount（缓存3小时）
+    dao_calls:
+      - 调用 AdminReportV6ManagerOneMonthTotal 获取 CK 数据
+
+  - name: AdminReportV6ManagerOneMonthTotal
+    line: 6055
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportV6ManagerOneMonthTotalReq]
+    returns: ["*proto.AdminReportV6ManagerOneMonthTotalResp", error]
+    logic:
+      - V6 报表总计（含 CK/OEM/ESG/Drink/Dessert 分类）
+      - 从 central_kitchen_production_data 获取生产数据
+      - 按 commodity_type 和 production_type 分类聚合
+      - CK 总成本 = FoodIngredients + Utilities + Rent + Labor + Depreciation + Packaging + Other
+      - OEM/ESG/Drink/Dessert 各自成本结构
+      - 包装成本按设备类型（X1.3 vs XMini）和烹饪方式（铝盒/微波）分别计算
+      - 月度 V6 汇总：R_S/C_S 等公式
+      - 含 Financial 板块（自营/加盟商分开统计）
+      - 含 GMV 板块
+      - 含短信成本（0.045 SGD/条）
+    dao_calls:
+      - dao.ReportDao.CheckPointMonthListByCompanyId
+      - dao.CentralKitchenDao.GetCentralKitchenProductionDataByMonth
+      - dao.Commodity.GetByIds
+      - dao.ReportDao.SumReportPointMonthV6Total
+      - dao.ReportDao.SumReportPointMonthV6TotalGroupInvestor
+      - dao.CentralKitchenDao.GetCentralKitchenProductionDataInfo
+      - dao.ReportDao.GetXminiOrderProductRate
+      - dao.ReportDao.GetSmsCountByMonth
+    env_branches:
+      - companyId 硬编码为 1
+    notes:
+      - ⚠️ 最复杂的方法(~800行)，大量后处理
+      - CK 商品硬编码分类(commodity_id列表区分CK/OEM/ESG)
+      - 过期成本 = PointExpiredQty * Price * 60/100 (CK/OEM/ESG)
+      - 饮料/甜品过期成本 = PointExpiredQty * KitchenCosts
+      - 实际成本率 = CkTotalCost / EstimatedSalesAmount 替代固定 0.6
+      - 上月8号前 monthConfig 回退到上上月
+
+  - name: getPageCost
+    line: 6839
+    receiver: (package-level)
+    params: [ctx, prefix string, mapCoookerTypeNum, inQty int32, deviceSaleRates float64]
+    returns: [int32, int32, int32, int32, error]
+    logic:
+      - 计算包装成本（刀具+纸袋+盒子）
+      - 刀具 = inQty*rate*0.1057*100 + inQty*(1-rate)*0.0604*100
+      - 纸袋 = X1.3(0.2943)+XMini(0.059) 按比例
+      - 盒子 = 铝盒(0.2198)+微波(0.1715) 按数量
+    notes:
+      - deviceSaleRates 为 XMini 占比
+
+  # ============================================================
+  # 耗材统计
+  # ============================================================
+  - name: AdminReportConsumableStat
+    line: 6855
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminReportConsumableStatReq]
+    returns: ["*proto.AdminReportConsumableStatResp", error]
+    logic:
+      - 耗材统计报表（铝箔盒/微波盒/纸袋/网袋/刀具 按日明细+汇总）
+    dao_calls:
+      - dao.ReportDao.GetConsumableDailyStat
+
+  # ============================================================
+  # 重算报表
+  # ============================================================
+  - name: AdminRecalcReportPoint
+    line: 6903
+    receiver: "*ReportService"
+    params: [ctx *qms.Context, req *proto.AdminRecalcReportPointReq]
+    returns: ["*proto.AdminRecalcReportPointResp", error]
+    logic:
+      - 重算点位报表数据（R14_F/C14_P 补货延迟赔偿费）
+      - 查日表所有记录
+      - 缺货>=4小时 或 必中赔偿标记 → R14_F = OperatingCost/30
+      - 若 R13_F >= R14_F 则 R14_F 清零（停业赔偿优先）
+      - 更新日表后重新落月表(OnePointV6DayToMonth)
+    dao_calls:
+      - dao.PointDao.GetPointInfoById
+      - dao.ReportDao.GetReportPointMonthConfigV2
+      - dao.GormDB() 查/更新 report_point_day_v6
+      - dao.ReportPointDao.GetPointMarksByMonth
+      - dao.ReportDao.GetPointCountByOrder
+    notes:
+      - 删除旧月表记录后重新计算

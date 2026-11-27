@@ -1,0 +1,194 @@
+service_file: company.go
+package: device_service
+receiver: CompanyService
+struct_var: Company
+description: 商户管理服务，含验证码、工艺查询、厨师管理、商户详情、手续费、告警配置、GPS国家查询
+
+structs:
+  - name: GetCountryByGPSResp
+    note: Google Maps Geocoding API 响应结构
+    fields:
+      - {name: PlusCode, type: struct}
+      - {name: Results, type: "[]struct", note: "含 AddressComponents(LongName/ShortName/Types)、FormattedAddress、Geometry、PlaceId、Types"}
+      - {name: Status, type: string, note: "OK 表示成功"}
+
+methods:
+
+  - name: AdminGetCompanyVerifyCode
+    line: 30
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, companyId int32]
+    returns: ["*proto.AdminGetCompanyVerifyCodeResp", error]
+    logic: >
+      商户查询统一验证码。从 cache 读取，格式 "code_uid"，拆分后查 AdminUser 获取创建者信息。
+    deps:
+      - cache.GetCompanyVerifyCode
+      - dao.AdminDao.SearchAdminUserByUserId
+
+  - name: AdminSetCompanyVerifyCode
+    line: 53
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, companyId int32]
+    returns: ["*proto.AdminGetCompanyVerifyCodeResp", error]
+    logic: >
+      商户设置统一验证码。生成4位随机数字验证码，拼接 "code_uid" 写入 cache。
+    deps:
+      - NewVerifyCode
+      - middleware.GetUid
+      - cache.SetCompanyVerifyCode
+
+  - name: AdminDeleteCompanyVerifyCode
+    line: 70
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, companyId int32]
+    returns: ["*proto.AdminGetCompanyVerifyCodeResp", error]
+    logic: 删除商户统一验证码缓存。
+    deps:
+      - cache.DelCompanyVerifyCode
+
+  - name: NewVerifyCode
+    line: 78
+    receiver: (package-level)
+    params: []
+    returns: [string]
+    logic: 生成4位随机验证码，格式 "%04v"，种子为 UnixNano。
+
+  - name: DeviceXSearchCraft
+    line: 83
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.DeviceXSearchCraftReq]
+    returns: ["*proto.DeviceXSearchCraftResp", error]
+    logic: >
+      设备查询工艺内容。校验 CraftDishesId>0。
+      查询工艺详情（GetCraftDishesDetailByIdOld），生成工艺内容（GenCraftDishesContents），
+      解析 CraftContent JSON 为 ChefCraftDishesInstance 列表，提取 WaveCraft（UpPower/TotalTime/DownPower）。
+    deps:
+      - dao.Commodity.GetCraftDishesDetailByIdOld
+      - Commodity.GenCraftDishesContents
+
+  - name: ChefGetChefListByCompany
+    line: 112
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.ChefGetChefListByCompanyReq]
+    returns: ["*proto.ChefGetChefListByCompanyResp", error]
+    logic: >
+      查询厨师列表。获取当前 companyId → 查 companyInfo →
+      检查 ChefCompanyId!=0 → 调 cookapi RPC 获取厨师列表。
+    deps:
+      - middleware.GetCompanyId
+      - dao.AdminDao.GetCompanyInfo
+      - cookapi.DevicesManagerClient.GetChefList
+
+  - name: ChefGetChefInfoByChefId
+    line: 125
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.ChefGetChefInfoByChefIdReq]
+    returns: ["*proto.ChefGetChefInfoByChefIdResp", error]
+    logic: >
+      查询单个厨师信息。验证 ChefCompanyId → 调 cookapi 获取厨师信息 →
+      检查厨师是否存在、是否属于其他商户、是否已绑定当前商户。
+    deps:
+      - cookapi.DevicesManagerClient.GetChefInfoByChefId
+
+  - name: ChefSaveChefByCompanyId
+    line: 151
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.ChefSaveChefByCompanyIdReq]
+    returns: ["*proto.ChefSaveChefByCompanyIdResp", error]
+    logic: >
+      商户绑定厨师账号。校验 ChefId>0 → 获取 ChefCompanyId → 调 cookapi 绑定。
+    deps:
+      - cookapi.DevicesManagerClient.BindChefByCompanyId
+
+  - name: ChefDeleteChefByCompanyId
+    line: 167
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.ChefDeleteChefByCompanyIdReq]
+    returns: ["*proto.ChefDeleteChefByCompanyIdResp", error]
+    logic: >
+      商户解除绑定厨师。校验 ChefId>0 → 获取 ChefCompanyId → 调 cookapi 解绑。
+    deps:
+      - cookapi.DevicesManagerClient.DeleteChefByCompanyId
+
+  - name: AdminGetCompanyDetail
+    line: 183
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.AdminGetCompanyDetailReq]
+    returns: ["*proto.AdminGetCompanyDetailResp", error]
+    logic: >
+      查询商户详情。返回字段：Id/Name/ContactsName/ContactsPhone/BrandName/LogoImage/
+      BrandDesc/CustomerPhone/CustomerEmail/PriceUnit/TicketLogo/TicketBottom/TicketBottomDesc。
+    deps:
+      - dao.AdminDao.GetCompanyInfo
+
+  - name: AdminUpdateCompanyDetail
+    line: 208
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.AdminGetCompanyDetailItem]
+    returns: ["*proto.AdminUpdateCompanyDetailResp", error]
+    logic: >
+      修改商户信息。更新 company 表多字段。
+      如果 TicketLogo/TicketBottom/TicketBottomDesc 变更，查该商户所有点位ID，
+      获取设备列表，逐设备刷新点餐屏首页。
+    deps:
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.UpdateCompanyInit
+      - dao.AdminDao.SearchPointIdsByCompanyId
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - NewService().SendReferHomePageToDeviceNew
+
+  - name: AdminSearchCompanyFee
+    line: 243
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.AdminSearchCompanyFeeReq]
+    returns: ["*proto.AdminSearchCompanyFeeResp", error]
+    logic: >
+      查询商户支付手续费。过滤掉 StripeGrabPay/AdyenOnline/NetsCard 三种支付类型（隐藏副本）。
+      返回 Id/FeeRate/FeeBasic/PaymentType。
+    deps:
+      - dao.CompanyDao.GetAllCompanyFee
+
+  - name: AdminUpdateCompanyFee
+    line: 267
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.AdminUpdateCompanyFeeReq]
+    returns: ["*proto.AdminUpdateCompanyFeeResp", error]
+    logic: >
+      新增/修改商户支付手续费。FeeRate>=1 校验失败。
+      自动补充关联支付类型：Stripe→补StripeGrab(8)，AdyenTerminal→补AdyenOnline(10)，
+      NetsPos→补NetsCard(13)，费率和基础费一致。
+      逐条 CreateCompanyFee（status=1, 带 CreateTime）。
+    deps:
+      - dao.CompanyDao.CreateCompanyFee
+
+  - name: AdminPointAlertTimeSave
+    line: 314
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.AdminPointAlertTimeSaveReq]
+    returns: ["*proto.AdminSuccessResp", error]
+    logic: >
+      点位告警配置时间保存。遍历 req.Data，调 SaveCompanyAlertTime（companyId, alertType, weekDay, alertTimes）。
+    deps:
+      - dao.PointDao.SaveCompanyAlertTime
+
+  - name: AdminPointAlertTimeInfo
+    line: 327
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.AdminPointAlertTimeInfoReq]
+    returns: ["*proto.AdminPointAlertTimeInfoResp", error]
+    logic: >
+      点位告警配置时间查询。查 companyAlertList，对每条记录解析 TimeRange JSON 为 alertTimes。
+    deps:
+      - dao.PointDao.SearchCompanyAlertTime
+
+  - name: GetCountryByGPS
+    line: 353
+    receiver: "*CompanyService"
+    params: [ctx *qms.Context, req *proto.GetCountryByGPSReq]
+    returns: ["*proto.GetCountryByGPSResp", error]
+    logic: >
+      经纬度查询国家。调 Google Maps Geocoding API（result_type=country, language=en），
+      解析响应取第一个 AddressComponent 的 ShortName(国家代码) 和 LongName。
+      API Key: YOUR_GOOGLE_API_KEY。
+    deps:
+      - http2.GetWithOutSidecar

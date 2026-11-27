@@ -1,0 +1,50 @@
+file: app/subcmd/main.go
+package: main
+description: 库盒智能零售柜脚本服务主入口
+
+functions:
+  - name: main
+    comment: 程序入口，调用 Main()
+
+  - name: Main
+    comment: 初始化框架和所有子命令
+    init_sequence:
+      - qms.Init (框架内部组件)
+      - conf.Init (配置)
+      - cache.Init (Redis)
+      - mqtt.Init (MQTT)
+      - dao.Init (数据库)
+      - dao.SetHTTPService (解决循环引用)
+      - gorm.SetLarkService (Lark 服务注入)
+
+    cli_app:
+      name: runtime.ServiceName()
+      version: runtime.Version()
+      usage: 库盒智能零售柜脚本服务
+
+    commands:
+      - name: scripts.NewSendOrder().Command()
+        comment: "履约订单脚本 5 秒钟一次"
+      - name: scripts.NewAdmin().Command()
+        comment: 后台管理脚本
+      - name: scripts.NewHandle().Command()
+        comment: Handle 脚本
+      - name: scripts.NewImportNayax().Command()
+        comment: Nayax 导入脚本
+      - name: scripts.NewSendReport().Command()
+        comment: 报表发送脚本
+      - name: scripts.NewTestXu().Command()
+        comment: 测试脚本
+      - name: scripts.NewAutoTempConfig().Command()
+        comment: 自动生成温度配置脚本
+      - name: scripts.NewDeviceTemp().Command()
+        comment: 检查设备温度预警脚本
+      - name: scripts.NewDeviceTempV2().Command()
+        comment: "检查设备温度预警脚本V2（新算法）"
+      - name: scripts.NewPointPower().Command()
+        comment: 查询点位月电量并发送邮件
+
+    note: |
+      注意：部分脚本文件中的函数（如 push.go, grab.go 等）是挂在 SendOrder/SendReport
+      的 Command() 中注册的子命令或定时任务，不在此处直接注册。
+      main.go 中注册的是顶层 CLI 命令入口。

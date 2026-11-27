@@ -1,0 +1,178 @@
+source_file: app/internal/model/check.go
+line_count: 59
+imports:
+  - time
+
+structs:
+  - name: CheckWiki
+    comment: "点检手册"
+    table_name: check_wiki
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "检查项目"
+      - name: CheckMethod
+        type: int32
+        column: check_method
+        json: check_method
+        comment: "检查方式 1:手动 2:目测"
+      - name: CheckCycle
+        type: int32
+        column: check_cycle
+        json: check_cycle
+        comment: "检查周期 1一天1次，2:一个月4次 3一个月1次"
+      - name: CheckModule
+        type: int32
+        column: check_module
+        json: check_module
+        comment: "检查模块 1:冷柜 2副柜 3深度清洁 4:理货"
+      - name: IsNeedImage
+        type: int32
+        column: is_need_image
+        json: is_need_image
+        comment: "是否需要上传图片1必须"
+      - name: NameEn
+        type: string
+        column: name_en
+        json: name_en
+
+  - name: CheckList
+    comment: "点检任务列表"
+    table_name: check_list
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: Day
+        type: time.Time
+        column: day
+        json: day
+        comment: "检查日期"
+      - name: CheckUser
+        type: string
+        column: check_user
+        json: check_user
+        comment: "检查人"
+      - name: PreCheckNum
+        type: int32
+        column: pre_check_num
+        json: pre_check_num
+        comment: "预计检查数"
+      - name: FinishCheckNum
+        type: int32
+        column: finish_check_num
+        json: finish_check_num
+        comment: "完成检查数"
+      - name: RemarkNum
+        type: int32
+        column: remark_num
+        json: remark_num
+        comment: "备注数"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+
+  - name: CheckDetail
+    comment: "点检任务明细"
+    table_name: check_detail
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: ListId
+        type: int32
+        column: list_id
+        json: list_id
+        comment: "任务id"
+      - name: WikiId
+        type: int32
+        column: wiki_id
+        json: wiki_id
+        comment: "wiki id"
+      - name: IsCheck
+        type: int32
+        column: is_check
+        json: is_check
+        comment: "是否检查 1:已检"
+      - name: ImageList
+        type: string
+        column: image_list
+        json: image_list
+        comment: "图片列表"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"

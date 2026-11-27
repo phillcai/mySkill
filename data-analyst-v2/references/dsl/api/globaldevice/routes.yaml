@@ -1,0 +1,166 @@
+# Auto-generated from smart-cooker/app/api/globaldevice/route.go + service.go
+# Source proto: global_device.proto
+# Package: globaldevice
+# Total active routes: 11 (含2条 tallyman 别名路由)
+# Total interface methods: 9
+
+service:
+  struct: Service
+  delegates:
+    global_device: global_device.GlobalDevice
+    device_init: global_device.DeviceInit
+  imports:
+    - global_device: "git.geebento.com/go/smart-cooker/app/service/global_device"
+
+routes:
+
+  # ===== 设备初始化 =====
+
+  - path: /device/globalDeviceVersionList
+    method: POST
+    handler: GlobalDeviceVersionList
+    summary: "设备初始化-查询硬件版本号"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceVersionListReq
+    response: proto.GlobalDeviceVersionListResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.DeviceInit.GlobalDeviceVersionList
+    route_line: 48
+    handler_line: 69
+    service_line: 33
+
+  - path: /device/globalDeviceVersionInit
+    method: POST
+    handler: GlobalDeviceVersionInit
+    summary: "设备初始化-初始化中"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceVersionInitReq
+    response: proto.GlobalDeviceVersionInitResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.DeviceInit.GlobalDeviceVersionInit
+    route_line: 49
+    handler_line: 87
+    service_line: 38
+
+  - path: /device/globalDeviceInitByEnv
+    method: POST
+    handler: GlobalDeviceInitByEnv
+    summary: "设备初始化-根据环境生成设备id"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceInitByEnvReq
+    response: proto.GlobalDeviceInitByEnvResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.DeviceInit.GlobalDeviceInitByEnv
+    route_line: 50
+    handler_line: 105
+    service_line: 43
+
+  - path: /device/globalDeviceTmpByVersion
+    method: POST
+    handler: GlobalDeviceTmpByVersion
+    summary: "设备初始化-版本查询模板信息（仅国内环境）"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceTmpByVersionReq
+    response: proto.GlobalDeviceTmpByVersionResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.DeviceInit.GlobalDeviceTmpByVersion
+    route_line: 51
+    handler_line: 123
+    service_line: 48
+
+  - path: /device/globalDeviceUpdateDeviceEnv
+    method: POST
+    handler: GlobalDeviceUpdateDeviceEnv
+    summary: "取餐屏切换环境后通知国内环境修改deviceList（仅服务端使用）"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceUpdateDeviceEnvReq
+    response: proto.GlobalDeviceUpdateDeviceEnvResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.DeviceInit.GlobalDeviceUpdateDeviceEnv
+    route_line: 52
+    handler_line: 141
+    service_line: 53
+
+  # ===== 测试窗口 =====
+
+  - path: /device/globalDeviceSignalConfigList
+    method: POST
+    handler: GlobalDeviceSignalConfigList
+    summary: "测试窗口-获取全部信号"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceSignalConfigListReq
+    response: proto.GlobalDeviceSignalConfigListResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.GlobalDevice.GlobalDeviceSignalConfigList
+    route_line: 53
+    handler_line: 159
+    service_line: 18
+
+  - path: /tallyman/globalDeviceSignalConfigList
+    method: POST
+    handler: GlobalDeviceSignalConfigList
+    summary: "测试窗口-获取全部信号（tallyman 别名）"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceSignalConfigListReq
+    response: proto.GlobalDeviceSignalConfigListResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.GlobalDevice.GlobalDeviceSignalConfigList
+    notes: "与 /device/globalDeviceSignalConfigList 共用同一 handler"
+    route_line: 54
+    handler_line: 159
+    service_line: 18
+
+  - path: /device/globalDeviceCateTypeList
+    method: POST
+    handler: GlobalDeviceCateTypeList
+    summary: "测试窗口-获取设备类型"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceCateTypeListReq
+    response: proto.GlobalDeviceCateTypeListResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.GlobalDevice.GlobalDeviceCateTypeList
+    route_line: 55
+    handler_line: 177
+    service_line: 23
+
+  - path: /device/globalDeviceMotorConfigList
+    method: POST
+    handler: GlobalDeviceMotorConfigList
+    summary: "测试窗口-获取电机列表"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceMotorConfigListReq
+    response: proto.GlobalDeviceMotorConfigListResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.GlobalDevice.GlobalDeviceMotorConfigList
+    route_line: 56
+    handler_line: 195
+    service_line: 28
+
+  - path: /tallyman/globalDeviceMotorConfigList
+    method: POST
+    handler: GlobalDeviceMotorConfigList
+    summary: "测试窗口-获取电机列表（tallyman 别名）"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceMotorConfigListReq
+    response: proto.GlobalDeviceMotorConfigListResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.GlobalDevice.GlobalDeviceMotorConfigList
+    notes: "与 /device/globalDeviceMotorConfigList 共用同一 handler"
+    route_line: 57
+    handler_line: 195
+    service_line: 28
+
+  # ===== IMEI 管理 =====
+
+  - path: /device/globalDeviceOldImeiDelete
+    method: POST
+    handler: GlobalDeviceOldImeiDelete
+    summary: "设备删除Imei（中国新加坡各调一下）"
+    tags: [GlobalDevice]
+    request: proto.GlobalDeviceOldImeiDeleteReq
+    response: proto.GlobalDeviceOldImeiDeleteResp
+    bind: ShouldBindJSON
+    service_delegate: global_device.DeviceInit.GlobalDeviceOldImeiDelete
+    route_line: 58
+    handler_line: 213
+    service_line: 58

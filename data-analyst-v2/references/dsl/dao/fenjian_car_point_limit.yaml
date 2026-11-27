@@ -1,0 +1,125 @@
+dao: FenJianCar
+receiver: "*FenJianCar"
+var: "(定义在其他文件)"
+source_file: app/internal/dao/fenjian_car_point_limit.go
+source_lines: 440
+
+structs:
+  - name: StockOutPointRequest
+    fields: [request_id string, search_type int32]
+    notes: 缺货点位请求结构
+
+  - name: StockOutPointInfo
+    fields: [point_id int32, stock_out_time string, stock_out_hours int32]
+    notes: 缺货点位信息
+
+  - name: StockOutPointListData
+    fields: ["list []StockOutPointInfo"]
+    notes: 缺货点位列表响应数据
+
+  - name: StockOutPointListResponse
+    fields: [code int32, currentTime int64, data StockOutPointListData, message string]
+    notes: 缺货点位列表API响应
+
+  - name: SimpleStockOutPoint
+    fields: [point_id int32, stock_out_hours int32, can_restock bool, restock_reason string]
+    notes: 简化缺货点位信息
+
+  - name: PointPassportTallyman
+    table_name: point_passport_tallyman
+    fields: [id int64, point_id int32, tallyman_id int32, create_time time.Time, update_time time.Time]
+    notes: 点位通行证理货员
+
+  - name: DriverSchedule
+    table_name: driver_schedule
+    fields: [id int64, car_id int32, week_day int8, shift_number int8, tallyman_ids string, create_time time.Time, update_time time.Time]
+    notes: 车辆司机排班表。week_day 0~6:周日~周六，shift_number 1=白班(9:00-20:59) 2=夜班(21:00-8:59)
+
+  - name: GetDeliveryCarStatusListResponse
+    fields: [code int32, currentTime int64, data GetDeliveryCarStatusListData, message string]
+
+  - name: GetDeliveryCarStatusListItem
+    fields: [car_id int32, next_point_id int32, replenish_point_cnt int32, ck_arrival_time string, replenish_points_before_ck int32, "path_list []PathListItem"]
+
+methods:
+  - name: postJSON
+    line: 82
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, url string, data interface{}, result interface{}]
+    returns: [error]
+    sql_type: http
+    tables: []
+    notes: 通用JSON POST请求工具方法，30秒超时
+
+  - name: DetermineCurrentShift
+    line: 124
+    receiver: "*FenJianCar"
+    params: [now time.Time]
+    returns: [int8]
+    sql_type: logic
+    tables: []
+    notes: >
+      判断当前班次。白班(1): 9:00-20:59, 夜班(2): 21:00-8:59。
+      逻辑：在对应时间窗口内，未来4小时有超过2小时在当前窗口则返回当前班次，否则返回下个班次。
+
+  - name: calculateHoursInWindow
+    line: 172
+    receiver: "*FenJianCar"
+    params: [start time.Time, end time.Time, windowStartMin int, windowEndMin int]
+    returns: [float64]
+    sql_type: logic
+    tables: []
+    notes: 计算时间段在指定分钟窗口内的小时数
+
+  - name: calculateHoursInNightWindow
+    line: 199
+    receiver: "*FenJianCar"
+    params: [start time.Time, end time.Time]
+    returns: [float64]
+    sql_type: logic
+    tables: []
+    notes: 计算时间段在夜班窗口(21:00-8:59)内的小时数，处理跨天
+
+  - name: GetStockOutPointList
+    line: 257
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, searchType int32]
+    returns: ["[]StockOutPointInfo", error]
+    sql_type: http
+    tables: []
+    sql: "POST http://10.12.101.209:12050/delivery/getStockOutPointList"
+    conditions: ["searchType: 0=最近有补货窗口, 1=所有点位"]
+    notes: >
+      获取缺货点位列表。Dev/QA环境返回假数据（调用GetBiNearPointIdsByLevel）。
+      生产环境调HTTP接口。计算缺货小时数，过滤>36小时的，负值设为0。
+
+  - name: CheckPointRestockPermission
+    line: 324
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, pointId int32, carId int32, pointExtMap "map[int32]*model.PointExt"]
+    returns: [bool, string]
+    sql_type: select
+    tables: [driver_schedule, point_passport_tallyman]
+    sql: |
+      SELECT * FROM driver_schedule WHERE car_id=? AND week_day=? AND shift_number=? LIMIT 1
+      SELECT COUNT(*) FROM point_passport_tallyman WHERE point_id=? AND tallyman_id IN (?)
+    conditions: ["car_id=?", "week_day=当前星期", "shift_number=当前班次", "point_id=?", "tallyman_id IN (排班理货员)"]
+    notes: >
+      检查点位是否可以补货。流程：
+      1) 获取点位扩展信息（优先从pointExtMap缓存，否则查PointDao.GetPointExtInfo）
+      2) need_passport==0直接允许
+      3) 获取当前班次（DetermineCurrentShift）
+      4) 查driver_schedule获取当前车辆+班次的理货员IDs
+      5) 解析逗号分隔的tallyman_ids
+      6) 查point_passport_tallyman是否有对应理货员拥有通行证
+
+  - name: GetDeliveryCarStatusList
+    line: 414
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, carIds "[]int32"]
+    returns: ["map[int32]*GetDeliveryCarStatusListItem", error]
+    sql_type: http
+    tables: []
+    sql: "POST http://10.12.101.209:12050/delivery/getCarStatus"
+    conditions: ["car_ids: 车辆ID列表"]
+    notes: 获取配送车辆状态列表，返回map[carId]->statusItem

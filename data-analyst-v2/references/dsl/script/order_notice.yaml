@@ -1,0 +1,198 @@
+source_file: app/subcmd/scripts/order_notice.go
+line_count: 1082
+package: scripts
+description: 订单通知脚本：自动退款空取订单、订单未取提醒（滑道/丰巢柜/Xmini）、抽奖延时通知、未接电话重试
+imports:
+  - encoding/json
+  - fmt
+  - math
+  - strconv
+  - strings
+  - time
+  - proto
+  - gorm
+  - adyen_pay
+  - ccpp
+  - paynow
+  - paypal
+  - school_one_card
+  - send_message
+  - stripe_pay
+  - cache
+  - constconfig
+  - qlog
+  - constant
+  - dao
+  - model
+  - utils
+  - alert_notice (service)
+  - device_service
+  - wechat_pay
+  - cast
+
+functions:
+
+  - name: AutomaticRefundByOrders
+    line: 37
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    description: >
+      一次性脚本：对指定时间范围内微波异常订单自动退款。
+    logic:
+      - sql: "SELECT * FROM device_cook_record WHERE create_time>='2025-10-27' AND create_time<='2025-10-28 14:00:00' AND cooker_type=2 AND cook_second>250"
+      - call: device_service.Admin.DoRefundOrderWithProduct(ctx, orderNo, productIds, "微波异常退款", "系统", 1)
+
+  - name: AutomaticRefundForEmptyOrders
+    line: 60
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "31 * * * * ?" (每分钟)
+    description: >
+      自动退款空取订单：每分钟检查异常订单商品(CookState异常+ErrorNum)，自动执行退款。
+    logic:
+      - dao: dao.OrderDao.GetOrderProductListByCookStateAndErrorNum(ctx)
+      - step: 过滤条件
+        details:
+          - 跳过 CCPP 订单（已注释，现在也退）
+          - 跳过 OrderStatusErrorRepair
+          - 仅 order_mode=1 销售订单
+          - 跳过未支付
+          - 跳过已退款 (orderProductExt.IsRefund=1)
+      - step: 遍历订单的商品
+        details:
+          - 跳过 ErrorNum>=0（除非 devicexReport.Status==0）
+          - 跳过非原始订单商品 (source!=0)
+          - 跳过过期自动出仓 (ExpiredAutoOut=2)
+          - 跳过已协议处理 (HasAgreement!=0)
+          - 跳过已完成 (CookState>=14)
+      - call: doRefund(ctx, order, orderProducts, orderProductExts)
+
+  - name: doRefund
+    line: 140
+    params: [ctx, order, orderProducts, orderProductExts]
+    returns: [error]
+    description: >
+      执行退款核心逻辑：支持微信/Stripe/PayPal/校园卡/PayNow/Adyen POS/Adyen Online/CCPP等支付方式。
+    logic:
+      - step: redis锁防并发 SetNxOrderRefund
+      - step: 计算退款金额（礼品卡+现金+税）
+      - step: 按支付方式分别调用退款API
+        details:
+          - "微信/微信扫码: wechat_pay.Pay.CreateRefundOrder"
+          - "Stripe/Stripe GrabPay: stripe_pay.StripeClient.StripeRefund"
+          - "PayPal: paypal.PaypalClient.PaypalRefund"
+          - "校园卡: school_one_card.OneCardVendmoneyProcess (TranType=Refund)"
+          - "PayNow/HitPay: paynow.HitPay.Refund"
+          - "Adyen POS: adyen_pay.AdyenPayClient.PaymentRefundOnline"
+          - "Adyen Online: adyen_pay.AdyenPayClient.PaymentRefund"
+          - "CCPP: 当天全额→CreateFullRefund, 非当天→CreateRefund, 其他→跨天job退"
+      - step: 保存退款记录
+        dao: dao.OrderDao.CreateOrderRefundHistory(ctx, refund, order, orderParam)
+      - step: 更新订单商品 has_agreement=2
+        dao: dao.OrderDao.BatchUpdateOrderProduct(ctx, productIds, {has_agreement: 2})
+      - step: 退还礼品卡
+        call: device_service.Activity.RefundGiftCard(ctx, orderNo, giftCardPrice, false)
+      - step: APP订单全额退款退还积分（已注释）
+      - step: 发券 + 发短信通知用户
+
+  - name: NoCookerOrderTimeOutNotice
+    line: 502
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "47 */2 * * * ?" (每2分钟)
+    description: >
+      纯调料餐具订单超时解锁。
+    logic:
+      - dao: dao.OrderDao.GetOrderListByInTime(ctx)
+      - notes: 逻辑体为空
+
+  - name: OrderWaitTakeNotice
+    line: 513
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "02 */1 * * * ?" (每分钟)
+    description: >
+      订单未取提醒：出餐后未取走的订单发送短信通知。
+    logic:
+      - dao: dao.OrderDao.GetOrderListByInTime(ctx)
+      - step: 过滤有 TakeCode+PickupCode+Phone 的订单
+      - step: 有商品订单出餐超5分钟才发送
+      - step: redis防重 24小时
+      - step: 发送短信
+        details:
+          - "65/1区号: infobip短信"
+          - "86区号: 阿里云模板短信 SMS_476495077/SMS_476470069"
+    notes: 下方有大量被注释的旧版逻辑（按设备类型分别处理滑道/丰巢柜/Xmini）
+
+  - name: orderXminiWaitTakeNoticeDeviceXSlide
+    line: 695
+    receiver: "*SendOrder"
+    params: [ctx, device, orderList, now time.Time, orderNoticeTakeTime int, orderNoticeTakeTimeout int]
+    returns: [error]
+    description: >
+      Xmini订单未取提醒（滑道）：CookState=8或10且出餐超10分钟发送通知。
+    notes: 通知发送代码已注释
+
+  - name: orderWaitTakeNoticeDeviceXSlide
+    line: 742
+    receiver: "*SendOrder"
+    params: [ctx, device, orderList, now, orderNoticeTakeTime, orderNoticeTakeTimeout]
+    returns: [error]
+    description: >
+      X系列滑道订单未取提醒（旧版，已注释调用）：
+    logic:
+      - step: "1. 冷柜商品出餐10分钟后调料柜商品未领取提醒"
+        call: alert_notice.AlertNotice.OrderWaitTakeNotice(ctx, "order_xslide_wait_take", ...)
+      - step: "2. 全为调料柜商品且10-45分钟未领取"
+        call: alert_notice.AlertNotice.OrderWaitTakeNotice(ctx, "order_xslide_wait_take_condiments", ...)
+      - step: "3. 出餐口堵塞通知最近出餐订单"
+        call: alert_notice.AlertNotice.OrderWaitTakeNotice(ctx, "order_xslide_block", ...)
+
+  - name: orderWaitTakeNoticeDeviceXFengChao
+    line: 874
+    receiver: "*SendOrder"
+    params: [ctx, device, orderList, now, orderNoticeTakeTime, orderNoticeTakeTimeout]
+    returns: [error]
+    description: >
+      X系列丰巢柜订单未取提醒（旧版，已注释调用）：
+    logic:
+      - step: "1. 丰巢柜10分钟未取"
+        call: alert_notice.AlertNotice.OrderWaitTakeNotice(ctx, "order_xfengchao_storagebox_wait_take", ...)
+      - step: "存餐柜已满通知"
+        call: alert_notice.AlertNotice.OrderWaitTakeNotice(ctx, "order_xfengchao_storagebox_full", ...)
+      - step: "2. 全调料柜商品10-45分钟未取"
+        call: alert_notice.AlertNotice.OrderWaitTakeNotice(ctx, "order_xfengchao_storagebox_wait_take_condiments", ...)
+
+  - name: ProcessLuckyDrawNotification
+    line: 995
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "03 */1 * * * ?" (每分钟)
+    description: >
+      消费抽奖提醒延时通知队列消费。
+    logic:
+      - call: device_service.LuckyDraw.ProcessDrawNotificationQueue(ctx)
+
+  - name: RetryOrderWaitTakeNotice
+    line: 1002
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: 已注释
+    description: >
+      重试订单未取提醒（未接听电话重试，最多2次）：
+      从 Redis ZSet 获取待重试记录，查询 Infobip 语音电话状态。
+    logic:
+      - cache: cache.GetZSet(ctx, OrderWaitTakeNoticeZSetKey, 0, now)
+      - step: 获取语音电话是否接听
+        call: alert_notice.AlertNotice.GetVoiceInfo(ctx, messageId)
+      - step: 获取电话记录
+        dao: dao.AlertNoticeDao.GetAlertNoticeRecord(ctx, recordId)
+      - step: "已接听(groupId=0)/结果为空: 更新为已读"
+      - step: "拒接(groupId=2,id=10203): 更新为已读不重试"
+      - step: "未接听/忙线: 重试次数+1, 删除旧通知缓存"

@@ -1,0 +1,19 @@
+dao_file: qmsdemo.go
+receiver: Qmsdemo
+struct_var: ~
+notes_global: 定义了 QmsdemoDao 接口
+methods:
+
+  - name: GetQmsdemo
+    line: 19
+    receiver: "*Qmsdemo"
+    params: [ctx context.Context, id int32]
+    returns: [*model.Qmsdemo, error]
+    sql_type: select
+    table: qmsdemo
+    sql: "SELECT * FROM qmsdemo WHERE id = ? LIMIT 1"
+    conditions:
+      - id = ?
+    notes: >
+      使用 First()。ErrRecordNotFound 转为 errors.ErrNotFound，
+      其他错误转为 errors.ErrMysqlError。

@@ -1,0 +1,938 @@
+file: cs_dashboard.go
+package: dao
+receiver: CsDashboardDAO
+lines: 1116
+
+types:
+  - name: CsDashboardFilter
+    line: 21
+    fields:
+      - StartDate: string
+      - EndDate: string
+      - PointId: int32
+      - OrderSource: int32
+      - SourceChannel: int32
+      - DeviceType: int32
+      - GroupDays: int32
+      - ExcludeReviews: bool  # 排除 OrderReview(source_type=1) + 外部评论平台(source_channel IN 5,6,7,8,9,10)
+      - MainIssueType: int32  # Main Issue Type 筛选 (0=全部, 1~10 对应 constconfig 定义)
+
+  - name: CsDashboardFeedbackKpiResult
+    line: 42
+    fields:
+      - ZendeskTotal: int64
+      - PhoneCount: int64
+      - FeedbackOrderRatio: float64
+      - PhoneRatio: float64
+      - AutoRefundCount: int64
+      - TotalRefundApply: int64
+      - AutoRefundRate: float64
+      - AutoSelfServiceCount: int64
+      - TotalSelfService: int64
+      - SelfServiceAutoRate: float64
+
+  - name: CsDashboardRefundKpiResult
+    line: 56
+    fields:
+      - RefundApplyRate: float64
+      - OrderRefundRate: float64
+      - AutoRefundRate: float64
+      - RefundAmount: int64  # 分
+      - ReplaceRate: float64
+      - RefundReplaceRatio: float64
+
+  - name: CsDashboardOrderKpiResult
+    line: 66
+    fields:
+      - OrderCount: int64
+      - AnomalyCount: int64
+      - AnomalyRate: float64
+
+  - name: CsDashboardFulfillmentKpiResult
+    line: 73
+    fields:
+      - FulfillmentRate: float64
+
+helpers:
+  - name: applyFeedbackNoiseFilter
+    line: 82
+    notes: |
+      给 feedback 查询添加噪音过滤条件
+      排除: primary_category=4(Others), title含自动生成关键词
+      要求: 表别名 fi=feedback_items; addExtJoin=true 时自动 JOIN feedback_items_ext AS fie
+    conditions:
+      - "fi.primary_category != 4"
+      - "fie.title NOT LIKE '%Daily Pickup Ratings%'"
+      - "fie.title NOT LIKE '%Food Review%'"
+      - "fie.title NOT LIKE '%Abandoned call from%'"
+    join_if_addExtJoin: "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+
+  - name: applyExcludeReviews
+    line: 96
+    notes: |
+      排除 OrderReview + 外部评论平台
+      仅当 filter.ExcludeReviews=true 时生效
+    conditions:
+      - "fi.source_type != 1"  # constconfig.FeedbackSourceTypeOrderReview
+      - "fi.source_channel NOT IN (5,6,7,8,9,10)"  # Apple/Google/GoogleMap/Grab/TikTok/Instagram
+
+  - name: applyMainIssueTypeFilter
+    line: 113
+    notes: |
+      按 Main Issue Type 筛选 feedback（通过 secondary_category IN）
+      要求: 表别名 fi=feedback_items
+      仅当 filter.MainIssueType > 0 时生效
+      从 constconfig.GetSecondaryCategoriesByMainIssueType 获取对应的 secondary_category 列表
+    conditions:
+      - "fi.secondary_category IN (?)"  # categories 由 constconfig 映射
+
+  - name: applyDeviceTypeFilter
+    line: 129
+    notes: |
+      按设备类型筛选 feedback（分步查询: 先查满足条件的 orderIds 再 IN 过滤）
+      要求: 表别名 fi=feedback_items
+      仅当 filter.DeviceType > 0 时生效
+      内部调用 getOrderIdsByDeviceType 查询 `order` JOIN order_product JOIN ai_device
+      结果为空或出错时返回 WHERE 1=0（空集）
+    conditions:
+      - "fi.order_id IN (?)"  # orderIds 来自子查询
+
+  - name: getOrderIdsByDeviceType
+    line: 155
+    notes: |
+      查询指定设备类型的订单ID集合
+      SQL: SELECT DISTINCT o.id FROM `order` AS o
+           INNER JOIN order_product op ON o.id = op.order_id
+           INNER JOIN ai_device d ON op.device_id = d.id
+           WHERE d.device_type = ? AND o.create_time >= ? AND o.create_time < DATE_ADD(?, INTERVAL 1 DAY)
+                 AND o.pay_time > '2020-01-01' [AND o.point_id = ?]
+      返回 []int64
+
+  - name: buildDateBucket
+    line: 183
+    notes: |
+      构建日期分桶SQL片段
+      groupDays=1 按天: DATE(field)
+      groupDays>1 按周: DATE_ADD(startDate, INTERVAL FLOOR(DATEDIFF(DATE(field), startDate) / groupDays) * groupDays DAY)
+
+  - name: buildDateEnd
+    line: 127
+    notes: |
+      构建日期桶结束日期SQL片段
+      groupDays=1: DATE(field)
+      groupDays>1: DATE_ADD(startDate, INTERVAL FLOOR(DATEDIFF(DATE(field), startDate) / groupDays) * groupDays + groupDays - 1 DAY)
+
+methods:
+  # ==================== Dashboard 1: 核心数据 ====================
+
+  - name: GetFeedbackKpi
+    line: 140
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["*CsDashboardFeedbackKpiResult", error]
+    notes: |
+      获取反馈相关KPI（工单总量、反馈/订单比、自动退款率、SelfService自动解决率、电话占比）
+      包含7个子查询，最后在内存中计算比率
+    sub_queries:
+      - name: zendeskTotal
+        sql_type: SELECT
+        table: feedback_items AS fi
+        join:
+          - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM feedback_items AS fi
+          INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]  -- if ExcludeReviews
+            [AND fi.point_id = ?]  -- if PointId > 0
+            [AND fi.source_channel = ?]  -- if SourceChannel > 0
+
+      - name: orderCount
+        sql_type: SELECT
+        table: "`order`"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM `order`
+          WHERE create_time >= ? AND create_time < DATE_ADD(?, INTERVAL 1 DAY)
+            AND status NOT IN (0, -4)
+            AND pay_time > '2020-01-01'
+            [AND point_id = ?]  -- if PointId > 0
+            [AND source = ?]  -- if OrderSource > 0
+
+      - name: autoRefundCount
+        sql_type: SELECT
+        table: feedback_items as fi
+        join:
+          - "INNER JOIN feedback_items_ext as fie ON fi.id = fie.id"
+          - "INNER JOIN order_refund_apply ora ON fie.refund_apply_no = ora.apply_no AND fie.refund_apply_no != ''"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM feedback_items as fi
+          INNER JOIN feedback_items_ext as fie ON fi.id = fie.id
+          INNER JOIN order_refund_apply ora ON fie.refund_apply_no = ora.apply_no AND fie.refund_apply_no != ''
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+            AND fi.source_channel = 11  -- constconfig.FeedbackSourceChannelRefundApply
+            AND ora.is_system = 1
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]  -- if ExcludeReviews
+            [AND fi.point_id = ?]  -- if PointId > 0
+
+      - name: totalRefundApply
+        sql_type: SELECT
+        table: feedback_items as fi
+        join:
+          - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM feedback_items as fi
+          INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+            AND fi.source_channel = 11  -- constconfig.FeedbackSourceChannelRefundApply
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]  -- if ExcludeReviews
+            [AND fi.point_id = ?]  -- if PointId > 0
+
+      - name: autoSelfServiceCount
+        sql_type: SELECT
+        table: feedback_items as fi
+        join:
+          - "INNER JOIN feedback_items_ext as fie ON fi.id = fie.id"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM feedback_items as fi
+          INNER JOIN feedback_items_ext as fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+            AND fi.source_channel = 12  -- constconfig.FeedbackSourceChannelSelfService
+            AND fie.ticket_required = 0
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]  -- if ExcludeReviews
+            [AND fi.point_id = ?]  -- if PointId > 0
+
+      - name: totalSelfService
+        sql_type: SELECT
+        table: feedback_items as fi
+        join:
+          - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM feedback_items as fi
+          INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+            AND fi.source_channel = 12  -- constconfig.FeedbackSourceChannelSelfService
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]  -- if ExcludeReviews
+            [AND fi.point_id = ?]  -- if PointId > 0
+
+      - name: phoneCount
+        sql_type: SELECT
+        table: feedback_items AS fi
+        join:
+          - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM feedback_items AS fi
+          INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+            AND (fie.zendesk_channel = 'voice' OR fie.zendesk_channel = 'phone'
+                 OR (fie.zendesk_channel = '' AND fi.source_channel = 3 AND fi.source_type = 2))
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]  -- if ExcludeReviews
+            [AND fi.point_id = ?]  -- if PointId > 0
+    post_process: |
+      FeedbackOrderRatio = zendeskTotal / orderCount * 100
+      PhoneRatio = phoneCount / zendeskTotal * 100
+      AutoRefundRate = autoRefundCount / totalRefundApply * 100
+      SelfServiceAutoRate = autoSelfServiceCount / totalSelfService * 100
+
+  - name: GetOrderKpi
+    line: 308
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["*CsDashboardOrderKpiResult", error]
+    notes: 获取订单相关KPI（支付订单数、异常率）
+    sub_queries:
+      - name: orderCount
+        sql_type: SELECT
+        table: "`order`"
+        sql: |
+          SELECT COUNT(*) as count FROM `order`
+          WHERE create_time >= ? AND create_time < DATE_ADD(?, INTERVAL 1 DAY)
+            AND status NOT IN (0, -4)
+            AND pay_time > '2020-01-01'
+            [AND point_id = ?]  -- if PointId > 0
+            [AND source = ?]  -- if OrderSource > 0
+
+      - name: errorCount
+        sql_type: SELECT
+        table: "`order`"
+        sql: |
+          SELECT COUNT(*) as count FROM `order`
+          WHERE create_time >= ? AND create_time < DATE_ADD(?, INTERVAL 1 DAY)
+            AND status IN (-1, -10)
+            AND pay_time > '2020-01-01'
+            [AND point_id = ?]  -- if PointId > 0
+            [AND source = ?]  -- if OrderSource > 0
+    post_process: "AnomalyRate = errorCount / orderCount * 100"
+
+  - name: GetRefundKpi
+    line: 360
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["*CsDashboardRefundKpiResult", error]
+    notes: |
+      获取退款相关KPI。内部调用 GetOrderKpi 获取 orderCount。
+      endDatePlus1 = DATE_ADD(EndDate, INTERVAL 1 DAY)
+    sub_queries:
+      - name: applyCount
+        sql_type: SELECT
+        table: order_refund_apply
+        sql: |
+          SELECT COUNT(DISTINCT order_no) as count
+          FROM order_refund_apply
+          WHERE create_time >= ? AND create_time < DATE_ADD(EndDate, INTERVAL 1 DAY)
+            [INNER JOIN `order` ON order_refund_apply.order_no = `order`.order_no WHERE `order`.point_id = ?]  -- if PointId > 0
+
+      - name: refundSuccessCount
+        sql_type: SELECT
+        table: order_refund
+        sql: |
+          SELECT COUNT(DISTINCT order_no) as count
+          FROM order_refund
+          WHERE create_time >= ? AND create_time < DATE_ADD(EndDate, INTERVAL 1 DAY)
+            AND status = 2
+            [AND point_id = ?]  -- if PointId > 0
+
+      - name: autoRefundCount
+        sql_type: SELECT
+        table: order_refund_apply
+        sql: |
+          SELECT COUNT(*) as count
+          FROM order_refund_apply
+          WHERE create_time >= ? AND create_time < DATE_ADD(EndDate, INTERVAL 1 DAY)
+            AND is_system = 1 AND status IN (3,5,6)
+
+      - name: totalApplyCount
+        sql_type: SELECT
+        table: order_refund_apply
+        sql: |
+          SELECT COUNT(*) as count
+          FROM order_refund_apply
+          WHERE create_time >= ? AND create_time < DATE_ADD(EndDate, INTERVAL 1 DAY)
+
+      - name: refundAmount
+        sql_type: SELECT
+        table: order_refund
+        sql: |
+          SELECT COALESCE(SUM(refund_price), 0) as count
+          FROM order_refund
+          WHERE create_time >= ? AND create_time < DATE_ADD(EndDate, INTERVAL 1 DAY)
+            AND status = 2
+            [AND point_id = ?]  -- if PointId > 0
+
+      - name: replaceCount
+        sql_type: SELECT
+        table: order_product
+        sql: |
+          SELECT COUNT(DISTINCT order_no) as count
+          FROM order_product
+          WHERE source = 1
+            AND create_time >= ? AND create_time < DATE_ADD(EndDate, INTERVAL 1 DAY)
+    post_process: |
+      RefundApplyRate = applyCount / orderCount * 100
+      OrderRefundRate = refundSuccessCount / orderCount * 100
+      ReplaceRate = replaceCount / orderCount * 100
+      RefundReplaceRatio = (refundSuccessCount + replaceCount) / orderCount * 100
+      AutoRefundRate = autoRefundCount / totalApplyCount * 100
+
+  - name: GetFulfillmentKpi
+    line: 475
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["*CsDashboardFulfillmentKpiResult", error]
+    notes: 获取履约KPI
+    sub_queries:
+      - name: completed
+        sql_type: SELECT
+        table: order_product as op
+        join:
+          - "INNER JOIN `order` as o ON op.order_no = o.order_no"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM order_product as op
+          INNER JOIN `order` as o ON op.order_no = o.order_no
+          WHERE o.create_time >= ? AND o.create_time < DATE_ADD(EndDate, INTERVAL 1 DAY)
+            AND o.pay_time > '2020-01-01'
+            AND op.status = 8
+            [AND o.point_id = ?]  -- if PointId > 0
+
+      - name: valid
+        sql_type: SELECT
+        table: order_product as op
+        join:
+          - "INNER JOIN `order` as o ON op.order_no = o.order_no"
+        sql: |
+          SELECT COUNT(*) as count
+          FROM order_product as op
+          INNER JOIN `order` as o ON op.order_no = o.order_no
+          WHERE o.create_time >= ? AND o.create_time < DATE_ADD(EndDate, INTERVAL 1 DAY)
+            AND o.pay_time > '2020-01-01'
+            AND op.error_num != -1
+            [AND o.point_id = ?]  -- if PointId > 0
+    post_process: "FulfillmentRate = completed / valid * 100"
+
+  - name: GetKpiMiniTrend
+    line: 524
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, metric string]
+    returns: ["[]*model.CsDashboardDateValue", error]
+    sql_type: DISPATCH
+    notes: |
+      根据 metric 参数分发到不同趋势方法:
+      "feedback_order_ratio" -> trendFeedbackOrderRatio
+      "auto_refund_rate" -> trendAutoRefundRate
+      "phone_ratio" -> trendPhoneRatio
+      "fulfillment_rate" -> trendFulfillmentRate
+
+  - name: trendFeedbackOrderRatio
+    line: 541
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, endDatePlus1 string]
+    returns: ["[]*model.CsDashboardDateValue", error]
+    notes: 反馈/订单比率每日趋势，内存合并计算
+    sub_queries:
+      - name: feedbackCounts
+        sql_type: SELECT
+        table: feedback_items AS fi
+        join:
+          - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+        sql: |
+          SELECT DATE(fi.source_created_at) as date, COUNT(*) as count
+          FROM feedback_items AS fi
+          INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < endDatePlus1
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+            [AND fi.point_id = ?]
+          GROUP BY DATE(fi.source_created_at)
+          ORDER BY date ASC
+
+      - name: orderCounts
+        sql_type: SELECT
+        table: "`order`"
+        sql: |
+          SELECT DATE(create_time) as date, COUNT(*) as count
+          FROM `order`
+          WHERE create_time >= ? AND create_time < endDatePlus1
+            AND status NOT IN (0, -4) AND pay_time > '2020-01-01'
+            [AND point_id = ?]
+          GROUP BY DATE(create_time)
+          ORDER BY date ASC
+    post_process: "逐日 ratio = feedbackCount / orderCount * 100"
+
+  - name: trendAutoRefundRate
+    line: 589
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, endDatePlus1 string]
+    returns: ["[]*model.CsDashboardDateValue", error]
+    notes: 自动退款率每日趋势（自动退款数 / 退款申请总数）
+    sub_queries:
+      - name: totalCounts
+        sql_type: SELECT
+        table: feedback_items AS fi
+        join:
+          - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+        sql: |
+          SELECT DATE(fi.source_created_at) as date, COUNT(*) as count
+          FROM feedback_items AS fi
+          INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < endDatePlus1
+            AND fi.source_channel = 11
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+            [AND fi.point_id = ?]
+          GROUP BY DATE(fi.source_created_at)
+          ORDER BY date ASC
+
+      - name: autoCounts
+        sql_type: SELECT
+        table: feedback_items as fi
+        join:
+          - "INNER JOIN feedback_items_ext as fie ON fi.id = fie.id"
+          - "INNER JOIN order_refund_apply ora ON fie.refund_apply_no = ora.apply_no AND fie.refund_apply_no != ''"
+        sql: |
+          SELECT DATE(fi.source_created_at) as date, COUNT(*) as count
+          FROM feedback_items as fi
+          INNER JOIN feedback_items_ext as fie ON fi.id = fie.id
+          INNER JOIN order_refund_apply ora ON fie.refund_apply_no = ora.apply_no AND fie.refund_apply_no != ''
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < endDatePlus1
+            AND fi.source_channel = 11
+            AND ora.is_system = 1
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+            [AND fi.point_id = ?]
+          GROUP BY DATE(fi.source_created_at)
+          ORDER BY date ASC
+    post_process: "逐日 ratio = autoCount / totalCount * 100"
+
+  - name: trendPhoneRatio
+    line: 641
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, endDatePlus1 string]
+    returns: ["[]*model.CsDashboardDateValue", error]
+    notes: 电话工单占比每日趋势
+    sub_queries:
+      - name: totalCounts
+        sql_type: SELECT
+        table: feedback_items AS fi
+        join:
+          - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+        sql: |
+          SELECT DATE(fi.source_created_at) as date, COUNT(*) as count
+          FROM feedback_items AS fi
+          INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < endDatePlus1
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+            [AND fi.point_id = ?]
+          GROUP BY DATE(fi.source_created_at)
+          ORDER BY date ASC
+
+      - name: phoneCounts
+        sql_type: SELECT
+        table: feedback_items AS fi
+        join:
+          - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+        sql: |
+          SELECT DATE(fi.source_created_at) as date, COUNT(*) as count
+          FROM feedback_items AS fi
+          INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+          WHERE fi.source_created_at >= ? AND fi.source_created_at < endDatePlus1
+            AND (fie.zendesk_channel = 'voice' OR fie.zendesk_channel = 'phone'
+                 OR (fie.zendesk_channel = '' AND fi.source_channel = 3 AND fi.source_type = 2))
+            AND fi.primary_category != 4
+            AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+            AND fie.title NOT LIKE '%Food Review%'
+            AND fie.title NOT LIKE '%Abandoned call from%'
+            [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+            [AND fi.point_id = ?]
+          GROUP BY DATE(fi.source_created_at)
+          ORDER BY date ASC
+    post_process: "逐日 ratio = phoneCount / totalCount * 100"
+
+  - name: trendFulfillmentRate
+    line: 690
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, endDatePlus1 string]
+    returns: ["[]*model.CsDashboardDateValue", error]
+    notes: 履约完成率每日趋势
+    sub_queries:
+      - name: completedCounts
+        sql_type: SELECT
+        table: order_product as op
+        join:
+          - "INNER JOIN `order` as o ON op.order_no = o.order_no"
+        sql: |
+          SELECT DATE(o.create_time) as date, COUNT(*) as count
+          FROM order_product as op
+          INNER JOIN `order` as o ON op.order_no = o.order_no
+          WHERE o.create_time >= ? AND o.create_time < endDatePlus1
+            AND o.pay_time > '2020-01-01'
+            AND op.status = 8
+            [AND o.point_id = ?]
+          GROUP BY DATE(o.create_time)
+          ORDER BY date ASC
+
+      - name: validCounts
+        sql_type: SELECT
+        table: order_product as op
+        join:
+          - "INNER JOIN `order` as o ON op.order_no = o.order_no"
+        sql: |
+          SELECT DATE(o.create_time) as date, COUNT(*) as count
+          FROM order_product as op
+          INNER JOIN `order` as o ON op.order_no = o.order_no
+          WHERE o.create_time >= ? AND o.create_time < endDatePlus1
+            AND o.pay_time > '2020-01-01'
+            AND op.error_num != -1
+            [AND o.point_id = ?]
+          GROUP BY DATE(o.create_time)
+          ORDER BY date ASC
+    post_process: "逐日 ratio = completedCount / validCount * 100"
+
+  # ==================== Dashboard 2: 渠道分布 ====================
+
+  - name: GetChannelDailyTrend
+    line: 742
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*CsDashboardChannelDateCountRow", error]
+    sql_type: SELECT
+    table: feedback_items AS fi
+    join:
+      - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+    sql: |
+      SELECT DATE(fi.source_created_at) as date, fi.source_channel, COUNT(*) as count
+      FROM feedback_items AS fi
+      INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+      WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+        AND fi.primary_category != 4
+        AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+        AND fie.title NOT LIKE '%Food Review%'
+        AND fie.title NOT LIKE '%Abandoned call from%'
+        [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+        [AND fi.point_id = ?]
+        [AND fi.source_channel = ?]
+      GROUP BY DATE(fi.source_created_at), fi.source_channel
+      ORDER BY date ASC, count DESC
+    notes: 各渠道每日反馈量（已过滤噪音）
+
+  - name: GetIssueTypeDistribution
+    line: 764
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*model.CsDashboardCategoryCount", error]
+    sql_type: SELECT
+    table: feedback_items AS fi
+    join:
+      - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+    sql: |
+      SELECT fi.secondary_category as category, COUNT(*) as count
+      FROM feedback_items AS fi
+      INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+      WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+        AND fi.secondary_category > 0
+        AND fi.primary_category != 4
+        AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+        AND fie.title NOT LIKE '%Food Review%'
+        AND fie.title NOT LIKE '%Abandoned call from%'
+        [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+        [AND fi.point_id = ?]
+        [AND fi.source_channel = ?]
+      GROUP BY fi.secondary_category
+      ORDER BY count DESC
+    notes: Main Issue Type 分布（按 secondary_category，Service 层聚合为 Main Issue Type）
+
+  - name: GetIssueTypeDetail
+    line: 787
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*model.CsDashboardCategoryCount", error]
+    sql_type: SELECT
+    table: feedback_items AS fi
+    join:
+      - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+    sql: |
+      SELECT fi.secondary_category as category, COUNT(*) as count
+      FROM feedback_items AS fi
+      INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+      WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+        AND fi.secondary_category > 0
+        AND fi.primary_category != 4
+        AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+        AND fie.title NOT LIKE '%Food Review%'
+        AND fie.title NOT LIKE '%Abandoned call from%'
+        [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+        [AND fi.point_id = ?]
+        [AND fi.source_channel = ?]
+      GROUP BY fi.secondary_category
+      ORDER BY count DESC
+    notes: Issue Type 细分分布（与 GetIssueTypeDistribution 相同SQL）
+
+  - name: GetChannelShare
+    line: 810
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*model.CsDashboardChannelDateCount", error]
+    sql_type: SELECT
+    table: feedback_items AS fi
+    join:
+      - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+    sql: |
+      SELECT fi.source_channel, COUNT(*) as count
+      FROM feedback_items AS fi
+      INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+      WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+        AND fi.primary_category != 4
+        AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+        AND fie.title NOT LIKE '%Food Review%'
+        AND fie.title NOT LIKE '%Abandoned call from%'
+        [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+        [AND fi.point_id = ?]
+        [AND fi.source_channel = ?]
+      GROUP BY fi.source_channel
+      ORDER BY count DESC
+    notes: 各渠道工单占比
+
+  - name: GetChannelProcessTime
+    line: 832
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*model.CsDashboardChannelProcessTime", error]
+    sql_type: SELECT
+    table: feedback_items AS fi
+    join:
+      - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+    sql: |
+      SELECT fi.source_channel, COUNT(*) as ticket_count,
+             AVG(TIMESTAMPDIFF(SECOND, fi.source_created_at, fie.routed_at)) as avg_seconds
+      FROM feedback_items AS fi
+      INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+      WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+        AND fie.routed_at IS NOT NULL AND fie.routed_at > '2020-01-01'
+        AND fi.primary_category != 4
+        AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+        AND fie.title NOT LIKE '%Food Review%'
+        AND fie.title NOT LIKE '%Abandoned call from%'
+        [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+        [AND fi.point_id = ?]
+      GROUP BY fi.source_channel
+      ORDER BY ticket_count DESC
+    notes: 不同渠道工单平均处理时长
+
+  # ==================== Dashboard 4: 退款与补发 ====================
+
+  - name: GetRefundTrend
+    line: 856
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*CsDashboardRefundTrendRow", error]
+    sql_type: SELECT
+    table: order_refund as r
+    sql: |
+      SELECT {dateBucket} as date_bucket, {dateEnd} as date_end,
+             COUNT(*) as refund_count, COALESCE(SUM(r.refund_price), 0) as refund_amount
+      FROM order_refund as r
+      [INNER JOIN `order` as o ON r.order_no = o.order_no]  -- if DeviceType > 0
+      [INNER JOIN ai_device as d ON o.device_id = d.id]  -- if DeviceType > 0
+      WHERE r.create_time >= ? AND r.create_time < DATE_ADD(?, INTERVAL 1 DAY)
+        [AND r.point_id = ?]  -- if PointId > 0
+        [AND d.device_type = ?]  -- if DeviceType > 0
+      GROUP BY date_bucket
+      ORDER BY date_bucket ASC
+    notes: 退款趋势（按分桶分组，dateBucket/dateEnd 由 buildDateBucket/buildDateEnd 生成）
+
+  - name: GetOrderCountByBucket
+    line: 880
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*CsDashboardOrderDateCountRow", error]
+    sql_type: SELECT
+    table: "`order` as o"
+    sql: |
+      SELECT {dateBucket} as date_bucket, COUNT(*) as count
+      FROM `order` as o
+      [INNER JOIN ai_device as d ON o.device_id = d.id]  -- if DeviceType > 0
+      WHERE o.create_time >= ? AND o.create_time < DATE_ADD(?, INTERVAL 1 DAY)
+        AND o.status NOT IN (0, -4)
+        AND o.pay_time > '2020-01-01'
+        [AND o.point_id = ?]  -- if PointId > 0
+        [AND o.source = ?]  -- if OrderSource > 0
+        [AND d.device_type = ?]  -- if DeviceType > 0
+      GROUP BY date_bucket
+      ORDER BY date_bucket ASC
+    notes: 按分桶统计订单数
+
+  - name: GetReplaceCountByBucket
+    line: 906
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*CsDashboardReplaceDateCountRow", error]
+    sql_type: SELECT
+    table: order_product
+    sql: |
+      SELECT {dateBucket} as date_bucket, COUNT(DISTINCT order_no) as count
+      FROM order_product
+      [INNER JOIN `order` as o ON order_product.order_no = o.order_no]  -- if DeviceType > 0
+      [INNER JOIN ai_device as d ON o.device_id = d.id]  -- if DeviceType > 0
+      WHERE source = 1
+        AND create_time >= ? AND create_time < DATE_ADD(?, INTERVAL 1 DAY)
+        [AND d.device_type = ?]  -- if DeviceType > 0
+      GROUP BY date_bucket
+      ORDER BY date_bucket ASC
+    notes: 按分桶统计补发订单数
+
+  - name: GetRefundReasonDistribution
+    line: 927
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*CsDashboardRefundReasonRow", error]
+    sql_type: SELECT
+    table: order_refund_apply
+    sql: |
+      SELECT apply_reason,
+        COUNT(*) as apply_count,
+        SUM(CASE WHEN is_system = 1 AND status IN (3,5,6) THEN 1 ELSE 0 END) as auto_pass,
+        SUM(CASE WHEN is_system = 0 AND status IN (3,5,6) THEN 1 ELSE 0 END) as manual_pass,
+        SUM(CASE WHEN status = -1 THEN 1 ELSE 0 END) as rejected,
+        COALESCE(SUM(apply_price), 0) as amount
+      FROM order_refund_apply
+      [INNER JOIN `order` as o ON order_refund_apply.order_no = o.order_no]  -- if PointId > 0 or DeviceType > 0
+      [INNER JOIN ai_device as d ON o.device_id = d.id]  -- if DeviceType > 0
+      WHERE create_time >= ? AND create_time < DATE_ADD(?, INTERVAL 1 DAY)
+        [AND o.point_id = ?]  -- if PointId > 0
+        [AND d.device_type = ?]  -- if DeviceType > 0
+      GROUP BY apply_reason
+      ORDER BY apply_count DESC
+    notes: 退款原因分布
+
+  - name: GetAutoManualReviewTrend
+    line: 957
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*model.CsDashboardAutoManualTrend", error]
+    sql_type: SELECT
+    table: order_refund_apply
+    sql: |
+      SELECT DATE(create_time) as date,
+        SUM(CASE WHEN is_system = 1 AND status IN (3,5,6) THEN 1 ELSE 0 END) as auto_pass,
+        SUM(CASE WHEN is_system = 0 AND status IN (3,5,6) THEN 1 ELSE 0 END) as manual_pass,
+        SUM(CASE WHEN status = -1 THEN 1 ELSE 0 END) as rejected,
+        SUM(CASE WHEN status IN (0,1,2) THEN 1 ELSE 0 END) as pending
+      FROM order_refund_apply
+      [INNER JOIN `order` as o ON order_refund_apply.order_no = o.order_no]  -- if PointId > 0 or DeviceType > 0
+      [INNER JOIN ai_device as d ON o.device_id = d.id]  -- if DeviceType > 0
+      WHERE create_time >= ? AND create_time < DATE_ADD(?, INTERVAL 1 DAY)
+        [AND o.point_id = ?]  -- if PointId > 0
+        [AND d.device_type = ?]  -- if DeviceType > 0
+      GROUP BY DATE(create_time)
+      ORDER BY date ASC
+    notes: 自动vs人工审核每日趋势
+
+  - name: GetRefundUserStats
+    line: 986
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["*model.CsDashboardRefundUserCount", error]
+    sql_type: SELECT
+    table: order_refund_apply as ora
+    join:
+      - "INNER JOIN `order` as o ON ora.order_no = o.order_no"
+    sql: |
+      SELECT o.user_id, COUNT(*) as cnt, COALESCE(SUM(ora.apply_price), 0) as amount
+      FROM order_refund_apply as ora
+      INNER JOIN `order` as o ON ora.order_no = o.order_no
+      [INNER JOIN ai_device as d ON o.device_id = d.id]  -- if DeviceType > 0
+      WHERE ora.create_time >= ? AND ora.create_time < DATE_ADD(?, INTERVAL 1 DAY)
+        AND o.user_id > 0
+        [AND o.point_id = ?]  -- if PointId > 0
+        [AND d.device_type = ?]  -- if DeviceType > 0
+      GROUP BY o.user_id
+    notes: |
+      退款用户统计（30天滚动窗口）
+      Go后处理: RefundUV=len(userCounts), RiskCount=cnt>=2的用户数, HighFreqCount=cnt>=3的用户数
+    post_process: |
+      RefundUV = 去重用户数
+      TotalAmount = SUM(amount)
+      RiskCount = cnt >= 2 的用户数
+      HighFreqCount = cnt >= 3 的用户数
+
+  - name: GetRefundExecutionStatus
+    line: 1030
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*CsDashboardRefundExecutionRow", error]
+    sql_type: SELECT
+    table: order_refund as r
+    join:
+      - "INNER JOIN order_refund_apply as a ON r.refund_no = a.apply_no"
+    sql: |
+      SELECT CASE
+          WHEN r.status = 2 AND a.apply_price_type = 2 THEN 'coupon_success'
+          WHEN r.status = 2 AND a.apply_price_type != 2 THEN 'channel_success'
+          WHEN r.status = -1 AND a.apply_price_type = 2 THEN 'coupon_fail'
+          WHEN r.status = -1 AND a.apply_price_type != 2 THEN 'channel_fail'
+          WHEN a.is_money_to_ticket = 1 AND r.status = 2 THEN 'convert_coupon_success'
+          WHEN a.is_money_to_ticket = 1 AND r.status != 2 THEN 'convert_coupon_fail'
+          ELSE 'other'
+        END as status_type,
+        COUNT(DISTINCT r.order_no) as count
+      FROM order_refund as r
+      INNER JOIN order_refund_apply as a ON r.refund_no = a.apply_no
+      [INNER JOIN `order` as o ON r.order_no = o.order_no]  -- if DeviceType > 0
+      [INNER JOIN ai_device as d ON o.device_id = d.id]  -- if DeviceType > 0
+      WHERE r.create_time >= ? AND r.create_time < DATE_ADD(?, INTERVAL 1 DAY)
+        AND a.status IN (3,5,6)
+        [AND r.point_id = ?]  -- if PointId > 0
+        [AND d.device_type = ?]  -- if DeviceType > 0
+      GROUP BY status_type
+    notes: 退款执行状态统计
+
+  - name: GetTicketChannelRawRows
+    line: 1062
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context, filter CsDashboardFilter]
+    returns: ["[]*model.CsTicketChannelRawRow", error]
+    sql_type: SELECT
+    table: feedback_items AS fi
+    join:
+      - "INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id"
+      - "LEFT JOIN wechat_feedback_submissions wfs ON fi.id = wfs.feedback_id"
+      - "LEFT JOIN order_refund_apply ora ON fie.refund_apply_no = ora.apply_no AND fie.refund_apply_no != ''"
+    sql: |
+      SELECT fi.source_channel, fi.source_type, fi.secondary_category,
+        fie.zendesk_channel, fie.rating_overall,
+        wfs.feedback_type AS wechat_feedback_type,
+        ora.come_from AS refund_come_from,
+        COUNT(*) AS count
+      FROM feedback_items AS fi
+      INNER JOIN feedback_items_ext AS fie ON fi.id = fie.id
+      LEFT JOIN wechat_feedback_submissions wfs ON fi.id = wfs.feedback_id
+      LEFT JOIN order_refund_apply ora ON fie.refund_apply_no = ora.apply_no AND fie.refund_apply_no != ''
+      WHERE fi.source_created_at >= ? AND fi.source_created_at < DATE_ADD(?, INTERVAL 1 DAY)
+        AND fi.secondary_category != 401  -- constconfig.FeedbackSecondaryCategoryGrabReminderCall
+        AND NOT (fie.zendesk_channel = 'api' AND fie.rating_overall >= 4)  -- constconfig.HighScoreRatingThreshold
+        AND fi.primary_category != 4
+        AND fie.title NOT LIKE '%Daily Pickup Ratings%'
+        AND fie.title NOT LIKE '%Food Review%'
+        AND fie.title NOT LIKE '%Abandoned call from%'
+        [AND fi.source_type != 1 AND fi.source_channel NOT IN (5,6,7,8,9,10)]
+        [AND fi.point_id = ?]
+      GROUP BY fi.source_channel, fi.source_type, fi.secondary_category,
+               fie.zendesk_channel, fie.rating_overall, wfs.feedback_type, ora.come_from
+    notes: |
+      获取工单渠道分类原始行，用于 Go 侧映射到 8 业务渠道。
+      全局排除: secondary_category=401（外卖打出电话）、zendesk_channel='api' 且 rating_overall >= 4
+
+  - name: GetRefundReasonNames
+    line: 1097
+    receiver: "*CsDashboardDAO"
+    params: [ctx context.Context]
+    returns: ["map[int]string"]
+    sql_type: NONE
+    table: admin_config
+    notes: |
+      从 admin_config 获取退款原因名称映射。
+      调用 AdminDao.GetAdminConfigValue(ctx, "orderRefundReason") 获取JSON配置。
+      格式: [{"id":1,"label":"Didn't receive my food"}, ...]

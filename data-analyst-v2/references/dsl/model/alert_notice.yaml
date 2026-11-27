@@ -1,0 +1,333 @@
+source_file: app/internal/model/alert_notice.go
+line_count: 94
+imports:
+  - time
+
+structs:
+  - name: AlertNoticeGroup
+    comment: "预警通知用户组"
+    table_name: alert_notice_group
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: GroupName
+        type: string
+        column: group_name
+        json: group_name
+        comment: "通知组名"
+      - name: NoticeChannel
+        type: int32
+        column: notice_channel
+        json: notice_channel
+        comment: "通知渠道：1:邮件 2:短信 3:电话"
+      - name: NoticeUser
+        type: string
+        column: notice_user
+        json: notice_user
+        comment: "通知用户: [uid,...]"
+      - name: ExcludedDay
+        type: string
+        column: excluded_day
+        json: excluded_day
+        comment: "每周不通知的星期几列表[0,1,2,3,4,5,6]"
+      - name: ExcludedTime
+        type: string
+        column: excluded_time
+        json: excluded_time
+        comment: "不通知的时间段[00:00,23:59]"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: AlertNoticeConfig
+    comment: "预警通知配置"
+    table_name: alert_notice_config
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "预警标题"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "预警标识"
+      - name: Level
+        type: int32
+        column: level
+        json: level
+        comment: "预警等级 1:一级预警(error) 2:二级预警(warning) 3:三级预警(notice)"
+      - name: PLevel
+        type: int32
+        column: p_level
+        json: p_level
+        comment: "故障等级 0:P0 1:P1 2:P2"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "通知类型：1:预警通知 2:订单通知 3:报表通知 4:业务通知 5:技术通知"
+      - name: NoticeGroup
+        type: string
+        column: notice_group
+        json: notice_group
+        comment: "通知用户组: [1,2,...]"
+      - name: NoticeUpgradeTime
+        type: int32
+        column: notice_upgrade_time
+        json: notice_upgrade_time
+        comment: "通知升级时间(分钟)，需通知用户组"
+      - name: NoticeFrequency
+        type: int32
+        column: notice_frequency
+        json: notice_frequency
+        comment: "通知频率(分钟) 5分钟，10分钟，30分钟，60分钟"
+      - name: ExcludedDay
+        type: string
+        column: excluded_day
+        json: excluded_day
+        comment: "每周不通知的星期几列表[0,1,2,3,4,5,6]"
+      - name: ExcludedTime
+        type: string
+        column: excluded_time
+        json: excluded_time
+        comment: "不通知的时间段[00:00,23:59]"
+      - name: RobotReportCompany
+        type: string
+        column: robot_report_company
+        json: robot_report_company
+        comment: "接收报表群预警的company_id:[1,2,..]"
+      - name: RobotAlertCompany
+        type: string
+        column: robot_alert_company
+        json: robot_alert_company
+        comment: "接收A类预警的company_id:[1,2,..]"
+      - name: RobotOperateCompany
+        type: string
+        column: robot_operate_company
+        json: robot_operate_company
+        comment: "接收运营类预警的company_id:[1,2,..]"
+      - name: AlertContentZh
+        type: string
+        column: alert_content_zh
+        json: alert_content_zh
+        comment: "预警模板-zh"
+      - name: AlertContentEn
+        type: string
+        column: alert_content_en
+        json: alert_content_en
+        comment: "预警模板-en"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: AlertNoticeRecord
+    comment: "预警通知记录"
+    table_name: alert_notice_record
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Date
+        type: int32
+        column: date
+        json: date
+        comment: "日期：20240101"
+      - name: AlertId
+        type: int32
+        column: alert_id
+        json: alert_id
+        comment: "预警id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id:0平台"
+      - name: Level
+        type: int32
+        column: level
+        json: level
+        comment: "预警等级 1:一级预警(error) 2:二级预警(warning) 3:三级预警(notice)"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "通知类型：1:预警通知 2:订单通知 3:报表通知 4:业务通知 5:技术通知"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: NoticeFrequency
+        type: int32
+        column: notice_frequency
+        json: notice_frequency
+        comment: "通知频率(分钟) 5分钟，10分钟，30分钟，60分钟"
+      - name: IntervalMinute
+        type: int32
+        column: interval_minute
+        json: interval_minute
+        comment: "实际通知间隔时间(分钟)，0:首次"
+      - name: Count
+        type: int32
+        column: count
+        json: count
+        comment: "通知频率时段内的预警数量，如5分钟内20条"
+      - name: NoticeChannel
+        type: int32
+        column: notice_channel
+        json: notice_channel
+        comment: "通知渠道：1:邮件 2:短信 3:电话 4:企业微信"
+      - name: ErrCode
+        type: int32
+        column: err_code
+        json: err_code
+        comment: "错误码"
+      - name: AlertContent
+        type: string
+        column: alert_content
+        json: alert_content
+        comment: "预警模板"
+      - name: ErrorTime
+        type: time.Time
+        column: error_time
+        json: error_time
+        comment: "错误发生时间"
+      - name: FirstNoticeTime
+        type: time.Time
+        column: first_notice_time
+        json: first_notice_time
+        comment: "首次告警时间"
+      - name: NoticeTime
+        type: time.Time
+        column: notice_time
+        json: notice_time
+        comment: "本次告警时间"
+      - name: NextNoticeTime
+        type: time.Time
+        column: next_notice_time
+        json: next_notice_time
+        comment: "下次告警时间"
+      - name: SendTotal
+        type: int32
+        column: send_total
+        json: send_total
+        comment: "总发送人数"
+      - name: ReadTotal
+        type: int32
+        column: read_total
+        json: read_total
+        comment: "已读人数"
+      - name: ReceiveUserId
+        type: int32
+        column: receive_user_id
+        json: receive_user_id
+        comment: "发送短信或电话的user_id"
+      - name: BusinessId
+        type: string
+        column: business_id
+        json: business_id
+        comment: "业务id, 如type=2时为订单id"
+      - name: MessageId
+        type: string
+        column: message_id
+        json: message_id
+        comment: "通知渠道返回的message_id"
+      - name: SendStatus
+        type: int32
+        column: send_status
+        json: send_status
+        comment: "发送状态 1:发送成功 2:发送失败"
+      - name: FailedMessage
+        type: string
+        column: failed_message
+        json: failed_message
+        comment: "发送失败信息"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: CacheAlertNoticeInfo
+    comment: "预警通知信息缓存（非DB表，纯JSON结构）"
+    fields:
+      - name: FirstNoticeTime
+        type: int32
+        json: first_notice_time
+        comment: "首次告警时间戳"
+      - name: NoticeTime
+        type: int32
+        json: notice_time
+        comment: "本次告警时间戳"
+      - name: NextNoticeTime
+        type: int32
+        json: next_notice_time
+        comment: "下次告警时间戳"
+      - name: Count
+        type: int32
+        json: count
+        comment: "通知频率时段内的预警数量，如5分钟内20条"
+      - name: IntervalMinute
+        type: int32
+        json: interval_minute
+        comment: "实际通知间隔时间(分钟)"
+      - name: ErrCode
+        type: int32
+        json: err_code
+        comment: "错误码"

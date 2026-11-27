@@ -1,0 +1,836 @@
+# Auto-generated from smart-cooker/app/internal/dao/user.go
+# Total methods: 48
+
+receiver: "*User"
+variable: "UserDao = User{}"
+
+methods:
+
+  - name: GetUserInfo
+    line: 26
+    receiver: "*User"
+    params: "ctx context.Context, uid int64"
+    returns: "(*model.Users, error)"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Delegates to GetUserDetail"
+
+  - name: GetUserInfoByCache
+    line: 31
+    receiver: ""
+    params: "ctx context.Context, uid int64"
+    returns: ""
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Stub function, no implementation"
+
+  - name: BatchGetUserInfo
+    line: 37
+    receiver: "*User"
+    params: "ctx context.Context, userIds []int64"
+    returns: "(map[int64]*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE id IN (?)"
+    conditions:
+      - "id IN (?)"
+    notes: "Returns map keyed by user id"
+
+  - name: GetUserDetailByInviteCode
+    line: 53
+    receiver: "*User"
+    params: "ctx context.Context, inviteCode string"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE invite_code = ? LIMIT 1"
+    conditions:
+      - "invite_code = ?"
+    notes: ""
+
+  - name: GetUserPointId
+    line: 65
+    receiver: "*User"
+    params: "ctx context.Context, userInfo *model.Users"
+    returns: "int32"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Pure Go logic: returns last_point_id -> cache point -> com_point in priority order"
+
+  - name: GetUserDetail
+    line: 77
+    receiver: "*User"
+    params: "ctx context.Context, uid int64"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: |
+      SELECT * FROM users WHERE id = ? LIMIT 1;
+      -- If id>0 and invite_code=='': UPDATE users SET invite_code=?, update_time=NOW() WHERE id=?;
+    conditions:
+      - "id = ?"
+    notes: "Auto-generates invite_code if empty"
+
+  - name: UpdateUserPhone
+    line: 90
+    receiver: "*User"
+    params: "ctx context.Context, user *model.Users"
+    returns: "error"
+    sql_type: UPDATE
+    table: users
+    sql: "UPDATE users SET phone = ?, phone_region = ? WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: "Only updates if phone is not empty"
+
+  - name: GetUserByUnionid
+    line: 104
+    receiver: "*User"
+    params: "ctx context.Context, unionid string, source int32"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE unionid = ? AND source = ? LIMIT 1"
+    conditions:
+      - "unionid = ?"
+      - "source = ?"
+    notes: ""
+
+  - name: CheckUserMemberCard
+    line: 113
+    receiver: "*User"
+    params: "ctx context.Context, originalPhone string"
+    returns: "bool"
+    sql_type: SELECT
+    table: member_users, users
+    sql: "SELECT a.* FROM member_users AS a INNER JOIN users AS b ON a.user_id = b.id WHERE b.original_phone = ?"
+    conditions:
+      - "b.original_phone = ?"
+    notes: "JOIN query. Returns true if any record has free_order_no != ''"
+
+  - name: CreateUser
+    line: 128
+    receiver: "*User"
+    params: "ctx context.Context, user *model.Users"
+    returns: "error"
+    sql_type: INSERT
+    table: users
+    sql: |
+      -- Check duplicate: SELECT * FROM users WHERE original_phone = ? LIMIT 1;
+      -- If duplicate: sets again_register=1 or 2 (if used free order)
+      INSERT INTO users (...) VALUES (...);
+      -- If invite_code empty: UPDATE users SET invite_code=?, update_time=NOW() WHERE id=?;
+    conditions:
+      - "original_phone = ? (duplicate check)"
+    notes: "Sets original_phone = phone_region + '-' + phone. Checks duplicate registration via CheckUserMemberCard"
+
+  - name: BatchGetUserSearch
+    line: 158
+    receiver: "*User"
+    params: "ctx context.Context, userIds []int64, phones []string"
+    returns: "([]*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE 1=1 [AND id IN (?)] [AND phone IN (?)] ORDER BY id DESC LIMIT 100"
+    conditions:
+      - "optional: id IN (?)"
+      - "optional: phone IN (?)"
+    notes: ""
+
+  - name: UpdateUserDetail
+    line: 174
+    receiver: "*User"
+    params: "ctx context.Context, uid int64, updateMap map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: users
+    sql: "UPDATE users SET ... WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: BatchGetUserByPhone
+    line: 182
+    receiver: "*User"
+    params: "ctx context.Context, phone string, email string"
+    returns: "([]int32, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE id > 0 [AND phone = ?] [AND email = ?] ORDER BY id DESC LIMIT 100"
+    conditions:
+      - "optional: phone = ?"
+      - "optional: email = ?"
+    notes: "Returns list of user IDs (int32)"
+
+  - name: BatchGetUserListByPhone
+    line: 205
+    receiver: "*User"
+    params: "ctx context.Context, uid int32, phone string, email string, page int32, pageSize int32, inUserIds []int64, notInUserIds []int64"
+    returns: "([]*model.Users, int64, error)"
+    sql_type: SELECT
+    table: users
+    sql: |
+      SELECT COUNT(*) FROM users WHERE id > 0 [AND phone=?] [AND email=?] [AND id=?] [AND id IN (?)] [AND id NOT IN (?)];
+      SELECT * FROM users WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "optional: phone, email, id, id IN, id NOT IN"
+    notes: "Paginated with count"
+
+  - name: OnlyGetUserByPhone
+    line: 238
+    receiver: "*User"
+    params: "ctx context.Context, phoneRegion string, phone string"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE phone = ? AND phone_region = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "phone = ?"
+      - "phone_region = ?"
+    notes: ""
+
+  - name: OnlySearchUserByPhone
+    line: 250
+    receiver: "*User"
+    params: "ctx context.Context, phone string"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE phone = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "phone = ?"
+    notes: "No phone_region filter"
+
+  - name: OnlyGetUserByEmail
+    line: 262
+    receiver: "*User"
+    params: "ctx context.Context, email string"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE email = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "email = ?"
+    notes: ""
+
+  - name: GetAndCreateUserByEmail
+    line: 274
+    receiver: "*User"
+    params: "ctx context.Context, email string, comeFrom string"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT_OR_INSERT
+    table: users
+    sql: |
+      SELECT * FROM users WHERE email = ? ORDER BY id DESC LIMIT 1;
+      -- If not found: INSERT INTO users (openid, unionid, source=USER_SOURCE_PHONE, email=?, nickname=?, account=?, password=random, come_from=?, ...) VALUES (...);
+    conditions:
+      - "email = ?"
+    notes: "Auto-creates user if not found by email"
+
+  - name: GetUserByPhone
+    line: 306
+    receiver: "*User"
+    params: "ctx context.Context, phoneRegion string, phone string, comeFrom string, oldMap map[string]string"
+    returns: "(*model.Users, bool, error)"
+    sql_type: SELECT_OR_INSERT
+    table: users
+    sql: |
+      SELECT * FROM users WHERE phone = ? AND phone_region = ? ORDER BY id DESC LIMIT 1;
+      -- If not found:
+      --   SELECT * FROM users WHERE original_phone = ? LIMIT 1; (duplicate check)
+      --   INSERT INTO users (...) VALUES (...);
+    conditions:
+      - "phone = ? AND phone_region = ?"
+      - "original_phone = ? (duplicate check)"
+    notes: "Returns (user, isNew, error). Checks duplicate registration. oldMap can provide Avatarurl, Nickname, Email"
+
+  - name: CheckUserDidHasUse
+    line: 360
+    receiver: "*User"
+    params: "ctx context.Context, did string"
+    returns: "bool"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE unionid = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "unionid = ?"
+    notes: "Returns true if user exists with this DID"
+
+  - name: GetUserByDidAndRegister
+    line: 375
+    receiver: "*User"
+    params: "ctx context.Context, did string, comeFrom string, versionCode string"
+    returns: "(*model.Users, bool, error)"
+    sql_type: SELECT_OR_INSERT
+    table: users
+    sql: |
+      SELECT * FROM users WHERE unionid = ? ORDER BY id DESC LIMIT 1;
+      -- If not found: INSERT INTO users (source=USER_SOURCE_Did, unionid=did, ...) VALUES (...);
+    conditions:
+      - "unionid = ?"
+    notes: "Returns (user, isNew, error). Creates device-based user if not found"
+
+  - name: UserDidBindingPhone
+    line: 406
+    receiver: "*User"
+    params: "ctx context.Context, phoneRegion string, phone string, did string"
+    returns: "(*model.Users, bool, error)"
+    sql_type: SELECT_AND_UPDATE
+    table: users, order
+    sql: |
+      -- Lookup DID user:
+      SELECT * FROM users WHERE unionid = ? ORDER BY id DESC LIMIT 1;
+      -- Lookup phone user:
+      SELECT * FROM users WHERE phone = ? AND phone_region = ? ORDER BY id DESC LIMIT 1;
+      -- Multiple branches:
+      --   Case: DID has no phone, phone user exists -> transfer orders: UPDATE `order` SET user_id=?, update_time=NOW() WHERE user_id=?
+      --   Case: DID exists, no phone user, DID has no phone -> UPDATE users SET phone=?, phone_region=?, original_phone=? WHERE id=?
+      --   Case: Neither exists -> INSERT INTO users (...) VALUES (...)
+    conditions:
+      - "unionid = ?"
+      - "phone = ? AND phone_region = ?"
+    notes: "Complex binding logic with multiple branches. Handles order migration between DID and phone accounts. Checks duplicate registration"
+
+  - name: GetUserExistByPhone
+    line: 508
+    receiver: "*User"
+    params: "ctx context.Context, phoneRegion string, phone string"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: |
+      SELECT * FROM users WHERE phone = ? AND phone_region = ? ORDER BY id DESC LIMIT 1;
+      -- If found and account/password empty: UPDATE users SET account=phone, password=random WHERE id=?;
+    conditions:
+      - "phone = ? AND phone_region = ?"
+    notes: "Auto-fills account/password for legacy users"
+
+  - name: GetUserExistByAccount
+    line: 529
+    receiver: "*User"
+    params: "ctx context.Context, account string, password string"
+    returns: "(*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE (account = ? OR email = ?) AND password = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "(account = ? OR email = ?)"
+      - "password = ?"
+    notes: "Account can be phone or email"
+
+  - name: SaveUserFirebaseToken
+    line: 541
+    receiver: "*User"
+    params: "ctx context.Context, param *model.UsersFirebase"
+    returns: "error"
+    sql_type: SELECT_OR_INSERT
+    table: users_firebase
+    sql: |
+      SELECT * FROM users_firebase WHERE user_id = ? LIMIT 1;
+      -- If not found: INSERT INTO users_firebase (...) VALUES (...);
+      -- If found: UPDATE users_firebase SET firebase_token=?, expire_time=?, update_time=NOW() WHERE id=?;
+    conditions:
+      - "user_id = ?"
+    notes: "Upsert. Also sets Redis cache"
+
+  - name: GetUserFirebaseToken
+    line: 569
+    receiver: "*User"
+    params: "ctx context.Context, uid int64"
+    returns: "string"
+    sql_type: SELECT
+    table: users_firebase
+    sql: "SELECT * FROM users_firebase WHERE user_id = ? LIMIT 1"
+    conditions:
+      - "user_id = ?"
+    notes: "Redis cache first, then DB fallback"
+
+  - name: BatchGetUserFirebaseMap
+    line: 581
+    receiver: "*User"
+    params: "ctx context.Context, userIds []int64"
+    returns: "(map[int64]string, error)"
+    sql_type: SELECT
+    table: users_firebase
+    sql: "SELECT * FROM users_firebase WHERE user_id IN (?) ORDER BY id DESC"
+    conditions:
+      - "user_id IN (?)"
+    notes: "Returns map[user_id]firebase_token"
+
+  - name: BatchGetUserFirebase
+    line: 597
+    receiver: "*User"
+    params: "ctx context.Context, updateTime string, offset int, limit int"
+    returns: "([]*model.UsersFirebase, error)"
+    sql_type: SELECT
+    table: users_firebase
+    sql: "SELECT * FROM users_firebase WHERE update_time > ? ORDER BY id DESC LIMIT ? OFFSET ?"
+    conditions:
+      - "update_time > ?"
+    notes: ""
+
+  - name: BatchGetUserByPoint
+    line: 607
+    receiver: "*User"
+    params: "ctx context.Context, pointId int32, offset int, limit int"
+    returns: "([]*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE last_point_id = ? ORDER BY id DESC LIMIT ? OFFSET ?"
+    conditions:
+      - "last_point_id = ?"
+    notes: ""
+
+  - name: BatchSearchUserSearch
+    line: 617
+    receiver: "*User"
+    params: "ctx context.Context, userId int32, nickname string, phone string"
+    returns: "([]int64, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE 1=1 [AND id = ?] [AND phone = ?] [AND nickname LIKE '%...%'] ORDER BY id DESC LIMIT 100"
+    conditions:
+      - "optional: id = ?"
+      - "optional: phone = ?"
+      - "optional: nickname LIKE '%...%'"
+    notes: "Returns list of user IDs (int64)"
+
+  - name: BatchSearchUserByCreateTime
+    line: 640
+    receiver: "*User"
+    params: "ctx context.Context, createTime string, offset int, limit int"
+    returns: "([]*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE create_time > ? ORDER BY id DESC LIMIT ? OFFSET ?"
+    conditions:
+      - "create_time > ?"
+    notes: ""
+
+  - name: GetUsersDeviceInfoByDid
+    line: 650
+    receiver: "*User"
+    params: "ctx context.Context, did string"
+    returns: "(*model.UsersDeviceInfo, error)"
+    sql_type: SELECT
+    table: users_device_info
+    sql: "SELECT * FROM users_device_info WHERE did = ? LIMIT 1"
+    conditions:
+      - "did = ?"
+    notes: ""
+
+  - name: GetUsersDeviceInfoByUserId
+    line: 662
+    receiver: "*User"
+    params: "ctx context.Context, userId int64"
+    returns: "(*model.UsersDeviceInfo, error)"
+    sql_type: SELECT
+    table: users_device_info
+    sql: "SELECT * FROM users_device_info WHERE user_id = ? LIMIT 1"
+    conditions:
+      - "user_id = ?"
+    notes: ""
+
+  - name: GetUsersDeviceInfoByUserIds
+    line: 674
+    receiver: "*User"
+    params: "ctx context.Context, userIds []int64"
+    returns: "(map[int64]*model.UsersDeviceInfo, error)"
+    sql_type: SELECT
+    table: users_device_info
+    sql: "SELECT * FROM users_device_info WHERE user_id IN (?)"
+    conditions:
+      - "user_id IN (?)"
+    notes: "Returns map keyed by user_id"
+
+  - name: SaveUsersDeviceInfoByDid
+    line: 690
+    receiver: "*User"
+    params: "ctx context.Context, param *model.UsersDeviceInfo"
+    returns: "error"
+    sql_type: INSERT_OR_UPDATE
+    table: users_device_info
+    sql: |
+      -- Check exists via GetUsersDeviceInfoByDid:
+      SELECT * FROM users_device_info WHERE did = ? LIMIT 1;
+      -- If exists: UPDATE users_device_info SET user_id=?, last_login_time=NOW(), platform=?, phone_version=?, update_time=NOW() WHERE id=?;
+      -- If not: INSERT INTO users_device_info (...) VALUES (...);
+    conditions:
+      - "did = ?"
+    notes: "Upsert pattern"
+
+  - name: GetUserPaymentInfo
+    line: 718
+    receiver: "*User"
+    params: "ctx context.Context, userId int32"
+    returns: "(*model.UserPaymentInfo, error)"
+    sql_type: SELECT
+    table: user_payment_info
+    sql: "SELECT * FROM user_payment_info WHERE user_id = ? LIMIT 1"
+    conditions:
+      - "user_id = ?"
+    notes: ""
+
+  - name: GetTwoOrderUserPaymentInfo
+    line: 727
+    receiver: "*User"
+    params: "ctx context.Context"
+    returns: "([]*model.UserPaymentInfo, error)"
+    sql_type: SELECT
+    table: user_payment_info
+    sql: "SELECT * FROM user_payment_info WHERE update_time > ? AND total_num = 2 LIMIT 1000"
+    conditions:
+      - "update_time > 'today 00:00:00'"
+      - "total_num = 2"
+    notes: "Users with exactly 2 payment orders today"
+
+  - name: GetAppDeviceActivate
+    line: 736
+    receiver: "*User"
+    params: "ctx context.Context, did string, platform int32, appName string"
+    returns: "(*model.DeviceActivateList, error)"
+    sql_type: SELECT
+    table: device_activate_list
+    sql: "SELECT * FROM device_activate_list WHERE did = ? AND platform = ? AND app_name = ? LIMIT 1"
+    conditions:
+      - "did = ?"
+      - "platform = ?"
+      - "app_name = ?"
+    notes: ""
+
+  - name: CreateUserPaymentInfo
+    line: 747
+    receiver: "*User"
+    params: "ctx context.Context, param *model.UserPaymentInfo"
+    returns: "error"
+    sql_type: INSERT
+    table: user_payment_info
+    sql: "INSERT INTO user_payment_info (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: UpdateUserPaymentInfo
+    line: 754
+    receiver: "*User"
+    params: "ctx context.Context, userId int32, param map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: user_payment_info
+    sql: "UPDATE user_payment_info SET ..., update_time = NOW() WHERE user_id = ?"
+    conditions:
+      - "user_id = ?"
+    notes: ""
+
+  - name: CreateAppDeviceActivate
+    line: 762
+    receiver: "*User"
+    params: "ctx context.Context, param *model.DeviceActivateList"
+    returns: "error"
+    sql_type: INSERT
+    table: device_activate_list
+    sql: "INSERT INTO device_activate_list (...) VALUES (...)"
+    conditions: []
+    notes: "Auto-sets create_time, update_time, active_day"
+
+  - name: CreateUsersOrderPoint
+    line: 777
+    receiver: "*User"
+    params: "ctx context.Context, userId int64, pointId int32"
+    returns: "error"
+    sql_type: SELECT_OR_INSERT
+    table: users_order_point
+    sql: |
+      SELECT * FROM users_order_point WHERE user_id = ? AND point_id = ? LIMIT 1;
+      -- If not found: INSERT INTO users_order_point (point_id, user_id, order_time=NOW()) VALUES (...);
+      -- If found: UPDATE users_order_point SET order_time = NOW() WHERE id = ?;
+    conditions:
+      - "user_id = ? AND point_id = ?"
+    notes: "Upsert: creates or updates order_time"
+
+  - name: GetUsersOrderPointSort
+    line: 801
+    receiver: "*User"
+    params: "ctx context.Context, userId int64"
+    returns: "(map[int32]int32, error)"
+    sql_type: SELECT
+    table: users_order_point
+    sql: "SELECT * FROM users_order_point WHERE user_id = ? ORDER BY order_time DESC"
+    conditions:
+      - "user_id = ?"
+    notes: "Returns map[point_id]weight. First point gets weight=10, others get 1"
+
+  - name: CreateUsersAlertRecord
+    line: 821
+    receiver: "*User"
+    params: "ctx context.Context, param *model.UsersAlertRecord"
+    returns: "error"
+    sql_type: SELECT_OR_INSERT
+    table: users_alert_record
+    sql: |
+      SELECT * FROM users_alert_record WHERE user_id = ? AND point_id = ? AND alert_type = ? AND commodity_id = ? AND status = 1 LIMIT 1;
+      -- If not found (id==0): INSERT INTO users_alert_record (...) VALUES (...);
+    conditions:
+      - "user_id = ? AND point_id = ? AND alert_type = ? AND commodity_id = ? AND status = 1"
+    notes: "Deduplication: skips if already exists"
+
+  - name: CancelUsersAlertRecord
+    line: 839
+    receiver: "*User"
+    params: "ctx context.Context, param *model.UsersAlertRecord"
+    returns: "error"
+    sql_type: UPDATE
+    table: users_alert_record
+    sql: "UPDATE users_alert_record SET update_time = NOW(), status = -1 WHERE user_id = ? AND point_id = ? AND alert_type = ? AND commodity_id = ? AND status = 1"
+    conditions:
+      - "user_id = ? AND point_id = ? AND alert_type = ? AND commodity_id = ? AND status = 1"
+    notes: ""
+
+  - name: GetUsersCommodityAlertRecord
+    line: 854
+    receiver: "*User"
+    params: "ctx context.Context, uid int32, pointId int32"
+    returns: "(map[int32]bool, error)"
+    sql_type: SELECT
+    table: users_alert_record
+    sql: "SELECT * FROM users_alert_record WHERE user_id = ? AND point_id = ? AND alert_type = 1 AND status = 1"
+    conditions:
+      - "user_id = ?"
+      - "point_id = ?"
+      - "alert_type = 1"
+      - "status = 1"
+    notes: "Returns map[commodity_id]true. alert_type=1 is arrival alert"
+
+  - name: GetUsersPointAlertRecord
+    line: 865
+    receiver: "*User"
+    params: "ctx context.Context, uid int32, pointId int32"
+    returns: "bool"
+    sql_type: SELECT
+    table: users_alert_record
+    sql: "SELECT * FROM users_alert_record WHERE user_id = ? AND point_id = ? AND alert_type = 2 AND status = 1 LIMIT 1"
+    conditions:
+      - "user_id = ? AND point_id = ? AND alert_type = 2 AND status = 1"
+    notes: "alert_type=2 is opening alert"
+
+  - name: GetUsersAlertRecord
+    line: 877
+    receiver: "*User"
+    params: "ctx context.Context, pointId int32, alertType int32, commodityIds []int32"
+    returns: "([]*model.UsersAlertRecord, error)"
+    sql_type: SELECT
+    table: users_alert_record
+    sql: "SELECT * FROM users_alert_record WHERE point_id = ? AND alert_type = ? AND status = 1 [AND commodity_id IN (?)]"
+    conditions:
+      - "point_id = ?"
+      - "alert_type = ?"
+      - "status = 1"
+      - "optional: commodity_id IN (?)"
+    notes: ""
+
+  - name: GetLastUsersAlertRecord
+    line: 890
+    receiver: "*User"
+    params: "ctx context.Context, limit int, beginTime string"
+    returns: "([]*model.UsersAlertRecord, error)"
+    sql_type: SELECT
+    table: users_alert_record
+    sql: "SELECT * FROM users_alert_record WHERE status = 1 AND create_time > ? ORDER BY id DESC LIMIT ?"
+    conditions:
+      - "status = 1"
+      - "create_time > ?"
+    notes: "Default limit=100"
+
+  - name: UpdateUsersAlertRecord
+    line: 903
+    receiver: "*User"
+    params: "ctx context.Context, ids []int64, updateMap map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: users_alert_record
+    sql: "UPDATE users_alert_record SET ..., update_time = NOW() WHERE id IN (?)"
+    conditions:
+      - "id IN (?)"
+    notes: ""
+
+  - name: BatchGetUserList
+    line: 915
+    receiver: "*User"
+    params: "ctx context.Context, updateTime string, offset int, limit int"
+    returns: "([]*model.Users, error)"
+    sql_type: SELECT
+    table: users
+    sql: "SELECT * FROM users WHERE update_time > ? ORDER BY asc DESC LIMIT ? OFFSET ?"
+    conditions:
+      - "update_time > ?"
+    notes: "Note: Order by 'asc DESC' appears to be a bug in source (ordering by column named 'asc')"
+
+  - name: InsertUsersSearchOrderRecord
+    line: 925
+    receiver: "*User"
+    params: "ctx context.Context, param *model.UsersSearchOrderRecord"
+    returns: "error"
+    sql_type: INSERT
+    table: users_search_order_record
+    sql: "INSERT INTO users_search_order_record (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: GetUserPayNum
+    line: 936
+    receiver: "*User"
+    params: "ctx context.Context, uid int64"
+    returns: "int64"
+    sql_type: SELECT
+    table: order
+    sql: "SELECT COUNT(*) FROM `order` WHERE user_id = ? AND pay_time > '2022-01-01 00:00:00' AND status NOT IN (0, -3, -4)"
+    conditions:
+      - "user_id = ?"
+      - "pay_time > '2022-01-01 00:00:00'"
+      - "status NOT IN (0, -3, -4)"
+    notes: "Redis cache first. Uses `order` table (reserved word). status 0=default, -3=system_cancel, -4=manager_cancel"
+
+  - name: CreateUsersEvaluate
+    line: 953
+    receiver: "*User"
+    params: "ctx context.Context, param *model.UsersEvaluate"
+    returns: "error"
+    sql_type: INSERT
+    table: users_evaluate
+    sql: "INSERT INTO users_evaluate (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: GetUserFeedbackRecordThreeMinute
+    line: 964
+    receiver: "*User"
+    params: "ctx context.Context"
+    returns: "([]*model.UserFeedbackRecord, error)"
+    sql_type: SELECT
+    table: user_feedback_record
+    sql: "SELECT * FROM user_feedback_record WHERE event_time > ? AND event_time < ? AND send_time < ? AND feedback_type > 0 ORDER BY id DESC LIMIT 1000"
+    conditions:
+      - "event_time > today 00:00:00"
+      - "event_time < NOW() - 3 minutes"
+      - "send_time < today 00:00:00"
+      - "feedback_type > 0"
+    notes: "Gets unsent feedback records from today that are at least 3 minutes old"
+
+  - name: CreateUserFeedbackRecord
+    line: 975
+    receiver: "*User"
+    params: "ctx context.Context, userId int64, feedbackType int32"
+    returns: "error"
+    sql_type: SELECT_OR_INSERT
+    table: user_feedback_record
+    sql: |
+      SELECT * FROM user_feedback_record WHERE user_id = ? LIMIT 1;
+      -- If not found: INSERT INTO user_feedback_record (...) VALUES (...);
+      -- If found: CHECK send_time (today?), callback_time (14 days?), event_time+type (today 4/5?)
+      --   If passes: UPDATE user_feedback_record SET event_time=NOW(), update_time=NOW(), feedback_type=? WHERE id=?;
+    conditions:
+      - "user_id = ?"
+    notes: "Complex logic: one record per user, rate limits: 1/day, 14-day cooldown after callback, no overwrite of type 4/5 same day"
+
+  - name: FindUserFeedbackDetail
+    line: 1017
+    receiver: "*User"
+    params: "ctx context.Context, userId int64, feedbackType int32"
+    returns: "(*model.UserFeedbackDetail, error)"
+    sql_type: SELECT
+    table: user_feedback_detail
+    sql: "SELECT * FROM user_feedback_detail WHERE user_id = ? AND feedback_type = ? AND status = 0 ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "user_id = ?"
+      - "feedback_type = ?"
+      - "status = 0"
+    notes: ""
+
+  - name: UserFeedbackRecordCallback
+    line: 1026
+    receiver: "*User"
+    params: "ctx context.Context, userId int64, id int64, content string"
+    returns: "error"
+    sql_type: UPDATE
+    table: user_feedback_detail, user_feedback_record
+    sql: |
+      -- Transaction:
+      UPDATE user_feedback_detail SET callback_time=NOW(), update_time=NOW(), content=?, status=1 WHERE id=?;
+      UPDATE user_feedback_record SET callback_time=NOW(), update_time=NOW() WHERE user_id=?;
+    conditions:
+      - "id = ? (user_feedback_detail)"
+      - "user_id = ? (user_feedback_record)"
+    notes: "Transaction"
+
+  - name: AddUserFeedbackDetail
+    line: 1055
+    receiver: "*User"
+    params: "ctx context.Context, param *model.UserFeedbackDetail"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: user_feedback_detail, user_feedback_record
+    sql: |
+      -- Transaction:
+      INSERT INTO user_feedback_detail (...) VALUES (...);
+      UPDATE user_feedback_record SET send_time=NOW(), update_time=NOW() WHERE user_id=?;
+    conditions:
+      - "user_id = ? (user_feedback_record)"
+    notes: "Transaction"
+
+  - name: CreateUsersFavorite
+    line: 1078
+    receiver: "*User"
+    params: "ctx context.Context, userId int64, pointId int32"
+    returns: "error"
+    sql_type: SELECT_OR_INSERT
+    table: users_favorites
+    sql: |
+      SELECT * FROM users_favorites WHERE user_id = ? AND point_id = ? LIMIT 1;
+      -- If not found: INSERT INTO users_favorites (user_id, point_id, status=1, ...) VALUES (...);
+      -- If found: UPDATE users_favorites SET status=1, update_time=NOW() WHERE id=?;
+    conditions:
+      - "user_id = ? AND point_id = ?"
+    notes: "Upsert. Clears Redis cache after operation"
+
+  - name: CancelUsersFavorite
+    line: 1115
+    receiver: "*User"
+    params: "ctx context.Context, userId int64, pointId int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: users_favorites
+    sql: "UPDATE users_favorites SET status = -1, update_time = NOW() WHERE user_id = ? AND point_id = ?"
+    conditions:
+      - "user_id = ?"
+      - "point_id = ?"
+    notes: "Clears Redis cache"
+
+  - name: GetUsersHistoryPointList
+    line: 1133
+    receiver: "*User"
+    params: "ctx context.Context, userId int64"
+    returns: "(map[int32]int32, error)"
+    sql_type: SELECT
+    table: order
+    sql: "SELECT point_id, COUNT(*) AS order_count FROM `order` WHERE user_id = ? GROUP BY point_id"
+    conditions:
+      - "user_id = ?"
+    notes: "Returns map[point_id]order_count. Redis cache (24h TTL)"
+
+  - name: GetUsersFavoriteList
+    line: 1170
+    receiver: "*User"
+    params: "ctx context.Context, userId int64"
+    returns: "(map[int32]int64, []int32, error)"
+    sql_type: SELECT
+    table: users_favorites
+    sql: "SELECT * FROM users_favorites WHERE user_id = ? AND status = 1"
+    conditions:
+      - "user_id = ?"
+      - "status = 1"
+    notes: "Returns map[point_id]record_id and list of point_ids. Redis cache (1h TTL)"

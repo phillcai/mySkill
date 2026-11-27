@@ -1,0 +1,353 @@
+service_file: common.go
+package: device_service
+description: 公共常量定义和DTO类型，含MQTT消息类型、设备控制结构、订单发送结构、库存结构等
+
+constants:
+  mqtt_msg_types:
+    MQTT_MSG_TYPE_SYNC_POINT_STATUS: {value: sync_point_status, note: 同步点位状态}
+    MQTT_MSG_TYPE_SYNC_SHELF_STOCK: {value: sync_shelf_stock, note: 同步货道库存}
+    MQTT_MSG_TYPE_Takeaway_dasher: {value: new_user_takeout_guide, note: 外卖新用户取餐引导}
+    MQTT_MSG_TYPE_cabinet_close_door: {value: seasoning_cabinet_close_door, note: 调料柜关门}
+    MQTT_MSG_TYPE_cabinet_open_door: {value: seasoning_cabinet_open_door, note: 调料柜开门}
+    MQTT_MSG_TYPE_Device_Mcu_Stop: {value: device_mcu_stop, note: "暂停冷柜副柜 {type:1维护,2冷柜暂停,3副柜暂停,4自研冷食柜, value:0关闭,1开启}"}
+    MQTT_MSG_TYPE_Restart_Mcu: {value: restart_mcu, note: 重启mcu}
+    MQTT_MSG_TYPE_SendSignaling: {value: device_signaling_send, note: 发送信令(转发)}
+    MQTT_MSG_TYPE_Restart_App: {value: restart_app, note: 重启App}
+    MQTT_MSG_TYPE_Restart_Android_System: {value: restart_android_system, note: 重启安卓系统}
+    MQTT_MSG_TYPE_Mcu_State: {value: mcu_state, note: mcu日志上报}
+    MQTT_MSG_TYPE_OPEN_DOOR: {value: open_door, note: 开门}
+    MQTT_MSG_TYPE_SEND_ORDER: {value: send_order, note: 发送订单}
+    MQTT_MSG_TYPE_ERROR_ORDER_Solve: {value: error_order_solve, note: 异常订单已处理}
+    MQTT_MSG_TYPE_COOK_MENU: {value: cook_menu, note: 工艺菜单}
+    MQTT_MSG_TYPE_SEND_QUICK_ORDER: {value: send_quick_order, note: 快速订单}
+    MQTT_MSG_TYPE_SEND_QUICK_WARE_ORDER: {value: send_tableware_order, note: 餐具订单}
+    MQTT_MSG_TYPE_SEND_Authorization: {value: send_authorization, note: 授权信息}
+    MQTT_MSG_TYPE_SEND_REFERHOMEPAGE: {value: send_refer_homePage, note: 刷新首页}
+    MQTT_MSG_TYPE_SEND_PREHEATPLAN: {value: send_refer_preheatPlan, note: 预热计划}
+    MQTT_MSG_TYPE_SEND_LightPLAN: {value: send_refer_lightPlan, note: 节能计划}
+    MQTT_MSG_TYPE_SendAlonePack: {value: send_alone_pack, note: 单独打包}
+    MQTT_MSG_TYPE_SendFinishCook: {value: send_finish_cook, note: 完成炒制}
+    MQTT_MSG_TYPE_SendDeviceInit: {value: device_init, note: 设备初始化}
+    MQTT_MSG_TYPE_Refer_Error_Order: {value: refer_error_order, note: 异常订单刷新}
+    MQTT_MSG_TYPE_SEND_COOK_APP_LOG: {value: cook_app_log, note: 通知app上报日志}
+    MQTT_MSG_TYPE_Refresh_Ad: {value: refresh_ad, note: 刷新广告}
+    MQTT_MSG_TYPE_Refresh_Ad_LED: {value: refresh_ad_led, note: 刷新LED广告}
+    MQTT_MSG_TYPE_RefreshOrderTakeTime: {value: refresh_order_take_time, note: 刷新订单取餐时间}
+    MQTT_MSG_TYPE_Order_Mode_Normal: {value: order_mode_normal, note: 测试下单恢复正常}
+    MQTT_MSG_TYPE_Forbidden_HotCell0: {value: forbidden_hotcell0, note: 禁用发热仓1}
+    MQTT_MSG_TYPE_Forbidden_HotCell1: {value: forbidden_hotcell1, note: 禁用发热仓2}
+    MQTT_MSG_TYPE_Forbidden_HotCell2: {value: forbidden_hotcell2, note: 禁用发热仓3}
+    MQTT_MSG_TYPE_Forbidden_waveCell0: {value: forbidden_waveCell0, note: 禁用微波仓1}
+    MQTT_MSG_TYPE_SendDeviceUpgrade: {value: send_device_upgrade, note: 升级指令}
+    MQTT_MSG_TYPE_SendSeasoningTableware: {value: send_seasoning_tableware, note: 调料餐具}
+    MQTT_MSG_TYPE_device_pause: {value: device_pause_status_sync, note: "设备暂停状态同步 {status:0正常,1暂停接单,2mcu暂停}"}
+    MQTT_MSG_TYPE_Audio_File_List: {value: audio_file_list, note: 音频文件}
+    MQTT_MSG_TYPE_Reset: {value: reset, note: "复位 type:0主控,1发热仓,2丰巢柜"}
+    MQTT_MSG_TYPE_Device_Disable: {value: device_disable, note: 设备禁用状态控制}
+    MQTT_MSG_TYPE_REFRESH_MENU: {value: refresh_menu, note: 刷新菜单}
+    MQTT_MSG_TYPE_Clearance_All: {value: clearance_all, note: 一键清仓}
+    MQTT_MSG_TYPE_ExceptionRecovery: {value: exception_recovery_event, note: 异常恢复}
+    MQTT_MSG_TYPE_Cancel_Production_Make: {value: cancel_production_make, note: 取消生产}
+    MQTT_MSG_TYPE_Storage_Put_Out: {value: device_storage_put_out, note: 丰巢柜出仓}
+    MQTT_MSG_TYPE_Collect_By_App: {value: collect_by_app, note: 远程点击领取}
+    MQTT_MSG_TYPE_Storage_Handle_Out: {value: device_storage_handle_out, note: 丰巢柜标记手动出仓}
+    MQTT_MSG_TYPE_Storage_TimeOut: {value: device_storage_timeout, note: 丰巢柜过期}
+    MQTT_MSG_TYPE_Collect: {value: collect_by_app, note: app/h5取餐指令}
+    MQTT_MSG_TYPE_Change_Pickup_Code: {value: change_pickup_code, note: 更改取餐码}
+    MQTT_MSG_TYPE_Online_Pay_Scan: {value: mqtt_online_pay_scan, note: 在线支付扫码→点餐屏回菜单}
+    MQTT_MSG_TYPE_ProductClean: {value: mqtt_device_product_clean, note: 删除餐盒数据}
+    MQTT_MSG_TYPE_Cold_Container_Temperature_Controls: {value: cold_container_temperature_controls, note: 冷柜温控器}
+    MQTT_MSG_DEVICE_Product_ALL_GET: {value: mqtt_device_product_all_get, note: 获取设备内所有商品状态}
+    MQTT_MSG_DEVICE_Product_Timeout: {value: mqtt_device_product_timeout, note: 通知超时}
+    MQTT_MSG_DEVICE_Push_Discard_Box: {value: mqtt_device_push_discard_box, note: 推出废弃餐盒}
+    MQTT_MSG_DEVICE_CONTINUE: {value: mqtt_device_continue, note: "xmini继续运行 {start:0原点,1天车}"}
+    MQTT_MSG_DEVICE_VOLUME: {value: mqtt_device_volume, note: "设置音量 {volume:0-100}"}
+    MQTT_MSG_DEVICE_Cabinet_Temperature_Controls: {value: mqtt_cabinet_temperature_controls, note: "赤普调料柜温度 {mode:0关/1制冷/2加热/3冷热一体, max, min}"}
+    MQTT_MSG_DEVICE_Cabinet_Defrost_Controls: {value: mqtt_cabinet_defrost_controls, note: "赤普调料柜除霜 {mode:0周期/1立刻, cycle(h), time(min)}"}
+    MQTT_MSG_DEVICE_Cabinet_Temperature_Query: {value: mqtt_cabinet_temperature_query, note: 赤普调料柜温度查询}
+    MQTT_MSG_DEVICE_Inkjet_Printing_Test: {value: inkjet_printing_test, note: 喷墨测试}
+    MQTT_MSG_DEVICE_AC_SCAN_VOID: {value: mqtt_ascan_void, note: ascan撤销或退款}
+    MQTT_Router_information_reporting: {value: mqtt_router_information_reporting, note: 路由器信息上报}
+    MQTT_MSG_DEVICE_Smoothie_Motor_Operate: {value: mqtt_smoothie_motor_operate, note: 果昔机电机操作}
+    MQTT_MSG_DEVICE_Smoothie_Signal_Query: {value: mqtt_smoothie_signal_query, note: 果昔机信号查询}
+    MQTT_MSG_DEVICE_Smoothie_Reset: {value: mqtt_smoothie_reset, note: "果昔机复位 type:1售卖机,2搅拌机"}
+    MQTT_MSG_TYPE_Change_Order_Shelf: {value: mqtt_change_order_shelf, note: 更换订单货道}
+    MQTT_MSG_TYPE_Cancel_And_Error: {value: cancel_and_error, note: 取消制作并标记异常}
+
+structs:
+
+  - name: MqttMessage
+    fields:
+      - {name: Type, type: string, json: type}
+      - {name: Data, type: interface{}, json: data}
+      - {name: OneId, type: int64, json: one_id}
+      - {name: Time, type: int64, json: time}
+      - {name: Header, type: int32, json: header, note: 自研饮料柜包头}
+
+  - name: MqttProductTimeOut
+    fields:
+      - {name: OrderNo, type: string}
+      - {name: OrderProductId, type: int32}
+
+  - name: ChangeOrderShelfMqttItem
+    fields:
+      - {name: OrderNo, type: string}
+      - {name: OrderProductId, type: int32}
+      - {name: ShelfId, type: int32, note: 新货道id}
+      - {name: ChannelNum, type: int32, note: 新通道号}
+      - {name: BakShelfId, type: int32, note: 原货道id}
+      - {name: BakChannelNum, type: int32, note: 原通道号}
+
+  - name: DeviceXSendSignaling
+    fields:
+      - {name: DeviceId, type: int32}
+      - {name: SendCode, type: string}
+      - {name: ReqId, type: string}
+      - {name: InstructionType, type: int32}
+      - {name: Header, type: int32, note: "固定包头0x4A"}
+
+  - name: RefreshOrderTakeTime
+    fields:
+      - {name: DeviceId, type: int32}
+      - {name: RefreshOrderTakes, type: "[]RefreshOrderTakeData"}
+
+  - name: RefreshOrderTakeData
+    fields:
+      - {name: OrderProductId, type: int32}
+      - {name: TakeTime, type: int64}
+
+  - name: PushKeyValue
+    fields:
+      - {name: Name, type: string}
+      - {name: Value, type: float64}
+
+  - name: SendOrderReq
+    fields:
+      - {name: OrderNo, type: string}
+      - {name: DeviceId, type: int32}
+      - {name: InCook, type: int32, note: "1:只有调料餐具,2:有补发商品"}
+
+  - name: SendQuickOrderReq
+    fields:
+      - {name: OrderNo, type: string}
+      - {name: DeviceId, type: int32}
+      - {name: LastOrderProductId, type: int32}
+      - {name: InCook, type: int32, note: "1:只有调料餐具,2:有补发商品"}
+
+  - name: OpenDoorReq
+    fields:
+      - {name: OrderNo, type: string}
+      - {name: DeviceId, type: int32}
+      - {name: ContainerId, type: int32, note: 副柜id/取餐口}
+      - {name: ShelfId, type: int32, note: 货道id/取餐口}
+
+  - name: DeviceCookMenuReq
+    fields:
+      - {name: Version, type: string}
+      - {name: Url, type: string}
+      - {name: DeviceId, type: int32}
+
+  - name: DevicePreheatPlanReq
+    fields:
+      - {name: DeviceId, type: int32}
+      - {name: CookNum, type: int32, note: 预热炒菜仓数}
+      - {name: CallBackId, type: string}
+
+  - name: DeviceLightPlanReq
+    fields:
+      - {name: DeviceId, type: int32}
+      - {name: Switch, type: int32, note: "1:开,0:关"}
+
+  - name: TypeSendAuthorization
+    fields:
+      - {name: DeviceType, type: int32, note: "1:点餐屏,2:取餐屏"}
+      - {name: DeviceKey, type: string}
+      - {name: DeviceId, type: int32}
+      - {name: Authorization, type: string, note: token}
+      - {name: ExpireTime, type: int64}
+      - {name: CurrentTime, type: int64}
+
+  - name: TypeSendReferHomePage
+    fields:
+      - {name: DeviceType, type: int32, note: "1:点餐屏,2:取餐屏"}
+      - {name: DeviceId, type: int32}
+      - {name: CurrentTime, type: int64}
+
+  - name: ShelfUpdateInventoryDetail
+    fields:
+      - {name: ShelfId, type: int32}
+      - {name: ShelfType, type: int32}
+      - {name: CommodityId, type: int32}
+      - {name: Amount, type: int32}
+      - {name: ExpireTime, type: "[]string"}
+
+  - name: ShelfInInventoryDetail
+    fields:
+      - {name: CommodityId, type: int32}
+      - {name: CommodityType, type: int32}
+      - {name: Amount, type: int32}
+
+  - name: SendOrderCanUseDevices
+    fields:
+      - {name: DeviceId, type: int32}
+      - {name: Time, type: int64}
+      - {name: PackageType, type: int32}
+
+  - name: ShelfInInventoryRest
+    fields:
+      - {name: Id, type: int32}
+      - {name: ShelfId, type: int32}
+      - {name: ShelfType, type: int32}
+      - {name: CommodityId, type: int32}
+      - {name: Amount, type: int32}
+      - {name: LockAmount, type: int32}
+      - {name: Time, type: int32, note: 上架时间}
+      - {name: DeviceId, type: int32}
+      - {name: CabinetId, type: int32}
+      - {name: CommodityType, type: int32}
+
+  - name: WaitCookProductInfo
+    note: 待炒制商品出品时间
+    fields:
+      - {name: OrderProductId, type: int32}
+      - {name: TakeTime, type: int64, note: 出餐时间}
+      - {name: OrderNo, type: string}
+      - {name: MappingCode, type: int32, note: 包裹号映射码}
+      - {name: CraftTime, type: int32, note: 工艺时长}
+      - {name: PackageNum, type: int32, note: 盒子序号}
+      - {name: TakeCodeNum, type: string}
+      - {name: CookState, type: int32, note: "0空闲~16已取走"}
+      - {name: CookStateTime, type: int64}
+      - {name: ShelfId, type: int32}
+      - {name: CookerType, type: int32}
+
+  - name: TrainBusyUseTime
+    fields:
+      - {name: StartTime, type: int64}
+      - {name: EndTime, type: int64}
+      - {name: OrderProductId, type: int32}
+      - {name: IsOut, type: int32, note: "0副柜出冷菜,1出微波仓,2进微波仓,3进发热仓,4出发热仓"}
+      - {name: CraftTime, type: int32}
+      - {name: CookerType, type: int32, note: "1:F1,2:微波,3:冷菜"}
+
+  - name: ErrorProductCookItem
+    fields:
+      - {name: OrderNo, type: string}
+      - {name: OrderProductId, type: int32}
+      - {name: TakeCode, type: string}
+
+  - name: SendDeviceReferErrorOrderReq
+    fields:
+      - {name: DeviceId, type: int32}
+
+  - name: DoorDashOrderConfirm
+    fields:
+      - {name: MerchantSuppliedID, type: string}
+      - {name: OrderStatus, type: string}
+      - {name: FailureReason, type: string}
+      - {name: PrepTime, type: time.Time}
+      - {name: PickupInstructions, type: string}
+
+  - name: DoordashOrderConfirmResponse
+    fields: []
+
+  - name: DoorDashStoreInfoResp
+    fields:
+      - {name: ProviderName, type: string}
+      - {name: MerchantSuppliedID, type: string}
+      - {name: IsOrderProtocolPos, type: bool}
+      - {name: AutoReleaseEnabled, type: bool}
+      - {name: AutoReleaseDistance, type: int}
+      - {name: SpecialInstructionsMaxLength, type: int}
+      - {name: CurrentDeactivations, type: "[]struct", note: "Reason/Notes/CreatedAt/EndTime"}
+
+  - name: DoorDashStoreUpdateReq
+    fields:
+      - {name: IsActive, type: bool}
+      - {name: Reason, type: string}
+      - {name: Notes, type: string}
+      - {name: ShouldSendEmail, type: bool}
+      - {name: MerchantSuppliedID, type: string}
+
+  - name: DoorDashStoreUpdateResp
+    fields: []
+
+  - name: SendDeviceRefreshAdReq
+    fields:
+      - {name: ScreenId, type: int32}
+
+  - name: ShelfInInventoryPre
+    fields:
+      - {name: Amount, type: int32}
+      - {name: Max, type: int32}
+      - {name: OldAmount, type: int32}
+      - {name: OldTime, type: string}
+
+  - name: AdminPointPurchasePlanDetailExportData
+    fields:
+      - {name: CommodityName, type: string}
+      - {name: CommodityType, type: string}
+      - {name: Quantity, type: int32, note: 分拣数量}
+      - {name: MinShelfId, type: int32}
+      - {name: CabinetId, type: int32}
+      - {name: ShelfStr, type: string}
+
+  - name: DeviceXNewAppUpgradeData
+    fields:
+      - {name: Url, type: string}
+      - {name: ApkMd5, type: string}
+      - {name: VersionCode, type: string}
+      - {name: Content, type: string}
+      - {name: AppType, type: int32, note: "1:app,2:发热仓固件"}
+      - {name: IsForce, type: int32, note: "0:非强制,1:强制"}
+      - {name: Type, type: int32, note: "1:不需要升级,2:需要升级"}
+      - {name: Address, type: "[]int32", note: 发热仓序号}
+
+  - name: DeviceXSendOrderProduct
+    fields:
+      - {name: OneId, type: int64}
+      - {name: OrderNo, type: string}
+      - {name: List, type: "[]DeviceXOrderProductInner"}
+
+  - name: DeviceXOrderProductInner
+    fields:
+      - {name: ContainerId, type: int32, note: 货柜id}
+      - {name: ShelfId, type: int32, note: 货道id}
+      - {name: CookerType, type: int32, note: "1:炒菜机,2:微波炉,3:无需炒制"}
+      - {name: CookCode, type: string, note: 电热炒菜码}
+      - {name: CommodityId, type: int32}
+      - {name: CraftTime, type: int32, note: 工艺时长}
+      - {name: OrderProductId, type: int32}
+      - {name: Status, type: int32, note: "-1异常~8已取走"}
+      - {name: IsRice, type: int32, note: "1:米饭"}
+      - {name: ChannelNum, type: int32, note: 通道号1-100}
+      - {name: TakeContainerId, type: int32}
+      - {name: TakeShelfId, type: int32}
+      - {name: CookState, type: int32, note: "0空闲~16已取走"}
+      - {name: MappingCode, type: int32, note: 取餐号+包裹号映射码}
+      - {name: CommodityType, type: int32, note: "1盒菜,2米饭,3调料,4餐具,5饮料"}
+      - {name: TakeTime, type: int64, note: 预计出餐时间}
+      - {name: OrderNo, type: string}
+      - {name: TakeCode, type: string, note: 取餐码}
+
+  - name: UpdateShelfByShelfIn
+    fields:
+      - {name: CommodityId, type: int32}
+      - {name: AddAmount, type: int32}
+      - {name: OrgAmount, type: int32}
+      - {name: LastAmount, type: int32}
+      - {name: ShelfId, type: int32}
+      - {name: Id, type: int32}
+      - {name: TallymanTimes, type: string}
+      - {name: CommodityName, type: string}
+      - {name: CommodityType, type: int32}
+      - {name: ShelfType, type: int32}
+      - {name: FrameInventoryId, type: int32, note: 小推车库存唯一id}
+      - {name: FrameId, type: int32, note: 推车id}
+      - {name: OrgQty, type: int32, note: 货架原有库存}
+      - {name: FrameShelfId, type: int32}
+      - {name: ProductionDate, type: string}
+      - {name: OrgInventoryInfo, type: "*model.InventoryShelf"}
+      - {name: OrgFrameInventoryInfo, type: "*model.CentralKitchenFrameInventory"}
+      - {name: CommodityInfo, type: "*model.Commodity"}
+      - {name: CabinetId, type: int32}

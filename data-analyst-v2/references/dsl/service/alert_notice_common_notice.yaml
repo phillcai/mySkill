@@ -1,0 +1,89 @@
+source_file: app/service/alert_notice/common_notice.go
+line_count: 295
+package: alert_notice
+
+methods:
+  - name: CommonNoticeLark
+    line: 23
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, larkNoticeType int32, companyId int32, title string, content string, sendEmail []string, mobiles []string"
+    returns: "error"
+    logic: "companyId=0按环境自动(prd-sg/prd→1,其他→2) → markdownToLark转换 → GetCommonNoticeContent → larkClient.SendCardMsg"
+    dao_calls: []
+    service_calls: [lark.Lark.GetClient, larkClient.SendCardMsg]
+    notes: "larkNoticeType: 1预警 2报表 3业务 4技术 5补货 6外卖"
+
+  - name: CommonNoticeLarkReport
+    line: 54
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, companyId int32, contentZh string, contentEn string, sendEmail []string"
+    returns: "error"
+    logic: "markdownToLark → GetReportContent → 获取配置模板 → 创建通知记录 → larkClient.SendCardMsg → 保存记录"
+    dao_calls: [dao.AlertNoticeDao.GetAlertNoticeConfigByKey, dao.AlertNoticeDao.CreatAlertNoticeRecord]
+    service_calls: [lark.Lark.GetClient, larkClient.SendCardMsg]
+
+  - name: CommonNoticeLarkBusiness
+    line: 116
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, companyId int32, contentZh string, contentEn string, sendEmail []string"
+    returns: "error"
+    logic: "GetBusinessNoticeContent → 获取配置 → 创建记录 → SendCardMsg → 保存"
+    dao_calls: [dao.AlertNoticeDao.GetAlertNoticeConfigByKey, dao.AlertNoticeDao.CreatAlertNoticeRecord]
+    service_calls: [lark.Lark.GetClient, larkClient.SendCardMsg]
+
+  - name: CommonNoticeAlert
+    line: 167
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, req *CommonNoticeAlertReqModel, pointId int32, deviceId int32"
+    returns: ""
+    logic: "获取点位(isMonitor=0跳过) → 查找告警名称 → 构建args → SendNotice"
+    dao_calls: [dao.PointDao.GetPointInfoById]
+    service_calls: [s.SendNotice]
+
+  - name: CommonNoticeLarkDevelop
+    line: 196
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, alertLevel int32, title string, content string, sendEmail []string"
+    returns: ""
+    logic: "直接调用lark.AlertNoticeDevelop"
+    service_calls: [lark.AlertNoticeDevelop]
+
+  - name: CommonNoticeLarkUser
+    line: 201
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, title string, content string, sendEmail []string, phones []string"
+    returns: ""
+    logic: "GetCommonNoticeContent → GetCommonNoticeClient → SendCardMsgToUser"
+    service_calls: [lark.Lark.GetCommonNoticeClient, larkClient.SendCardMsgToUser]
+
+  - name: CommonNoticeLarkUserByLarkUid
+    line: 216
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, title string, content string, larkUids []string"
+    returns: ""
+    logic: "GetCommonNoticeContent → SendCardMsgToUserByLarkUid"
+    service_calls: [lark.Lark.GetCommonNoticeClient, larkClient.SendCardMsgToUserByLarkUid]
+
+  - name: AlertNoticeReadDevelop
+    line: 231
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, req *proto.AlertNoticeReadReq"
+    returns: "*proto.AlertNoticeReadResp, error"
+    logic: "验证错误码范围(100000-200000) → SetLarkDevelopNotice设置12h延迟"
+    dao_calls: [cache.SetLarkDevelopNotice]
+
+  - name: SendNoticeAlert
+    line: 245
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, alertLevel int32, pointInfo *model.Point, deviceId int32, title string, content string, sendEmail []string"
+    returns: ""
+    logic: "获取设备ID → GetClient → GetCommonAlertNoticeContent → SendCardMsg"
+    dao_calls: [dao.DeviceDao.GetDeviceInfoByPointId]
+    service_calls: [lark.Lark.GetClient, larkClient.SendCardMsg]
+
+  - name: markdownToLark
+    line: 272
+    receiver: ""
+    params: "content string"
+    returns: "string"
+    logic: "正则替换Markdown标题为加粗 → 去除尾部多余换行 → 压缩连续换行"

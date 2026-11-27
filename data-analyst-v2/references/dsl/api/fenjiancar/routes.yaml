@@ -1,0 +1,445 @@
+source_files:
+  - app/api/fenjiancar/route.go (957 lines)
+  - app/api/fenjiancar/service.go (232 lines)
+package: fenjiancar
+proto_source: fenjian_car.proto
+tags: FenJianCar
+
+service_delegates:
+  - service: fenjian.Car
+    methods:
+      - FenJianCarList
+      - FenJianCarSave
+      - FenJianCarDriverIndex
+      - FenJianCarDriverExpireDispose
+      - FenJianCarDriverReturnStock
+      - FenJianCarDriverFrameTask
+      - FenJianCarDriverFrameTaskComplete
+      - FenJianCarDriverPointSorting
+      - FenJianCarDriverPointSortingComplete
+      - FenJianCarDriverStockInCar
+      - FenJianCarDriverExpireStockInCar
+      - FenJianCarDriverHistoryTask
+      - FenJianCarDriverPointSortingStart
+      - FenJianCarDriverPointSortingJump
+      - FenJianCarDriverStockOperation
+      - FenJianCarTaskList
+      - FenJianCarTaskPinToTop
+      - FenJianCarTaskManagerFinish
+      - FenJianCarTaskManagerStart
+      - FenJianCarDriverCarList
+      - FenJianCarDriverLocation
+      - FenJianCarDriverOpenHandover
+      - FenJianCarDriverLocationCallback
+      - FenJianCarDriverTime
+      - FenJianCarDriverHistoryDetail
+      - FenJianCarAddPointTaskSave
+      - FenJianCarExtSave
+      - FenJianFinishPointReturn
+      - FenJianOtherTaskConfigList
+      - FenJianOtherTaskConfigSave
+      - FenJianOtherTaskConfigDelete
+      - FenJianOtherTaskUpdateStatus
+      - FenJianTaskCompleteTally
+      - FenJianOperationsKanban
+      - FenJianDrinkBalance
+      - FenJianDrinkCheckStock
+      - FenJianCarCharityCommodityList
+      - FenJianCarCharityCommoditySave
+      - FenJianCarCharityCarStockList
+      - FenJianCarCharityDeliveryComplete
+  - service: device_service.Admin
+    methods:
+      - FenJianCarGPS
+      - FenJianCarGPSBatch
+  - service: fenjian.Car.TallymanCommon
+    methods:
+      - FenJianCarCommon
+
+routes:
+  # ===== tallyman 通用转发路由 (均走 FenJianCarCommon handler，转发到 tallyman 服务) =====
+  - path: /tallyman/fenJianCarCommon
+    method: POST
+    handler: FenJianCarCommon
+    summary: tallyman通用请求转发
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+    bind: none  # 不做 ShouldBindJSON，直接转发
+    delegate: fenjian.Car.TallymanCommon
+    notes: 直接渲染返回 output.Data，不走 appHttp.Output
+
+  - path: /tallyman/fenJianCarDriverIndex
+    method: POST
+    handler: FenJianCarCommon  # 实际路由绑定的是 FenJianCarCommon handler
+    summary: 司机首页(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+    notes: 路由注册到 FenJianCarCommon，通过 tallyman 通用转发处理
+
+  - path: /tallyman/fenJianCarDriverExpireDispose
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机过期销货(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverReturnStock
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机剩余库存回库(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverFrameTask
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机货架分拣任务(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverFrameTaskComplete
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机货架分拣装车完成(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverPointSorting
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机点位生成分拣单(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverPointSortingComplete
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机点位分拣完成(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverStockInCar
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机车上实时库存(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverExpireStockInCar
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机车上过期库存(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverHistoryTask
+    method: POST
+    handler: FenJianCarCommon
+    summary: 历史点位补货任务(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverPointSortingStart
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机点位开始分拣(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverPointSortingJump
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机点位分拣跳过(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverStockOperation
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机调整车上实时库存(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverCarList
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机支持的车辆(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/carDriverLocation
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机位置上报(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverOpenHandover
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机开启交接班(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverTime
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机打点时间节点(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarDriverHistoryDetail
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机会转蓝箱历史记录(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianFinishPointReturn
+    method: POST
+    handler: FenJianCarCommon
+    summary: 完成分拣的点位库存回退(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianOtherTaskUpdateStatus
+    method: POST
+    handler: FenJianCarCommon
+    summary: 其他任务配置-状态处理(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianTaskCompleteTally
+    method: POST
+    handler: FenJianCarCommon
+    summary: 司机完成理货(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianDrinkCheckStock
+    method: POST
+    handler: FenJianCarCommon
+    summary: 车辆盘点甜品饮料(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarCharityCommodityList
+    method: POST
+    handler: FenJianCarCommon
+    summary: 查询慈善菜品列表(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarCharityCommoditySave
+    method: POST
+    handler: FenJianCarCommon
+    summary: 修改慈善菜品数据(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarCharityCarStockList
+    method: POST
+    handler: FenJianCarCommon
+    summary: 查询车上库存列表(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarCharityDeliveryComplete
+    method: POST
+    handler: FenJianCarCommon
+    summary: 慈善配送完成(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  - path: /tallyman/fenJianCarTaskCancel
+    method: POST
+    handler: FenJianCarCommon
+    summary: 分拣车任务取消(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+
+  # ===== admin 后台路由 (各自独立 handler) =====
+  - path: /admin/fenJianCarList
+    method: POST
+    handler: FenJianCarList
+    summary: 车辆列表
+    request_type: proto.FenJianCarListReq
+    response_type: proto.FenJianCarListResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianCarList
+    defaults:
+      page: 1
+      page_size: 20
+
+  - path: /admin/fenJianCarSave
+    method: POST
+    handler: FenJianCarSave
+    summary: 车辆保存
+    request_type: proto.FenJianCarSaveReq
+    response_type: proto.FenJianCarSaveResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianCarSave
+
+  - path: /admin/fenJianCarTaskList
+    method: POST
+    handler: FenJianCarTaskList
+    summary: 后台司机任务列表
+    request_type: proto.FenJianCarTaskListReq
+    response_type: proto.FenJianCarTaskListResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianCarTaskList
+
+  - path: /admin/fenJianCarTaskPinToTop
+    method: POST
+    handler: FenJianCarTaskPinToTop
+    summary: 后台司机任务-置顶
+    request_type: proto.FenJianCarTaskPinToTopReq
+    response_type: proto.FenJianCarTaskPinToTopResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianCarTaskPinToTop
+
+  - path: /admin/fenJianCarTaskManagerFinish
+    method: POST
+    handler: FenJianCarTaskManagerFinish
+    summary: 后台司机任务-结束任务
+    request_type: proto.FenJianCarTaskManagerFinishReq
+    response_type: proto.FenJianCarTaskManagerFinishResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianCarTaskManagerFinish
+
+  - path: /admin/fenJianCarTaskManagerStart
+    method: POST
+    handler: FenJianCarTaskManagerStart
+    summary: 后台司机任务-开始任务
+    request_type: proto.FenJianCarTaskManagerStartReq
+    response_type: proto.FenJianCarTaskManagerStartResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianCarTaskManagerStart
+
+  - path: /admin/fenJianCarAddPointTaskSave
+    method: POST
+    handler: FenJianCarAddPointTaskSave
+    summary: 后台创建点位任务
+    request_type: proto.FenJianCarAddPointTaskSaveReq
+    response_type: proto.FenJianCarAddPointTaskSaveResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianCarAddPointTaskSave
+
+  - path: /admin/fenJianCarExtSave
+    method: POST
+    handler: FenJianCarExtSave
+    summary: 编辑车辆扩展信息
+    request_type: proto.FenJianCarExtSaveReq
+    response_type: proto.FenJianCarExtSaveResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianCarExtSave
+
+  - path: /admin/fenJianOtherTaskConfigList
+    method: POST
+    handler: FenJianOtherTaskConfigList
+    summary: 其他任务配置列表
+    request_type: proto.FenJianOtherTaskConfigListReq
+    response_type: proto.FenJianOtherTaskConfigListResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianOtherTaskConfigList
+    defaults:
+      page: 1
+      page_size: 20
+
+  - path: /admin/fenJianOtherTaskConfigSave
+    method: POST
+    handler: FenJianOtherTaskConfigSave
+    summary: 其他任务配置-保存
+    request_type: proto.FenJianOtherTaskConfigListItem
+    response_type: proto.FenJianOtherTaskConfigSaveResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianOtherTaskConfigSave
+
+  - path: /admin/fenJianOtherTaskConfigDelete
+    method: POST
+    handler: FenJianOtherTaskConfigDelete
+    summary: 其他任务配置-结束任务
+    request_type: proto.FenJianOtherTaskConfigDeleteReq
+    response_type: proto.FenJianOtherTaskConfigSaveResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianOtherTaskConfigDelete
+
+  - path: /admin/fenJianOperationsKanban
+    method: POST
+    handler: FenJianOperationsKanban
+    summary: 运营看板
+    request_type: proto.FenJianOperationsKanbanReq
+    response_type: proto.FenJianOperationsKanbanResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianOperationsKanban
+
+  - path: /admin/fenJianDrinkBalance
+    method: POST
+    handler: FenJianDrinkBalance
+    summary: 车辆甜品饮料调平
+    request_type: proto.FenJianDrinkBalanceReq
+    response_type: proto.FenJianDrinkBalanceResp
+    bind: ShouldBindJSON
+    delegate: fenjian.Car.FenJianDrinkBalance
+
+  - path: /admin/fenJianCarGPS
+    method: POST
+    handler: FenJianCarGPS
+    summary: 读取分拣车绑定设备实时状态信息
+    request_type: proto.FenJianCarGPSReq
+    response_type: proto.FenJianCarGPSResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.FenJianCarGPS
+
+  - path: /admin/fenJianCarGPSBatch
+    method: POST
+    handler: FenJianCarGPSBatch
+    summary: 批量读取分拣车位置信息
+    request_type: proto.FenJianCarGPSBatchReq
+    response_type: proto.FenJianCarGPSBatchResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.FenJianCarGPSBatch
+
+  # ===== callback 路由 =====
+  - path: /callback/carDriverLocation
+    method: GET
+    handler: FenJianCarDriverLocationCallback
+    summary: 司机位置回调
+    request_type: proto.FenJianCarDriverLocationCallbackReq
+    response_type: proto.FenJianCarDriverLocationCallbackResp
+    bind: ShouldBindQuery
+    delegate: fenjian.Car.FenJianCarDriverLocationCallback
+    query_params:
+      - name: uid
+        type: int32
+        desc: 理货员id
+      - name: longitude
+        type: float
+        desc: 经度
+      - name: latitude
+        type: float
+        desc: 纬度
+      - name: reportTime
+        type: string
+        desc: 上报时间
+
+  # ===== 独立 handler 的 tallyman 路由（非通用转发）=====
+  # 注: route.go 中以下 handler 虽然有独立定义，但路由注册时实际绑定了 FenJianCarCommon
+  # 以下为 HTTPServer interface 中声明但路由走 Common 转发的方法的独立 handler 定义
+  # （仅 FenJianCarDriverIndex 等有独立 handler 函数体，但路由绑定的是 Common）
+
+handlers_with_pagination:
+  - handler: FenJianCarList
+    page_default: 1
+    page_size_default: 20
+    condition: "page <= 0 / pageSize <= 0"
+  - handler: FenJianCarDriverHistoryTask
+    page_default: 1
+    page_size_default: 30
+    condition: "page <= 0 / pageSize <= 0"
+  - handler: FenJianOtherTaskConfigList
+    page_default: 1
+    page_size_default: 20
+    condition: "pageSize < 1 / page < 1"
+
+route_count: 45

@@ -1,0 +1,643 @@
+source_file: model/lark.go
+line_count: 724
+
+structs:
+  - name: LarkApp
+    table: lark_app
+    line: 17
+    comment: LarkApp lark应用
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: ID
+        line: 18
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: 应用名称
+        line: 19
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: 应用描述
+        line: 20
+      - name: AppId
+        type: string
+        column: app_id
+        json: app_id
+        comment: App ID
+        line: 21
+      - name: AppSecret
+        type: string
+        column: app_secret
+        json: app_secret
+        comment: App Secret
+        line: 22
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "类型 1:预警通知 2:报表通知 3:业务通知 4:技术通知"
+        line: 23
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:启用 2:禁用"
+        line: 24
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 25
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 26
+    methods:
+      - name: TableName
+        returns: string
+        value: lark_app
+        line: 29
+  - name: CompanyLarkApp
+    table: company_lark_app
+    line: 34
+    comment: CompanyLarkApp 商户lark应用
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: ID
+        line: 35
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 36
+      - name: LarkAppId
+        type: int32
+        column: lark_app_id
+        json: lark_app_id
+        comment: lark_app id
+        line: 37
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:启用 2:禁用"
+        line: 38
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 39
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 40
+    methods:
+      - name: TableName
+        returns: string
+        value: company_lark_app
+        line: 43
+  - name: LarkApproval
+    table: lark_approval
+    line: 47
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: ID
+        line: 48
+      - name: SerialNumber
+        type: string
+        column: serial_number
+        json: serial_number
+        comment: 审批单编号
+        line: 49
+      - name: ApprovalType
+        type: int32
+        column: approval_type
+        json: approval_type
+        comment: "审批类型: 1:商品上架审批 2:自营点位审批 3:投资商点位审批 4:餐饮点位审批"
+        line: 50
+      - name: BusinessId
+        type: string
+        column: business_id
+        json: business_id
+        comment: 关联的业务id
+        line: 51
+      - name: ApprovalCode
+        type: string
+        column: approval_code
+        json: approval_code
+        comment: 审批唯一标识
+        line: 52
+      - name: ApprovalName
+        type: string
+        column: approval_name
+        json: approval_name
+        comment: 审批名称
+        line: 53
+      - name: InstanceId
+        type: string
+        column: instance_id
+        json: instance_id
+        comment: 审批实例id
+        line: 54
+      - name: FormData
+        type: string
+        column: form_data
+        json: form_data
+        comment: 审批表单
+        line: 55
+      - name: FormatData
+        type: string
+        column: format_data
+        json: format_data
+        comment: 格式后的表单数据
+        line: 56
+      - name: TaskList
+        type: string
+        column: task_list
+        json: task_list
+        comment: 审批任务列表
+        line: 57
+      - name: Reverted
+        type: int32
+        column: reverted
+        json: reverted
+        comment: 单据是否被撤销 1是 0否
+        line: 58
+      - name: StatusLabel
+        type: string
+        column: status_label
+        json: status_label
+        comment: 状态文本
+        line: 59
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 -1删除, 1审批中, 2通过, 3拒绝, 4撤回"
+        line: 60
+      - name: StartTime
+        type: time.Time
+        column: start_time
+        json: start_time
+        comment: 审批创建时间
+        line: 61
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        comment: 审批完成时间
+        line: 62
+      - name: LarkUserId
+        type: string
+        column: lark_user_id
+        json: lark_user_id
+        comment: 发起人lark_uid
+        line: 63
+      - name: LarkUserName
+        type: string
+        column: lark_user_name
+        json: lark_user_name
+        comment: 发起人lark名称
+        line: 64
+      - name: OpTime
+        type: time.Time
+        column: op_time
+        json: op_time
+        comment: 审批最后操作时间
+        line: 65
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 66
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 67
+    methods:
+      - name: TableName
+        returns: string
+        value: lark_approval
+        line: 70
+  - name: LarkApprovalInstanceTask
+    line: 74
+    fields:
+      - name: Id
+        type: string
+        json: id,omitempty
+        comment: task id
+        line: 75
+      - name: UserId
+        type: string
+        json: user_id,omitempty
+        comment: 审批人的用户id，自动通过、自动拒绝 时为空
+        line: 76
+      - name: OpenId
+        type: string
+        json: open_id,omitempty
+        comment: 审批人 open id
+        line: 77
+      - name: Status
+        type: string
+        json: status,omitempty
+        comment: 任务状态
+        line: 78
+      - name: NodeId
+        type: string
+        json: node_id,omitempty
+        comment: task 所属节点 id
+        line: 79
+      - name: NodeName
+        type: string
+        json: node_name,omitempty
+        comment: task 所属节点名称
+        line: 80
+      - name: CustomNodeId
+        type: string
+        json: custom_node_id,omitempty
+        comment: "task 所属节点自定义 id, 如果没设置自定义 id, 则不返回该字段"
+        line: 81
+      - name: Type
+        type: string
+        json: type,omitempty
+        comment: 审批方式
+        line: 82
+      - name: StartTime
+        type: string
+        json: start_time,omitempty
+        comment: task 开始时间
+        line: 83
+      - name: EndTime
+        type: string
+        json: end_time,omitempty
+        comment: "task 完成时间, 未完成为 0"
+        line: 84
+  - name: CommodityApprovalFormData
+    line: 88
+    comment: 商品审批表单数据，对应model.Commodity里的字段
+    fields:
+      - name: Finance
+        type: struct {
+        line: 89
+      - name: Name
+        type: string
+        comment: 商品名称
+        line: 90
+      - name: KitchenCosts
+        type: int32
+        comment: 厨房价格(S$)
+        line: 91
+      - name: SupplyPrice
+        type: int32
+        comment: 基础供货价(S$)
+        line: 92
+      - name: Price
+        type: int32
+        comment: 建议售价（Commercial参考）(S$)
+        line: 93
+  - name: PointApprovalFormData
+    line: 128
+    comment: 点位审批表单数据
+    fields:
+      - name: CoBrand
+        type: string
+        comment: "联名品牌Co-Brand: Yes, No"
+        line: 129
+      - name: LocationName
+        type: string
+        comment: 点位名称Location Name
+        line: 130
+      - name: OpenToFranchisee
+        type: string
+        comment: "开放给加盟商Open to Franchisee: YES, NO（Confident this location will exceed 60 daily orders）"
+        line: 131
+      - name: MenuType
+        type: string
+        comment: "菜单类型Menu Type: ESG Halal, ESG Non-Halal"
+        line: 132
+      - name: MachineType
+        type: string
+        comment: "设备类型Machine Type: X1, Mini 1+1, Mini 2 Cooker, Mini Dual MW, ChillSpark"
+        line: 133
+      - name: CondimentCabinet
+        type: string
+        comment: "调料柜Condiment Cabinet: Small, Big, See-through Chiller, Nil"
+        line: 134
+      - name: PowerSupply
+        type: string
+        comment: "电源Power Supply: 1 x 3phase 32 amp isolator, 2 x single phase 20amp isolator, 2 x single phase 13amp, 2 x single phase 15amp"
+        line: 135
+      - name: PointSalesRestrictions
+        type: []string
+        comment: "点位销售限制Point Sales Restrictions: No Restrictions, Beverage Sales Not Allowed, Dessert Sales Not Allowed, Other"
+        line: 137
+      - name: SalesRestrictionsDescription
+        type: string
+        comment: 销售限制说明Sales Restrictions Description
+        line: 138
+      - name: MainPriceGroup
+        type: int32
+        comment: 盒菜定价策略Main Price Group
+        line: 139
+      - name: DrinkPriceGroup
+        type: int32
+        comment: 饮料定价策略Drink Price Group
+        line: 140
+      - name: DessertPriceGroup
+        type: int32
+        comment: 甜品定价策略 Dessert Price Group
+        line: 141
+      - name: CondimentPriceGroup
+        type: int32
+        comment: 调料定价策略Condiment Price Group
+        line: 142
+      - name: SnackPriceGroup
+        type: int32
+        comment: 小吃定价策略Snack Price Group
+        line: 143
+      - name: PermissionToAccess
+        type: string
+        comment: "访问权限Permission to Access: Public Access, Restricted Access"
+        line: 144
+      - name: LocationCategory
+        type: string
+        comment: 点位类型Location Category
+        line: 145
+      - name: PopulationSize
+        type: string
+        comment: 人口规模Population Size
+        line: 146
+      - name: Address
+        type: string
+        comment: 地址Address
+        line: 147
+      - name: LocationSpecificDetails
+        type: string
+        comment: 位置详情Location Specific Details
+        line: 148
+      - name: Description
+        type: string
+        comment: 描述Description
+        line: 149
+      - name: OperationHour
+        type: string
+        comment: 营业时间Operation Hour
+        line: 150
+      - name: FoodReplenishmentTiming
+        type: string
+        comment: 食品补货时间Food Replenishment Timing
+        line: 151
+      - name: LocationContactPerson
+        type: string
+        comment: 门店联系人Location Contact Person
+        line: 152
+      - name: HP
+        type: string
+        comment: 手机号码HP
+        line: 153
+      - name: Email
+        type: string
+        comment: 电子邮箱Email
+        line: 154
+      - name: Rental
+        type: string
+        comment: 租金Rental
+        line: 157
+      - name: Utility
+        type: string
+        comment: 水电杂费Utility
+        line: 158
+      - name: UtilityBillingMethod
+        type: string
+        comment: "水电费收费方式Utility Billing Method: No charge for electricity, Fixed Utility Fees, Charged by meter reading (our meter), Charged by meter reading (their meter)"
+        line: 159
+      - name: GtoComm
+        type: string
+        comment: 总营业额抽成/佣金GTO/Comm
+        line: 160
+      - name: AttachmentImage
+        type: []string
+        comment: 图片Image
+        line: 163
+      - name: AttachmentVideo
+        type: []string
+        comment: 视频Video
+        line: 164
+      - name: AttachmentRemarks
+        type: string
+        comment: 备注Remarks
+        line: 165
+      - name: ContractDocument
+        type: []string
+        comment: Contract Document（Seal after approval is obtained）
+        line: 167
+      - name: EstimatedInstallationDate
+        type: string
+        comment: 预估安装日期Estimated Installation Date
+        line: 168
+      - name: EquipmentId
+        type: string
+        comment: 设备编号Equipment ID
+        line: 170
+      - name: PosMachineBrand
+        type: string
+        comment: "POS机品牌POS machine brand: NETS, Adyen, ascan PAX, 其他"
+        line: 171
+      - name: PosMachineSnCode
+        type: string
+        comment: POS机序列号POS Machine SN Code
+        line: 172
+      - name: RetrieveLocation
+        type: string
+        comment: "通过运维管理台获取位置信息Retrieve the location via the O&M management console: I've got it."
+        line: 173
+      - name: LocationOfCondimentCabinet
+        type: string
+        comment: "调料柜位置Location of the Condiment Cabinet: Right side of the equipment, Left side of the equipment"
+        line: 174
+      - name: EquipmentWithLedScreenAssembly
+        type: string
+        comment: "设备装配LED屏Equipment with LED screen assembly: YES, NO"
+        line: 175
+      - name: EquipmentWithEnergyStoragePower
+        type: string
+        comment: "设备装配储能电源Equipment with energy storage power assembly: YES, NO"
+        line: 176
+      - name: SimCardCarrier
+        type: string
+        comment: "电话卡运营商SIM Card Carrier: M1, Singtel,"
+        line: 177
+      - name: PhoneNumber
+        type: string
+        comment: 电话号码Phone Number
+        line: 178
+      - name: RouterBrand
+        type: string
+        comment: "路由器品牌Router brand: 四信, 智联物联, Other"
+        line: 179
+      - name: RouterSnCode
+        type: string
+        comment: 路由器SN号Router SN Code
+        line: 180
+      - name: WifiPassword
+        type: string
+        comment: WiFi密码Wi-Fi password
+        line: 181
+      - name: OpeningTime
+        type: string
+        comment: 开业时间Opening Time 2006-01-02
+        line: 184
+      - name: RestockingDate
+        type: []string
+        comment: "补货日期Restocking Date: ALL, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday"
+        line: 185
+      - name: ReplenishmentTimePeriods
+        type: string
+        comment: "补货时间段Replenishment Time Periods: 8:00-16:00,20:00-23:59"
+        line: 186
+      - name: BDRemarks
+        type: []string
+        comment: "备注Remarks: Change Pass, Escort, Need to call before going over, No restrictions"
+        line: 187
+      - name: VehicleHeightLimit
+        type: string
+        comment: "补货车辆限高Vehicle Height Limit for Restocking: Large trucks: 2.8m, Small vehicles: 2.2m"
+        line: 188
+      - name: MakeAppointment
+        type: string
+        comment: "是否开启预约Make an appointment: Yes, No"
+        line: 189
+      - name: ReplenishmentRoadmapVideo
+        type: []string
+        comment: 补货路线图/视频Replenishment Roadmap/Video
+        line: 190
+      - name: TaxRate
+        type: string
+        comment: "税率Tax Rate: 0.09, 0.00"
+        line: 191
+      - name: HasFranchiseeSelected
+        type: string
+        comment: "加盟商是否选择点位？Has the franchisee selected this location?: YES, NO"
+        line: 193
+      - name: FranchiseeType
+        type: string
+        comment: "加盟商类型Franchisee Type: New Franchisee, Existing Franchisee"
+        line: 195
+      - name: FranchiseeName
+        type: string
+        comment: 加盟商姓名Franchisee Name
+        line: 196
+      - name: ContactPersonName
+        type: string
+        comment: 联系人姓名Contact Person Name
+        line: 197
+      - name: ContactPhoneNumber
+        type: string
+        comment: 联系电话（加盟商账户）Contact Phone Number (Franchisee Account)
+        line: 198
+      - name: OperatingCost
+        type: string
+        comment: "运营成本Operating Cost: 1600/月, 1400/月, 1200/月, 1000/月"
+        line: 199
+      - name: GoogleMapPointCreation
+        type: string
+        comment: "创建谷歌地图点位Google Map Point Creation: Completed, Incomplete. Please complete first before submitting"
+        line: 202
+      - name: HasNearbyCompetition
+        type: string
+        comment: "距离最近的竞争餐饮场所（步行即可到达小贩中心、美食广场、食堂等）Distance to Nearest Competing F&B (Walking distance to Hawker Centre, Food Court, Canteen, etc.) ≤100m, 100–300m, 300–500m, 500–1000m, ≥1000m"
+        line: 204
+      - name: TotalPeakTraffic
+        type: string
+        comment: 拟投放位置午高峰和晚高峰时，路过机器的总人数；Total pedestrian traffic during lunch and dinner peak hours near the intended location.
+        line: 205
+      - name: HasNearbySeating
+        type: string
+        comment: "设备旁边是否有就餐座位？Are there dining seats near the equipment?"
+        line: 206
+      - name: PossibilityOfSeeBeverageSellingPlaces
+        type: string
+        comment: "拟投放位置附近是否能看到其他售卖饮料的 vending machine 或商店？Are there other beverage vending machines or stores near the proposed location?"
+        line: 207
+      - name: PriceOfACanOfCola
+        type: string
+        comment: "罐装可乐的价格是多少？What's the price of canned cola?"
+        line: 208
+      - name: PriceManualChangeAllowed
+        type: string
+        comment: "允许价格变动Price Manual Change Allowed? Yes, No"
+        line: 209
+      - name: WhetherToListHealthyFoodItems
+        type: string
+        comment: "是否需要上架健康食品Whether to list healthy food items: Yes, No"
+        line: 210
+      - name: QuantityOfHealthyFoodItems
+        type: string
+        comment: 上架健康食品数量Quantity of Healthy Food Items to List
+        line: 211
+    methods:
+      - name: GetDeviceModelName
+        returns: string
+        line: 221
+      - name: GetHighlightList
+        returns: "[]*PointApprovalHighlight"
+        line: 244
+  - name: PointRestockContact
+    line: 214
+    fields:
+      - name: Name
+        type: string
+        json: name
+        comment: 门店联系人
+        line: 215
+      - name: Phone
+        type: string
+        json: phone
+        comment: 联系人电话
+        line: 216
+      - name: Email
+        type: string
+        json: email
+        comment: 联系人邮箱
+        line: 217
+  - name: PointApprovalHighlight
+    line: 237
+    comment: "亮点类型 1:24/7 2:人流量(500 ppl) 3:人流量(High Footfall) 4:开放访问 5:有座位 6:补货便利（24h） 7:甜品可售 8:饮料可售 9:免租金 10:免水电费 11:免GTO（免抽成） 12:低竞争"
+    fields:
+      - name: Type
+        type: int32
+        json: type
+        comment: 亮点类型
+        line: 238
+      - name: Label
+        type: string
+        json: label
+        comment: 标签
+        line: 239
+      - name: Tips
+        type: string
+        json: tips
+        comment: 提示
+        line: 240

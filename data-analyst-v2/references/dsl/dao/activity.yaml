@@ -1,0 +1,1670 @@
+source_file: app/internal/dao/activity.go
+line_count: 3241
+methods:
+  - name: CreateGiftCardConf
+    line: 34
+    receiver: "*Activity"
+    params: "ctx context.Context, param *model.GiftCardConfig"
+    returns: "error"
+    sql: "INSERT INTO gift_card_config (...) VALUES (...)"
+    sql_type: INSERT
+    table: gift_card_config
+    conditions: []
+    notes: "设置 update_time, create_time, status=MysqlStatusOpen"
+
+  - name: UpdateGiftCardConf
+    line: 45
+    receiver: "*Activity"
+    params: "ctx context.Context, id int32, paramMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE gift_card_config SET ... WHERE id = ?"
+    sql_type: UPDATE
+    table: gift_card_config
+    conditions: ["id = ?"]
+    notes: "自动设置 update_time"
+
+  - name: SearchGiftCardConfMapByCode
+    line: 54
+    receiver: "*Activity"
+    params: "ctx context.Context, cardCodeList []string, companyId int32"
+    returns: "map[string]*model.GiftCardConfig, error"
+    sql: "SELECT * FROM gift_card_config WHERE company_id = ? AND card_code IN (?) ORDER BY id DESC"
+    sql_type: SELECT
+    table: gift_card_config
+    conditions: ["company_id = ?", "card_code IN (?)"]
+    notes: "返回 map[cardCode]config"
+
+  - name: GetGiftCardConfMapByCode
+    line: 74
+    receiver: "*Activity"
+    params: "ctx context.Context, cardCodeList []string"
+    returns: "map[string]*model.GiftCardConfig, error"
+    sql: "SELECT * FROM gift_card_config WHERE card_code IN (?) ORDER BY id DESC"
+    sql_type: SELECT
+    table: gift_card_config
+    conditions: ["card_code IN (?)"]
+    notes: "返回 map[cardCode]config"
+
+  - name: SearchGiftCardConfList
+    line: 90
+    receiver: "*Activity"
+    params: "ctx context.Context, req *proto.ActivityGiftCardConfListReq, companyId int32"
+    returns: "[]*model.GiftCardConfig, int64, error"
+    sql: "SELECT * FROM gift_card_config WHERE 1=1 [AND company_id=?] [AND title LIKE '%...%'] [AND issue_type=?] [AND status=?] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: gift_card_config
+    conditions: ["1=1", "company_id=? (optional)", "title LIKE (optional)", "issue_type=? (optional)", "status=? (optional)"]
+    notes: "分页查询，先 COUNT 再查列表"
+
+  - name: SearchDoingGiftCardConfList
+    line: 117
+    receiver: "*Activity"
+    params: "ctx context.Context, issueType int32, companyId int32, page, pageSize int32"
+    returns: "[]*model.GiftCardConfig, int64, error"
+    sql: "SELECT * FROM gift_card_config WHERE status=? AND valid_begin_time<? AND valid_end_time>? AND send_max_num>total_get_num [AND company_id=?] [AND issue_type=?] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: gift_card_config
+    conditions: ["status=MysqlStatusOpen", "valid_begin_time<NOW", "valid_end_time>NOW", "send_max_num>total_get_num"]
+    notes: "查询进行中的礼品卡"
+
+  - name: UpdateGiftCardConfStatus
+    line: 139
+    receiver: "*Activity"
+    params: "ctx context.Context, companyId int32"
+    returns: "error"
+    sql: |
+      SELECT * FROM gift_card_config WHERE company_id=? AND valid_end_time<=? AND status=?;
+      UPDATE gift_card_config SET status=MysqlStatusClose, update_time=NOW() WHERE id IN (?)
+    sql_type: SELECT+UPDATE
+    table: gift_card_config
+    conditions: ["company_id=?", "valid_end_time<=NOW", "status=MysqlStatusOpen"]
+    notes: "将超时礼品卡设为失效"
+
+  - name: GetGiftCardConfByCode
+    line: 163
+    receiver: "*Activity"
+    params: "ctx context.Context, cardCode string"
+    returns: "*model.GiftCardConfig, error"
+    sql: "SELECT * FROM gift_card_config WHERE card_code=?"
+    sql_type: SELECT
+    table: gift_card_config
+    conditions: ["card_code=?"]
+    notes: "查重复cardcode"
+
+  - name: GetGiftCardConfById
+    line: 172
+    receiver: "*Activity"
+    params: "ctx context.Context, id int32"
+    returns: "*model.GiftCardConfig, error"
+    sql: "SELECT * FROM gift_card_config WHERE id=?"
+    sql_type: SELECT
+    table: gift_card_config
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: BatchGetGiftCardConfByIds
+    line: 180
+    receiver: "*Activity"
+    params: "ctx context.Context, ids []int64"
+    returns: "map[int32]*model.GiftCardConfig, error"
+    sql: "SELECT * FROM gift_card_config WHERE id IN (?)"
+    sql_type: SELECT
+    table: gift_card_config
+    conditions: ["id IN (?)"]
+    notes: "返回 map[id]config"
+
+  - name: SearchGiftCardUserList
+    line: 193
+    receiver: "*Activity"
+    params: "ctx context.Context, req *proto.ActivityGiftCardUserListReq, companyId int32, userIds []int32"
+    returns: "[]*model.GiftCardUser, int64, error"
+    sql: "SELECT * FROM gift_card_user WHERE company_id=? [AND user_id IN (?)] [AND card_code=?] [AND status=? | card_price=remain_price | card_price>remain_price] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["company_id=?", "status switch: -1→status=?, 1→card_price=remain_price, 2→card_price>remain_price"]
+    notes: "分页查询，status: 1未使用 2已使用 -1禁用"
+
+  - name: BatchGetGiftCardUser
+    line: 222
+    receiver: "*Activity"
+    params: "ctx context.Context, cardIds []int64"
+    returns: "map[int64]*model.GiftCardUser, error"
+    sql: "SELECT * FROM gift_card_user WHERE id IN (?)"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: BatchGetActivityGiftCardByOrderNo
+    line: 238
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNo string"
+    returns: "[]*model.GiftCardUser, error"
+    sql: "SELECT * FROM gift_card_user WHERE come_from = ?"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["come_from = ?"]
+    notes: "根据订单号查询礼品卡"
+
+  - name: GetGiftCardConfByCardId
+    line: 250
+    receiver: "*Activity"
+    params: "ctx context.Context, cardId int64"
+    returns: "*model.GiftCardConfig, error"
+    sql: "SELECT c.* FROM gift_card_user AS u LEFT JOIN gift_card_config AS c ON u.`card_code` = c.`card_code` WHERE u.id=?"
+    sql_type: SELECT
+    table: gift_card_user JOIN gift_card_config
+    conditions: ["u.id=?"]
+    notes: "通过cardId找到对应的card配置"
+
+  - name: SearchGiftCardUseHistory
+    line: 260
+    receiver: "*Activity"
+    params: "ctx context.Context, cardId int64"
+    returns: "[]*model.GiftCardUseOrder, error"
+    sql: "SELECT * FROM gift_card_use_order WHERE card_id = ? ORDER BY id DESC"
+    sql_type: SELECT
+    table: gift_card_use_order
+    conditions: ["card_id = ?"]
+    notes: ""
+
+  - name: GetGiftCardUserByKey
+    line: 273
+    receiver: "*Activity"
+    params: "ctx context.Context, cardKey string"
+    returns: "*model.GiftCardUser, error"
+    sql: "SELECT * FROM gift_card_user WHERE card_key=?"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["card_key=?"]
+    notes: "查重复卡密"
+
+  - name: BatchGetGiftCardUserByKeys
+    line: 282
+    receiver: "*Activity"
+    params: "ctx context.Context, cardKeys []string"
+    returns: "[]*model.GiftCardUser, error"
+    sql: "SELECT * FROM gift_card_user WHERE card_key IN (?) ORDER BY remain_price ASC"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["card_key IN (?)"]
+    notes: ""
+
+  - name: AddGiftCardUser
+    line: 294
+    receiver: "*Activity"
+    params: "ctx context.Context, addGiftCard *model.GiftCardUser, cardConf *model.GiftCardConfig, remark string"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO gift_card_user (...);
+      UPDATE gift_card_config SET update_time=NOW(), total_get_num=total_get_num+1 [, status=MysqlStatusClose] WHERE id=?;
+      INSERT INTO gift_card_use_order (...);
+      COMMIT;
+    sql_type: TRANSACTION(INSERT+UPDATE+INSERT)
+    table: gift_card_user, gift_card_config, gift_card_use_order
+    conditions: []
+    notes: "事务：新增用户礼品卡+更新配置领取数+插入流水"
+
+  - name: GetGiftCardUseHasTotal
+    line: 332
+    receiver: "*Activity"
+    params: "ctx *qms.Context, userId int64, cardCode string, beginTime string"
+    returns: "int64"
+    sql: "SELECT COUNT(*) FROM gift_card_user WHERE user_id=? [AND card_code=?] [AND create_time>=?]"
+    sql_type: SELECT COUNT
+    table: gift_card_user
+    conditions: ["user_id=?", "card_code=? (optional)", "create_time>=? (optional)"]
+    notes: ""
+
+  - name: GetGiftCardUserByUserId
+    line: 352
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, companyId int32, limit int32"
+    returns: "[]*model.GiftCardUser, error"
+    sql: "SELECT * FROM gift_card_user WHERE status!=? AND user_id=? AND valid_begin_time<? AND valid_end_time>? AND remain_price>0 [AND company_id=?] ORDER BY id ASC LIMIT ?"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["status!=MysqlStatusClose", "user_id=?", "valid_begin_time<NOW", "valid_end_time>NOW", "remain_price>0"]
+    notes: "查询用户可用的礼品卡"
+
+  - name: GetGiftCardNumByUserIds
+    line: 366
+    receiver: "*Activity"
+    params: "ctx context.Context, userIds []int64"
+    returns: "map[int64]*model.UserReportNum, error"
+    sql: "SELECT user_id, COUNT(id) AS num FROM gift_card_user WHERE user_id IN (?) GROUP BY user_id"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["user_id IN (?)"]
+    notes: "返回每个用户的礼品卡数量"
+
+  - name: GetNoUsedGiftCardUserByUserId
+    line: 379
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, limit int32"
+    returns: "[]*model.GiftCardUser, error"
+    sql: "SELECT * FROM gift_card_user WHERE status!=? AND user_id=? AND valid_end_time>? AND remain_price>0 ORDER BY id ASC LIMIT ?"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["status!=MysqlStatusClose", "user_id=?", "valid_end_time>NOW", "remain_price>0"]
+    notes: ""
+
+  - name: GetNewGiftCardNumByUserId
+    line: 389
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, beginTime string"
+    returns: "int64"
+    sql: "SELECT COUNT(*) FROM gift_card_user WHERE user_id=? AND create_time>? AND remain_price>0"
+    sql_type: SELECT COUNT
+    table: gift_card_user
+    conditions: ["user_id=?", "create_time>?", "remain_price>0"]
+    notes: ""
+
+  - name: GetNoUsedGiftCardUserListByUserId
+    line: 398
+    receiver: "*Activity"
+    params: "ctx context.Context, req *proto.AppActivityGiftCardUserListNewReq, uid int32, companyId int32, orderBy string"
+    returns: "[]*model.GiftCardUser, int64, error"
+    sql: "SELECT * FROM gift_card_user WHERE user_id=? [AND company_id=?] [AND status/remain_price filters by req.Status] ORDER BY ? LIMIT ?,?"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["user_id=?", "status switch: 1→未使用完, 2→已使用, 3→当前可使用"]
+    notes: "C端分页查询，默认排序 id asc"
+
+  - name: GetNoUsedGiftCardUserNumByUserId
+    line: 431
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64"
+    returns: "int32"
+    sql: "SELECT COUNT(*) FROM gift_card_user WHERE status!=? AND user_id=? AND valid_end_time>? AND remain_price>0"
+    sql_type: SELECT COUNT
+    table: gift_card_user
+    conditions: ["status!=MysqlStatusClose", "user_id=?", "valid_end_time>NOW", "remain_price>0"]
+    notes: ""
+
+  - name: GetNoUsedGiftCardPriceByUserId
+    line: 441
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64"
+    returns: "int32"
+    sql: "SELECT COALESCE(SUM(remain_price), 0) AS totalNum FROM gift_card_user WHERE status!=? AND user_id=? AND valid_end_time>? AND remain_price>0"
+    sql_type: SELECT SUM
+    table: gift_card_user
+    conditions: ["status!=MysqlStatusClose", "user_id=?", "valid_end_time>NOW", "remain_price>0"]
+    notes: "有Redis缓存2秒"
+
+  - name: GetGiftCardUserByCode
+    line: 456
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, cardCode string"
+    returns: "[]*model.GiftCardUser, error"
+    sql: "SELECT * FROM gift_card_user WHERE status!=? AND user_id=? AND card_code=? AND remain_price>0 ORDER BY id ASC LIMIT 100"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["status!=MysqlStatusClose", "user_id=?", "card_code=?", "remain_price>0"]
+    notes: ""
+
+  - name: CreateGiftCardActivity
+    line: 465
+    receiver: "*Activity"
+    params: "ctx context.Context, param *model.GiftCardActivity"
+    returns: "error"
+    sql: "INSERT INTO gift_card_activity (...) VALUES (...)"
+    sql_type: INSERT
+    table: gift_card_activity
+    conditions: []
+    notes: ""
+
+  - name: GetGiftCardActivityById
+    line: 476
+    receiver: "*Activity"
+    params: "ctx context.Context, id int32"
+    returns: "*model.GiftCardActivity, error"
+    sql: "SELECT * FROM gift_card_activity WHERE id=?"
+    sql_type: SELECT
+    table: gift_card_activity
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: GetGiftCardActivityByPointId
+    line: 485
+    receiver: "*Activity"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.GiftCardActivity, error"
+    sql: "SELECT * FROM gift_card_activity WHERE point_id=?"
+    sql_type: SELECT
+    table: gift_card_activity
+    conditions: ["point_id=?"]
+    notes: ""
+
+  - name: GetGiftCardActivityByCompanyId
+    line: 492
+    receiver: "*Activity"
+    params: "ctx context.Context, companyId int32"
+    returns: "*model.GiftCardActivity, error"
+    sql: "SELECT * FROM gift_card_activity WHERE company_id=?"
+    sql_type: SELECT
+    table: gift_card_activity
+    conditions: ["company_id=?"]
+    notes: ""
+
+  - name: GetGiftCardActivityByCode
+    line: 501
+    receiver: "*Activity"
+    params: "ctx context.Context, activityCode string"
+    returns: "*model.GiftCardActivity, error"
+    sql: "SELECT * FROM gift_card_activity WHERE activity_code=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: gift_card_activity
+    conditions: ["activity_code=?"]
+    notes: ""
+
+  - name: UpdateGiftCardActivity
+    line: 510
+    receiver: "*Activity"
+    params: "ctx context.Context, id int32, paramMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE gift_card_activity SET ... WHERE id=?"
+    sql_type: UPDATE
+    table: gift_card_activity
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: SearchGiftCardActivityList
+    line: 519
+    receiver: "*Activity"
+    params: "ctx context.Context, req *proto.ActivityInfoListReq, companyId int32"
+    returns: "[]*model.GiftCardActivity, int64, error"
+    sql: "SELECT * FROM gift_card_activity WHERE company_id=? [AND title LIKE] [AND status filters] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: gift_card_activity
+    conditions: ["company_id=?", "status: 1未开始→begin>now, 2启用中→begin<now AND end>now, 3已结束→end<now OR status!=open"]
+    notes: "分页"
+
+  - name: SearchGiftCardUseByOrder
+    line: 548
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNo string"
+    returns: "[]*model.GiftCardUseOrder, error"
+    sql: "SELECT * FROM gift_card_use_order WHERE order_no=? AND use_price<0 ORDER BY use_price ASC"
+    sql_type: SELECT
+    table: gift_card_use_order
+    conditions: ["order_no=?", "use_price<0"]
+    notes: ""
+
+  - name: BatchGetGiftCardUseByOrder
+    line: 566
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNos []string"
+    returns: "[]*BatchGetGiftCardUseByOrderItem, error"
+    sql: "SELECT SUM(a.use_price) AS use_price, b.title, b.`card_code` FROM gift_card_use_order AS a LEFT JOIN gift_card_user AS b ON a.card_id=b.id WHERE a.order_no IN (?) AND a.use_price<0 GROUP BY b.card_code"
+    sql_type: SELECT
+    table: gift_card_use_order JOIN gift_card_user
+    conditions: ["a.order_no IN (?)", "a.use_price<0"]
+    notes: ""
+
+  - name: SumGiftCardUseRefundPriceByOrder
+    line: 581
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNo string"
+    returns: "int32"
+    sql: "SELECT * FROM gift_card_use_order WHERE order_no=? AND use_price>0 AND remark='refund' ORDER BY use_price ASC"
+    sql_type: SELECT
+    table: gift_card_use_order
+    conditions: ["order_no=?", "use_price>0", "remark='refund'"]
+    notes: "查询后Go侧求和"
+
+  - name: RefundGiftCard
+    line: 597
+    receiver: "*Activity"
+    params: "ctx context.Context, addPrice map[int64]int32, addList []*model.GiftCardUseOrder, isDeleteLog bool, orderNo string"
+    returns: "error"
+    sql: |
+      BEGIN;
+      [DELETE FROM gift_card_use_order WHERE order_no=? AND remark='createOrder'] OR [INSERT INTO gift_card_use_order (...)];
+      UPDATE gift_card_user SET remain_price=remain_price+?, update_time=NOW() WHERE id=?;  -- per card
+      COMMIT;
+    sql_type: TRANSACTION
+    table: gift_card_use_order, gift_card_user
+    conditions: []
+    notes: "退款事务"
+
+  - name: GetUserGiftCardFlow
+    line: 627
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, page, pageSize int32"
+    returns: "[]*model.GiftCardUseOrder, int64, error"
+    sql: "SELECT * FROM gift_card_use_order WHERE user_id=? ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: gift_card_use_order
+    conditions: ["user_id=?"]
+    notes: "分页"
+
+  - name: GetExpiredGiftCard
+    line: 642
+    receiver: "*Activity"
+    params: "ctx context.Context"
+    returns: "[]*model.GiftCardUser, error"
+    sql: "SELECT * FROM gift_card_user WHERE status!=? AND valid_end_time<? AND remain_price>0 ORDER BY id ASC LIMIT 2000"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["status!=MysqlStatusClose", "valid_end_time<NOW", "remain_price>0"]
+    notes: ""
+
+  - name: BatchExpiredGiftCard
+    line: 653
+    receiver: "*Activity"
+    params: "ctx context.Context, cardIds []int32, flowList []*model.GiftCardUseOrder"
+    returns: "error"
+    sql: |
+      BEGIN;
+      UPDATE gift_card_user SET remain_price=0, update_time=NOW() WHERE id IN (?);
+      INSERT INTO gift_card_use_order (...);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: gift_card_user, gift_card_use_order
+    conditions: ["id IN (?)"]
+    notes: "批量过期卡"
+
+  - name: InsertActivityInfo
+    line: 673
+    receiver: "*Activity"
+    params: "ctx context.Context, activity *model.ActivityConfig, weekDay []string, pointIds []int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO activity_config (...);
+      INSERT INTO activity_week (...);
+      INSERT INTO activity_point (...);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: activity_config, activity_week, activity_point
+    conditions: []
+    notes: "新增折扣活动+星期+点位"
+
+  - name: GetActivityInfoById
+    line: 726
+    receiver: "*Activity"
+    params: "ctx context.Context, id int32"
+    returns: "*model.ActivityConfig, error"
+    sql: "SELECT * FROM activity_config WHERE id=?"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: UpdateActivityStatus
+    line: 735
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE activity_config SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: activity_config
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: UpdateActivityInfo
+    line: 747
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, updateMap map[string]interface{}, weekList []*model.ActivityWeek, pointList []*model.ActivityPoint"
+    returns: "error"
+    sql: |
+      BEGIN;
+      UPDATE activity_config SET ... WHERE id=?;
+      DELETE FROM activity_week WHERE activity_id=?;
+      INSERT INTO activity_week (...);
+      DELETE FROM activity_point WHERE activity_id=?;
+      INSERT INTO activity_point (...);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: activity_config, activity_week, activity_point
+    conditions: ["id=?", "activity_id=?"]
+    notes: "修改折扣活动，全量替换周和点位"
+
+  - name: OnlyUpdateActivityInfo
+    line: 777
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE activity_config SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: activity_config
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: SearchActivityInfoList
+    line: 789
+    receiver: "*Activity"
+    params: "ctx context.Context, req *proto.ActivityDiscountConfListReq, companyId int32"
+    returns: "[]*model.ActivityConfig, int64, error"
+    sql: "SELECT * FROM activity_config WHERE 1=1 [AND company_id=?] [AND title LIKE] [AND join_user=?] [AND status filters] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["1=1", "status: 1未开始, 2进行中, 3已结束"]
+    notes: "分页"
+
+  - name: SearchActivityWeekday
+    line: 824
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32"
+    returns: "map[int32][]string"
+    sql: "SELECT * FROM activity_week WHERE activity_id IN (?) ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_week
+    conditions: ["activity_id IN (?)"]
+    notes: "返回 map[activityId][]weekDay"
+
+  - name: GetActivityIdsByWeekday
+    line: 843
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32, weekDay string"
+    returns: "[]int32"
+    sql: "SELECT * FROM activity_week WHERE activity_id IN (?) AND week_day=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_week
+    conditions: ["activity_id IN (?)", "week_day=?"]
+    notes: "过滤出今天能参加的活动ID"
+
+  - name: GetActivityConfByIds
+    line: 859
+    receiver: "*Activity"
+    params: "ctx context.Context, ids []int32"
+    returns: "map[int32]*model.ActivityConfig, error"
+    sql: "SELECT * FROM activity_config WHERE id IN (?)"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: GetActivityIdsByPointId
+    line: 875
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32, pointId int32"
+    returns: "[]int32"
+    sql: |
+      SELECT * FROM activity_config WHERE id IN (?);
+      SELECT * FROM activity_point WHERE activity_id IN (?) AND point_id=? ORDER BY id ASC;
+    sql_type: SELECT
+    table: activity_config, activity_point
+    conditions: ["id IN (?)", "point_id=?"]
+    notes: "区分全部点位(point_type=0)和部分点位(point_type=1)"
+
+  - name: SearchActivityPointList
+    line: 910
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32"
+    returns: "map[int32][]int32, []int32"
+    sql: "SELECT * FROM activity_point WHERE activity_id IN (?) ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_point
+    conditions: ["activity_id IN (?)"]
+    notes: "返回 map[activityId][]pointId"
+
+  - name: AddActivityUser
+    line: 931
+    receiver: "*Activity"
+    params: "ctx context.Context, activityUser []*model.ActivityUser"
+    returns: "error"
+    sql: "INSERT INTO activity_user (...) VALUES (...)"
+    sql_type: INSERT
+    table: activity_user
+    conditions: []
+    notes: ""
+
+  - name: BatchAddActivityUser
+    line: 943
+    receiver: "*Activity"
+    params: "ctx context.Context, activityUserList []*model.ActivityUser, activityId int32, existUids []int32"
+    returns: "error"
+    sql: |
+      INSERT INTO activity_user (...);
+      UPDATE activity_user SET status=MysqlStatusOpen, update_time=NOW() WHERE activity_id=? AND user_id IN (?)
+    sql_type: INSERT+UPDATE
+    table: activity_user
+    conditions: ["activity_id=?", "user_id IN (?)"]
+    notes: ""
+
+  - name: SearchActivityUserByUids
+    line: 964
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, uIds []int32"
+    returns: "[]int32, map[int32]int32"
+    sql: "SELECT * FROM activity_user WHERE user_id IN (?) AND activity_id=?"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["user_id IN (?)", "activity_id=?"]
+    notes: ""
+
+  - name: SearchActivityUser
+    line: 982
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int32, activityId int32"
+    returns: "*model.ActivityUser, error"
+    sql: "SELECT * FROM activity_user WHERE user_id=? AND activity_id=?"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["user_id=?", "activity_id=?"]
+    notes: ""
+
+  - name: SearchActivityUserByIds
+    line: 991
+    receiver: "*Activity"
+    params: "ctx context.Context, ids []int32"
+    returns: "map[int32]*model.ActivityUser, error"
+    sql: "SELECT * FROM activity_user WHERE id IN (?)"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: BatchSearchActivityUserIdMap
+    line: 1007
+    receiver: "*Activity"
+    params: "ctx context.Context, userId []int32, activityId int32"
+    returns: "map[int32]int32"
+    sql: "SELECT * FROM activity_user WHERE user_id IN (?) AND activity_id=?"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["user_id IN (?)", "activity_id=?"]
+    notes: ""
+
+  - name: SearchActivityUserExpire
+    line: 1020
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, activityId int32, expireTime string"
+    returns: "*model.ActivityUser, error"
+    sql: "SELECT * FROM activity_user WHERE user_id=? AND activity_id=? AND expire_time_end=?"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["user_id=?", "activity_id=?", "expire_time_end=?"]
+    notes: ""
+
+  - name: SearchActivityUserTime
+    line: 1029
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, activityId int32"
+    returns: "*model.ActivityUser, error"
+    sql: "SELECT * FROM activity_user WHERE user_id=? AND activity_id=? AND expire_time_begin<=? AND expire_time_end>=?"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["user_id=?", "activity_id=?", "expire_time_begin<=NOW", "expire_time_end>=NOW"]
+    notes: "有效期内的活动"
+
+  - name: SearchActivityUserTimeByIds
+    line: 1039
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, activityIds []int32"
+    returns: "[]*model.ActivityUser, error"
+    sql: "SELECT * FROM activity_user WHERE user_id=? AND activity_id IN (?) AND expire_time_begin<=? AND expire_time_end>=?"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["user_id=?", "activity_id IN (?)", "expire_time_begin<=NOW", "expire_time_end>=NOW"]
+    notes: ""
+
+  - name: GetUserValidActivityList
+    line: 1052
+    receiver: "*Activity"
+    params: "ctx context.Context, day string"
+    returns: "[]*model.ActivityUser, error"
+    sql: "SELECT * FROM activity_user WHERE status=1 AND DATE_FORMAT(expire_time_end, '%Y-%m-%d')=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["status=1", "DATE_FORMAT(expire_time_end)=day"]
+    notes: "获取快过期的活动"
+
+  - name: GetActivityCommodityNum
+    line: 1061
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, activityId int32, begin, end time.Time"
+    returns: "int32"
+    sql: "SELECT SUM(commodity_num) AS num, activity_id FROM activity_order_log WHERE user_id=? AND activity_id=? AND status!=? AND create_time>? AND create_time<?"
+    sql_type: SELECT SUM
+    table: activity_order_log
+    conditions: ["user_id=?", "activity_id=?", "status!=MysqlStatusClose", "create_time between"]
+    notes: ""
+
+  - name: GetJoinActivityByUserIds
+    line: 1072
+    receiver: "*Activity"
+    params: "ctx context.Context, userIds []int64"
+    returns: "map[int64]*model.UserReportNum, error"
+    sql: "SELECT user_id, COUNT(id) AS num FROM activity_user WHERE user_id IN (?) GROUP BY user_id"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["user_id IN (?)"]
+    notes: ""
+
+  - name: UpdateActivityUser
+    line: 1085
+    receiver: "*Activity"
+    params: "ctx context.Context, id int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE activity_user SET ... WHERE id=?"
+    sql_type: UPDATE
+    table: activity_user
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: BatchUpdateActivityUser
+    line: 1093
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, userIds []int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE activity_user SET ... WHERE activity_id=? AND user_id IN (?)"
+    sql_type: UPDATE
+    table: activity_user
+    conditions: ["activity_id=?", "user_id IN (?)"]
+    notes: ""
+
+  - name: BatchSearchActivityUser
+    line: 1101
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, userIds []int64, page, pageSize int32"
+    returns: "[]*model.ActivityUser, int64, error"
+    sql: "SELECT * FROM activity_user WHERE activity_id=? [AND user_id IN (?)] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: activity_user
+    conditions: ["activity_id=?"]
+    notes: "分页"
+
+  - name: GetUserCanJoinActivity
+    line: 1122
+    receiver: "*Activity"
+    params: "ctx context.Context, user *model.Users, pointId int32, isShowAll int32"
+    returns: "[]*model.ActivityConfig, map[int32]int32, error"
+    sql: |
+      SELECT * FROM activity_config WHERE join_user=ActivityJoinUserAll AND valid_begin_time<? AND valid_end_time>? AND status=? ORDER BY id DESC;
+      SELECT a.* FROM activity_config AS a LEFT JOIN activity_user AS b ON a.id=b.activity_id WHERE a.join_user IN (2,3) AND ... AND b.user_id=? AND b.status=? ORDER BY a.id DESC;
+      SELECT * FROM activity_config WHERE join_user=ActivityJoinUserMember AND valid_begin_time<? AND valid_end_time>? AND status=? ORDER BY id DESC;
+    sql_type: SELECT (multiple)
+    table: activity_config, activity_user
+    conditions: ["join_user type", "valid time range", "status=open"]
+    notes: "复杂业务逻辑：查所有用户活动+指定用户活动+会员活动，再过滤日期/点位/次数/时间段"
+
+  - name: GetMemberActivityToday
+    line: 1193
+    receiver: "*Activity"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.ActivityConfig"
+    sql: "SELECT * FROM activity_config WHERE join_user=ActivityJoinUserMember AND valid_begin_time<? AND valid_end_time>? AND status=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["join_user=member", "valid time", "status=open"]
+    notes: "有缓存5秒"
+
+  - name: GetUserBuyActivityNumber
+    line: 1234
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, activityIds []int32"
+    returns: "map[int32]int32"
+    sql: "SELECT COUNT(id) AS num, activity_id FROM activity_order_log WHERE user_id=? AND activity_id IN (?) AND status!=? GROUP BY activity_id"
+    sql_type: SELECT
+    table: activity_order_log
+    conditions: ["user_id=?", "activity_id IN (?)", "status!=MysqlStatusClose"]
+    notes: ""
+
+  - name: CheckUserCanJoinActivity
+    line: 1250
+    receiver: "*Activity"
+    params: "ctx context.Context, user *model.Users, activityId int32, pointId int32, price int32, activity *model.ActivityConfig"
+    returns: "int32"
+    sql: "(no direct SQL, calls other methods)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "纯业务逻辑：调用其他方法判断+计算折扣价格"
+
+  - name: GetUserAutoJoinActivityId
+    line: 1289
+    receiver: "*Activity"
+    params: "ctx context.Context, user *model.Users, pointId int32, isShowAll int32, hasNew bool"
+    returns: "*model.ActivityConfig"
+    sql: "(no direct SQL, calls GetUserCanJoinActivity)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "有缓存5秒，取折扣最大的活动"
+
+  - name: CheckActivityCanJoin
+    line: 1315
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, pointId int32, uid int64"
+    returns: "*model.ActivityConfig"
+    sql: "(no direct SQL, calls other methods)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "判断今天是否能参加某个活动"
+
+  - name: CheckActivityDiscountPrice
+    line: 1346
+    receiver: "*Activity"
+    params: "activity *model.ActivityConfig, price int32"
+    returns: "int32"
+    sql: "(no SQL)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "纯计算：折扣价格 = price*(1-discount)，不超过maxPrice"
+
+  - name: UpdateActivityOrderLogStatus
+    line: 1359
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNo string, status int32"
+    returns: "error"
+    sql: |
+      SELECT * FROM activity_order_log WHERE order_no=?;
+      UPDATE activity_config SET activity_use_price=activity_use_price+?, update_time=NOW() [, status=close] WHERE id=?;
+      UPDATE activity_order_log SET status=?, update_time=NOW() WHERE order_no=?;
+    sql_type: SELECT+UPDATE
+    table: activity_order_log, activity_config
+    conditions: ["order_no=?"]
+    notes: "支付时更新活动额度，额度用完则下架"
+
+  - name: BatchGetActivityOrderLog
+    line: 1414
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNos []string"
+    returns: "[]*model.ActivityOrderLog, []int32, error"
+    sql: "SELECT * FROM activity_order_log WHERE order_no IN (?) AND status=?"
+    sql_type: SELECT
+    table: activity_order_log
+    conditions: ["order_no IN (?)", "status=MysqlStatusOpen"]
+    notes: "Go侧按activityId汇总金额"
+
+  - name: GetActivityOrderLog
+    line: 1440
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNo string"
+    returns: "[]*model.ActivityOrderLog, error"
+    sql: "SELECT * FROM activity_order_log WHERE order_no=?"
+    sql_type: SELECT
+    table: activity_order_log
+    conditions: ["order_no=?"]
+    notes: ""
+
+  - name: GetActivityOrderLogByActivity
+    line: 1449
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32"
+    returns: "[]*model.ActivityOrderLog, error"
+    sql: "SELECT * FROM activity_order_log WHERE activity_id=?"
+    sql_type: SELECT
+    table: activity_order_log
+    conditions: ["activity_id=?"]
+    notes: ""
+
+  - name: GetActivityOrderLogByBig
+    line: 1458
+    receiver: "*Activity"
+    params: "ctx context.Context"
+    returns: "[]*model.ActivityOrderLog, error"
+    sql: "SELECT * FROM activity_order_log WHERE create_time>=? AND activity_price>=1000"
+    sql_type: SELECT
+    table: activity_order_log
+    conditions: ["create_time>=5min_ago", "activity_price>=1000"]
+    notes: "查最近5分钟大额活动"
+
+  - name: AddActivityOrderLog
+    line: 1468
+    receiver: "*Activity"
+    params: "ctx context.Context, list []*model.ActivityOrderLog"
+    returns: "error"
+    sql: "INSERT INTO activity_order_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: activity_order_log
+    conditions: []
+    notes: ""
+
+  - name: GetUserBuyOneActivityNumber
+    line: 1479
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, activityId int32"
+    returns: "int32"
+    sql: "SELECT COUNT(id) AS num, activity_id FROM activity_order_log WHERE user_id=? AND activity_id=? AND status!=?"
+    sql_type: SELECT
+    table: activity_order_log
+    conditions: ["user_id=?", "activity_id=?", "status!=MysqlStatusClose"]
+    notes: ""
+
+  - name: CheckUser30DayActivity
+    line: 1491
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64"
+    returns: "int32"
+    sql: "SELECT a.* FROM activity_config AS a LEFT JOIN activity_user AS b ON a.id=b.activity_id WHERE a.join_user=ActivityJoinUser30Day AND b.user_id=?"
+    sql_type: SELECT
+    table: activity_config JOIN activity_user
+    conditions: ["a.join_user=30day", "b.user_id=?"]
+    notes: ""
+
+  - name: GetPointCanJoinActivity
+    line: 1500
+    receiver: "*Activity"
+    params: "ctx context.Context, pointId int32, isShowAll int32"
+    returns: "[]*model.ActivityConfig, error"
+    sql: "SELECT * FROM activity_config WHERE join_user=ActivityJoinUserAll AND valid_begin_time<? AND valid_end_time>? AND status=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["join_user=all", "valid time", "status=open"]
+    notes: "再过滤日期/点位/时间段"
+
+  - name: ActivityGiftCardUserList
+    line: 1540
+    receiver: "*Activity"
+    params: "ctx context.Context, beginTime, endTime, cardCode string, companyId int32"
+    returns: "[]*model.GiftCardUseOrder, error"
+    sql: "SELECT a.create_time, a.use_price, a.order_no, a.user_id, CONCAT(b.card_code,'(',b.title,')') AS remark FROM gift_card_use_order AS a LEFT JOIN gift_card_user AS b ON a.card_id=b.id WHERE a.create_time>=? AND a.create_time<=? AND b.company_id=? AND use_price<0 AND order_no!='' [AND b.card_code=?] ORDER BY a.id DESC"
+    sql_type: SELECT
+    table: gift_card_use_order JOIN gift_card_user
+    conditions: ["a.create_time range", "b.company_id=?", "use_price<0", "order_no!=''"]
+    notes: ""
+
+  - name: GetActivityReparationPoint
+    line: 1553
+    receiver: "*Activity"
+    params: "ctx context.Context, companyId int32"
+    returns: "[]*model.ActivityReparationPoint, error"
+    sql: "SELECT * FROM activity_reparation_point WHERE company_id=?"
+    sql_type: SELECT
+    table: activity_reparation_point
+    conditions: ["company_id=?"]
+    notes: ""
+
+  - name: DelActivityReparationPoint
+    line: 1562
+    receiver: "*Activity"
+    params: "ctx context.Context, companyId int32"
+    returns: "error"
+    sql: "DELETE FROM activity_reparation_point WHERE company_id=?"
+    sql_type: DELETE
+    table: activity_reparation_point
+    conditions: ["company_id=?"]
+    notes: ""
+
+  - name: AddActivityReparationPoint
+    line: 1570
+    receiver: "*Activity"
+    params: "ctx context.Context, param []*model.ActivityReparationPoint"
+    returns: "error"
+    sql: "INSERT INTO activity_reparation_point (...) VALUES (...)"
+    sql_type: INSERT
+    table: activity_reparation_point
+    conditions: []
+    notes: ""
+
+  - name: GetActivityReparationById
+    line: 1579
+    receiver: "*Activity"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.ActivityReparationPoint, error"
+    sql: "SELECT * FROM activity_reparation_point WHERE point_id=?"
+    sql_type: SELECT
+    table: activity_reparation_point
+    conditions: ["point_id=?"]
+    notes: ""
+
+  - name: AddReparationOnePoint
+    line: 1592
+    receiver: "*Activity"
+    params: "ctx context.Context, point *model.Point, joinReparation int32"
+    returns: "error"
+    sql: "(calls other methods + INSERT/DELETE)"
+    sql_type: INSERT/DELETE
+    table: activity_reparation_point
+    conditions: []
+    notes: "joinReparation=1加入, -1不加入"
+
+  - name: GetActivityReparationByPointIds
+    line: 1630
+    receiver: "*Activity"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "[]*model.ActivityReparationPoint, error"
+    sql: "SELECT * FROM activity_reparation_point WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: activity_reparation_point
+    conditions: ["point_id IN (?)"]
+    notes: ""
+
+  - name: GetActivityReparationByPointId
+    line: 1640
+    receiver: "*Activity"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.ActivityReparationPoint, error"
+    sql: "SELECT * FROM activity_reparation_point WHERE point_id=?"
+    sql_type: SELECT
+    table: activity_reparation_point
+    conditions: ["point_id=?"]
+    notes: ""
+
+  - name: CreateActivityReparationOrder
+    line: 1652
+    receiver: "*Activity"
+    params: "ctx *qms.Context, orderNo string, pointId int32"
+    returns: "error"
+    sql: "INSERT INTO activity_reparation_order (...) VALUES (...)"
+    sql_type: INSERT
+    table: activity_reparation_order
+    conditions: []
+    notes: "创建订单赔付配置"
+
+  - name: GetActivityReparationOrder
+    line: 1679
+    receiver: "*Activity"
+    params: "ctx *qms.Context, orderNo string"
+    returns: "*model.ActivityReparationOrder, error"
+    sql: "SELECT * FROM activity_reparation_order WHERE order_no=?"
+    sql_type: SELECT
+    table: activity_reparation_order
+    conditions: ["order_no=?"]
+    notes: ""
+
+  - name: GetActivityReparationOrderMap
+    line: 1690
+    receiver: "*Activity"
+    params: "ctx *qms.Context, orderNos []string"
+    returns: "map[string]*model.ActivityReparationOrder, error"
+    sql: "SELECT * FROM activity_reparation_order WHERE order_no IN (?)"
+    sql_type: SELECT
+    table: activity_reparation_order
+    conditions: ["order_no IN (?)"]
+    notes: ""
+
+  - name: GetActivityFeedbackConfig
+    line: 1706
+    receiver: "*Activity"
+    params: "ctx *qms.Context"
+    returns: "*model.ActivityFeedbackConfig, error"
+    sql: "SELECT * FROM activity_feedback_config WHERE id>0"
+    sql_type: SELECT
+    table: activity_feedback_config
+    conditions: ["id>0"]
+    notes: ""
+
+  - name: GetActivityFeedbackQuestionList
+    line: 1715
+    receiver: "*Activity"
+    params: "ctx *qms.Context, companyId int32"
+    returns: "[]*model.ActivityFeedbackQuestion, error"
+    sql: "SELECT * FROM activity_feedback_question WHERE company_id=? AND status=? ORDER BY index_id ASC"
+    sql_type: SELECT
+    table: activity_feedback_question
+    conditions: ["company_id=?", "status=MysqlStatusOpen"]
+    notes: ""
+
+  - name: GetActivityFeedbackQuestionMap
+    line: 1727
+    receiver: "*Activity"
+    params: "ctx *qms.Context, companyId int32"
+    returns: "map[int32]*model.ActivityFeedbackQuestion, error"
+    sql: "SELECT * FROM activity_feedback_question WHERE company_id=?"
+    sql_type: SELECT
+    table: activity_feedback_question
+    conditions: ["company_id=?"]
+    notes: ""
+
+  - name: AddActivityFeedbackReply
+    line: 1743
+    receiver: "*Activity"
+    params: "ctx *qms.Context, param *model.ActivityFeedbackReply, questionIds []int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO activity_feedback_reply (...);
+      INSERT INTO activity_feedback_reply_content (...);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: activity_feedback_reply, activity_feedback_reply_content
+    conditions: []
+    notes: ""
+
+  - name: GetActivityFeedbackReply
+    line: 1768
+    receiver: "*Activity"
+    params: "ctx *qms.Context, id int32"
+    returns: "*model.ActivityFeedbackReply, error"
+    sql: "SELECT * FROM activity_feedback_reply WHERE id=?"
+    sql_type: SELECT
+    table: activity_feedback_reply
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: UpdateActivityFeedbackReply
+    line: 1777
+    receiver: "*Activity"
+    params: "ctx *qms.Context, id int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE activity_feedback_reply SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: activity_feedback_reply
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: SearchActivityFeedbackReply
+    line: 1786
+    receiver: "*Activity"
+    params: "ctx context.Context, req *proto.ActivityFeedbackSearchListReq, companyId int32"
+    returns: "[]*model.ActivityFeedbackReply, int64, error"
+    sql: "SELECT * FROM activity_feedback_reply WHERE company_id=? [AND phone LIKE] [AND is_register=?] [AND point_id=?] [AND create_time>=?] [AND create_time<=?] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: activity_feedback_reply
+    conditions: ["company_id=?", "optional filters"]
+    notes: "分页"
+
+  - name: GetActivityFeedbackReplyContent
+    line: 1816
+    receiver: "*Activity"
+    params: "ctx context.Context, replyIds []int32"
+    returns: "map[int32][]int32, error"
+    sql: "SELECT * FROM activity_feedback_reply_content WHERE reply_id IN (?)"
+    sql_type: SELECT
+    table: activity_feedback_reply_content
+    conditions: ["reply_id IN (?)"]
+    notes: "返回 map[replyId][]questionId"
+
+  - name: GetActivityInviteConfig
+    line: 1835
+    receiver: "*Activity"
+    params: "ctx context.Context"
+    returns: "*model.ActivityInviteConfig, error"
+    sql: "SELECT * FROM activity_invite_config WHERE id>0"
+    sql_type: SELECT
+    table: activity_invite_config
+    conditions: ["id>0"]
+    notes: "Go侧检查有效期，过期则设status=close"
+
+  - name: SearchActivityInviteRecord
+    line: 1853
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, page int32, pageSize int32"
+    returns: "[]*model.ActivityInviteRecord, ActivityInviteRecordCount, error"
+    sql: |
+      SELECT COUNT(id) AS total_num, SUM(scores) AS total_scores FROM activity_invite_record WHERE user_id=?;
+      SELECT * FROM activity_invite_record WHERE user_id=? ORDER BY id DESC LIMIT ?,?;
+    sql_type: SELECT
+    table: activity_invite_record
+    conditions: ["user_id=?"]
+    notes: ""
+
+  - name: SearchActivityInviteRecordAdmin
+    line: 1868
+    receiver: "*Activity"
+    params: "ctx context.Context, uids []int32, friendIds []int32, page int32, pageSize int32"
+    returns: "[]*model.ActivityInviteRecord, int64, error"
+    sql: "SELECT * FROM activity_invite_record WHERE id>0 [AND user_id IN (?)] [AND friend_id IN (?)] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: activity_invite_record
+    conditions: ["id>0", "user_id IN (?) optional", "friend_id IN (?) optional"]
+    notes: "分页"
+
+  - name: CreateActivityInviteRecord
+    line: 1889
+    receiver: "*Activity"
+    params: "ctx context.Context, param *model.ActivityInviteRecord"
+    returns: "error"
+    sql: "INSERT INTO activity_invite_record (...) VALUES (...)"
+    sql_type: INSERT
+    table: activity_invite_record
+    conditions: []
+    notes: ""
+
+  - name: GetActivityInviteByFriendId
+    line: 1898
+    receiver: "*Activity"
+    params: "ctx context.Context, friendId int64"
+    returns: "*model.ActivityInviteRecord, error"
+    sql: "SELECT * FROM activity_invite_record WHERE friend_id=?"
+    sql_type: SELECT
+    table: activity_invite_record
+    conditions: ["friend_id=?"]
+    notes: ""
+
+  - name: OrderCheckInvite
+    line: 1907
+    receiver: "*Activity"
+    params: "ctx context.Context, order *model.Order, orderPrice int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO member_users_scores_record (...);
+      UPDATE member_users_scores SET base_scores=base_scores+?, member_scores=member_scores+? WHERE id=?;
+      UPDATE member_point_scores SET send_base_scores=send_base_scores+?, send_member_scores=send_member_scores+? WHERE id=?;
+      UPDATE activity_invite_record SET scores=?, friend_order_time=NOW(), friend_order_no=? WHERE id=?;
+      COMMIT;
+    sql_type: TRANSACTION
+    table: member_users_scores_record, member_users_scores, member_point_scores, activity_invite_record
+    conditions: []
+    notes: "处理邀请奖励，含投资商比例分摊"
+
+  - name: GetUserTaskList
+    line: 1989
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, companyId int32"
+    returns: "[]*model.MemberUsersTask, error"
+    sql: "(calls GetUserWeekTaskList + GetUserMonthTaskList)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: ""
+
+  - name: GetUserWeekTaskList
+    line: 2003
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, companyId int32"
+    returns: "[]*model.MemberUsersTask, error"
+    sql: "SELECT * FROM member_users_task WHERE user_id=? AND company_id=? AND task_period=1 AND task_key=?"
+    sql_type: SELECT
+    table: member_users_task
+    conditions: ["user_id=?", "company_id=?", "task_period=1", "task_key=本周一"]
+    notes: "不存在则自动创建 INSERT"
+
+  - name: GetUserMonthTaskList
+    line: 2031
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, companyId int32"
+    returns: "[]*model.MemberUsersTask, error"
+    sql: "SELECT * FROM member_users_task WHERE user_id=? AND company_id=? AND task_period=2 AND task_key=?"
+    sql_type: SELECT
+    table: member_users_task
+    conditions: ["user_id=?", "company_id=?", "task_period=2", "task_key=本月1号"]
+    notes: "不存在则自动创建"
+
+  - name: PaySuccessUserTaskAdd
+    line: 2059
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, companyId int32, addNum int32, isMember bool"
+    returns: "error"
+    sql: "UPDATE member_users_task SET update_time=NOW(), finish_num=finish_num+? [, status=?, finish_time=?, submit_time=?] WHERE id=?"
+    sql_type: UPDATE
+    table: member_users_task
+    conditions: ["id=?"]
+    notes: "支付成功后更新任务进度"
+
+  - name: platformInList
+    line: 2099
+    receiver: "(none)"
+    params: "platformStr string, currentPlatform int32"
+    returns: "bool"
+    sql: "(no SQL)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "纯Go函数，判断平台是否在列表中"
+
+  - name: isPublicHoliday
+    line: 2114
+    receiver: "*Activity"
+    params: "ctx context.Context, t time.Time"
+    returns: "bool"
+    sql: "(reads admin_config via AdminDao.GetAdminConfigValue)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "判断是否公休日(周六日+publicHolidays配置)"
+
+  - name: GetUserCanJoinActivityNew
+    line: 2147
+    receiver: "*Activity"
+    params: "ctx context.Context, user *model.Users, pointId int32, isShowAll int32, isMember bool, allUser bool, versionCode int, noSpecial bool, channel int32, platform int32"
+    returns: "[]*model.ActivityConfig, error"
+    sql: |
+      SELECT * FROM activity_config WHERE valid_begin_time<? AND valid_end_time>? AND status=? AND send_day IN (0,1) AND channel IN (?) [AND join_user!=member] [AND join_user=all AND commodity_num>=9999] [AND special_activity=0] ORDER BY id DESC;
+      SELECT a.*,(CASE WHEN a.send_day IN(8,9,10) THEN b.expire_time_begin ELSE a.valid_begin_time END) AS valid_begin_time, ... FROM activity_config AS a LEFT JOIN activity_user AS b ON a.id=b.activity_id WHERE ... ORDER BY a.id DESC;
+    sql_type: SELECT (multiple)
+    table: activity_config, activity_user
+    conditions: ["valid time", "status=open", "send_day", "channel", "join_user filters"]
+    notes: "新版活动查询，含公休日/工作日/flashDeal/买一送一/版本号/平台/额度过滤"
+
+  - name: CanNotActivityIdsByWeekday
+    line: 2301
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32, weekDay string"
+    returns: "map[int32]int32"
+    sql: "SELECT * FROM activity_week WHERE activity_id IN (?) AND week_day=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_week
+    conditions: ["activity_id IN (?)", "week_day=?"]
+    notes: "返回不能参加的活动ID map"
+
+  - name: GetUserBuyActivityNumberById
+    line: 2323
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, activityConfId int32"
+    returns: "int32"
+    sql: "SELECT SUM(commodity_num) AS num, activity_id FROM activity_order_log WHERE user_id=? AND activity_id=? AND status!=?"
+    sql_type: SELECT SUM
+    table: activity_order_log
+    conditions: ["user_id=?", "activity_id=?", "status!=MysqlStatusClose"]
+    notes: "有Redis缓存5秒"
+
+  - name: GetUserBuyActivityNumberNew
+    line: 2339
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64, activityConf *model.ActivityConfig"
+    returns: "*model.ActivityConfig"
+    sql: "SELECT SUM(commodity_num) AS num, activity_id FROM activity_order_log WHERE user_id=? AND activity_id=? AND status!=? [AND create_time>?]"
+    sql_type: SELECT SUM
+    table: activity_order_log
+    conditions: ["user_id=?", "activity_id=?", "status!=close", "time range by frequency"]
+    notes: "按活动频率(每天/每周/每月/活动期间)过滤时间范围，有缓存5秒"
+
+  - name: CanNotActivityIdsByPointId
+    line: 2389
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32, pointId int32"
+    returns: "map[int32]int32"
+    sql: "SELECT * FROM activity_point WHERE activity_id IN (?) AND point_id=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_point
+    conditions: ["activity_id IN (?)", "point_id=?"]
+    notes: "返回不能参加的活动ID"
+
+  - name: CheckActivityIdsAndPointId
+    line: 2411
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32, pointId int32"
+    returns: "map[int32]int32"
+    sql: "SELECT * FROM activity_point WHERE activity_id IN (?) AND point_id=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_point
+    conditions: ["activity_id IN (?)", "point_id=?"]
+    notes: "查排除点位的活动"
+
+  - name: CanActivityIdsByPointIds
+    line: 2427
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32"
+    returns: "[]int32"
+    sql: "SELECT * FROM activity_point WHERE activity_id IN (?) ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_point
+    conditions: ["activity_id IN (?)"]
+    notes: "返回所有支持的点位ID"
+
+  - name: GetBuyOneGetOneActivity
+    line: 2443
+    receiver: "*Activity"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.ActivityPoint"
+    sql: "SELECT * FROM activity_point WHERE point_id=? AND activity_id IN (SELECT id FROM activity_config WHERE special_activity IN (4) AND status=1 AND send_day=0 AND valid_begin_time<? AND valid_end_time>?)"
+    sql_type: SELECT
+    table: activity_point, activity_config
+    conditions: ["point_id=?", "special_activity IN (4)", "status=1", "valid time"]
+    notes: "买一送一活动"
+
+  - name: GetFlashDealActivity
+    line: 2454
+    receiver: "*Activity"
+    params: "ctx context.Context, pointId int32, isShowAll int32, versionCode int32, channel int32"
+    returns: "*model.ActivityConfig, error"
+    sql: "SELECT * FROM activity_config WHERE valid_begin_time<? AND valid_end_time>? AND status=? AND send_day IN (0,1) AND special_activity=1 AND channel IN (?) ORDER BY id DESC"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["valid time", "status=open", "special_activity=1"]
+    notes: "Flash Deal活动，需versionCode>=25031401"
+
+  - name: CanActivityPointByIds
+    line: 2547
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, pointId int32"
+    returns: "*model.ActivityPoint, error"
+    sql: "SELECT * FROM activity_point WHERE activity_id=? AND point_id=? ORDER BY id ASC"
+    sql_type: SELECT
+    table: activity_point
+    conditions: ["activity_id=?", "point_id=?"]
+    notes: ""
+
+  - name: AddActivityPoint
+    line: 2559
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, pointId int32"
+    returns: "error"
+    sql: "INSERT INTO activity_point (...) VALUES (...)"
+    sql_type: INSERT
+    table: activity_point
+    conditions: []
+    notes: ""
+
+  - name: DelActivityPoint
+    line: 2575
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, pointId int32"
+    returns: "error"
+    sql: "DELETE FROM activity_point WHERE activity_id=? AND point_id=?"
+    sql_type: DELETE
+    table: activity_point
+    conditions: ["activity_id=?", "point_id=?"]
+    notes: ""
+
+  - name: GetFlashDealActivityPointIdMap
+    line: 2586
+    receiver: "*Activity"
+    params: "ctx context.Context, isShowAll int32, pointIds []int32, versionCode int32"
+    returns: "[]int32, error"
+    sql: "SELECT * FROM activity_config WHERE valid_begin_time<? AND valid_end_time>? AND status=? AND send_day IN (0,1) AND special_activity=1 ORDER BY id DESC"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["valid time", "status=open", "special_activity=1"]
+    notes: "获取FlashDeal的点位列表"
+
+  - name: GetFlashDealActivitySystem
+    line: 2642
+    receiver: "*Activity"
+    params: "ctx context.Context"
+    returns: "[]*model.ActivityConfig, error"
+    sql: "SELECT * FROM activity_config WHERE valid_begin_time<? AND valid_end_time>? AND status=? AND special_activity=1 ORDER BY id DESC"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["valid time", "status=open", "special_activity=1"]
+    notes: ""
+
+  - name: GetBuyOneGetOneActivitySystem
+    line: 2653
+    receiver: "*Activity"
+    params: "ctx context.Context"
+    returns: "*model.ActivityConfig, error"
+    sql: "SELECT * FROM activity_config WHERE valid_begin_time<? AND valid_end_time>? AND status=? AND special_activity=2 ORDER BY id DESC"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["valid time", "status=open", "special_activity=2"]
+    notes: ""
+
+  - name: ActivityAgainAssignment
+    line: 2664
+    receiver: "*Activity"
+    params: "ctx *qms.Context, activityList []*model.ActivityConfig, boxNum int32, appTmp string"
+    returns: "[]*model.ActivityConfig"
+    sql: "(no SQL)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "排序+特殊活动赋值"
+
+  - name: CheckUserHasNewActivity
+    line: 2683
+    receiver: "*Activity"
+    params: "ctx context.Context, uid int64"
+    returns: "[]*model.ActivityUser, error"
+    sql: "SELECT b.* FROM activity_config AS a LEFT JOIN activity_user AS b ON a.id=b.activity_id WHERE a.send_day=ActivitySendDayAddPhone AND a.join_user=ActivityJoinUserNoOrder AND b.user_id=? ORDER BY b.id DESC"
+    sql_type: SELECT
+    table: activity_config JOIN activity_user
+    conditions: ["a.send_day=addPhone", "a.join_user=noOrder", "b.user_id=?"]
+    notes: "查新客活动"
+
+  - name: GetFlashDealPointByBi
+    line: 2698
+    receiver: "*Activity"
+    params: "ctx context.Context"
+    returns: "map[int32]int32"
+    sql: "(complex BI SQL using report.t_point_hour_forecast_sale, point, point_ext - runs on BI DB)"
+    sql_type: RAW SELECT
+    table: point, point_ext, report.t_point_hour_forecast_sale
+    conditions: []
+    notes: "使用GetBiDb()执行，不是主库"
+
+  - name: GetUserTrialActivityMap
+    line: 2765
+    receiver: "*Activity"
+    params: "ctx context.Context, user *model.Users, pointId int32, isShowAll int32, isMember bool, channel int32, versionCode int32, platform int32"
+    returns: "map[int32][]*model.ActivityConfig, map[int32][]*model.ActivityPriceTier"
+    sql: "(same pattern as GetUserCanJoinActivityNew)"
+    sql_type: SELECT (multiple)
+    table: activity_config, activity_user, activity_point, activity_week
+    conditions: ["valid time", "status=open", "channel", "filters"]
+    notes: "用户试算活动，区分叠加/不叠加，含档位配置"
+
+  - name: SearchGiftCardUserListByMonth
+    line: 2961
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int32, month string"
+    returns: "int32"
+    sql: "SELECT * FROM gift_card_user WHERE user_id=? AND valid_begin_time<=? AND valid_end_time>=?"
+    sql_type: SELECT
+    table: gift_card_user
+    conditions: ["user_id=?", "valid_begin_time<=month-02", "valid_end_time>=month-02"]
+    notes: "Go侧求和card_price"
+
+  - name: GetActivityConfigList
+    line: 2974
+    receiver: "*Activity"
+    params: "ctx context.Context"
+    returns: "[]*model.ActivityConfig, error"
+    sql: "SELECT * FROM activity_config WHERE status=1 AND valid_end_time>=? ORDER BY valid_begin_time ASC"
+    sql_type: SELECT
+    table: activity_config
+    conditions: ["status=1", "valid_end_time>=NOW"]
+    notes: ""
+
+  - name: BatchCreateActivityPriceTier
+    line: 2983
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, params []*model.ActivityPriceTier"
+    returns: "error"
+    sql: "INSERT INTO activity_price_tier (...) VALUES (...)"
+    sql_type: INSERT
+    table: activity_price_tier
+    conditions: []
+    notes: "逐条创建，删除缓存"
+
+  - name: GetActivityPriceTiersByActivityId
+    line: 3017
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32"
+    returns: "[]*model.ActivityPriceTier, error"
+    sql: "SELECT * FROM activity_price_tier WHERE activity_id=? AND status=? ORDER BY min_price ASC"
+    sql_type: SELECT
+    table: activity_price_tier
+    conditions: ["activity_id=?", "status=MysqlStatusOpen"]
+    notes: "有Redis缓存5秒"
+
+  - name: BatchGetActivityPriceTiersByActivityIds
+    line: 3040
+    receiver: "*Activity"
+    params: "ctx context.Context, activityIds []int32"
+    returns: "map[int32][]*model.ActivityPriceTier"
+    sql: "SELECT * FROM activity_price_tier WHERE activity_id IN (?) AND status=? ORDER BY activity_id ASC, min_price ASC"
+    sql_type: SELECT
+    table: activity_price_tier
+    conditions: ["activity_id IN (?)", "status=MysqlStatusOpen"]
+    notes: "先查缓存，未命中的批量查DB"
+
+  - name: GetTierPriceByTiers
+    line: 3097
+    receiver: "*Activity"
+    params: "tiers []*model.ActivityPriceTier, offerType int32, originalPrice int32"
+    returns: "int32"
+    sql: "(no SQL)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "纯计算：按档位和offerType(0金额/1折扣/2免费/3固定价)计算价格"
+
+  - name: GetTierPriceByOriginalPrice
+    line: 3135
+    receiver: "*Activity"
+    params: "ctx context.Context, activity *model.ActivityConfig, originalPrice int32"
+    returns: "int32, error"
+    sql: "(calls GetActivityPriceTiersByActivityId + GetTierPriceByTiers)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: ""
+
+  - name: GetFixedPriceByOriginalPrice
+    line: 3148
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32, originalPrice int32"
+    returns: "int32, error"
+    sql: "(calls GetActivityInfoById + GetTierPriceByOriginalPrice)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "固定价格活动专用"
+
+  - name: DeleteActivityPriceTiersByActivityId
+    line: 3160
+    receiver: "*Activity"
+    params: "ctx context.Context, activityId int32"
+    returns: "error"
+    sql: "UPDATE activity_price_tier SET status=MysqlStatusClose, update_time=NOW() WHERE activity_id=? AND status=?"
+    sql_type: UPDATE
+    table: activity_price_tier
+    conditions: ["activity_id=?", "status=MysqlStatusOpen"]
+    notes: "软删除+删缓存"
+
+  - name: GetGiftCardConfListByIds
+    line: 3177
+    receiver: "*Activity"
+    params: "ctx context.Context, ids []int32"
+    returns: "[]*model.GiftCardConfig, error"
+    sql: "(calls BatchGetGiftCardConfByIds)"
+    sql_type: NONE
+    table: gift_card_config
+    conditions: ["id IN (?)"]
+    notes: "过滤status=open，保持ids顺序"
+
+  - name: CreateGiftCardOrder
+    line: 3200
+    receiver: "*Activity"
+    params: "ctx context.Context, order *model.GiftCardOrder"
+    returns: "error"
+    sql: "INSERT INTO gift_card_order (...) VALUES (...)"
+    sql_type: INSERT
+    table: gift_card_order
+    conditions: []
+    notes: ""
+
+  - name: GetGiftCardOrderByOrderNo
+    line: 3207
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNo string"
+    returns: "*model.GiftCardOrder, error"
+    sql: "SELECT * FROM gift_card_order WHERE order_no=?"
+    sql_type: SELECT
+    table: gift_card_order
+    conditions: ["order_no=?"]
+    notes: ""
+
+  - name: UpdateGiftCardOrderStatus
+    line: 3222
+    receiver: "*Activity"
+    params: "ctx context.Context, orderNo string, status int32"
+    returns: "error"
+    sql: "UPDATE gift_card_order SET status=?, update_time=NOW() WHERE order_no=?"
+    sql_type: UPDATE
+    table: gift_card_order
+    conditions: ["order_no=?"]
+    notes: ""
+
+  - name: GetGiftCardOrderListByUserId
+    line: 3230
+    receiver: "*Activity"
+    params: "ctx context.Context, userId int64, page, pageSize int32"
+    returns: "[]*model.GiftCardOrder, int64, error"
+    sql: "SELECT * FROM gift_card_order WHERE user_id=? ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: gift_card_order
+    conditions: ["user_id=?"]
+    notes: "分页"

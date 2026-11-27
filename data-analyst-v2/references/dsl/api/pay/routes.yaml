@@ -1,0 +1,101 @@
+source_files:
+  - app/api/pay/route.go (119 lines)
+  - app/api/pay/service.go (384 lines)
+package: pay
+proto_source: pay.proto
+tags: Pay
+
+service_delegates:
+  - service: inline  # 大部分逻辑在 service.go 内联实现
+    methods:
+      - TestRequestPay
+      - PayNotifyHitPay
+      - TestRequestPayMethod
+      - OmiseCallback
+  - service: device_service.Pay
+    methods:
+      - NotifyHitPay  # PayNotifyHitPay 内部验签后调用
+  - service: device_service.Order
+    methods:
+      - OrderPayCallBack  # OmiseCallback 内部支付成功后调用
+
+notes: |
+  service.go 内联实现较重，包含支付发起、HitPay 回调验签、Omise 支付/退款回调等逻辑。
+  PayNotifyHitPay: 从 PostForm 解析参数，HMAC 验签后委托 device_service.Pay.NotifyHitPay。
+  OmiseCallback: 解析 webhook JSON，处理 charge.complete 和 refund.create 两类事件。
+  错误处理：route.go 用 ctx.Status + ctx.JSONPB，OmiseCallback 用 ctx.JSON。
+
+routes:
+  - path: /api/pay/testRequest
+    method: POST
+    handler: TestRequestPay
+    summary: 测试发起支付
+    description: 测试发起支付
+    request_type: proto.TestRequestPayReq
+    response_type: proto.TestRequestPayResp
+    bind: ShouldBindJSON
+    delegate: inline
+    notes: |
+      service 内联实现：校验 OrderNo/PayWay 非空，
+      查询 payWayInfo + orderInfo，调用 adyen_pay.AdyenPayClient.PaymentAndStore 发起支付。
+
+  - path: /api/pay/notify/hitpay
+    method: POST
+    handler: PayNotifyHitPay
+    summary: paynow支付通知
+    description: HitPay 支付回调通知
+    request_type: proto.PayNotifyHitPayReq
+    response_type: proto.PayNotifyHitPayResp
+    bind: none  # handler 中不做 ShouldBindJSON，直接从 PostForm 读取
+    delegate: inline -> device_service.Pay.NotifyHitPay
+    notes: |
+      service 内联实现：
+      1. 从 ctx.Request.PostForm 解析所有字段，提取 hmac
+      2. 按字段名排序拼接字符串，用 payWay.Secret 做 HMAC-SHA256 验签
+      3. 验签通过后构建 NotifyHitPayParam，委托 device_service.Pay.NotifyHitPay
+      字段: payment_id, payment_request_id, phone, amount, currency, status, reference_number
+
+  - path: /api/pay/testRequestPayMethod
+    method: POST
+    handler: TestRequestPayMethod
+    summary: 测试获取支付配置
+    description: 测试获取支付配置
+    request_type: proto.TestRequestPayMethodReq
+    response_type: proto.TestRequestPayMethodResp
+    bind: ShouldBindJSON
+    delegate: inline
+    notes: |
+      service 内联实现：
+      1. 强制设 req.PayType="paynow"
+      2. 查 payWayInfo，若非 AdyenOnline 类型则查订单关联的 payWays 找 AdyenOnline
+      3. 调用 adyen_pay.AdyenPayClient.GetPaymentMethodsByPaymentType 获取支付方式
+      4. 拼接 payWayInit 字符串（clientId/clientKey/environment/countryCode/currency/paymentMethods）
+
+  - path: /api/callback/omise
+    method: POST
+    handler: OmiseCallback
+    summary: Omise支付回调
+    description: Omise 支付/退款 webhook 回调
+    request_type: raw body (JSON)
+    response_type: map[string]interface{}
+    bind: none  # handler 直接调用 srv.OmiseCallback(ctx)，无参数绑定
+    delegate: inline
+    notes: |
+      service 内联实现，处理两类 webhook 事件：
+
+      1. refund.create 事件:
+         - 通过 chargeId 查 order_pay_omise 记录
+         - 调用 omisepay.QueryRefundByChargeId 确认退款状态
+         - 状态为 refunded/partial_refunded/closed 时更新退款记录
+
+      2. charge.complete 事件:
+         - 通过 chargeId 查 order_pay_omise 记录
+         - 调用 omisepay.QueryChargeByChargeId 确认支付状态
+         - successful: 若订单已取消(status=-3/-4)则发起 Omise 退款；否则调 device_service.Order.OrderPayCallBack
+         - failed: 标记 status=3
+         - pending: 标记 status=1
+         - 更新 order_pay_omise 表（notify_data/notify_time/status/failed_msg）
+
+      Omise status 映射: pending->1(支付中), successful->2(支付成功), failed->3(支付失败)
+
+route_count: 4

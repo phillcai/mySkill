@@ -1,0 +1,421 @@
+source_files:
+  - app/api/admin_commodity/route.go (750 lines)
+  - app/api/admin_commodity/service.go (268 lines)
+package: admin_commodity
+proto_source: admin_commodity.proto
+tags: Admin_Commodity
+
+service_delegates:
+  - service: device_service.Commodity
+    methods:
+      - GetCommodityList  # AdminCommodityList
+      - GetCommodityDetail  # AdminCommodityDetail
+      - UpdateCommodity  # AdminCommodityUpdate
+      - OperateCommodity  # AdminCommodityOperate
+      - GetMenuCategoryList
+      - MenuCommodityPointEdit
+      - GetMenuCommodityPointInfo  # MenuCommodityPointInfo
+      - GetMenuList
+      - GetCommoditySpicesList
+      - CommodityBindingSpices
+      - CommodityReferCraftDishes
+      - CommoditySearchCraftDishes
+      - RecommendCommoditySave
+      - RecommendCommodityDelete
+      - RecommendCommodityList
+      - RecommendCommodityDetail
+      - AdminPointCommodityList
+      - RecommendCommodityV2Save
+      - RecommendCommodityV2Delete
+      - RecommendCommodityV2List
+      - RecommendCommodityV2Detail
+      - RecommendCommodityV2OneUpdate
+      - AdminMenuCommodityBatchSave
+      - AdminMenuCommodityUpdatePrice
+      - AdminMenuBindPointCheck
+      - AdminCommodityListExport
+      - AdminMenuList
+      - AdminCommodityNutritionImage
+      - CommonUploadFile
+  - service: dao.Commodity
+    methods:
+      - AddMenuCategory  # 直接调用 DAO
+      - UpdateMenuCategory  # 直接调用 DAO
+      - QueryMenuCommodityByMenuCategoryId  # DeleteMenuCategory 中使用
+      - DeleteMenuCategory  # DeleteMenuCategory 中使用
+      - IsMenuBindPoint  # DeleteMenu 中使用
+      - DeleteMenu  # DeleteMenu 中使用
+  - service: device_service.Admin
+    methods:
+      - GetCompanyId  # AddMenuCategory 中获取 companyId
+
+routes:
+  # ===== 商品管理 =====
+  - path: /admin/commodity/list
+    method: POST
+    handler: AdminCommodityList
+    summary: 商品列表
+    request_type: proto.AdminCommodityListReq
+    response_type: proto.AdminCommodityListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.GetCommodityList
+    notes: service 层手动构造 resp，错误时也返回 code=-1 而非 error
+
+  - path: /admin/commodity/detail
+    method: POST
+    handler: AdminCommodityDetail
+    summary: 商品详情
+    request_type: proto.AdminCommodityDetailReq
+    response_type: proto.AdminCommodityDetailResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.GetCommodityDetail
+    notes: service 层校验 req.Id > 0，手动构造 resp
+
+  - path: /admin/commodity/update
+    method: POST
+    handler: AdminCommodityUpdate
+    summary: 新增/修改商品
+    request_type: proto.AdminCommodityUpdateReq
+    response_type: proto.AdminCommodityUpdateResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.UpdateCommodity
+    notes: service 层校验 req.Name 非空，返回 commodityId
+
+  - path: /admin/commodity/operate/update
+    method: POST
+    handler: AdminCommodityOperate
+    summary: 商品上下架
+    request_type: proto.AdminCommodityOperateReq
+    response_type: proto.AdminCommodityOperateResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.OperateCommodity
+
+  - path: /admin/commodity/listExport
+    method: GET
+    handler: AdminCommodityListExport
+    summary: 商品列表导出
+    request_type: proto.AdminCommodityListReq
+    response_type: proto.AdminCommodityListResp
+    bind: query_manual
+    delegate: device_service.Commodity.AdminCommodityListExport
+    query_params:
+      - name: page
+        type: int32
+        default: 1
+      - name: page_size
+        type: int32
+        default: 20
+      - name: name
+        type: string
+      - name: cook_place
+        type: int32
+      - name: status
+        type: int32
+      - name: with_spices
+        type: int32
+      - name: is_sale
+        type: int32
+      - name: commodity_type
+        type: int32
+      - name: shelf_type
+        type: int32
+      - name: menu_commodity_type
+        type: int32
+      - name: tag_id
+        type: int32
+      - name: brand_id
+        type: int32
+      - name: is_virtual
+        type: int32
+    output_mode: JSONPB
+
+  - path: /admin/commodity/nutritionImage
+    method: POST
+    handler: AdminCommodityNutritionImage
+    summary: 获取商品营养成分图片
+    request_type: proto.AdminCommodityNutritionImageReq
+    response_type: proto.AdminCommodityNutritionImageResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.AdminCommodityNutritionImage
+
+  # ===== 菜单分类 =====
+  - path: /admin/addMenuCategory/update
+    method: POST
+    handler: AddMenuCategory
+    summary: 添加菜单分类
+    request_type: proto.AddMenuCategoryReq
+    response_type: proto.AddMenuCategoryResp
+    bind: ShouldBindJSON
+    delegate: dao.Commodity.AddMenuCategory
+    notes: service 层校验 name 非空，通过 device_service.Admin.GetCompanyId 获取 companyId，直接调用 DAO
+
+  - path: /admin/menu/updateMenuCategory
+    method: POST
+    handler: UpdateMenuCategory
+    summary: 更新菜单分类
+    request_type: proto.UpdateMenuCategoryReq
+    response_type: proto.UpdateMenuCategoryResp
+    bind: ShouldBindJSON
+    delegate: dao.Commodity.UpdateMenuCategory
+    notes: service 层校验 name 非空且 id != 0，直接调用 DAO
+
+  - path: /admin/menu/getMenuCategoryList
+    method: POST
+    handler: GetMenuCategoryList
+    summary: 菜单分类列表
+    request_type: proto.GetMenuCategoryListReq
+    response_type: proto.GetMenuCategoryListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.GetMenuCategoryList
+    notes: service 层手动构造 resp
+
+  - path: /admin/menuCategory/delete
+    method: POST
+    handler: DeleteMenuCategory
+    summary: 删除菜单分类
+    request_type: proto.DeleteMenuCategoryReq
+    response_type: proto.DeleteMenuCategoryResp
+    bind: ShouldBindJSON
+    delegate: dao.Commodity.DeleteMenuCategory
+    notes: service 层先查询该分类下是否有商品，有则拒绝删除
+
+  # ===== 菜单 =====
+  - path: /admin/menu/commodityPointEdit/update
+    method: POST
+    handler: MenuCommodityPointEdit
+    summary: 新建或者编辑菜单
+    request_type: proto.MenuCommodityPointEditReq
+    response_type: proto.MenuCommodityPointEditResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.MenuCommodityPointEdit
+
+  - path: /admin/menu/commodityPointInfo
+    method: POST
+    handler: MenuCommodityPointInfo
+    summary: 菜单详情
+    request_type: proto.MenuCommodityPointInfoReq
+    response_type: proto.MenuCommodityPointInfoResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.GetMenuCommodityPointInfo
+
+  - path: /admin/menu/delete
+    method: POST
+    handler: DeleteMenu
+    summary: 删除菜单
+    request_type: proto.DeleteMenuReq
+    response_type: proto.DeleteMenuResp
+    bind: ShouldBindJSON
+    delegate: dao.Commodity.DeleteMenu
+    notes: service 层先检查菜单是否绑定点位，已绑定则拒绝删除
+
+  - path: /admin/menu/getMenuList
+    method: POST
+    handler: GetMenuList
+    summary: 菜单列表
+    request_type: proto.GetMenuListReq
+    response_type: proto.GetMenuListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.GetMenuList
+
+  - path: /admin/commodity/menuList
+    method: POST
+    handler: AdminMenuList
+    summary: 获取菜单列表
+    request_type: proto.AdminMenuListReq
+    response_type: proto.AdminMenuListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.AdminMenuList
+
+  - path: /admin/commodity/menuCommodityBatchSave
+    method: POST
+    handler: AdminMenuCommodityBatchSave
+    summary: 菜品批量绑定菜单
+    request_type: proto.AdminMenuCommodityBatchSaveReq
+    response_type: proto.AdminMenuCommodityBatchSaveResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.AdminMenuCommodityBatchSave
+
+  - path: /admin/commodity/menuCommodityUpdatePrice
+    method: POST
+    handler: AdminMenuCommodityUpdatePrice
+    summary: 菜品修改菜单售价
+    request_type: proto.AdminMenuCommodityUpdatePriceReq
+    response_type: proto.AdminMenuCommodityUpdatePriceResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.AdminMenuCommodityUpdatePrice
+
+  - path: /admin/commodity/menuBindPointCheck
+    method: POST
+    handler: AdminMenuBindPointCheck
+    summary: 菜单绑定点位校验
+    request_type: proto.AdminMenuBindPointCheckReq
+    response_type: proto.AdminMenuBindPointCheckResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.AdminMenuBindPointCheck
+
+  # ===== 文件上传 =====
+  - path: /admin/common/uploadFile
+    method: POST
+    handler: CommonUploadFile
+    summary: 上传文件
+    request_type: proto.CommonUploadFileReq
+    response_type: proto.CommonUploadFileResp
+    bind: FormValue
+    delegate: device_service.Commodity.CommonUploadFile
+    notes: input.Dir 从 ctx.Request.FormValue("dir") 获取，非 JSON bind
+
+  # ===== 配料/调料 =====
+  - path: /admin/commodity/spicesList
+    method: POST
+    handler: GetCommoditySpicesList
+    summary: 菜品绑定的配料列表
+    request_type: proto.GetCommoditySpicesListReq
+    response_type: proto.GetCommoditySpicesListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.GetCommoditySpicesList
+
+  - path: /admin/commodity/bindingSpicesSave
+    method: POST
+    handler: CommodityBindingSpices
+    summary: 菜品绑定调料
+    request_type: proto.CommodityBindingSpicesReq
+    response_type: proto.CommodityBindingSpicesResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.CommodityBindingSpices
+
+  # ===== XY菜品工艺 =====
+  - path: /admin/commodity/referCraftDishes
+    method: POST
+    handler: CommodityReferCraftDishes
+    summary: XY菜品工艺-刷新
+    request_type: proto.CommodityReferCraftDishesReq
+    response_type: proto.CommodityReferCraftDishesResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.CommodityReferCraftDishes
+
+  - path: /admin/commodity/searchCraftDishes
+    method: POST
+    handler: CommoditySearchCraftDishes
+    summary: XY菜品工艺-查询列表
+    request_type: proto.CommoditySearchCraftDishesReq
+    response_type: proto.CommoditySearchCraftDishesResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.CommoditySearchCraftDishes
+
+  # ===== 推荐商品 V1 =====
+  - path: /admin/commodity/recommendCommoditySave
+    method: POST
+    handler: RecommendCommoditySave
+    summary: 推荐商品-新增、修改
+    request_type: proto.RecommendCommoditySaveReq
+    response_type: proto.RecommendCommoditySuccessResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommoditySave
+
+  - path: /admin/commodity/recommendCommodityDelete
+    method: POST
+    handler: RecommendCommodityDelete
+    summary: 推荐商品-删除
+    request_type: proto.RecommendCommodityDeleteReq
+    response_type: proto.RecommendCommoditySuccessResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommodityDelete
+
+  - path: /admin/commodity/recommendCommodityList
+    method: POST
+    handler: RecommendCommodityList
+    summary: 推荐商品-列表
+    request_type: proto.RecommendCommodityListReq
+    response_type: proto.RecommendCommodityListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommodityList
+
+  - path: /admin/commodity/recommendCommodityDetail
+    method: POST
+    handler: RecommendCommodityDetail
+    summary: 推荐商品-详情
+    request_type: proto.RecommendCommodityDetailReq
+    response_type: proto.RecommendCommodityDetailResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommodityDetail
+
+  # ===== 推荐商品 V2 =====
+  - path: /admin/commodity/recommendCommodityV2Save
+    method: POST
+    handler: RecommendCommodityV2Save
+    summary: 推荐商品-新增、修改-v2
+    request_type: proto.RecommendCommoditySaveV2Req
+    response_type: proto.RecommendCommoditySuccessResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommodityV2Save
+
+  - path: /admin/commodity/recommendCommodityV2Delete
+    method: POST
+    handler: RecommendCommodityV2Delete
+    summary: 推荐商品-删除-v2
+    request_type: proto.RecommendCommodityV2DeleteReq
+    response_type: proto.RecommendCommoditySuccessResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommodityV2Delete
+
+  - path: /admin/commodity/recommendCommodityV2List
+    method: POST
+    handler: RecommendCommodityV2List
+    summary: 推荐商品-列表-v2
+    request_type: proto.RecommendCommodityV2ListReq
+    response_type: proto.RecommendCommodityV2ListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommodityV2List
+    defaults:
+      page: 1
+      page_size: 20
+
+  - path: /admin/commodity/recommendCommodityV2Detail
+    method: POST
+    handler: RecommendCommodityV2Detail
+    summary: 推荐商品-详情-v2
+    request_type: proto.RecommendCommodityV2DetailReq
+    response_type: proto.RecommendCommodityV2DetailResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommodityV2Detail
+
+  - path: /admin/commodity/recommendCommodityV2OneUpdate
+    method: POST
+    handler: RecommendCommodityV2OneUpdate
+    summary: 推荐商品-单个修改是否必推-v2
+    request_type: proto.RecommendCommodityV2OneUpdateReq
+    response_type: proto.RecommendCommoditySuccessResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.RecommendCommodityV2OneUpdate
+
+  # ===== 点位商品 =====
+  - path: /admin/pointCommodity
+    method: POST
+    handler: AdminPointCommodityList
+    summary: 商品列表(按点位)
+    request_type: proto.AdminPointCommodityListReq
+    response_type: proto.AdminPointCommodityListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.AdminPointCommodityList
+
+  - path: /tallyman/pointCommodityList
+    method: POST
+    handler: AdminPointCommodityList
+    summary: 商品列表(理货员端复用)
+    request_type: proto.AdminPointCommodityListReq
+    response_type: proto.AdminPointCommodityListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Commodity.AdminPointCommodityList
+    notes: 与 /admin/pointCommodity 共用同一 handler
+
+handlers_with_pagination:
+  - handler: RecommendCommodityV2List
+    page_default: 1
+    page_size_default: 20
+    condition: "page <= 0 / pageSize <= 0"
+  - handler: AdminCommodityListExport
+    page_default: 1
+    page_size_default: 20
+    condition: "page <= 1 / pageSize <= 0"
+
+route_count: 35

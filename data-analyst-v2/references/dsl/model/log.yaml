@@ -1,0 +1,1094 @@
+source_file: model/log.go
+line_count: 368
+structs:
+  - name: DeviceErrorLog
+    table: device_error_log
+    comment: "设备ping异常日志"
+    line: 11
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:待处理，2：已处理，-1：已删除"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: ErrorCode
+        type: int32
+        column: error_code
+        json: error_code
+        comment: ""
+      - name: OperationName
+        type: string
+        column: operation_name
+        json: operation_name
+        comment: ""
+      - name: OperationTime
+        type: time.Time
+        column: operation_time
+        json: operation_time
+        comment: ""
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: ""
+      - name: PositionList
+        type: string
+        column: position_list
+        json: position_list
+        comment: ""
+      - name: RecoverTime
+        type: time.Time
+        column: recover_time
+        json: recover_time
+        comment: ""
+      - name: VersionCode
+        type: string
+        column: version_code
+        json: version_code
+        comment: ""
+      - name: MainVersion
+        type: string
+        column: main_version
+        json: main_version
+        comment: ""
+      - name: HotVersion
+        type: string
+        column: hot_version
+        json: hot_version
+        comment: ""
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "device_error_log"
+        line: 29
+      - name: GetErrCodeMsg
+        returns: string
+        line: 33
+
+  - name: PositionList
+    table: ~
+    comment: "设备位置商品快照(非DB表，JSON结构)"
+    line: 60
+    fields:
+      - name: OrderProductId
+        type: int32
+        column: ~
+        json: order_product_id
+        comment: ""
+      - name: CookState
+        type: int32
+        column: ~
+        json: cook_state
+        comment: ""
+      - name: CookerType
+        type: int32
+        column: ~
+        json: cooker_type
+        comment: ""
+      - name: ShelfId
+        type: int32
+        column: ~
+        json: shelf_id
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: ~
+        json: order_no
+        comment: ""
+
+  - name: DeviceWorkinfo
+    table: device_workinfo
+    comment: "设备当前工作信息"
+    line: 69
+    fields:
+      - name: Id
+        type: int
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:待处理，2：已处理，-1：已删除"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: PositionList
+        type: string
+        column: position_list
+        json: position_list
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "device_workinfo"
+        line: 78
+
+  - name: DeviceProcessingLog
+    table: device_processing_log
+    comment: "运维工具处理订单日志"
+    line: 83
+    fields:
+      - name: Id
+        type: int
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: OrderProductId
+        type: int32
+        column: order_product_id
+        json: order_product_id
+        comment: ""
+      - name: OpType
+        type: int32
+        column: op_type
+        json: op_type
+        comment: "操作按钮 1回库,2废弃,3:履约 4:未履约 5:补单"
+      - name: OperationName
+        type: string
+        column: operation_name
+        json: operation_name
+        comment: ""
+      - name: OperationTime
+        type: time.Time
+        column: operation_time
+        json: operation_time
+        comment: ""
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "device_processing_log"
+        line: 96
+
+  - name: TallymanRepeatLog
+    table: tallyman_repeat_log
+    comment: "理货员补单记录"
+    line: 101
+    fields:
+      - name: Id
+        type: int
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1成功, -1失败"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: ""
+      - name: OrderProductId
+        type: int32
+        column: order_product_id
+        json: order_product_id
+        comment: "订单商品唯一id"
+      - name: NewOrderProductId
+        type: int32
+        column: new_order_product_id
+        json: new_order_product_id
+        comment: "新的订单商品唯一id"
+      - name: TallymanId
+        type: int64
+        column: tallyman_id
+        json: tallyman_id
+        comment: "理货员id"
+      - name: Reason
+        type: string
+        column: reason
+        json: reason
+        comment: "原因"
+    methods:
+      - name: TableName
+        returns: string
+        value: "tallyman_repeat_log"
+        line: 113
+
+  - name: NayaxPayLog
+    table: nayax_pay_log
+    comment: "nayax支付日志"
+    line: 118
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1成功, -1失败"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: PointCode
+        type: string
+        column: point_code
+        json: point_code
+        comment: ""
+      - name: PayCode
+        type: string
+        column: pay_code
+        json: pay_code
+        comment: ""
+      - name: DeviceName
+        type: string
+        column: device_name
+        json: device_name
+        comment: ""
+      - name: PayPrice
+        type: float64
+        column: pay_price
+        json: pay_price
+        comment: ""
+      - name: ProductInfo
+        type: string
+        column: product_info
+        json: product_info
+        comment: ""
+      - name: Cards
+        type: string
+        column: cards
+        json: cards
+        comment: ""
+      - name: AuthrizationRrn
+        type: int64
+        column: authrization_rrn
+        json: authrization_rrn
+        comment: ""
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        comment: ""
+      - name: Mst
+        type: time.Time
+        column: mst
+        json: mst
+        comment: ""
+      - name: Cct
+        type: string
+        column: cct
+        json: cct
+        comment: ""
+      - name: Ct
+        type: string
+        column: ct
+        json: ct
+        comment: ""
+      - name: PaymentMethod
+        type: string
+        column: payment_method
+        json: payment_method
+        comment: ""
+      - name: PayStatus
+        type: string
+        column: pay_status
+        json: pay_status
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "nayax_pay_log"
+        line: 139
+
+  - name: AdyenPosLog
+    table: adyen_pos_log
+    comment: "adyen pos log"
+    line: 144
+    fields:
+      - name: Id
+        type: int
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: ""
+      - name: Poiid
+        type: string
+        column: poiid
+        json: poiid
+        comment: ""
+      - name: ServiceId
+        type: string
+        column: service_id
+        json: service_id
+        comment: ""
+      - name: ReportTime
+        type: string
+        column: report_time
+        json: report_time
+        comment: ""
+      - name: Event
+        type: string
+        column: event
+        json: event
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "adyen_pos_log"
+        line: 156
+
+  - name: AlertLog
+    table: alert_log
+    comment: "预警记录"
+    line: 201
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: AlertType
+        type: int32
+        column: alert_type
+        json: alert_type
+        comment: "预警分类（1:设备主控，2:设备物料,3:网络 4:pos机 5:设备故障通知）"
+      - name: AlertSubType
+        type: int32
+        column: alert_sub_type
+        json: alert_sub_type
+        comment: "预警子分类 1:需要修复的 2:通知的"
+      - name: AlertCode
+        type: int32
+        column: alert_code
+        json: alert_code
+        comment: "预警code码"
+      - name: UsePhone
+        type: int32
+        column: use_phone
+        json: use_phone
+        comment: "使用电话"
+      - name: WaitCallPhones
+        type: string
+        column: wait_call_phones
+        json: wait_call_phones
+        comment: "等待通知电话"
+      - name: AlertLevel
+        type: int32
+        column: alert_level
+        json: alert_level
+        comment: "预警等级 1级 2级 3级"
+      - name: AlertContent
+        type: string
+        column: alert_content
+        json: alert_content
+        comment: "预警内容"
+      - name: AlertContentEn
+        type: string
+        column: alert_content_en
+        json: alert_content_en
+        comment: "预警内容英文"
+      - name: AlertStatus
+        type: int32
+        column: alert_status
+        json: alert_status
+        comment: "预警状态 1:未处理 2:已处理"
+      - name: NotifyStatus
+        type: int32
+        column: notify_status
+        json: notify_status
+        comment: "电话通知状态 0：未通知 1:已通知 2:已接收电话通知"
+      - name: NotifyTime
+        type: time.Time
+        column: notify_time
+        json: notify_time
+        comment: "通知时间"
+      - name: RobotNotifyTime
+        type: time.Time
+        column: robot_notify_time
+        json: robot_notify_time
+        comment: "机器人通知时间"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: DealTime
+        type: time.Time
+        column: deal_time
+        json: deal_time
+        comment: "响应时间"
+      - name: DealUid
+        type: int32
+        column: deal_uid
+        json: deal_uid
+        comment: "响应人"
+      - name: RecoveryTime
+        type: time.Time
+        column: recovery_time
+        json: recovery_time
+        comment: "恢复时间"
+      - name: SendNum
+        type: int32
+        column: send_num
+        json: send_num
+        comment: "发送次数"
+    methods:
+      - name: TableName
+        returns: string
+        value: "alert_log"
+        line: 225
+
+  - name: AlertLogCnt
+    table: ~
+    comment: "预警计数(非DB表)"
+    line: 229
+    fields:
+      - name: PointId
+        type: int32
+        column: ~
+        json: point_id
+        comment: ""
+      - name: AlertStatus
+        type: int32
+        column: ~
+        json: alert_status
+        comment: ""
+      - name: Count
+        type: int32
+        column: ~
+        json: count
+        comment: ""
+
+  - name: CallPhoneAlertLog
+    table: ~
+    comment: "预警电话记录"
+    line: 236
+    fields:
+      - name: Id
+        type: int
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: AlertId
+        type: int32
+        column: alert_id
+        json: alert_id
+        comment: "预警id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "电话号码"
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "通知内容"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:未通知 2:已通知"
+      - name: CallState
+        type: int32
+        column: call_state
+        json: call_state
+        comment: "状态 0:呼叫失败 1：呼叫成功 2:已接听"
+      - name: CallTimes
+        type: int32
+        column: call_times
+        json: call_times
+        comment: "接听时长"
+      - name: MessageId
+        type: string
+        column: message_id
+        json: message_id
+        comment: "消息id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: NextPhones
+        type: string
+        column: next_phones
+        json: next_phones
+        comment: "下一个电话"
+
+  - name: AlertNoticeConfigNew
+    table: alert_notice_config_new
+    comment: ""
+    line: 251
+    fields:
+      - name: ID
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primaryKey;autoIncrement"
+        comment: ""
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: ""
+      - name: TitleEn
+        type: string
+        column: title_en
+        json: title_en
+        comment: ""
+      - name: AlertCode
+        type: int32
+        column: alert_code
+        json: alert_code
+        comment: ""
+      - name: AlertType
+        type: int32
+        column: alert_type
+        json: alert_type
+        comment: ""
+      - name: AlertSubType
+        type: int32
+        column: alert_sub_type
+        json: alert_sub_type
+        comment: ""
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: ""
+      - name: Level
+        type: int32
+        column: level
+        json: level
+        comment: ""
+      - name: PLevel
+        type: int32
+        column: p_level
+        json: p_level
+        comment: ""
+      - name: NoticeUpgradeTimes
+        type: string
+        column: notice_upgrade_times
+        json: notice_upgrade_times
+        comment: ""
+      - name: NotifyMax
+        type: int32
+        column: notify_max
+        json: notify_max
+        comment: "最大通知次数"
+      - name: AlertContentZh
+        type: string
+        column: alert_content_zh
+        json: alert_content_zh
+        comment: ""
+      - name: AlertContentEn
+        type: string
+        column: alert_content_en
+        json: alert_content_en
+        comment: ""
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "alert_notice_config_new"
+        line: 273
+
+  - name: AlertNoticeRecordNew
+    table: alert_notice_record_new
+    comment: ""
+    line: 277
+    fields:
+      - name: ID
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primaryKey;autoIncrement"
+        comment: ""
+      - name: TicketId
+        type: string
+        column: ticket_id
+        json: ticket_id
+        comment: "工单id"
+      - name: Date
+        type: int32
+        column: date
+        json: date
+        comment: "日期：20240101"
+      - name: AlertCode
+        type: int32
+        column: alert_code
+        json: alert_code
+        comment: "预警code"
+      - name: AlertType
+        type: int32
+        column: alert_type
+        json: alert_type
+        comment: "预警分类（1:设备主控，2:设备物料,3:网络 4:pos机 5:设备故障通知 7:调料柜）"
+      - name: AlertSubType
+        type: int32
+        column: alert_sub_type
+        json: alert_sub_type
+        comment: "预警子分类 1:需要修复的 2:通知的 3:需要手动恢复"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "通知类型：1:运维预警通知 2:订单通知 3:报表通知 4:运营业务通知 5:技术通知 6：运维运营都通知"
+      - name: Level
+        type: int32
+        column: level
+        json: level
+        comment: "预警等级 1:一级预警(error) 2:二级预警(warning) 3:三级预警(notice)"
+      - name: PointID
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceID
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: ErrorTime
+        type: time.Time
+        column: error_time
+        json: error_time
+        comment: "错误发生时间"
+      - name: FirstDealTime
+        type: time.Time
+        column: first_deal_time
+        json: first_deal_time
+        comment: "首次响应时间"
+      - name: FirstDealName
+        type: string
+        column: first_deal_name
+        json: first_deal_name
+        comment: "首次响应人"
+      - name: LastDealTime
+        type: time.Time
+        column: last_deal_time
+        json: last_deal_time
+        comment: "预计修复时间"
+      - name: LastDealHasSend
+        type: int32
+        column: last_deal_has_send
+        json: last_deal_has_send
+        comment: "到期通知是否发出"
+      - name: RecoveryTime
+        type: time.Time
+        column: recovery_time
+        json: recovery_time
+        comment: "修复时间"
+      - name: RecoveryName
+        type: string
+        column: recovery_name
+        json: recovery_name
+        comment: "恢复人"
+      - name: BusinessID
+        type: string
+        column: business_id
+        json: business_id
+        comment: "业务id, 如type=2时为订单id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未响应 1:已跟进 2:已转给别人 3:已升级技术跟进 4:已恢复"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: TransferMobile
+        type: string
+        column: transfer_mobile
+        json: transfer_mobile
+        comment: "可转发的手机号列表，逗号分隔"
+      - name: TransferEmail
+        type: string
+        column: transfer_email
+        json: transfer_email
+        comment: "可转发的邮箱列表，逗号分隔"
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "发送的内容"
+      - name: FaultCause
+        type: int32
+        column: fault_cause
+        json: fault_cause
+        comment: "问题处理方式 -1:非故障 0:未设置 1:远程 2:上门 3:自动恢复"
+      - name: NotifyTime
+        type: time.Time
+        column: notify_time
+        json: notify_time
+        comment: "未处理工单下次通知时间"
+      - name: NotifyNum
+        type: int32
+        column: notify_num
+        json: notify_num
+        comment: "已通知次数"
+      - name: NotifyMax
+        type: int32
+        column: notify_max
+        json: notify_max
+        comment: "最大通知次数"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: PostionId
+        type: int32
+        column: postion_id
+        json: postion_id
+        comment: "位置id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "alert_notice_record_new"
+        line: 311
+
+  - name: AlertNoticeRecordLark
+    table: alert_notice_record_lark
+    comment: ""
+    line: 315
+    fields:
+      - name: ID
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: RecordID
+        type: int32
+        column: record_id
+        json: record_id
+        comment: "告警记录id"
+      - name: MessageID
+        type: string
+        column: message_id
+        json: message_id
+        comment: "消息id"
+      - name: Mobile
+        type: string
+        column: mobile
+        json: mobile
+        comment: "手机号"
+      - name: Email
+        type: string
+        column: email
+        json: email
+        comment: "邮箱"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "alert_notice_record_lark"
+        line: 325
+
+  - name: PointHandleLog
+    table: point_handle_log
+    comment: "点位处理记录"
+    line: 330
+    fields:
+      - name: ID
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: HandleType
+        type: int32
+        column: handle_type
+        json: handle_type
+        comment: "1:上门维修 2:上门技改 3:停电 4:关店 5:不可补货时间"
+      - name: HandleValue
+        type: string
+        column: handle_value
+        json: handle_value
+        comment: "json配置"
+      - name: BusinessId
+        type: string
+        column: business_id
+        json: business_id
+        comment: "关联的业务id"
+      - name: OpId
+        type: int32
+        column: op_id
+        json: op_id
+        comment: "操作人id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:处理中 2:已完成 3:已取消"
+      - name: RepairTime
+        type: time.Time
+        column: repair_time
+        json: repair_time
+        comment: "修复时间"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "point_handle_log"
+        line: 344
+
+  - name: TimeRange
+    table: ~
+    comment: "时间范围(非DB表)"
+    line: 348
+    fields:
+      - name: StartTime
+        type: string
+        column: ~
+        json: start_time
+        comment: "开始时间"
+      - name: EndTime
+        type: string
+        column: ~
+        json: end_time
+        comment: "结束时间"
+
+  - name: PointSessionLog
+    table: point_session_log
+    comment: "点位session上报日志"
+    line: 354
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "自增id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: SessionId
+        type: string
+        column: session_id
+        json: session_id
+        comment: "会话id"
+      - name: Os
+        type: int32
+        column: os
+        json: os
+        comment: "操作系统平台 1:android app 2:ios app 3:点餐屏"
+      - name: SkuNum
+        type: int32
+        column: sku_num
+        json: sku_num
+        comment: "盒菜sku数量"
+      - name: CommodityList
+        type: string
+        column: commodity_list
+        json: commodity_list
+        comment: "商品数量列表, 例如: [{id:292,qty:1}]"
+      - name: Month
+        type: int32
+        column: month
+        json: month
+        comment: "月份, 例如: 202512"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UserId
+        type: int32
+        column: user_id
+        json: user_id
+        comment: "用户id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "point_session_log"
+        line: 366

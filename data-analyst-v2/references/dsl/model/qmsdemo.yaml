@@ -1,0 +1,29 @@
+source_file: app/internal/model/qmsdemo.go
+line_count: 15
+imports:
+  - time
+
+structs:
+  - name: Qmsdemo
+    table_name: qmsdemo
+    fields:
+      - name: ID
+        type: int32
+        column: id
+        json: id
+      - name: App
+        type: string
+        column: app
+        json: app
+      - name: Version
+        type: string
+        column: version
+        json: version
+      - name: UpdateAt
+        type: time.Time
+        column: update_at
+        json: update_at
+      - name: CreateAt
+        type: time.Time
+        column: create_at
+        json: create_at

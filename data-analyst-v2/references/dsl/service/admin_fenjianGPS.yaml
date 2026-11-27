@@ -1,0 +1,157 @@
+service_file: admin_fenjianGPS.go
+package: device_service
+receiver: AdminService
+description: 分拣车GPS定位服务，集成第三方GPS API查询车辆实时位置
+
+structs:
+  - name: GPSAuthRequest
+    fields:
+      - {name: AppId, type: string, json: appid}
+      - {name: Time, type: int64, json: time}
+      - {name: Signature, type: string, json: signature}
+
+  - name: GPSAuthResponse
+    fields:
+      - {name: Code, type: int, json: code}
+      - {name: Result, type: string, json: result, note: 错误信息}
+      - {name: AccessToken, type: string, json: accessToken}
+      - {name: ExpiresIn, type: int64, json: expiresIn, note: 毫秒}
+
+  - name: GPSVehicleStatusResponse
+    fields:
+      - {name: Code, type: int, json: code}
+      - {name: Message, type: string, json: message}
+      - {name: Data, type: "[]GPSVehicleStatusDataItem", json: data}
+
+  - name: GPSVehicleStatusDataItem
+    fields:
+      - {name: Imei, type: string}
+      - {name: Status, type: string}
+      - {name: Lng, type: string}
+      - {name: Lat, type: string}
+      - {name: Speed, type: int32}
+      - {name: Course, type: int32}
+      - {name: AccStatus, type: bool}
+      - {name: PositionType, type: string}
+      - {name: LicenseNumber, type: string}
+      - {name: Vin, type: string}
+      - {name: StatusTimeDesc, type: string}
+      - {name: SignalTime, type: int64}
+      - {name: ActivateTime, type: int64}
+      - {name: SimEndTime, type: int64}
+      - {name: PlatformEndTime, type: int64}
+      - {name: EndTime, type: int64}
+      - {name: ChargePercentage, type: int32}
+      - {name: GpsTime, type: int64}
+      - {name: IsWireless, type: int32}
+      - {name: Address, type: string}
+      - {name: ExtVoltage, type: int32}
+      - {name: Sim, type: string}
+      - {name: CarOwner, type: string}
+      - {name: ContractNumber, type: string}
+      - {name: ContactUser, type: string}
+      - {name: ContactTel, type: string}
+
+  - name: GPSBatchLocationResponse
+    fields:
+      - {name: Code, type: int, json: code}
+      - {name: Message, type: string, json: message}
+      - {name: Data, type: GPSBatchLocationData, json: data}
+
+  - name: GPSBatchLocationData
+    fields:
+      - {name: CountVehicle, type: int64, json: countVehicle}
+      - {name: VehicleStatusList, type: "[]GPSBatchVehicleStatusDataItem", json: vehicleStatusList}
+
+  - name: GPSBatchVehicleStatusDataItem
+    fields:
+      - {name: VehicleId, type: int64, json: vehicleId}
+      - {name: LicenseNumber, type: string, json: licenseNumber}
+      - {name: Status, type: int32, json: status, note: "0:静止,1:行驶,2:休眠,10:离线,20:未启用"}
+      - {name: Lng, type: string, json: lng}
+      - {name: Lat, type: string, json: lat}
+
+variables:
+  - name: gpsHTTPClient
+    type: "*http.Client"
+    note: "Timeout=10s, MaxIdleConns=100, MaxIdleConnsPerHost=10, IdleConnTimeout=90s"
+
+methods:
+
+  - name: generateGPSSignature
+    line: 106
+    receiver: (package-level)
+    params: [key string, timestamp int64]
+    returns: [string]
+    logic: >
+      signature = md5(md5(key) + timestamp)。先对 key 做 MD5，
+      再拼接时间戳后再做一次 MD5，返回十六进制字符串。
+
+  - name: GetGPSAccessToken
+    line: 121
+    receiver: "*AdminService"
+    params: [ctx *qms.Context]
+    returns: [string, error]
+    logic: >
+      获取GPS API访问令牌。先查 cache（cache.GetGPSToken），命中直接返回。
+      未命中则生成时间戳和签名，POST 请求 {ApiUrl}/auth 获取 token。
+      返回的 expiresIn 单位为毫秒，除以1000转秒后写入 cache。
+    deps:
+      - cache.GetGPSToken
+      - cache.SetGPSToken
+      - conf.Get().GPSConf
+
+  - name: FenJianCarGPS
+    line: 208
+    receiver: "*AdminService"
+    params: [ctx *qms.Context, req *proto.FenJianCarGPSReq]
+    returns: ["*proto.FenJianCarGPSResp", error]
+    logic: >
+      读取分拣车绑定设备实时GPS状态。校验：LicenseNumber 和 Vin 至少填一项。
+      去除车牌号空格，拼接 {ApiUrl}/vehicle/status/v2 查询URL（带 accessToken、licenseNumber、vin、mapType）。
+      最多重试3次（指数退避1s/2s/4s），成功后调 parseGPSVehicleStatusResponse 解析。
+    validation: "LicenseNumber 和 Vin 至少填一项"
+    retry: {max: 3, backoff: exponential, base: 1s}
+
+  - name: FenJianCarGPSBatch
+    line: 275
+    receiver: "*AdminService"
+    params: [ctx *qms.Context, req *proto.FenJianCarGPSBatchReq]
+    returns: ["*proto.FenJianCarGPSBatchResp", error]
+    logic: >
+      批量读取分拣车位置。默认 limit=20，最大1000。
+      拼接 {ApiUrl}/vehicle/location/v2 查询URL（带 accessToken、start、limit、accountId、isTakeSub、vehicleType、mapType、needCount）。
+      最多重试3次（指数退避），成功后调 parseGPSBatchLocationResponse 解析。
+    defaults:
+      limit: 20
+      max_limit: 1000
+    retry: {max: 3, backoff: exponential, base: 1s}
+
+  - name: makeGPSAPIRequest
+    line: 343
+    receiver: "*AdminService"
+    params: [ctx *qms.Context, url string]
+    returns: ["[]byte", error]
+    logic: >
+      HTTP GET 请求 GPS API。记录请求耗时。
+      检查 HTTP 429（限流），检查非200状态码，返回 body。
+
+  - name: parseGPSVehicleStatusResponse
+    line: 386
+    receiver: "*AdminService"
+    params: [body []byte]
+    returns: ["*proto.FenJianCarGPSResp", error]
+    logic: >
+      解析单车GPS查询响应。JSON 反序列化为 GPSVehicleStatusResponse，
+      检查 code!=0 返回错误。遍历 Data 列表，逐字段映射到 proto.FenJianCarGPSDataListItem。
+      成功返回 Code=200。
+
+  - name: parseGPSBatchLocationResponse
+    line: 449
+    receiver: "*AdminService"
+    params: [body []byte]
+    returns: ["*proto.FenJianCarGPSBatchResp", error]
+    logic: >
+      解析批量GPS查询响应。JSON 反序列化为 GPSBatchLocationResponse，
+      检查 code!=0 返回错误。遍历 VehicleStatusList，映射到 proto.FenJianCarGPSBatchListItem
+      （VehicleId、LicenseNumber、Status(int32)、Lng、Lat）。成功返回 Code=200。

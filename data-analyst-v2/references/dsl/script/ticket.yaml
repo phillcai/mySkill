@@ -1,0 +1,20 @@
+file: app/subcmd/scripts/ticket.go
+package: scripts
+description: 每日自动给理货员和运维发送员工餐优惠券
+receiver_struct: SendOrder
+
+functions:
+  - name: SendEmployeeTicket
+    receiver: "*SendOrder"
+    returns: error
+    comment: "每日 23 点自动给理货员和运维发送一张员工餐优惠券"
+    env_guard: prd-sg / qa
+    steps:
+      - 每天只执行一次（Redis SetNx 86400s）
+      - 根据环境选 Lark 表格配置（prd-sg / qa 不同 appToken+tableId）
+      - 从 Lark 表格读取记录（字段："手机号"、"人员"）
+      - 匹配 Lark 用户名 → 收集手机号
+      - dao.UserDao.BatchGetUserSearch 根据手机号获取用户 ID
+      - 从 adminConfig("employeeTicketConf") 获取优惠券配置 ID
+      - device_service.Ticket.AdminTicketSendUser 批量发券
+      - 失败发 Lark 告警

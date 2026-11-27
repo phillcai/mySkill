@@ -1,0 +1,127 @@
+service_file: evaluate.go
+package: device_service
+receiver: EvaluateService
+struct_var: Evaluate
+description: 评论服务，含后台搜索评论、用户提交评论、按订单/商品查询评论、新版评论
+
+methods:
+
+  - name: AdminSearchEvaluate
+    line: 30
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context, req *proto.AdminSearchEvaluateReq]
+    returns: ["*proto.AdminSearchEvaluateResp", error]
+    logic: >
+      后台搜索评论（旧版）。分页查询 (page-1)*pageSize 偏移。
+      支持按 UserId 和 Phone 筛选（Phone 先查 users 表获取 userId 列表）。
+      调 AdminSearchUnEvaluate 获取列表+总数。批量查用户手机号和点位名称，组装响应。
+    deps:
+      - dao.UserDao.BatchGetUserSearch
+      - dao.EvaluateDao.AdminSearchUnEvaluate
+      - dao.AdminDao.SearchPointInfoByIds
+
+  - name: UserSearchUnEvaluate
+    line: 95
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context, req *proto.UserSearchUnEvaluateReq]
+    returns: ["*proto.UserSearchUnEvaluateResp", error]
+    logic: >
+      用户查询待评论列表。从 header 获取 uid，分页查询。
+      返回 CommodityId/CommodityName/Qty/CommodityImage/EvaluateId。
+    deps:
+      - dao.EvaluateDao.UserSearchUnEvaluate
+      - getUid
+
+  - name: UserSubmitEvaluate
+    line: 123
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context, req *proto.UserSubmitEvaluateReq]
+    returns: ["*proto.UserSubmitEvaluateResp", error]
+    logic: >
+      用户提交评论（旧版）。校验 EvaluateId>0，查评论记录，
+      校验 userId 一致，更新 Content/Star/DishSize/Status=已评论。
+    deps:
+      - dao.EvaluateDao.GetEvaluateById
+      - dao.EvaluateDao.UserSubmitEvaluate
+
+  - name: SaveOrderEvaluate
+    line: 146
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context, userId int64, pointId int64, orderNo string]
+    returns: [error]
+    logic: >
+      保存评论（订单完成时调用）。查 OrderProductList，为每个商品创建待评论记录
+      （status=未评论, Qty=1）。
+    deps:
+      - dao.OrderDao.GetOrderProductList
+      - dao.EvaluateDao.InsertEvaluate
+
+  - name: getUid
+    line: 174
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context]
+    returns: [int64]
+    logic: 从 Request Header "uid" 获取用户ID。
+
+  - name: UserSearchEvaluateByOrder
+    line: 181
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context, req *proto.UserSearchEvaluateByOrderReq]
+    returns: ["*proto.UserSearchEvaluateByOrderResp", error]
+    logic: >
+      根据订单查询评论。校验 OrderNo 和 uid>0。按 orderNo、status、uid 查评论列表。
+      返回商品信息+评论内容（Star/DishSize/Content/EvaluateTime）。
+    deps:
+      - dao.EvaluateDao.GetOrderEvaluateList
+
+  - name: UserSearchEvaluateByCommodityId
+    line: 212
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context, req *proto.UserSearchEvaluateByCommodityIdReq]
+    returns: ["*proto.UserSearchEvaluateByCommodityIdResp", error]
+    logic: >
+      根据商品ID查询已评论列表。分页查询，status=已评论。
+    deps:
+      - dao.EvaluateDao.SearchEvaluateByCommodityId
+
+  - name: AdminSearchEvaluateNew
+    line: 246
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context, req *proto.AdminSearchEvaluateNewReq]
+    returns: ["*proto.AdminSearchEvaluateNewResp", error]
+    logic: >
+      后台搜索新版评论。分页查询，支持 UserId/Phone 筛选。
+      批量查：用户手机号、点位名称、商品评价（按 orderNo 分组）、订单商品（获取名称和图片）。
+      每条评论含 FoodStar/PickupStar/Content/Images 和商品明细列表
+      （CommodityId/Name/Image/FoodStar/PriceStar/RecommendStar/Content/Status）。
+      去重 userIdResult/pointIds/orderNos 后批量查询。
+    deps:
+      - dao.UserDao.BatchGetUserSearch
+      - dao.EvaluateDao.AdminSearchEvaluateNew
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.EvaluateDao.GetEvaluateCommodityByOrderNos
+      - dao.OrderDao.GetOrderProductListMap
+      - util.RemoveDuplicateElementInt64
+      - util.RemoveDuplicateElement
+      - util.RemoveDuplicateElementString
+
+  - name: AppUserOrderSubmitEvaluate
+    line: 361
+    receiver: "*EvaluateService"
+    params: [ctx *qms.Context, req *proto.AppUserOrderSubmitEvaluateReq]
+    returns: ["*proto.AppUserOrderSubmitEvaluateResp", error]
+    logic: >
+      用户订单提交评论（新版/APP）。校验 OrderNo 和 List 非空。
+      Redis 分布式锁 5秒（防重复提交）。检查是否已评论（SearchOrderEvaluateByOrderNo）。
+      校验 orderInfo.UserId == 当前 uid。
+      创建 OrderEvaluateNew（FoodStar/PickupStar/Content/Images）和
+      OrderEvaluateCommodity 列表（FoodStar/PriceStar/RecommendStar/Content/Status）。
+      如果所有商品都有 Content 且 versionCode>=25011001，奖励评论积分（ActivityEvaluateScores）。
+    deps:
+      - cache.SetNxLockWithExpire
+      - dao.EvaluateDao.SearchOrderEvaluateByOrderNo
+      - middleware.GetUid
+      - middleware.GetUserVersion
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.EvaluateDao.CreateOrderEvaluateByOrderNo
+      - dao.MemberDao.UserAddScore

@@ -1,0 +1,147 @@
+source_file: app/internal/model/yunding.go
+line_count: 45
+imports:
+  - time
+
+structs:
+  - name: YundingCustomerDetail
+    comment: "云盯顾客画像数据表"
+    table_name: yunding_customer_detail
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Day
+        type: time.Time
+        column: day
+        json: day
+        comment: "日期"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: StoreId
+        type: string
+        column: store_id
+        json: store_id
+        comment: "店铺名称"
+      - name: StoreName
+        type: string
+        column: store_name
+        json: store_name
+        comment: "店铺名称"
+      - name: AllMaleNum
+        type: float64
+        column: all_male_num
+        json: all_male_num
+        comment: "男性顾客数量"
+      - name: AllFemaleNum
+        type: float64
+        column: all_female_num
+        json: all_female_num
+        comment: "女性顾客数量"
+      - name: AllMaleProportion
+        type: float64
+        column: all_male_proportion
+        json: all_male_proportion
+        comment: "男性顾客占比"
+      - name: AllFemaleProportion
+        type: float64
+        column: all_female_proportion
+        json: all_female_proportion
+        comment: "男性顾客占比"
+      - name: Detail
+        type: string
+        column: detail
+        json: detail
+        comment: "年龄占比列表"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: YundingCustomerFlow
+    comment: "云盯客流数据表"
+    table_name: yunding_customer_flow
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Day
+        type: time.Time
+        column: day
+        json: day
+        comment: "日期"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: StoreId
+        type: string
+        column: store_id
+        json: store_id
+        comment: "店铺名称"
+      - name: StoreName
+        type: string
+        column: store_name
+        json: store_name
+        comment: "店铺名称"
+      - name: CustomerNum
+        type: int32
+        column: customer_num
+        json: customer_num
+        comment: "顾客数"
+      - name: TotalCustomerNum
+        type: int32
+        column: total_customer_num
+        json: total_customer_num
+        comment: "总顾客数"
+      - name: TotalPassTimes
+        type: int32
+        column: total_pass_times
+        json: total_pass_times
+        comment: "过店人次"
+      - name: IndoorTimes
+        type: int32
+        column: indoor_times
+        json: indoor_times
+        comment: "进店人次"
+      - name: OutdoorTimes
+        type: int32
+        column: outdoor_times
+        json: outdoor_times
+        comment: "出店人次"
+      - name: TotalWanderTime
+        type: int32
+        column: total_wander_time
+        json: total_wander_time
+        comment: "顾客游逛总时长(秒)"
+      - name: AvgWanderTime
+        type: int32
+        column: avg_wander_time
+        json: avg_wander_time
+        comment: "顾客平均停留时长(秒)"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

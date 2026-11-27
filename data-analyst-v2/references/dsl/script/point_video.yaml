@@ -1,0 +1,165 @@
+source_file: app/subcmd/scripts/point_video.go
+line_count: 1349
+functions:
+  - name: GetYingshiVideoTaskStatus
+    line: 29
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      获取莹石视频任务状态。
+      1. 从Redis ZSet获取待查询的任务ID列表
+      2. 超过4小时的任务取消查询
+      3. 调用莹石API获取任务状态
+      4. 状态为已完成时: 获取视频文件信息和播放地址，发送Lark通知
+      5. 状态为已终止时: 发送Lark通知
+      6. 更新数据库任务状态
+    dao_calls:
+      - dao.PointVideoDao.GetPointVideoListByIds
+      - dao.PointVideoDao.UpdatePointVideoFile
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointInfoById
+    service_calls:
+      - yingshi.YingshiClient.GetTaskStatus
+      - yingshi.YingshiClient.GetTaskFiles
+      - yingshi.YingshiClient.GetVideoPlayUrl
+      - alert_notice.AlertNotice.CommonNoticeLarkUser
+    notes: "仅prd环境执行"
+
+  - name: YingshiVideoTaskDeviceError
+    line: 133
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      自动录制设备异常的视频。
+      1. 获取上次处理的设备异常ID
+      2. 获取30分钟内的设备异常记录(指定错误码)
+      3. 15分钟后创建录制任务(前2分钟+后1分钟)
+      4. 冷柜错误码: -24,-25,-26; 副柜: -26~-30,-48
+      5. -26同时创建冷柜和副柜两个录制任务
+    dao_calls:
+      - dao.PointVideoDao.GetLatestByBusinessType
+      - dao.LogDao.GetDeviceErrorLogListByCode
+      - dao.PointDao.SearchPointListByIds
+    service_calls:
+      - device_service.Admin.CreateYingshiVideoTask
+    notes: "仅prd环境; businessType=DeviceError"
+
+  - name: SyncQueueSpiceCabinetVideo
+    line: 256
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      同步需要录制的调料柜视频至队列(每日00:00:30执行)。
+      1. 清理5天前的过期任务
+      2. 从admin_config获取调料柜设备ID配置(spiceCabinetVideoConfig)
+      3. 区分X/XMini设备获取调料柜炒制记录
+      4. 录制时间: startTime-20s ~ endTime+30s, 最长10分钟
+      5. 写入Redis ZSet队列
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.ReportDao.GetSpiceCabinetCookReportLogList
+    service_calls:
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: "仅prd环境; X设备查CommodityTypeSpices, XMini查CommodityTypeDrink"
+
+  - name: SyncCustomerServiceSpiceCabinetVideo
+    line: 459
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      同步客服工单需要录制的视频至队列(每日执行)。
+      1. 初始化Zendesk客户端
+      2. 搜索昨日Zendesk工单(item_not_received标签)
+      3. 调用 device_service.CSVideo.SyncCustomerServiceVideoTask 处理
+    dao_calls: []
+    service_calls:
+      - zendesk.ZendeskClient.SearchTickets
+      - device_service.CSVideo.SyncCustomerServiceVideoTask
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: "仅prd-sg环境; 大量注释代码为原始实现"
+
+  - name: YingshiVideoTaskCustomerService
+    line: 753
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      自动录制客服工单视频(10分钟执行一次)。
+      委托给 device_service.CSVideo.YingshiVideoTaskCustomerService。
+    dao_calls: []
+    service_calls:
+      - device_service.CSVideo.YingshiVideoTaskCustomerService
+    notes: "仅prd-sg环境; 原始实现已注释"
+
+  - name: UpdateCustomerServiceVideoUrls
+    line: 876
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      定期检查视频处理状态并更新Lark表格中的视频链接(每20分钟执行)。
+      委托给 device_service.CSVideo.UpdateCustomerServiceVideoUrls。
+    dao_calls: []
+    service_calls:
+      - device_service.CSVideo.UpdateCustomerServiceVideoUrls
+    notes: "仅prd-sg环境; 原始实现已注释"
+
+  - name: YingshiVideoTaskSpiceCabinet
+    line: 1115
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      自动录制调料柜视频(10分钟执行一次)。
+      1. 从Redis ZSet获取待处理任务
+      2. 按点位分组，每个点位只处理一个任务
+      3. 创建莹石视频录制任务(PointVideoTypeCondiment)
+      4. 失败1小时内最多发送一次预警
+    dao_calls: []
+    service_calls:
+      - device_service.Admin.CreateYingshiVideoTask
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: "仅prd环境"
+
+  - name: SyncYingshiDevices
+    line: 1182
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      每周一同步一次萤石设备列表。
+      1. 获取莹石所有设备 -> 关闭云存储
+      2. 匹配已有配置: 更新pointId/type/title
+      3. 新设备: 通过IP获取国家代码(ip-api.com) -> 仅SG/US设备
+      4. 解析设备名称确定类型: 1冷柜/2副柜/3调料柜/4外摄像/5丰巢柜
+      5. 关闭设备加密 -> 通过IP匹配设备 -> 批量创建配置
+      6. 发送Lark通知新增设备
+    dao_calls:
+      - dao.PointVideoDao.GetPointVideoConfigList
+      - dao.PointVideoDao.UpdatePointVideoConfig
+      - dao.DeviceDao.GetDeviceInfoByIp
+      - dao.PointDao.GetPointInfoById
+      - dao.PointVideoDao.BatchCreatePointVideoConfig
+    service_calls:
+      - yingshi.YingshiClient.GetDeviceList
+      - yingshi.YingshiClient.CloseDeviceCloudStorage
+      - yingshi.YingshiClient.CloseDeviceEncrypt
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: "qa/prd-sg环境执行"
+
+  - name: getCountryByIP
+    line: 1337
+    receiver: null
+    params: ["ctx context.Context", "ip string"]
+    returns: ["string", "error"]
+    logic: |
+      通过ip-api.com获取IP所属国家代码。
+    dao_calls: []
+    service_calls:
+      - appHttp.GetWithOutSidecar
+    notes: "返回CountryCode如SG/US"

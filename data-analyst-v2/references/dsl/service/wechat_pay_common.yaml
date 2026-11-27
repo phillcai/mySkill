@@ -1,0 +1,18 @@
+source_file: app/service/wechat_pay/common.go
+line_count: 18
+package: wechat_pay
+
+methods:
+  - name: Post
+    line: 9
+    receiver: ""
+    params: "ctx *qms.Context, api string, input interface{}, output interface{}"
+    returns: "error"
+    logic: "获取服务地址 → http.PostJson"
+
+  - name: GetCosCommodityServiceName
+    line: 15
+    receiver: ""
+    params: ""
+    returns: "string"
+    logic: "从conf.WechatConf.PaymentServer获取地址"

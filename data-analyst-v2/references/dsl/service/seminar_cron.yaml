@@ -1,0 +1,33 @@
+service_file: seminar_cron.go
+package: device_service
+receiver: SeminarCron
+struct_var: SeminarCronInstance
+description: 研讨会定时任务，含时间槽生成和过期锁清理
+
+methods:
+
+  - name: GenerateSeminarSlotsCron
+    line: 18
+    receiver: "*SeminarCron"
+    params: []
+    returns: [error]
+    logic: >
+      定时生成研讨会时间槽（建议每天凌晨1点运行）。
+      创建新 qms.Context，调 seminar.GetSlotGenerator().GenerateSlotsFromConfig
+      生成时间槽，返回生成数量。
+    deps:
+      - seminar.GetSlotGenerator
+      - generator.GenerateSlotsFromConfig
+
+  - name: CleanupExpiredLocksCron
+    line: 36
+    receiver: "*SeminarCron"
+    params: []
+    returns: [error]
+    logic: >
+      定时清理过期的锁（建议每5分钟运行一次）。
+      调 seminar.GetSlotGenerator().CleanupExpiredLocks，
+      返回清理的锁数量（>0 时记录日志）。
+    deps:
+      - seminar.GetSlotGenerator
+      - generator.CleanupExpiredLocks

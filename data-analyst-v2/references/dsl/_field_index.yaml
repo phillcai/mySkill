@@ -1,0 +1,965 @@
+# 指标反向索引：指标名 -> 所有出现的 API/函数 及口径差异
+# 生成日期: 2026-03-20
+# 数据来源: service/report.yaml, script/reportPoint.yaml, script/report.yaml,
+#            script/send_report.yaml, dao/report.yaml, dao/report_point.yaml,
+#            model/report.yaml, service/investor.yaml, script/reportUserPay.yaml
+
+fields:
+
+  # ==============================================================
+  # 核心营收指标
+  # ==============================================================
+
+  sale_order_amount:
+    description: "销售订单营业额（GMV/实付）"
+    unit: 分
+    appearances:
+      - location: "report_point_day 表 (T+1预聚合)"
+        formula: "由 GetDatePointReportGlobalNew 写入"
+        source: "dao/report.go:1408 GetDatePointReportGlobalNew"
+        env_branches:
+          prd-sg: "SUM(paid - tax_price)"
+          qa_prd: "SUM(paid + gift_card_price - tax_price)"
+        filter: "pay_time > '2020-01-01', point_id IN (?)"
+        note: "不过滤 order_mode 和 status，全量订单（含异常/测试）"
+      - location: "实时报表推送 (GetReportPointDataTodayNewAll)"
+        formula: "同上，读 GetDatePointReportGlobal"
+        source: "script/reportPoint.go:840"
+        filter: "beginTime=今日00:00, endTime=NOW()"
+        note: "实时数据，prd-sg 排除 holiday_status=3 点位"
+      - location: "昨日报表推送 (GetReportPointDataYesterdayNew)"
+        formula: "读 report_point_day.sale_order_amount"
+        source: "script/reportPoint.go:163"
+        note: "T+1 预聚合数据"
+      - location: "投资商报表 (AdminInvestorReportManage)"
+        formula: "读 report_point_day 聚合"
+        source: "service/investor.go:468"
+    differences: |
+      prd-sg 用 SUM(paid - tax_price)，qa/prd 用 SUM(paid + gift_card_price - tax_price)。
+      本项目 db=2 查 SG 从库，用 SUM(paid - tax_price)。
+      report_point_day 不过滤 order_mode，sale_order_num 才用 CASE WHEN order_mode=1。
+
+  pay_amount:
+    description: "实付营业额（V3报表口径）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "由 GetReportPayOrderByPointId 写入"
+        source: "dao/report.go:2859"
+        sql: "SUM(paid - tax_price) FROM `order` WHERE point_id=? AND pay_time>'2020-01-01' AND order_mode=1"
+        note: "V3 口径只统计 order_mode=1 的订单"
+      - location: "AdminDayReportManageTodayV3 (今日实时)"
+        formula: "直查 order 表 SUM(paid - tax_price) WHERE order_mode=1"
+        source: "service/report.go:104"
+      - location: "V4 报表 (GetReportPayOrderV4ByPointId)"
+        formula: "SUM(paid) FROM `order` WHERE order_mode=1"
+        source: "dao/report.go:3549"
+        note: "V4 用 SUM(paid) 不扣税！按 source+is_new_user 分组"
+    differences: |
+      V3: SUM(paid - tax_price) WHERE order_mode=1 → 扣税，仅销售订单
+      V4: SUM(paid) WHERE order_mode=1 → 不扣税，按渠道+新老用户拆分
+      report_point_day: SUM(paid - tax_price) 不过滤 order_mode → 含所有类型订单
+      用户支付日志: paid = paid - tax_price (reportUserPay.go:337)
+
+  total_income:
+    description: "收入合计（扣退款）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "pay_amount - refund_amount"
+        source: "script/reportPoint.go:2155-2157 ReportPointDataPullV3New"
+        derivation: |
+          error_income = pay_amount - normal_income
+          total_income = normal_income + error_income - refund_amount
+          简化后: total_income = pay_amount - refund_amount
+      - location: "AdminDayReportManageTodayV3 (今日实时)"
+        formula: "NormalIncome + ErrorIncome - RefundAmount"
+        source: "service/report.go:104 line 45"
+        note: "ErrorIncome = PayAmount - NormalIncome，等效于 PayAmount - RefundAmount"
+      - location: "AdminDayReportManageV3 API"
+        formula: "读 report_point_day_v3.total_income"
+        source: "service/report.go:42"
+    differences: "V3 所有位置口径一致: pay_amount - refund_amount"
+
+  gross_profit:
+    description: "毛利"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "total_income - total_product_cost"
+        source: "script/reportPoint.go:2158"
+        derivation: "= (pay_amount - refund_amount) - total_product_cost"
+      - location: "AdminDayReportManageTodayV3 (今日实时)"
+        formula: "TotalIncome - TotalProductCost"
+        source: "service/report.go:104 line 46"
+      - location: "AdminDayReportManageV3 API"
+        formula: "读 report_point_day_v3.gross_profit"
+        source: "service/report.go:42"
+    differences: "V3 所有位置口径一致"
+
+  supply_gross_profit:
+    description: "投资商毛利（供货价体系）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "normal_income - supply_total_product_cost + company_activity + company_ticket + company_gift_card - fee_price_investor"
+        source: "script/reportPoint.go:2159"
+      - location: "AdminDayReportManageTodayV3 (今日实时)"
+        formula: "同上"
+        source: "service/report.go:104 line 47"
+    differences: "注意用 normal_income 而非 pay_amount，因为异常订单收入不算投资商毛利"
+
+  # ==============================================================
+  # 订单数指标
+  # ==============================================================
+
+  sale_order_num:
+    description: "销售订单数"
+    unit: 个
+    appearances:
+      - location: "report_point_day 表"
+        formula: "SUM(CASE WHEN order_mode=1 THEN 1 ELSE 0 END)"
+        source: "dao/report.go:1408 GetDatePointReportGlobalNew"
+        filter: "pay_time > '2020-01-01'"
+        note: "在 CASE WHEN 中过滤 order_mode=1，不是 WHERE 条件"
+      - location: "report_point_day_v3 表 (order_num)"
+        formula: "COUNT(order_no) FROM `order` WHERE order_mode=1"
+        source: "dao/report.go:2859 GetReportPayOrderByPointId"
+        note: "V3 直接 WHERE order_mode=1"
+      - location: "V4 报表 (order_num)"
+        formula: "COUNT(order_no) WHERE order_mode=1, 按 source+is_new_user 分组"
+        source: "dao/report.go:3549 GetReportPayOrderV4ByPointId"
+      - location: "实时报表推送"
+        formula: "读 report_point_day / GetDatePointReportGlobal"
+        source: "script/reportPoint.go:840"
+      - location: "report_point_day_v6 无独立订单数字段"
+        formula: "不存在"
+        note: "v6 表无订单数字段，订单数用 report_point_day.sale_order_num"
+    differences: |
+      report_point_day: CASE WHEN order_mode=1 在 SELECT 中（WHERE 不过滤 order_mode）
+      report_point_day_v3/V4: WHERE order_mode=1 直接过滤
+      report_point_day_v6: 无订单数字段
+      用户说"订单数"默认指 order_mode=1 的销售订单
+
+  order_num:
+    description: "下单数（含未支付）"
+    unit: 个
+    appearances:
+      - location: "GetOrderNumReport"
+        formula: "COUNT(*) FROM `order` WHERE order_mode=1, GROUP BY source"
+        source: "dao/report.go:1669"
+      - location: "GetDatePointRuningStatusNew SQL2"
+        formula: "COUNT(*) FROM `order` WHERE order_mode=1"
+        source: "dao/report.go:1695"
+        note: "含 pay_num = SUM(CASE WHEN pay_time>'2020-01-01' THEN 1 END)"
+    differences: "order_num 含未支付订单，pay_num 才是已支付订单数"
+
+  test_order_num:
+    description: "测试订单数"
+    unit: 个
+    appearances:
+      - location: "report_point_day 表"
+        formula: "SUM(CASE WHEN order_mode=2 THEN 1 ELSE 0 END)"
+        source: "dao/report.go:1408"
+    differences: "仅统计 order_mode=2"
+
+  err_order_num:
+    description: "异常订单数"
+    unit: 个
+    appearances:
+      - location: "report_point_day 表"
+        formula: "SUM(CASE WHEN order_mode IN (1,3) AND status IN (-1,-10) THEN 1 ELSE 0 END)"
+        source: "dao/report.go:1408"
+      - location: "实时报表异常订单查询"
+        formula: "SELECT * FROM `order` WHERE status IN (-1,-10,-8) AND pay_time>'2020-01-01'"
+        source: "script/reportPoint.go:1536"
+        note: "实时报表额外包含 status=-8（取消订单）"
+    differences: "T+1报表: status IN (-1,-10); 实时报表: status IN (-1,-10,-8)"
+
+  # ==============================================================
+  # 退款指标
+  # ==============================================================
+
+  refund_amount:
+    description: "退款金额"
+    unit: 分
+    appearances:
+      - location: "report_point_day 表"
+        formula: "SUM(refund_price) FROM order_refund WHERE status IN (1,2)"
+        source: "dao/report.go:1408 SQL6"
+        note: "只取 refund_price（现金退款），不含 refund_gift_card_price"
+      - location: "report_point_day_v3 表"
+        formula: "SUM(refund_price - refund_tax_price) FROM order_refund WHERE status=2"
+        source: "dao/report.go:2859 GetReportPayOrderByPointId SQL3"
+        time_dimension: "按 order_refund.create_time 归日（非 order.create_time），与 pay_amount 时间轴不对齐"
+        note: "V3 扣退税，且只取 status=2（不含 status=1 审核中）"
+      - location: "V4 报表"
+        formula: "SUM(refund_price) FROM order_refund JOIN `order`, 按 source+is_new_user 分组"
+        source: "dao/report.go:3549 SQL3"
+      - location: "V5 退款列表 (AdminReportV5RefundList)"
+        formula: "RefundTotal = RefundPrice + RefundGiftCardPrice（整单退额外加 ActivityPrice + TicketPrice）"
+        source: "service/report.go:3200"
+    differences: |
+      report_point_day: SUM(refund_price) status IN (1,2) → 含审核中，不扣退税，按 order.create_time 归日
+      report_point_day_v3: SUM(refund_price - refund_tax_price) status=2 → 只已完成，扣退税，按 order_refund.create_time 归日
+      ⚠️ V3 的 pay_amount 按 order.create_time，refund_amount 按 order_refund.create_time → 两个时间轴不对齐，按订单日期 JOIN 退款会对不上
+      V5退款列表: 总退款 = refund_price + refund_gift_card_price（+ 整单退的优惠）
+      order_refund.status=3（订单取消退款）均未纳入报表
+
+  refund_order_num:
+    description: "退款订单数"
+    unit: 个
+    appearances:
+      - location: "report_point_day 表"
+        formula: "COUNT(order_no) FROM order_refund WHERE status IN (1,2)"
+        source: "dao/report.go:1408 SQL6"
+      - location: "report_point_day_v3 无此字段"
+        formula: "不存在"
+    differences: "V3 只有退款金额，无退款订单数"
+
+  # ==============================================================
+  # 商品数指标
+  # ==============================================================
+
+  sale_product_num:
+    description: "销售商品数（出库商品数）"
+    unit: 个
+    appearances:
+      - location: "report_point_day 表"
+        formula: |
+          SUM(CASE WHEN a.order_mode=1 AND b.source=0 AND b.product_price>0 THEN 1 ELSE 0 END)
+          FROM `order` a LEFT JOIN order_product b
+        source: "dao/report.go:1408 SQL2 (report.go:1455)"
+        filter: "order_mode=1, source=0(非WMS), product_price>0, 不含 is_wms_out=1"
+        note: "报表标题写'出库商品数'但实际统计的是下单商品数，不含 is_wms_out=1 过滤"
+      - location: "report_point_day_v3 (product_num)"
+        formula: "COUNT(op.id) FROM `order` o JOIN order_product op WHERE op.product_price>0"
+        source: "dao/report.go:2859 SQL2"
+        note: "V3 不过滤 order_mode 在商品数统计上"
+      - location: "V4 报表"
+        formula: "COUNT(op.id), 按 source+is_new_user 分组"
+        source: "dao/report.go:3549 SQL2"
+    differences: |
+      report_point_day: order_mode=1, source=0, product_price>0, 不含 is_wms_out
+      V3: 只过滤 product_price>0
+      实际含义是"下单商品数"而非"出库商品数"
+
+  # ==============================================================
+  # V2 报表指标（流水口径）
+  # ==============================================================
+
+  sale_pay_amount:
+    description: "V2 销售实付金额（流水口径）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v2 表"
+        formula: "由 ReportPointDataPullV2 计算后写入"
+        source: "script/reportPoint.go:1931"
+      - location: "投资商报表V2 (AdminInvestorReportManageV2)"
+        formula: "读 report_point_day_v2 聚合"
+        source: "service/investor.go:1271"
+      - location: "流水/订单对账 (PointSalePayAmountCheck)"
+        formula: "对比 V2(流水口径) vs V5(订单口径) 的 sale_pay_amount"
+        source: "script/reportPoint.go:2575"
+    differences: "V2 是流水口径，V5 是订单口径，二者可能不一致时会告警"
+
+  # ==============================================================
+  # V5 报表指标（投资商维度）
+  # ==============================================================
+
+  sale_order_total:
+    description: "V5 销售订单总数"
+    unit: 个
+    appearances:
+      - location: "report_point_day_v5 表"
+        formula: "由 GetPointInvestorDataV5 Go后处理写入"
+        source: "dao/report.go:4412"
+        note: "Go内逐条计算，含渠道拆分、grab*0.72"
+      - location: "投资商报表V5 (AdminInvestorReportManageV5)"
+        formula: "读 report_point_day_v5 聚合"
+        source: "service/investor.go:1820"
+    differences: "V5 含 grab 外卖 *0.72 折扣处理，Go 后处理无法用 SQL 复现"
+
+  # ==============================================================
+  # V5 月度报表口径
+  # ==============================================================
+
+  v5_gross_total:
+    description: "V5 口径A 毛利总计"
+    unit: 分
+    appearances:
+      - location: "report_point_month_v5 表 (口径A)"
+        formula: "由 TotalAOneItem 聚合"
+        source: "service/report.go:1598"
+        note: "毛利率 = GrossTotal / CostSale"
+      - location: "口径B"
+        formula: "毛利率(B) = (AdTotal - CostSale) / AdTotal"
+        source: "service/report.go:2268"
+      - location: "口径D"
+        formula: "毛利率(D) = (SaleAmountPay - CostPlatform) / SaleAmountPay"
+        source: "service/report.go:2622"
+    differences: |
+      口径A: 供货价体系，毛利 = GrossTotal / CostSale
+      口径B/C: 菜单价体系，D = ProductPrice合计 - Investor补贴; 毛利 = (AdTotal - CostSale) / AdTotal
+      口径D: 实付+央厨成本，D = SaleAmountPay; 毛利 = (SaleAmountPay - CostPlatform) / SaleAmountPay
+
+  # ==============================================================
+  # V6 P&L 指标
+  # ==============================================================
+
+  R1_S:
+    description: "自营正常销售收入（按菜单原始售价）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "SUM(product_price) 来自 GetPointInvestorDataV6 Go后处理"
+        source: "dao/report.go:5016"
+        note: "R1_S 是金额（分），不是数量！R1_S_box 才是盒菜数量"
+      - location: "report_point_month_v6 表"
+        formula: "SUM(R1_S) FROM report_point_day_v6"
+        source: "dao/report.go:5392 SumReportPointDayV6"
+      - location: "V6月度P&L (AdminReportV6ManagerOneMonth)"
+        formula: "R_S = R1_S - R5_S - R8_S + R9_SP + R18_S"
+        source: "service/report.go:5238 line 954"
+    differences: "R1_S 是原始售价合计，R_S 是扣除优惠后的净收入"
+
+  R2_F:
+    description: "加盟商收入"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "非权益非退款非补发的 product_price (Go后处理)"
+        source: "dao/report.go:5016"
+      - location: "口径A"
+        formula: "AdTotal = CostSale + LogisticsRevenue + RentalRevenue + CostFee"
+        source: "service/report.go:2018"
+      - location: "口径B/C"
+        formula: "F = CostSale + LogisticsRevenue + RentalRevenue + CostFee"
+        source: "service/report.go:2256"
+    differences: "V6 的 R2_F 是加盟商维度收入，口径A/B/C 的 AdTotal 是加盟商总收入"
+
+  R5_S:
+    description: "优惠平台分摊金额（市场推广成本）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "R5_S_T = 市场推广成本 (Go后处理)"
+        source: "dao/report.go:5016"
+        note: "R5_S 是金额（分），不是订单数！"
+      - location: "V6月度P&L"
+        formula: "R_S 计算时扣除: R_S = R1_S - R5_S - R8_S + R9_SP + R18_S"
+        source: "service/report.go:5238"
+    differences: "容易误读为订单数，实际是优惠分摊的金额"
+
+  R9_SP:
+    description: "会员补贴收入"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "R9_SP_T = 会员补贴 (Go后处理)"
+        source: "dao/report.go:5016"
+      - location: "GetMemberIncome"
+        formula: "SUM(amount)/1.09 FROM member_orders WHERE status=1"
+        source: "dao/report.go:5335"
+        note: "除以1.09是扣GST"
+    differences: "会员收入需除以1.09扣税"
+
+  R12_P:
+    description: "运营成本（按投资商分摊）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "OperatingCost * dayRate (按 investor_id 分摊)"
+        source: "service/report.go:4768 OnePointV6DayToMonth"
+        note: "开业当月按天数比例折算"
+      - location: "AdminRecalcReportPoint"
+        formula: "缺货赔偿基准: R14_F = OperatingCost / 30"
+        source: "service/report.go:6903"
+    differences: "开业当月按实际运营天数占比折算"
+
+  R13_F:
+    description: "停业赔偿费"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 / report_point_month_v6"
+        formula: "ROUND((高峰故障分钟*10 + 非高峰故障分钟) / 1440 * OperatingCost / 月天数)"
+        source: "dao/report_point.go:428 UpdateInvestorPointV6ToMonth"
+      - location: "AdminRecalcReportPoint"
+        formula: "若 R13_F >= R14_F 则 R14_F 清零（停业赔偿优先）"
+        source: "service/report.go:6903"
+    differences: "停业赔偿与缺货赔偿不可同时享有，停业优先"
+
+  R14_F:
+    description: "补货延迟赔偿费（缺货赔偿）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 / report_point_month_v6"
+        formula: "缺货>=4小时 或 必中赔偿标记 → R14_F = OperatingCost / 30"
+        source: "service/report.go:6903 AdminRecalcReportPoint"
+      - location: "赔付看板 (GetCompensationListWithPagination)"
+        formula: "R14_F > 0 的天数统计"
+        source: "dao/report_point.go:463"
+    differences: "若当天 R13_F >= R14_F 则 R14_F 清零"
+
+  R18_S:
+    description: "团餐补贴收入"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "Go后处理计算团餐补贴"
+        source: "dao/report.go:5016"
+      - location: "V6月度P&L"
+        formula: "计入 R_S: R_S = R1_S - R5_S - R8_S + R9_SP + R18_S"
+        source: "service/report.go:5238"
+
+  C1_SP:
+    description: "央厨成本（自营）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "出库的 kitchen_costs (Go后处理)"
+        source: "dao/report.go:5016"
+        note: "kitchen_costs = commodity_type IN (1,2) ? ROUND(price*0.6) : kitchen_costs>0 ? kitchen_costs : ROUND(price*0.6)"
+      - location: "V6月度P&L"
+        formula: "按 CostRate/0.6 调整: C1_SP_adjusted = C1_SP * CostRate / 0.6"
+        source: "service/report.go:5238"
+        note: "CostRate 默认 0.6，动态计算 = TotalCost / EstimatedSalesAmount"
+    differences: "月报中 C1_SP/C3_SP/C4_SP 会按实际成本率调整"
+
+  C3_SP:
+    description: "货损成本"
+    unit: 分
+    appearances:
+      - location: "GetKitchenCosts"
+        formula: |
+          SUM(CASE WHEN commodity_type IN (1,2) THEN ROUND(price*0.6)
+                   WHEN kitchen_costs>0 THEN kitchen_costs
+                   ELSE ROUND(price*0.6) END * (0-amount))
+          FROM inventory_flow WHERE sub_type=4 AND reason_type!=9
+        source: "dao/report.go:5352"
+        note: "master_cli 连接"
+    differences: "月报按 CostRate/0.6 调整"
+
+  C4_SP:
+    description: "测试订单成本"
+    unit: 分
+    appearances:
+      - location: "GetKitchenCostsByOrder"
+        formula: |
+          SUM(kitchen_costs) FROM `order` a JOIN order_product b JOIN commodity c
+          WHERE order_mode>1 AND is_wms_out=1
+        source: "dao/report.go:5362"
+    differences: "月报按 CostRate/0.6 调整"
+
+  C5_SP:
+    description: "补货物流成本"
+    unit: 分
+    appearances:
+      - location: "report_point_month_v6"
+        formula: "OneRestockingPrice * RestockingNum（饮料柜设备 *2/3）"
+        source: "service/report.go:4768"
+        note: "OneRestockingPrice = actualLogisticsCost*100 / totalRestockingNum"
+    differences: "饮料柜(device_type=8,9)补货次数乘以2/3"
+
+  C6_SP:
+    description: "设备折旧成本"
+    unit: 分
+    appearances:
+      - location: "report_point_month_v6"
+        formula: |
+          按设备类型:
+          X1.3 = 49014/月
+          XMini = 31657/月
+          X1.5 = 37061/月
+          冷食柜 = 10210/月
+          + 调料柜附加
+        source: "service/report.go:4768"
+    differences: "按设备机型不同，折旧金额不同"
+
+  C8_SP:
+    description: "日常维护成本"
+    unit: 分
+    appearances:
+      - location: "report_point_month_v6"
+        formula: "OneMaintenanceCost * 月天数 * 2 * dayRate（饮料柜 *1）"
+        source: "service/report.go:4768"
+        note: "双机设备 *2，一体机/饮料柜 *1"
+
+  C9_SF:
+    description: "GTO成本（地推提成）"
+    unit: 分
+    appearances:
+      - location: "report_point_month_v6"
+        formula: |
+          mode1: 按金额分层 * 比例（Revenue Share）
+          mode2: 按盒菜数 * BoxPrice（Fixed Amount per Unit）
+          不低于 MinAmount
+        source: "service/report.go:4768"
+      - location: "GTO报表导出 (AdminReportGtoExport)"
+        formula: "含商品级明细"
+        source: "service/report.go:5477"
+
+  C18_SF:
+    description: "水电成本"
+    unit: 分
+    appearances:
+      - location: "report_point_month_v6"
+        formula: "type=1读表直接取值，否则按 dayRate 分摊"
+        source: "service/report.go:4768"
+
+  C20_SF:
+    description: "固定成本"
+    unit: 分
+    appearances:
+      - location: "report_point_month_v6"
+        formula: "SIM卡15 + 保险40/12 + 除虫28(2026-03起22) + POS机费用"
+        source: "service/report.go:4768"
+        note: "除虫费 2026-03 起从 S$28 改为 S$22"
+
+  R_S:
+    description: "V6 自营净收入"
+    unit: 分
+    appearances:
+      - location: "AdminReportV6ManagerOneMonth"
+        formula: "R1_S - R5_S - R8_S + R9_SP + R18_S"
+        source: "service/report.go:5238 line 954"
+
+  C_S:
+    description: "V6 自营总成本"
+    unit: 分
+    appearances:
+      - location: "AdminReportV6ManagerOneMonth"
+        formula: "C1_SP + C3_SP + C4_SP + C5_SP + C6_SP + C7_SP + C8_SP + C9_SF + C15_S + C16_S + C17_S + C18_SF + C19_SF + C20_SF + C21_SP + C22_S"
+        source: "service/report.go:5238 line 955"
+
+  # ==============================================================
+  # V6 总计指标
+  # ==============================================================
+
+  v6_total_cost:
+    description: "V6 CK总成本"
+    unit: 分
+    appearances:
+      - location: "AdminReportV6ManagerOneMonthTotal"
+        formula: "FoodIngredients + Utilities + Rent + Labor + Depreciation + Packaging + Other"
+        source: "service/report.go:6055"
+        note: "从 central_kitchen_production_data 获取生产数据"
+    differences: |
+      CK 商品硬编码分类(commodity_id 列表区分 CK/OEM/ESG)
+      过期成本 = PointExpiredQty * Price * 60/100 (CK/OEM/ESG)
+      饮料/甜品过期成本 = PointExpiredQty * KitchenCosts
+      实际成本率 = CkTotalCost / EstimatedSalesAmount 替代固定 0.6
+
+  cost_rate:
+    description: "成本率"
+    unit: 比例
+    appearances:
+      - location: "getCostRate"
+        formula: "当月或上月初(day<8) → 默认0.6; 其他月份 = TotalCost / EstimatedSalesAmount"
+        source: "service/report.go:6029"
+        note: "缓存3小时"
+      - location: "AdminReportV6ManagerOneMonth"
+        formula: "C1_SP/C3_SP/C4_SP 按 CostRate/0.6 调整"
+        source: "service/report.go:5238"
+    differences: "当月和上月初用默认0.6，历史月份用实际计算值"
+
+  # ==============================================================
+  # 库存/商品指标
+  # ==============================================================
+
+  wms_remain_num:
+    description: "剩余库存"
+    unit: 个
+    appearances:
+      - location: "report_point_day 表"
+        formula: "SUM(amount) FROM inventory_point WHERE commodity_type IN (1,2)"
+        source: "dao/report.go:1408 SQL5"
+      - location: "小时报表 (report_point_hour)"
+        formula: "逐点位逐商品计算剩余库存"
+        source: "script/reportPoint.go:2443"
+
+  wms_dispose_num:
+    description: "销货出库（过期/损耗）"
+    unit: 个
+    appearances:
+      - location: "report_point_day 表"
+        formula: "SUM(CASE WHEN sub_type=4 THEN 0-amount ELSE 0 END) FROM inventory_flow"
+        source: "dao/report.go:1408 SQL4"
+
+  # ==============================================================
+  # 漏斗/转化率指标
+  # ==============================================================
+
+  show_uv:
+    description: "展示UV（点餐屏）"
+    unit: 人
+    appearances:
+      - location: "api_state_log 表（点餐屏）"
+        formula: "COUNT(DISTINCT uid) WHERE event='p1a0e000' AND action='show' OR event='p1a3e002' AND action='click', os=3"
+        source: "dao/report.go:386"
+        note: "master_cli 连接"
+      - location: "V4 漏斗 (menu_uv)"
+        formula: "COUNT(uid) WHERE os=3, 按 is_new_user 分组"
+        source: "dao/report.go:573"
+      - location: "report_point_day_action_v3 表"
+        formula: "预聚合存储"
+        source: "dao/report.go:2997"
+    differences: "V4 按新老用户拆分，点餐屏 source=5 强制 isNewUser=0"
+
+  add_cart_uv:
+    description: "加购UV"
+    unit: 人
+    appearances:
+      - location: "api_state_log 表（点餐屏）"
+        formula: "COUNT(DISTINCT uid) WHERE event='p1a0e003' AND action='click', os=3"
+        source: "dao/report.go:386"
+      - location: "api_state_log 表（APP）"
+        formula: "COUNT(DISTINCT uid) WHERE event IN (p1a0e003, p1a4e003), os IN (1,2)"
+        source: "dao/report.go:971"
+
+  # ==============================================================
+  # 成本/支出指标
+  # ==============================================================
+
+  total_product_cost:
+    description: "商品总成本（平台供货价）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "由 CalculateOneDayPointReportV3 库存计算服务写入"
+        source: "script/reportPoint.go:2114"
+        note: "含销售出库成本+过期成本+临期成本+损耗成本"
+      - location: "gross_profit 计算中"
+        formula: "gross_profit = total_income - total_product_cost"
+        source: "script/reportPoint.go:2158"
+
+  supply_total_product_cost:
+    description: "商品总成本（投资商供货价）"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "由 CalculateOneDayPointReportV3 写入"
+        source: "script/reportPoint.go:2114"
+      - location: "supply_gross_profit 计算中"
+        formula: "supply_gross_profit = normal_income - supply_total_product_cost + ..."
+        source: "script/reportPoint.go:2159"
+
+  fee_price_investor:
+    description: "加盟商手续费"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "从 order_product_ext.fee_price_investor 聚合"
+      - location: "report_point_day_v2 表"
+        formula: "同上"
+      - location: "supply_gross_profit 计算中"
+        formula: "作为扣减项"
+    differences: "V5 中支付手续费 = GetPayFeePrice(amount, taxRate, feeRate)"
+
+  # ==============================================================
+  # 活动/优惠指标
+  # ==============================================================
+
+  gift_card_amount:
+    description: "礼品卡使用金额"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "SUM(gift_card_price) FROM `order` WHERE order_mode=1"
+        source: "dao/report.go:2859"
+      - location: "report_point_day 表"
+        formula: "SUM(supply_gift_card_amount) → 投资商礼品卡金额"
+        source: "dao/report.go:252"
+
+  ticket_amount:
+    description: "优惠券使用金额"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "SUM(ticket_price) FROM `order` WHERE order_mode=1"
+        source: "dao/report.go:2859"
+
+  activity_amount:
+    description: "活动优惠金额"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "SUM(activity_price) FROM `order` WHERE order_mode=1"
+        source: "dao/report.go:2859"
+
+  company_activity:
+    description: "商户（平台）活动补贴"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "由 CalculateOneDayPointReportV3 计算"
+      - location: "supply_gross_profit 中"
+        formula: "作为加项: + company_activity"
+        source: "script/reportPoint.go:2159"
+
+  company_ticket:
+    description: "商户（平台）优惠券补贴"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "由 CalculateOneDayPointReportV3 计算"
+      - location: "supply_gross_profit 中"
+        formula: "作为加项: + company_ticket"
+
+  company_gift_card:
+    description: "商户（平台）礼品卡补贴"
+    unit: 分
+    appearances:
+      - location: "report_point_day_v3 表"
+        formula: "由 CalculateOneDayPointReportV3 计算"
+      - location: "supply_gross_profit 中"
+        formula: "作为加项: + company_gift_card"
+
+  # ==============================================================
+  # 履约/Agreement 指标
+  # ==============================================================
+
+  agreement_product_amount:
+    description: "履约商品收入"
+    unit: 分
+    appearances:
+      - location: "report_point_day 表"
+        formula: |
+          SUM(CASE WHEN order_mode IN (1,3) AND (cook_state IN (14,15,16) OR has_agreement=1)
+              THEN pay_price ELSE 0 END)
+        source: "dao/report.go:1408 SQL2"
+      - location: "prd-sg 实时报表推送"
+        formula: "输出'履约商品收入 = AgreementProductAmount'"
+        source: "script/reportPoint.go:186"
+    differences: "prd 环境输出'实际收入=订单收入-退款'，prd-sg 输出'履约商品收入'"
+
+  agreement_order_num:
+    description: "履约订单数"
+    unit: 个
+    appearances:
+      - location: "V4 报表"
+        formula: "COUNT(DISTINCT order_no) WHERE cook_state IN (14,15,16) OR has_agreement=1"
+        source: "dao/report.go:3549 SQL4"
+
+  # ==============================================================
+  # 停业/异常指标
+  # ==============================================================
+
+  close_times:
+    description: "停业时长（秒）"
+    unit: 秒
+    appearances:
+      - location: "point_close_log 表"
+        formula: |
+          SUM(CASE WHEN status=-1 THEN TIMESTAMPDIFF(SECOND, create_time, update_time)
+                   ELSE TIMESTAMPDIFF(SECOND, create_time, NOW()) END)
+        source: "dao/report.go:1040"
+      - location: "V4 报表"
+        formula: "同上，按 op_type 和 日期/小时 分组"
+        source: "dao/report.go:3800"
+      - location: "故障停业计算 (GetPointFaultCloseTime)"
+        formula: "Go后处理按小时切分，区分高峰(11:30-13:30,17:00-19:00)和平常时段"
+        source: "dao/report_point.go:37"
+    differences: "V4 按 op_type>0 过滤; 故障停业只取 op_type=2 OR close_reason IN (5,7,8)"
+
+  outstock_num:
+    description: "缺货小时数"
+    unit: 小时
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "GetPointShortageHours 计算"
+        source: "dao/report_point.go:256"
+        note: "10-19点检查盒菜SKU: 加盟商<5(周末<1)视为缺货"
+      - location: "SumReportPointDayV6"
+        formula: "SUM(CASE WHEN outstock_num>=4 THEN 1 ELSE 0 END) 作为缺货天数"
+        source: "dao/report.go:5392"
+    differences: ">=4小时触发缺货赔偿(R14_F)"
+
+  # ==============================================================
+  # 用户支付日志指标
+  # ==============================================================
+
+  user_pay_amount:
+    description: "用户支付金额（用户维度日志）"
+    unit: 分
+    appearances:
+      - location: "report_user_pay_log 表 (APP/小程序)"
+        formula: "SUM(paid - tax_price) FROM `order` WHERE source IN (0,9) AND order_mode=1"
+        source: "script/reportUserPay.go:337"
+      - location: "report_user_pay_log 表 (点餐屏)"
+        formula: "SUM(paid - tax_price) FROM `order` WHERE source=5 AND order_mode=1"
+        source: "script/reportUserPay.go:367"
+    differences: "用户通过银行卡MD5或Adyen账号识别，无法识别的归为匿名(userId=99999999)"
+
+  is_new_user:
+    description: "新老用户标记"
+    unit: 枚举
+    appearances:
+      - location: "report_new_user_pay_log"
+        formula: |
+          1=新客(首日)
+          2=30天内支付用户
+          3=上月支付用户(31-60天)
+          4=历史用户(>60天)
+          5=匿名(点餐屏无法识别)
+        source: "script/reportUserPay.go:54"
+      - location: "V4 报表 is_new_user"
+        formula: "CASE WHEN is_first_order=1 THEN 1 ELSE 0 END"
+        source: "dao/report.go:3549"
+        note: "V4 用 order.is_first_order，与用户支付日志的定义不同"
+      - location: "V4 报表点餐屏处理"
+        formula: "source=5 时强制 isNewUser=0"
+        source: "script/send_report.go:452-453"
+    differences: |
+      用户支付日志: 基于距首次支付日的天数，5级划分
+      V4 报表: 基于 order.is_first_order，仅0/1二分
+      点餐屏: 无法区分，V4强制为0
+
+  # ==============================================================
+  # 环比指标
+  # ==============================================================
+
+  week_over_week:
+    description: "环比上周"
+    appearances:
+      - location: "AdminDayReportManageV3 (V3日报API)"
+        formula: "固定为上周同日(-7天)"
+        source: "service/report.go:42"
+        note: "环比 = (本期 - 上周同日) / 上周同日"
+      - location: "实时报表 (GetReportPointDataTodayNewAll)"
+        formula: "endTime = time.Now().AddDate(0,0,-7) → 上周同日的当前时刻截断"
+        source: "script/reportPoint.go:982"
+        note: "如现在14:30则截止到上周同日14:30，不是全天23:59:59"
+      - location: "昨日报表 (GetReportPointDataYesterdayNew)"
+        formula: "读上周同日的 report_point_day（T+1全天数据）"
+        source: "script/reportPoint.go:163"
+    differences: |
+      实时报表: 上周同日截断到当前时刻（不公平对比）
+      昨日报表/V3 API: 上周同日全天数据（公平对比）
+
+  # ==============================================================
+  # 特殊过滤条件（影响所有指标）
+  # ==============================================================
+
+  holiday_status_filter:
+    description: "休假点位过滤"
+    appearances:
+      - location: "实时报表 (GetReportPointDataTodayNewAll)"
+        formula: "仅 prd-sg 环境排除 point_ext.holiday_status=3"
+        source: "script/reportPoint.go:934-946"
+        note: "休假点位不计入实时报表总计"
+      - location: "昨日报表推送 (GetReportPointDataYesterdayNew)"
+        formula: "Go层遍历 allPoint 排除"
+        source: "script/reportPoint.go:163"
+        note: "allPoint 不含休假点位，但 SQL 查询范围可能包含其父点位"
+      - location: "V3 API (AdminDayReportManageV3)"
+        formula: "SQL 全量查，不过滤 holiday_status"
+        source: "service/report.go:42"
+    differences: |
+      实时报表推送: prd-sg 排除 holiday_status=3
+      昨日报表推送: allPoint 遍历时排除
+      V3 API: 不排除，总计含休假点位
+
+  child_point_filter:
+    description: "子母店处理"
+    appearances:
+      - location: "昨日报表推送"
+        formula: "子店 father_id>0 把父ID加入 pointIds 查询范围"
+        source: "script/reportPoint.go:180-183"
+        note: "父点位不在 allPoint 中，其数据被查出但不会被累加到总计"
+      - location: "GTO报表"
+        formula: "子点位(father_id>0)按设备ID查而非点位ID"
+        source: "service/report.go:5477"
+    differences: "子母店的父点位数据不计入推送总计，但 API 直接查可能包含"
+
+  # ==============================================================
+  # 缺货率
+  # ==============================================================
+
+  overall_stock_shortage_rate:
+    description: "整体缺货率"
+    unit: 百分比
+    appearances:
+      - location: "GetOverallStockShortageRate"
+        formula: "ROUND((1 - SUM(session_dish_cnt) / SUM(full_session_dish_cnt)) * 100, 2) || '%'"
+        source: "dao/report.go:3472"
+        note: "使用 ADB 数仓(LongBiDb)，CTE+JSON_TABLE，排除 device_type=8 的点位"
+      - location: "实时报表 (prd-sg)"
+        formula: "读缓存，每10分钟刷新"
+        source: "script/report.go:28 CacheOverallStockShortageRate"
+    differences: "仅 prd-sg 环境有，使用 ADB 数仓而非主从库"
+
+  # ==============================================================
+  # 耗材指标
+  # ==============================================================
+
+  consumable_stat:
+    description: "耗材统计（铝箔盒/微波盒/纸袋/刀具）"
+    unit: 个
+    appearances:
+      - location: "GetConsumableDailyStat"
+        formula: |
+          aluminum_foil_box: commodity_type=1, cooker_type=1
+          microwave_box: commodity_type=1, cooker_type=2 (box_type=3为双微波)
+          paper_bag: commodity_type=1, device_type IN (1,7) 按 mapping_code 去重
+          mesh_bag: commodity_type=1, device_type=5 按 mapping_code 去重
+          cutlery: commodity_type=4
+        source: "dao/report.go:5754"
+        filter: "is_wms_out=1, pay_time>'2020-01-01', open_status IN (4,5)"
+      - location: "V6总计中的包装成本计算"
+        formula: |
+          刀具 = inQty*rate*0.1057*100 + inQty*(1-rate)*0.0604*100
+          纸袋 = X1.3(0.2943)+XMini(0.059)
+          盒子 = 铝盒(0.2198)+微波(0.1715)
+        source: "service/report.go:6839 getPageCost"
+    differences: "耗材统计用 master_cli，包装成本按 XMini 占比加权"
+
+  # ==============================================================
+  # 会员指标
+  # ==============================================================
+
+  member_income:
+    description: "会员订阅收入"
+    unit: 分
+    appearances:
+      - location: "GetMemberIncome"
+        formula: "SUM(amount)/1.09 FROM member_orders WHERE status=1, 按 free_order_no 关联 order 取 point_id"
+        source: "dao/report.go:5335"
+        note: "master_cli, 除1.09扣GST, 四舍五入"
+      - location: "V6 R9_SP"
+        formula: "计入自营净收入"
+    differences: "会员收入除以1.09扣税后才计入报表"
+
+  # ==============================================================
+  # 补货指标
+  # ==============================================================
+
+  restocking_num:
+    description: "补货次数"
+    unit: 次
+    appearances:
+      - location: "report_point_day_v6 表"
+        formula: "GetPointRestockCount: 1小时内的上架操作算同一次补货"
+        source: "dao/report_point.go:161"
+        filter: "reason_type=10, container_type=1(冷柜)"
+      - location: "GetMonthReportRestockingNum"
+        formula: "SUM(CASE WHEN device_type IN (8,9) THEN restocking_num*2/3 ELSE restocking_num END)"
+        source: "dao/report.go:5532"
+        note: "饮料柜设备补货次数乘以2/3"
+    differences: "月度汇总时饮料柜补货次数折算为2/3"
+
+  # ==============================================================
+  # 短信成本
+  # ==============================================================
+
+  sms_cost:
+    description: "短信成本"
+    unit: SGD
+    appearances:
+      - location: "AdminReportV6ManagerOneMonthTotal"
+        formula: "GetSmsCountByMonth * 0.045"
+        source: "service/report.go:6055"
+        note: "每条短信0.045 SGD"
+      - location: "GetSmsCountByMonth"
+        formula: "COUNT(*) FROM sms_send_log WHERE send_status=1"
+        source: "dao/report.go:5655"

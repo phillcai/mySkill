@@ -1,0 +1,186 @@
+source_file: app/internal/model/notification.go
+line_count: 64
+imports:
+  - time
+
+constants:
+  - name: WechatFeedbackStatusSubmitted
+    value: 1
+    comment: "Submitted"
+  - name: WechatFeedbackStatusProcessing
+    value: 2
+    comment: "Processing"
+  - name: WechatFeedbackStatusReplied
+    value: 3
+    comment: "Replied"
+  - name: WechatFeedbackStatusClosed
+    value: 4
+    comment: "Closed"
+
+structs:
+  - name: WechatFeedbackSubmission
+    comment: "represents customer service feedback submitted via WeChat"
+    table_name: wechat_feedback_submissions
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: FeedbackNo
+        type: string
+        column: feedback_no
+        json: feedback_no
+        gorm_extra: "unique"
+        comment: "Feedback reference number (FDB-YYYYMMDD-XXXXXX)"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+      - name: FeedbackType
+        type: int
+        column: feedback_type
+        json: feedback_type
+        comment: "1=refund, 2=payment_issue, 3=other_feedback"
+      - name: Reason
+        type: int
+        column: reason
+        json: reason
+        comment: "Reason code from frontend"
+      - name: ReasonDetail
+        type: int
+        column: reason_detail
+        json: reason_detail
+        comment: "Detailed reason code"
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "User description"
+      - name: MediaUrls
+        type: string
+        column: media_urls
+        json: media_urls
+        comment: "JSON array of image/video URLs"
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "Related order number"
+      - name: OrderProductIds
+        type: string
+        column: order_product_ids
+        json: order_product_ids
+        comment: "Comma-separated product IDs (for refund)"
+      - name: FeedbackId
+        type: int64
+        column: feedback_id
+        json: feedback_id
+        comment: "Linked feedback_items.id if feedback created"
+      - name: Status
+        type: int
+        column: status
+        json: status
+        comment: "1=submitted, 2=processing, 3=replied, 4=closed"
+      - name: AutoReply
+        type: string
+        column: auto_reply
+        json: auto_reply
+        comment: "Auto reply content (JSON: {en, zh})"
+      - name: CsReply
+        type: string
+        column: cs_reply
+        json: cs_reply
+        comment: "Customer service reply from Zendesk"
+      - name: CsRepliedAt
+        type: "*time.Time"
+        column: cs_replied_at
+        json: cs_replied_at
+        comment: "CS reply timestamp"
+      - name: CreatedAt
+        type: time.Time
+        column: created_at
+        json: created_at
+      - name: UpdatedAt
+        type: time.Time
+        column: updated_at
+        json: updated_at
+
+  - name: CustomerNotification
+    comment: "represents a notification in the notification center"
+    table_name: customer_notifications
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+      - name: NotificationType
+        type: int
+        column: notification_type
+        json: notification_type
+        comment: "Type of notification (see constconfig.NotificationType* constants)"
+      - name: RelatedOrderNo
+        type: string
+        column: related_order_no
+        json: related_order_no
+        comment: "Related order number"
+      - name: RelatedRefundApplyNo
+        type: string
+        column: related_refund_apply_no
+        json: related_refund_apply_no
+        comment: "Related refund apply number"
+      - name: RelatedFeedbackId
+        type: int64
+        column: related_feedback_id
+        json: related_feedback_id
+        comment: "Related wechat_feedback_submissions.id"
+      - name: JumpUrl
+        type: string
+        column: jump_url
+        json: jump_url
+        comment: "Deep link or URL to jump to"
+      - name: ExtraButtonUrl
+        type: string
+        column: extra_button_url
+        json: extra_button_url
+        comment: "Extra button jump URL"
+      - name: IsRead
+        type: int
+        column: is_read
+        json: is_read
+        comment: "0=unread, 1=read"
+      - name: PushSent
+        type: int
+        column: push_sent
+        json: push_sent
+        comment: "0=not_sent, 1=sent"
+      - name: PushSentAt
+        type: "*time.Time"
+        column: push_sent_at
+        json: push_sent_at
+        comment: "Push sent timestamp"
+      - name: CreatedAt
+        type: time.Time
+        column: created_at
+        json: created_at
+      - name: UpdatedAt
+        type: time.Time
+        column: updated_at
+        json: updated_at
+
+  - name: AutoReplyContent
+    comment: "represents the structure for auto-reply content（非DB表，纯JSON结构）"
+    fields:
+      - name: En
+        type: string
+        json: en
+        comment: "English auto reply"
+      - name: Zh
+        type: string
+        json: zh
+        comment: "Chinese auto reply"

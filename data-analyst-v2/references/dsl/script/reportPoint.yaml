@@ -1,0 +1,610 @@
+source_file: subcmd/scripts/reportPoint.go
+line_count: 2671
+receiver_type: SendOrder
+functions:
+
+  - name: ReportPointDataPull
+    line: 32
+    params: []
+    returns: [{type: error}]
+    logic: "T+1日报数据拉取入口。取昨日日期，依次调用 ReportPointDataPullByDate 和 ReportCommodityDataPullByDate"
+    dao_calls:
+      - dao.ReportDao.CreateDatePointReport
+      - dao.ReportDao.CreateDateCommodityReport
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: "注释中有循环补跑60天的代码，已注释掉"
+
+  - name: ReportPointDataPullByDate
+    line: 47
+    params: [{name: lastDate, type: string}]
+    returns: [{type: error}]
+    logic: "按指定日期生成点位日报。构造 startDate/endDate（00:00:00~23:59:59），调用 dao.ReportDao.CreateDatePointReport"
+    dao_calls:
+      - dao.ReportDao.CreateDatePointReport
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: ReportCommodityDataPullByDate
+    line: 56
+    params: [{name: lastDate, type: string}]
+    returns: [{type: error}]
+    logic: "按指定日期生成商品报表。获取所有监控点位列表，调用 dao.ReportDao.CreateDateCommodityReport"
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.ReportDao.CreateDateCommodityReport
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: ReportPointMonthDataPull
+    line: 70
+    params: []
+    returns: [{type: error}]
+    logic: "生成上月月度账单。计算上月起止日期，调用 dao.ReportDao.CreateMonthPointReport"
+    dao_calls:
+      - dao.ReportDao.CreateMonthPointReport
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: ReportPointWeekDataPull
+    line: 82
+    params: []
+    returns: [{type: error}]
+    logic: "生成上周周报。计算上周一到上周日日期范围，调用 dao.ReportDao.CreateWeekPointReport"
+    dao_calls:
+      - dao.ReportDao.CreateWeekPointReport
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: GetReportPointDataYesterday (SendOrder method)
+    line: 91
+    params: []
+    returns: [{type: error}]
+    logic: "SendOrder 入口，转调 GetReportPointDataYesterday 函数"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: GetReportPointDataImgYesterday
+    line: 95
+    params: [{name: lastDate, type: string}]
+    returns: [{type: error}]
+    logic: |
+      生成昨日报表图片数据。
+      1. 获取所有监控点位
+      2. 查询 report_point_day_v3 当日和上周同日数据
+      3. 查询 report_point_day_action_v3 行为数据
+      4. 按环境(prd/prd-sg)输出不同列头
+      5. 遍历点位填充对比数据（今日/同比）
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.ReportDao.SearchPointReportDayV3ListByPoints
+      - dao.ReportDao.SearchPointReportDayActionV3ListByPoints
+    service_calls: []
+    sql_direct: ""
+    post_process: |
+      prd 环境显示：点餐屏支付完成订单、小程序支付完成订单
+      prd-sg 环境隐藏 APP 列，改用 WechatPayOrderNum
+    env_branches:
+      - condition: "serverEnv == prd"
+        behavior: "表头含'APP支付完成订单'，appOrder=reportPointActionData.AppPayOrderNum"
+      - condition: "serverEnv == prd-sg (实际判断 serverEnv==prd 但 qa 已映射为 prd)"
+        behavior: "表头无'APP支付完成订单'，appOrder=reportPointActionData.WechatPayOrderNum"
+    cron_schedule: ""
+    notes: "qa 环境 serverEnv 映射为 prd"
+
+  - name: GetReportPointDataYesterday (standalone function)
+    line: 149
+    params: [{name: lastDate, type: string}, {name: isTest, type: int32}]
+    returns: [{type: error}]
+    logic: "遍历所有公司，对每个有 RobotToken 的公司调用 GetReportPointDataYesterdayNew"
+    dao_calls:
+      - dao.AdminDao.GetAllCompany
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: "37 0 8 * * ? (每天08:00:37)"
+    notes: ""
+
+  - name: GetReportPointDataYesterdayNew
+    line: 163
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: lastDate, type: string}
+      - {name: companyInfo, type: "*model.Company"}
+      - {name: isTest, type: int32}
+    returns: [{type: error}]
+    logic: |
+      昨日完整日报生成与推送（核心函数）：
+      1. 获取公司下所有监控点位（含子店的父点位ID）
+      2. 查询 report_point_day 当日汇总 + 上周同日汇总
+      3. 查询点餐屏漏斗数据(Diy) + APP漏斗数据
+      4. 查询运行状态（异常次数、出餐时间等）
+      5. 查询停业记录
+      6. 遍历 allPoint 逐点位生成报表内容：
+         - 累加全局汇总 reportDataAll
+         - 计算环比上周变化率
+         - 输出销售、退款、商品数、毛利、异常等
+         - 输出运行详情（下单数、支付完成数、渠道分布）
+         - 输出设备制作情况（F1/微波/冷菜）
+         - 输出点餐屏漏斗 + APP漏斗
+      7. 全局汇总推送
+      8. 会员购买数据
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitorCompanyId
+      - dao.ReportDao.SearchPointReportTotalByDay
+      - dao.ReportDao.SearchPointReportDiyByDayNew
+      - dao.ReportDao.SearchAppPointReportDiyByDayNew
+      - dao.ReportDao.GetDatePointRuningStatus
+      - dao.ReportDao.SearchPointReportCloseByDay
+      - dao.ReportDao.GetOrderNumReport
+      - dao.ReportDao.GetOrderNumReportAll
+      - dao.MemberDao.GetBuyMemberBySelf
+    service_calls:
+      - robotmessage.GlobalNotifyService.SendMarkDownMessageInner
+      - alert_notice.AlertNotice.CommonNoticeLarkReport
+    sql_direct: ""
+    post_process: |
+      ⚠️ 子母店处理（line 180-183）：遍历 allPoint 时，如果 point.FatherId > 0，
+      将 FatherId 加入 pointIds 查询范围。但输出循环只遍历 allPoint 列表，
+      父点位不在 allPoint 中，其数据虽被查出但不会被累加到总计。
+
+      ⚠️ 环比上周：用上周同日的完整日报数据（T+1预聚合），不是实时截断。
+
+      金额单位：分，输出时 /100 转换。
+
+      prd-sg 环境额外输出"履约商品收入"。
+      prd 环境额外输出"实际收入"（订单收入-退款）。
+    env_branches:
+      - condition: "serverEnv == prd"
+        behavior: "输出'实际收入 = SaleOrderAmount - RefundAmount'"
+      - condition: "serverEnv == prd-sg"
+        behavior: "输出'履约商品收入 = AgreementProductAmount'"
+      - condition: "serverEnv == prd-usa"
+        behavior: "推送英文内容"
+    cron_schedule: "37 0 8 * * ? (每天08:00:37，由 GetReportPointDataYesterday 触发)"
+    notes: "报表核心函数，包含子母店、环比、多环境分支"
+
+  - name: GetReportPointDataToday (SendOrder method)
+    line: 756
+    params: []
+    returns: [{type: error}]
+    logic: "SendOrder 入口，转调 GetReportPointDataTodayNew"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: GetReportPointDataToday (standalone function)
+    line: 761
+    params: []
+    returns: [{type: error}]
+    logic: |
+      实时报表（旧版）：
+      1. 获取当天时间范围（00:00:00 ~ now）
+      2. 获取所有监控点位
+      3. 调用 GetDatePointReportGlobal 获取实时订单数据
+      4. 分点位推送消息
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.ReportDao.GetDatePointReportGlobal
+    service_calls:
+      - robotmessage.GlobalNotifyService.SendReportMessage
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: "旧版实时报表，已被 GetReportPointDataTodayNewAll 替代"
+
+  - name: GetReportPointDataTodayNew
+    line: 826
+    params: [{name: isTest, type: int32}]
+    returns: [{type: error}]
+    logic: "遍历所有公司，对每个有 RobotToken 的公司调用 GetReportPointDataTodayNewAll"
+    dao_calls:
+      - dao.AdminDao.GetAllCompany
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: GetReportPointDataTodayNewAll
+    line: 840
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: companyInfo, type: "*model.Company"}
+      - {name: isTest, type: int32}
+    returns: [{type: error}]
+    logic: |
+      实时报表核心函数（新版，每30分钟运行）：
+      1. 获取公司下所有监控点位
+      2. ⚠️ prd-sg 环境过滤 point_ext.holiday_status=3（休假中）的点位
+      3. prd-sg 环境按点位规模排序（1大2中3小）
+      4. 查询实时订单数据（beginTime=今天00:00, endTime=now）
+      5. 查询上周同期数据（截止到上周同日的当前时刻，非全天）
+      6. 查询运行状态数据
+      7. 遍历点位生成销售数据表 + 停业明细 + 异常订单 + 异常数据
+      8. 统计7日内新点位数据
+      9. 计算环比上周变化率
+      10. 查询停业记录、异常订单、支付异常
+      11. 查询加热仓/微波仓禁用状态
+      12. 查询剩余SKU（少于8个告警）
+      13. 查询缺货商品搭配预警
+      14. 写入 Lark 多维表格
+      15. 保存 PointSaleDataLog/PointShutdownDataLog/PointAbnormalOrderDataLog
+      16. 推送至 Lark
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitorCompanyId
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.ReportDao.GetDatePointReportGlobal
+      - dao.ReportDao.GetDatePointRuningStatusNew
+      - dao.ReportDao.GetPosErrorLog
+      - dao.ReportDao.GetPointCanSaleSkus
+      - dao.ReportDao.GetLackCommoditySpices
+      - dao.ReportDao.GetOverallStockShortageRateByCache
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDataLogDao.CreatePointSaleDataLog
+      - dao.PointDataLogDao.CreatePointShutdownDataLog
+      - dao.PointDataLogDao.CreatePointAbnormalOrderDataLog
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - alert_notice.AlertNotice.CommonNoticeLarkReport
+    sql_direct: |
+      -- 停业记录查询 (line 1367)
+      SELECT * FROM `point_close_log`
+      WHERE create_time >= ? AND create_time <= ? AND point_id IN (?)
+      ORDER BY point_id ASC
+
+      -- 异常订单查询 (line 1536)
+      SELECT * FROM `order`
+      WHERE create_time >= ? AND create_time <= ?
+        AND point_id IN (?) AND status IN (-1, -10, -8)
+        AND pay_time > '2020-01-01'
+    post_process: |
+      ⚠️ holiday_status 排除（line 934-946）：仅 prd-sg 环境，
+      过滤 point_ext.holiday_status=3（休假中）的点位，这些点位不计入实时报表。
+
+      ⚠️ 环比上周用当前时刻截断（line 982）：
+      endTime = time.Now().AddDate(0,0,-7).Format(StandardFormat)
+      即上周同日的当前时刻（如现在14:30则截止到上周同日14:30），不是全天23:59:59。
+
+      ⚠️ 点位规模排序：prd-sg 环境按 pointExt.PointSize 升序（1大2中3小）排序。
+
+      ⚠️ 7日内新点位统计：开业时间在7天内的点位单独统计订单金额/数量/商品数。
+
+      SKU少于8个的点位发出告警。
+      停业记录区分异常停业(OpType=2,3)和其他停业。
+      异常订单状态 -1=异常, -10=异常已处理, -8=取消订单。
+    env_branches:
+      - condition: "serverEnvorg == prd-sg"
+        behavior: |
+          过滤 holiday_status=3 的点位；
+          按点位规模排序；
+          输出整体缺货率；
+          输出点餐屏/APP转化率数据
+      - condition: "serverEnvorg == qa"
+        behavior: "不过滤休假点位，不排序"
+      - condition: "serverEnvorg == prd-usa"
+        behavior: "推送英文内容"
+    cron_schedule: "50 */30 * * * ? (每30分钟)"
+    notes: "实时报表核心，包含 holiday_status 排除、环比截断、Lark 多维表格写入"
+
+  - name: SendPointRunningStatus
+    line: 1832
+    params: []
+    returns: [{type: error}]
+    logic: |
+      点位运行状态推送：
+      1. 获取今日所有监控点位运行数据
+      2. 逐点位推送运行详情（下单数、支付完成数、菜品数、出餐时间、设备制作情况）
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.ReportDao.GetDatePointRuningStatus
+    service_calls:
+      - robotmessage.GlobalNotifyService.SendReportMessage
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: PointInventoryDevicePackageAlarm
+    line: 1892
+    params: []
+    returns: [{type: error}]
+    logic: |
+      打包袋告警：
+      1. 查询近10天内打包袋数量少于阈值的设备
+      2. 关联设备->点位，过滤监控中且营业中的点位
+      3. 10分钟去重后推送告警
+    dao_calls:
+      - dao.Inventory.GetInventoryDevicePackageByTime
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.PointDao.SearchPointListByIds
+      - dao.CompanyDao.GetCompanyInfo
+    service_calls:
+      - robotmessage.GlobalNotifyService.SendCommonMessage
+    sql_direct: ""
+    post_process: "10分钟内同设备只告警一次（Redis NX 锁）"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: ReportPointDataPullV2
+    line: 1931
+    params: [{name: total, type: int}]
+    returns: [{type: error}]
+    logic: |
+      V2版日报数据拉取：
+      1. 获取所有点位
+      2. 如果是每月1号，total=32（补跑上月全部）
+      3. 循环 total 天，每天先删旧数据，再逐点位计算并插入 report_point_day_v2
+      4. 同时生成商品维度数据 report_commodity_day_v2
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.DeletePointReportDayV2
+      - dao.ReportDao.InsertPointReportDayV2
+      - dao.ReportDao.InsertReportCommodityDayV2
+    service_calls:
+      - device_service.Inventory.CalculateOneDayPointReport
+    sql_direct: ""
+    post_process: "每月1号补跑32天确保上月完整"
+    env_branches: []
+    cron_schedule: ""
+    notes: "V2版本，流水口径"
+
+  - name: WeekByDate
+    line: 1982
+    params: [{name: t, type: time.Time}]
+    returns: [{type: string}]
+    logic: "计算给定日期是当年的第几周，返回 '年份+周数' 字符串"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: "工具函数"
+
+  - name: ReportPointDataPullV2ByHandle
+    line: 2002
+    params: []
+    returns: [{type: error}]
+    logic: "手动修补V2日报的账单编号。遍历所有 report_point_day_v2 记录，根据日期计算周区间，更新 bill_no"
+    dao_calls:
+      - dao.ReportDao.GetAllReportPointDayV2
+      - dao.ReportDao.UpdateReportBillNoById
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: "一次性修补脚本"
+
+  - name: WeekIntervalTime
+    line: 2065
+    params: [{name: now, type: time.Time}]
+    returns: [{type: string}, {type: string}]
+    logic: "计算给定日期所在周的周一和周日，返回格式 '20060102'"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "周日特殊处理（offset=-6）"
+    env_branches: []
+    cron_schedule: ""
+    notes: "工具函数"
+
+  - name: ReportPointDataPullAllV3
+    line: 2081
+    params: [{name: total, type: int}]
+    returns: [{type: error}]
+    logic: "V3版日报批量拉取入口。每月1号补跑32天。循环调用 ReportPointDataPullV3New"
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: ReportPointDataPullV3
+    line: 2098
+    params: [{name: day, type: string}]
+    returns: [{type: error}]
+    logic: "V3版日报单日拉取入口。默认昨日，调用 ReportPointDataPullV3New"
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: ReportPointDataPullV3New
+    line: 2114
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: allPoint, type: "[]*model.Point"}
+      - {name: day, type: string}
+    returns: [{type: error}]
+    logic: |
+      V3版日报数据生成核心函数：
+      1. 先删旧数据 DeletePointReportDayV3
+      2. 逐点位查询订单级数据 GetReportPayOrderByPointId
+      3. 查询库存维度数据 CalculateOneDayPointReportV3（含成本分摊）
+      4. 计算衍生字段：
+         - ErrorIncome = PayAmount - NormalIncome
+         - TotalIncome = NormalIncome + ErrorIncome - RefundAmount（line 2157）
+         - GrossProfit = TotalIncome - TotalProductCost（line 2158）
+         - SupplyGrossProfit = NormalIncome - SupplyTotalProductCost + CompanyActivity + CompanyTicket + CompanyGiftCard - FeePriceInvestor（line 2159）
+      5. 插入 report_point_day_v3
+      6. 完成后调用 GetReportPointDataYesterdayV3 生成行为数据
+    dao_calls:
+      - dao.ReportDao.DeletePointReportDayV3
+      - dao.ReportDao.GetReportPayOrderByPointId
+      - dao.ReportDao.InsertPointReportDayV3
+    service_calls:
+      - device_service.Inventory.CalculateOneDayPointReportV3
+    sql_direct: ""
+    post_process: |
+      ⚠️ TotalIncome 计算（line 2157）：
+      total_income = normal_income + error_income - refund_amount
+      其中 error_income = pay_amount - normal_income
+      即 total_income = pay_amount - refund_amount
+
+      ⚠️ GrossProfit（line 2158）：
+      gross_profit = total_income - total_product_cost
+
+      ⚠️ SupplyGrossProfit 投资商毛利（line 2159）：
+      = normal_income - supply_total_product_cost + company_activity + company_ticket + company_gift_card - fee_price_investor
+    env_branches: []
+    cron_schedule: ""
+    notes: "V3报表核心，TotalIncome/GrossProfit 计算公式在此"
+
+  - name: GetReportPointDataYesterdayV3
+    line: 2172
+    params: [{name: lastDate, type: string}]
+    returns: [{type: error}]
+    logic: |
+      V3版行为数据生成：
+      1. 删除旧的 report_point_day_action_v3 数据
+      2. 获取所有点位
+      3. 查询 report_point_day 汇总 + 上周同日数据
+      4. 查询点餐屏漏斗数据
+      5. 查询运行状态数据
+      6. 遍历点位生成 ReportPointDayActionV3 记录：
+         - 异常数据、出餐时间
+         - 各渠道订单数（点餐屏/APP/小程序/外卖）
+         - 点餐屏漏斗UV
+      7. 批量插入
+    dao_calls:
+      - dao.ReportDao.DeletePointReportDayActionV3
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.SearchPointReportTotalByDay
+      - dao.ReportDao.SearchPointReportDiyByDay
+      - dao.ReportDao.GetDatePointRuningStatus
+      - dao.ReportDao.GetOrderNumReport
+      - dao.ReportDao.InsertPointReportDayActionV3
+    service_calls: []
+    sql_direct: ""
+    post_process: |
+      渠道映射：
+      - constconfig.OrderSourceFromScreen → ScreenOrderNum
+      - constconfig.OrderSourceFromApp → AppOrderNum
+      - constconfig.OrderSourceFromWechat → WechatOrderNum
+      - constconfig.OrderSourceFromGrab → TakeawayOrderNum
+    env_branches: []
+    cron_schedule: ""
+    notes: "由 ReportPointDataPullV3New 完成后自动调用"
+
+  - name: GetReportPointCommodityDataHour
+    line: 2443
+    params: []
+    returns: [{type: error}]
+    logic: |
+      小时报商品数据：
+      1. 确保当月分区表存在（EnsureReportPointHourTable）
+      2. 获取所有点位
+      3. 计算前1小时时间范围
+      4. 逐点位：
+         - 删除旧数据
+         - 查询昨日初始库存
+         - 查询当前剩余库存
+         - 查询补货记录
+         - 查询销售出库/总出库
+         - 生成 ReportPointHour 记录
+      5. 更新点位低库存阈值（sku>=8/>=5/<5）
+      6. 生成小时Excel
+    dao_calls:
+      - dao.ReportDao.EnsureReportPointHourTable
+      - dao.AdminDao.SearchAllPointList
+      - dao.Inventory.SearchPointBakGoodsStockCanSale
+      - dao.Inventory.GetPointInventoryListByPointId
+      - dao.ReportDao.SearchTallymanOperationRecordDetail
+      - dao.ReportDao.GetOrderProductWmsOut
+      - dao.ReportDao.GetProductTotalWmsOut
+      - dao.ReportDao.CreateReportPointHour
+      - dao.ReportDao.DeleteReportPointHour
+      - dao.PointDao.UpdatePointLowStockThreshold
+      - dao.ReportDao.CreateHourExcel
+    service_calls: []
+    sql_direct: ""
+    post_process: |
+      SKU 阈值更新逻辑：
+      - skuNum >= 8 → 清除低库存标记
+      - skuNum >= 5 → 标记低库存时间
+      - skuNum < 5 → 标记低库存+极低库存时间
+
+      只计算 commodity_type=1 且可售库存>0 的 SKU 数
+    env_branches: []
+    cron_schedule: "0-23点整点运行"
+    notes: "按月分区表 report_point_hour_YYYYMM"
+
+  - name: SyncPointVideoList
+    line: 2543
+    params: []
+    returns: [{type: error}]
+    logic: "同步点位视频监控文件列表。获取视频监控配置，逐个同步"
+    dao_calls:
+      - dao.PointVideoDao.GetPointVideoConfigList
+    service_calls:
+      - device_service.Admin.SyncPointVideoList
+    sql_direct: ""
+    post_process: "00:00 同步昨日数据，其他时间同步当日"
+    env_branches: []
+    cron_schedule: "每30分钟"
+    notes: ""
+
+  - name: PointSalePayAmountCheck
+    line: 2575
+    params: []
+    returns: [{type: error}]
+    logic: |
+      点位财务数据对账：
+      1. 读取配置获取待对账点位和接收人
+      2. 查询V2（流水口径）和V5（订单口径）昨日数据
+      3. 对比 SalePayAmount 是否一致
+      4. 不一致则发送 Lark 告警
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.ReportDao.SearchPointReportDayV2List
+      - dao.ReportDao.SearchPointReportDayV5List
+      - dao.PointDao.SearchPointListByIds
+    service_calls:
+      - alert_notice.AlertNotice.CommonNoticeLarkUser
+    sql_direct: ""
+    post_process: "对比两种口径的销售额，不一致时告警"
+    env_branches: []
+    cron_schedule: ""
+    notes: "流水口径 vs 订单口径 对账"

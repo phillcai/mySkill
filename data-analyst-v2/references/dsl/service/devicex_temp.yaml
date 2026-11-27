@@ -1,0 +1,201 @@
+service_file: devicex_temp.go
+package: device_service
+description: >
+  温度监控预警系统。基于 ai_device_container_temperature 数据，
+  对不同设备类型(旧五易/赤普/伍易调料柜/赤普饮料柜/自研冷食柜)实施5条温度告警规则。
+  配置从 Redis 获取，支持开门事件免告警、化霜期间排除等。
+
+variables:
+  - name: EnableTempAlert
+    type: bool
+    note: "温度告警总开关, true=开启, false=关闭"
+
+structs:
+  - name: TempHistory
+    fields:
+      - {name: Temps, type: "[]float64", json: temps, note: 温度记录}
+      - {name: Times, type: "[]int64", json: times, note: 时间戳记录}
+      - {name: EventTypes, type: "[]int32", json: event_types, note: "事件类型: 1=常规 2=开关门 3=上架 4=销货 5=调平"}
+      - {name: MaxLength, type: int, json: max_length, note: "最大记录数，默认300(约5小时)"}
+
+  - name: TempConfig
+    fields:
+      - {name: NormalMin, type: float64, json: normal_min, note: 正常温度下限}
+      - {name: NormalMax, type: float64, json: normal_max, note: 正常温度上限}
+      - {name: HighTempThresh, type: float64, json: high_temp_thresh, note: 高温阈值}
+      - {name: HasDefrost, type: bool, json: has_defrost, note: 是否有除霜}
+      - {name: MinFluctuation, type: float64, json: min_fluctuation, note: 最小波动范围}
+      - {name: MaxFluctuation, type: float64, json: max_fluctuation, note: 最大波动范围}
+      - {name: UpdateTime, type: int64, json: update_time}
+      - {name: DataPoints, type: int, json: data_points, note: 分析数据点数}
+
+methods:
+
+  - name: getTempConfig
+    line: 81
+    receiver: (package-level)
+    params: [ctx *qms.Context, deviceId int32, spiceCabinetType int32, containerType int32]
+    returns: ["*TempConfig"]
+    logic: >
+      从 Redis 获取设备温度配置(key=temp_config_{deviceId}_{containerType})。
+      命中则反序列化返回；未命中返回 nil（不告警）。
+    deps:
+      - cache.GetStringByCacheKey
+
+  - name: TempAlert
+    line: 99
+    receiver: "*DevicexService"
+    params:
+      - ctx *qms.Context
+      - pointInfo *model.Point
+      - deviceInfo *model.AiDevice
+      - temp float64
+      - containerType int32
+      - eventType int32
+      - isDefrost1 int32
+      - evaporatorTemp1 int32
+    returns: [error]
+    logic: >
+      温度监控主入口。
+      前置过滤: 调料柜(containerType=2)无配置(SpiceCabinetType<=0)跳过；
+      异常温度(>100或<-30)跳过。
+      注意：当前 line 111 有 return nil，后续逻辑不会执行（已禁用）。
+      原逻辑:
+      1) 保存温度历史(saveTempHistory)。
+      2) 开门事件(eventType>1)时清除告警状态(clearAlertsAfterDoorEvent)。
+      3) 获取 Redis 温度配置，无则跳过。
+      4) 执行5条规则:
+         规则1(-111/-121): checkHighTempAlert 持续高温30分钟;
+         规则2(-112/-122): checkAbnormalDefrostAlert 化霜异常(仅有除霜设备);
+         规则3(-113/-123): checkTempFluctuationAlert 波动异常;
+         规则4(-114/-124): checkCoolingEfficiencyAlert 制冷效率下降(仅有除霜设备);
+         规则5(-115/-125): checkTempRangeAlert 正常范围占比<70%。
+    note: "当前有 return nil 在 line 111，后续规则不执行"
+
+  - name: saveTempHistory
+    line: 155
+    receiver: (package-level)
+    params: [ctx *qms.Context, deviceId int32, containerType int32, temp float64, timestamp int64, eventType int32]
+    returns: []
+    logic: >
+      保存温度历史到 Redis(key=temp_history_{deviceId}_{containerType})。
+      追加新记录(temp/time/eventType)，超过 MaxLength(300) 则截断保留最新。
+      TTL=7200秒(2小时)。
+    deps:
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+
+  - name: getTempHistory
+    line: 191
+    receiver: (package-level)
+    params: [ctx *qms.Context, deviceId int32, containerType int32]
+    returns: ["*TempHistory"]
+    logic: >
+      从 Redis 获取温度历史记录。
+
+  - name: hasDoorEventInLast20Min
+    line: 206
+    receiver: (package-level)
+    params: [ctx *qms.Context, deviceId int32, containerType int32, currentTime int64]
+    returns: [bool]
+    logic: >
+      检查最近20分钟(1800秒)内是否有开门事件(eventType>1)。
+      从温度历史逆序遍历，超出时间窗口即停止。
+
+  - name: clearAlertsAfterDoorEvent
+    line: 228
+    receiver: (package-level)
+    params: [ctx *qms.Context, deviceId int32, containerType int32]
+    returns: []
+    logic: >
+      开门事件发生时清除所有相关告警状态 Redis key:
+      high_temp_alert、fluctuation_alert、temp_range。
+    deps:
+      - cache.GetPointHotTemperatureAlert
+      - cache.DelPointHotTemperatureAlert
+
+  - name: checkHighTempAlert
+    line: 250
+    receiver: (package-level)
+    params: [ctx *qms.Context, pointInfo *model.Point, deviceInfo *model.AiDevice, temp float64, containerType int32, config *TempConfig, alertCode int32, now int64]
+    returns: []
+    logic: >
+      规则1: 持续高温异常。温度>HighTempThresh 时：
+      - 最近20分钟有开门事件 → 清除记录并跳过;
+      - 首次记录开始时间，持续>=1800秒(30分钟)且 isMonitor=1 → 告警;
+      - 告警后更新时间避免频繁。
+      温度恢复正常 → 发送恢复通知(RecoverAlertNoticeLark)并清除记录。
+    deps:
+      - hasDoorEventInLast20Min
+      - cache.GetPointHotTemperatureAlert / Set / Del
+      - Report.DoPhoneWarning
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+
+  - name: checkAbnormalDefrostAlert
+    line: 295
+    receiver: (package-level)
+    params: [ctx *qms.Context, pointInfo *model.Point, deviceInfo *model.AiDevice, temp float64, containerType int32, alertCode int32, now int64]
+    returns: []
+    logic: >
+      规则2: 化霜异常检测(仅有除霜设备)。
+      temp>10且<25: 记录/更新化霜状态(start_time, max_temp)到 Redis。
+      temp<=7且有化霜状态: 检查化霜是否正常：
+        - maxTemp<10 且持续>5分钟 → 化霜不充分;
+        - 持续>20分钟(1200秒) → 化霜过长。
+      异常且 isMonitor=1 → 告警。标记化霜结束。
+    deps:
+      - cache.GetStringByCacheKey / SetStringByCacheKey
+      - Report.DoPhoneWarning
+
+  - name: checkTempFluctuationAlert
+    line: 370
+    receiver: (package-level)
+    params: [ctx *qms.Context, pointInfo *model.Point, deviceInfo *model.AiDevice, temp float64, containerType int32, config *TempConfig, alertCode int32, now int64]
+    returns: []
+    logic: >
+      规则3: 温度波动异常。需至少30个数据点。
+      跳过条件: 20分钟内有开门事件; 有除霜设备且60分钟内有化霜事件(temp>10)
+      或化霜后30分钟恢复期; 当前温度>10(正在化霜)。
+      分析最近30个点: 计算温度范围(max-min)和方差。
+      异常判断: range<MinFluctuation(传感器故障) 或 range>MaxFluctuation且variance>4.0。
+      时间窗口>=20分钟且持续1小时(3600秒)异常 → 告警。
+      恢复正常 → 清除记录并发恢复通知。
+    deps:
+      - getTempHistory
+      - hasDoorEventInLast20Min
+      - cache.GetPointHotTemperatureAlert / Set / Del
+      - Report.DoPhoneWarning
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+
+  - name: checkCoolingEfficiencyAlert
+    line: 487
+    receiver: (package-level)
+    params: [ctx *qms.Context, pointInfo *model.Point, deviceInfo *model.AiDevice, temp float64, containerType int32, alertCode int32, now int64]
+    returns: []
+    logic: >
+      规则4: 制冷效率下降(仅有除霜设备)。需至少20个数据点。
+      在最近20个点中寻找化霜峰值(temp>15)。
+      发现峰值后检查: 当前 temp>7 且距峰值>900秒(15分钟) 且峰值>15°C → 降温过慢。
+      isMonitor=1 → 告警(仅首次)。降温完成(temp<=7) → 清除记录。
+    deps:
+      - getTempHistory
+      - cache.GetPointHotTemperatureAlert / Set / Del
+      - Report.DoPhoneWarning
+
+  - name: checkTempRangeAlert
+    line: 543
+    receiver: (package-level)
+    params: [ctx *qms.Context, pointInfo *model.Point, deviceInfo *model.AiDevice, temp float64, containerType int32, config *TempConfig, alertCode int32, now int64]
+    returns: []
+    logic: >
+      规则5: 温度长时间不在正常范围。需至少60个数据点(约1小时)。
+      跳过条件: 20分钟内有开门事件。
+      统计最近60个点中正常范围[NormalMin, NormalMax]内的比例(排除化霜temp>15的点)。
+      normalRatio<0.7 且持续1小时(3600秒) → 告警。
+      恢复(ratio>=0.7) → 清除记录并发恢复通知。
+    deps:
+      - getTempHistory
+      - hasDoorEventInLast20Min
+      - cache.GetPointHotTemperatureAlert / Set / Del
+      - Report.DoPhoneWarning
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark

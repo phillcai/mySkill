@@ -1,0 +1,282 @@
+# Auto-generated from smart-cooker/app/api/fault/route.go + service.go
+# Source proto: fault.proto
+# Package: fault
+# Total active routes: 18
+# Total interface methods: 18
+
+service:
+  struct: Service
+  delegates:
+    fault: device_service.Fault
+    version: device_service.Version
+  imports:
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+
+routes:
+
+  # ===== 故障管理 =====
+
+  - path: /aps_order/aiDeviceAdmin/faultLogList
+    method: POST
+    handler: AdminFaultLogList
+    summary: "故障日志列表"
+    tags: [Fault]
+    request: proto.AdminFaultLogListReq
+    response: proto.AdminFaultLogListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Fault.AdminFaultLogList
+
+  - path: /aps_order/aiDeviceAdmin/faultLogSubmit
+    method: POST
+    handler: AdminFaultLogSubmit
+    summary: "处理故障"
+    tags: [Fault]
+    request: proto.AdminFaultLogSubmitReq
+    response: proto.AdminFaultLogSubmitResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Fault.AdminFaultLogSubmit
+
+  - path: /aps_order/aiDeviceAdmin/faultWikiList
+    method: POST
+    handler: AdminFaultWikiList
+    summary: "故障手册列表"
+    tags: [Fault]
+    request: proto.AdminFaultWikiListReq
+    response: proto.AdminFaultWikiListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Fault.AdminFaultWikiList
+
+  - path: /aps_order/aiDeviceAdmin/faultWikiAdd
+    method: POST
+    handler: AdminFaultWikiAdd
+    summary: "新增故障手册"
+    tags: [Fault]
+    request: proto.AdminFaultWikiAddReq
+    response: proto.AdminFaultWikiAddResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Fault.AdminFaultWikiAdd
+
+  - path: /aps_order/aiDeviceAdmin/faultWikiUpdate
+    method: POST
+    handler: AdminFaultWikiUpdate
+    summary: "修改故障手册"
+    tags: [Fault]
+    request: proto.AdminFaultWikiUpdateReq
+    response: proto.AdminFaultWikiUpdateResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Fault.AdminFaultWikiUpdate
+
+  - path: /aps_order/aiDeviceAdmin/faultLogDetail
+    method: POST
+    handler: AdminFaultLogDetail
+    summary: "故障明细"
+    tags: [Fault]
+    request: proto.AdminFaultLogDetailReq
+    response: proto.AdminFaultLogDetailResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Fault.AdminFaultLogDetail
+
+  - path: /aps_order/aiDeviceAdmin/faultWikiListExport
+    method: GET
+    handler: AdminFaultWikiListExport
+    summary: "导出故障手册列表"
+    tags: [Fault]
+    request: proto.AdminFaultWikiListExportReq
+    response: proto.AdminFaultWikiListExportResp
+    bind: ShouldBindQuery
+    output_mode: JSONPB
+    service_delegate: device_service.Fault.AdminFaultWikiListExport
+
+  - path: /aps_order/aiDeviceAdmin/faultWikiSync
+    method: POST
+    handler: AdminFaultWikiSync
+    summary: "同步故障手册"
+    tags: [Fault]
+    request: proto.AdminFaultWikiSyncReq
+    response: proto.AdminFaultWikiSyncResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Fault.AdminFaultWikiSync
+
+  - path: /aps_order/aiDeviceAdmin/faultWikiSyncAll
+    method: POST
+    handler: AdminFaultWikiSyncAll
+    summary: "一键同步故障手册"
+    tags: [Fault]
+    request: proto.AdminFaultWikiSyncAllReq
+    response: proto.AdminFaultWikiSyncAllResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Fault.AdminFaultWikiSyncAll
+
+  # ===== 设备版本管理 =====
+
+  - path: /admin/deviceVersionList
+    method: POST
+    handler: AdminDeviceVersionList
+    summary: "设备版本记录"
+    tags: [Fault]
+    request: proto.AdminDeviceVersionListReq
+    response: proto.AdminDeviceVersionListResp
+    bind: ShouldBindJSON
+    defaults:
+      page: 1
+      page_size: 10
+    service_delegate: device_service.Version.AdminDeviceVersionList
+
+  - path: /admin/deviceVersionUpgradeSave
+    method: POST
+    handler: AdminDeviceVersionUpgradeSave
+    summary: "设备版本升级"
+    tags: [Fault]
+    request: proto.AdminDeviceVersionUpgradeSaveReq
+    response: proto.AdminDeviceVersionUpgradeSaveResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Version.AdminDeviceVersionUpgradeSave
+
+  - path: /admin/deviceVersionUpgradeLogs
+    method: POST
+    handler: AdminDeviceVersionUpgradeLogs
+    summary: "设备版本升级日志"
+    tags: [Fault]
+    request: proto.AdminDeviceVersionUpgradeLogsReq
+    response: proto.AdminDeviceVersionUpgradeLogsResp
+    bind: ShouldBindJSON
+    defaults:
+      page: 1
+      page_size: 10
+    service_delegate: device_service.Version.AdminDeviceVersionUpgradeLogs
+
+  - path: /admin/deviceVersionAdd
+    method: POST
+    handler: AdminDeviceVersionAdd
+    summary: "设备版本新增"
+    tags: [Fault]
+    request: proto.AdminDeviceVersionAddReq
+    response: proto.AdminDeviceVersionAddResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Version.AdminDeviceVersionAdd
+
+  - path: /admin/deviceScreenList
+    method: POST
+    handler: AdminDeviceScreenList
+    summary: "查询点餐屏列表"
+    tags: [Fault]
+    request: proto.AdminDeviceScreenListReq
+    response: proto.AdminDeviceScreenListResp
+    bind: ShouldBindJSON
+    defaults:
+      page: 1
+      page_size: 10
+    service_delegate: device_service.Version.AdminDeviceScreenList
+
+  - path: /admin/deviceVersionUpgradeDelete
+    method: POST
+    handler: AdminDeviceVersionUpgradeDelete
+    summary: "设备版本升级取消"
+    tags: [Fault]
+    request: proto.AdminDeviceVersionUpgradeDeleteReq
+    response: proto.AdminDeviceVersionUpgradeDeleteResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Version.AdminDeviceVersionUpgradeDelete
+
+  - path: /admin/deviceVersionDelete
+    method: POST
+    handler: AdminDeviceVersionDelete
+    summary: "设备版本记录-删除"
+    tags: [Fault]
+    request: proto.AdminDeviceVersionDeleteReq
+    response: proto.AdminDeviceVersionUpgradeSaveResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Version.AdminDeviceVersionDelete
+
+  # ===== 点位停业 =====
+
+  - path: /admin/pointCloseLogList
+    method: POST
+    handler: AdminPointCloseLogList
+    summary: "点位停业记录"
+    tags: [Fault]
+    request: proto.AdminPointCloseLogListReq
+    response: proto.AdminPointCloseLogListResp
+    bind: ShouldBindJSON
+    defaults:
+      page: 1
+      page_size: 20
+    service_delegate: device_service.Fault.AdminPointCloseLogList
+
+  - path: /tallyman/pointCloseLogList
+    method: POST
+    handler: AdminPointCloseLogList
+    summary: "点位停业记录(tallyman)"
+    tags: [Fault]
+    request: proto.AdminPointCloseLogListReq
+    response: proto.AdminPointCloseLogListResp
+    bind: ShouldBindJSON
+    defaults:
+      page: 1
+      page_size: 20
+    service_delegate: device_service.Fault.AdminPointCloseLogList
+    notes: "与 /admin/pointCloseLogList 共用同一 handler"
+
+  - path: /admin/pointCloseLogListExport
+    method: GET
+    handler: AdminPointCloseLogListExport
+    summary: "导出点位停业记录"
+    tags: [Fault]
+    request: proto.AdminPointCloseLogListReq
+    response: proto.AdminPointCloseLogListExportResp
+    bind: MANUAL_QUERY  # 手动解析 query 参数，含 parseInt32Array 工具函数
+    query_params:
+      - name: point_id
+        type: "[]int32"
+        parse: parseInt32Array  # 支持 param=1&param=2 或 param=[1,2] JSON 格式
+      - name: point_name
+        type: string
+      - name: point_type
+        type: "[]int32"
+        parse: parseInt32Array
+      - name: point_status
+        type: int32
+      - name: investor_id
+        type: "[]int32"
+        parse: parseInt32Array
+      - name: device_model
+        type: int32
+      - name: device_id
+        type: "[]int32"
+        parse: parseInt32Array
+      - name: close_reason
+        type: "[]int32"
+        parse: parseInt32Array
+      - name: close_time
+        type: int32
+      - name: page
+        type: int32
+      - name: page_size
+        type: int32
+      - name: investor_name
+        type: string
+    service_delegate: device_service.Fault.AdminPointCloseLogListExport
+
+  # ===== 版本推送 =====
+
+  - path: /admin/deviceVersionSetToAllMachines
+    method: POST
+    handler: AdminDeviceVersionSetToAllMachines
+    summary: "设置版本记录为推送给所有机器"
+    tags: [Fault]
+    request: proto.AdminDeviceVersionSetToAllMachinesReq
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: device_service.Version.AdminDeviceVersionSetToAllMachines
+
+  - path: /admin/deviceVersionNeedUpdate
+    method: POST
+    handler: AdminDeviceVersionNeedUpdate
+    summary: "获取机器是否需要更新版本"
+    tags: [Fault]
+    request: proto.AdminDeviceVersionNeedUpdateReq
+    response: proto.AdminDeviceVersionNeedUpdateResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: device_service.Version.AdminDeviceVersionNeedUpdate

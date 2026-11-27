@@ -1,0 +1,1902 @@
+source_file: model/fenjian_car.go
+line_count: 592
+structs:
+  - name: CentralKitchenCar
+    table: central_kitchen_car
+    comment: "货车表"
+    line: 9
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarNo
+        type: string
+        column: car_no
+        json: car_no
+        comment: "车牌号"
+      - name: CarType
+        type: int32
+        column: car_type
+        json: car_type
+        comment: "车类型 1：大货车，2：小货车 4虚拟合并车"
+      - name: FrameNum
+        type: int32
+        column: frame_num
+        json: frame_num
+        comment: "货架数量"
+      - name: MaxShiftNumber
+        type: int32
+        column: max_shift_number
+        json: max_shift_number
+        comment: "最多班次 1班 2班 3班"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: CarFrameId
+        type: int32
+        column: car_frame_id
+        json: car_frame_id
+        comment: "车厢Id 用于记录饮料"
+      - name: OutFrameId
+        type: int32
+        column: out_frame_id
+        json: out_frame_id
+        comment: "小推车Id"
+      - name: Handover
+        type: int32
+        column: handover
+        json: handover
+        comment: "交接班 0:默认 1:交接中"
+      - name: RouteType
+        type: int32
+        column: route_type
+        json: route_type
+        comment: "路径类型1:算法 2:近距离 3:虚拟车辆"
+      - name: RouteBeginTime
+        type: string
+        column: route_begin_time
+        json: route_begin_time
+        comment: "路径开始时间00:00"
+      - name: RouteEndTime
+        type: string
+        column: route_end_time
+        json: route_end_time
+        comment: "路径结束时间23:59"
+      - name: Longitude
+        type: float64
+        column: longitude
+        json: longitude
+        comment: "货车交班点经度"
+      - name: Latitude
+        type: float64
+        column: latitude
+        json: latitude
+        comment: "货车交班点纬度"
+      - name: CenterLongitude
+        type: float64
+        column: center_longitude
+        json: center_longitude
+        comment: "车辆补货中心点经度"
+      - name: CenterLatitude
+        type: float64
+        column: center_latitude
+        json: center_latitude
+        comment: "车辆补货中心点纬度"
+      - name: CallbackSku1
+        type: int32
+        column: callback_sku1
+        json: callback_sku1
+        comment: "回库任务sku1-小于等于"
+      - name: CallbackTotal1
+        type: int32
+        column: callback_total1
+        json: callback_total1
+        comment: "回库任务盒菜1"
+      - name: CallbackSku2
+        type: int32
+        column: callback_sku2
+        json: callback_sku2
+        comment: "回库任务sku2"
+      - name: CallbackTotal2
+        type: int32
+        column: callback_total2
+        json: callback_total2
+        comment: "回库任务盒菜2"
+      - name: HandoverMorning
+        type: string
+        column: handover_morning
+        json: handover_morning
+        comment: "早上交接时间"
+      - name: HandoverNight
+        type: string
+        column: handover_night
+        json: handover_night
+        comment: "晚上交接时间"
+      - name: HandoverAddress
+        type: string
+        column: handover_address
+        json: handover_address
+        comment: "交接地址"
+      - name: FatherId
+        type: int32
+        column: father_id
+        json: father_id
+        comment: ""
+      - name: IsChill
+        type: int32
+        column: is_chill
+        json: is_chill
+        comment: "Chill车 1支持chill"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car"
+        line: 38
+
+  - name: CentralKitchenCarPoint
+    table: central_kitchen_car_point
+    comment: "货车配送点位表"
+    line: 43
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_point"
+        line: 51
+
+  - name: CentralKitchenCarPointNew
+    table: central_kitchen_car_point_new
+    comment: "货车配送点位表"
+    line: 56
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_point_new"
+        line: 64
+
+  - name: CentralKitchenCarTallyman
+    table: central_kitchen_car_tallyman
+    comment: "货车司机表"
+    line: 69
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: TallymanId
+        type: int32
+        column: tallyman_id
+        json: tallyman_id
+        comment: "理货员id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_tallyman"
+        line: 77
+
+  - name: CentralKitchenCarFrame
+    table: central_kitchen_car_frame
+    comment: "货车货架关联表"
+    line: 82
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: FrameId
+        type: int32
+        column: frame_id
+        json: frame_id
+        comment: "货架id"
+      - name: PickingNo
+        type: string
+        column: picking_no
+        json: picking_no
+        comment: "央厨分拣单号"
+      - name: ShiftNumber
+        type: int32
+        column: shift_number
+        json: shift_number
+        comment: "班次号: 第1班 第2班 第3班"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "1:预分拣 2:车上 3:央厨待回库"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_frame"
+        line: 93
+
+  - name: CentralKitchenCarTask
+    table: central_kitchen_car_task
+    comment: "货车任务表"
+    line: 98
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: TaskType
+        type: int32
+        column: task_type
+        json: task_type
+        comment: "任务 1:央厨处理过期 2:央厨装车 3:饮料装车 4:点位分拣 5:点位冷柜上架 6:点位内置调料柜上架 7:点位外置调料柜上架 8:回央厨 9交接班 10:盘点饮料 11慈善收菜品"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "1:司机待处理 2:司机已完成 3:央厨已完成"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: OpState
+        type: int32
+        column: op_state
+        json: op_state
+        comment: "操作步骤 0未操作 1:开始分拣 2:分拣完成 3:上架完成"
+      - name: Ext
+        type: string
+        column: ext
+        json: ext
+        comment: "扩展"
+      - name: BatchNo
+        type: string
+        column: batch_no
+        json: batch_no
+        comment: "批次"
+      - name: PickingNo
+        type: string
+        column: picking_no
+        json: picking_no
+        comment: ""
+      - name: BiExt
+        type: string
+        column: bi_ext
+        json: bi_ext
+        comment: "bi"
+      - name: StartPick
+        type: time.Time
+        column: start_pick
+        json: start_pick
+        comment: "开始分拣"
+      - name: FinishPick
+        type: time.Time
+        column: finish_pick
+        json: finish_pick
+        comment: "完成分拣"
+      - name: OpName
+        type: string
+        column: op_name
+        json: op_name
+        comment: "操作人"
+      - name: IsJump
+        type: int32
+        column: is_jump
+        json: is_jump
+        comment: "1:跳过"
+      - name: SortValue
+        type: int64
+        column: sort_value
+        json: sort_value
+        comment: "排序值 -1隐藏"
+      - name: PointExt
+        type: string
+        column: point_ext
+        json: point_ext
+        comment: ""
+      - name: CarExt
+        type: string
+        column: car_ext
+        json: car_ext
+        comment: ""
+      - name: ShiftNumber
+        type: int32
+        column: shift_number
+        json: shift_number
+        comment: "班次号: 1早班 2晚班"
+      - name: IsLast
+        type: int32
+        column: is_last
+        json: is_last
+        comment: "最后兜底任务1"
+      - name: FinishShelve
+        type: time.Time
+        column: finish_shelve
+        json: finish_shelve
+        comment: "完成上架"
+      - name: StartShelve
+        type: time.Time
+        column: start_shelve
+        json: start_shelve
+        comment: "开始上架"
+      - name: AddPointExt
+        type: string
+        column: add_point_ext
+        json: add_point_ext
+        comment: ""
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: ""
+      - name: OpId
+        type: int32
+        column: op_id
+        json: op_id
+        comment: ""
+      - name: OutsetTime
+        type: time.Time
+        column: outset_time
+        json: outset_time
+        comment: "出发时间"
+      - name: ArriveTime
+        type: time.Time
+        column: arrive_time
+        json: arrive_time
+        comment: "到达时间"
+      - name: GoogleMap
+        type: int32
+        column: google_map
+        json: google_map
+        comment: "google地图时长秒"
+      - name: TransferState
+        type: int32
+        column: transfer_state
+        json: transfer_state
+        comment: "转存状态 1:需要转存 2转存完成"
+      - name: CompleteTally
+        type: int32
+        column: complete_tally
+        json: complete_tally
+        comment: "完成理货 0未完成 1:完成 2跳过完成"
+      - name: DrinkExt
+        type: string
+        column: drink_ext
+        json: drink_ext
+        comment: ""
+      - name: ReturnDessert
+        type: int32
+        column: return_dessert
+        json: return_dessert
+        comment: "甜品是否回库 1:回库"
+      - name: CharityExt
+        type: string
+        column: charity_ext
+        json: charity_ext
+        comment: "慈善扩展"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_task"
+        line: 135
+
+  - name: FenJianCarTaskExt
+    table: ~
+    comment: "分拣车任务扩展(非DB表，JSON结构)"
+    line: 139
+    fields:
+      - name: FrameId
+        type: int32
+        column: ~
+        json: "fid,omitempty"
+        comment: "从货架id"
+      - name: CommodityId
+        type: int32
+        column: ~
+        json: c_id
+        comment: "商品id"
+      - name: Qty
+        type: int32
+        column: ~
+        json: qty
+        comment: "数量"
+      - name: ShelfId
+        type: int32
+        column: ~
+        json: "sid,omitempty"
+        comment: "货道Id"
+      - name: Ct
+        type: int32
+        column: ~
+        json: ct
+        comment: "commodityType"
+      - name: OutShelfId
+        type: int32
+        column: ~
+        json: "oSid,omitempty"
+        comment: "小推车的货道ID"
+      - name: OQty
+        type: int32
+        column: ~
+        json: o_qty
+        comment: "原始数量"
+
+  - name: FenJianCarTaskExtPoint
+    table: ~
+    comment: "分拣车任务扩展点位(非DB表，JSON结构)"
+    line: 148
+    fields:
+      - name: Commodity
+        type: "[]*FenJianCarTaskExt"
+        column: ~
+        json: commodity
+        comment: ""
+      - name: PointIds
+        type: "[]int32"
+        column: ~
+        json: point_ids
+        comment: ""
+
+  - name: CentralKitchenFrameInventory
+    table: central_kitchen_frame_inventory
+    comment: "货架库存表"
+    line: 154
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: FrameId
+        type: int32
+        column: frame_id
+        json: frame_id
+        comment: "货架id"
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+        comment: "货架货道id"
+      - name: ProductionDate
+        type: string
+        column: production_date
+        json: production_date
+        comment: "批次"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: CommodityType
+        type: int32
+        column: commodity_type
+        json: commodity_type
+        comment: "商品类型"
+      - name: BoxType
+        type: int32
+        column: box_type
+        json: box_type
+        comment: "商品盒子类型"
+      - name: ShelfType
+        type: int32
+        column: shelf_type
+        json: shelf_type
+        comment: "商品货道类型"
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: "数量"
+      - name: LockShelfId
+        type: int32
+        column: lock_shelf_id
+        json: lock_shelf_id
+        comment: "盒菜分拣预上架点位货道"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: SortValue
+        type: int64
+        column: sort_value
+        json: sort_value
+        comment: ""
+      - name: OldQty
+        type: int32
+        column: ~
+        json: old_qty
+        gorm: "-"
+        comment: "非DB字段"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_frame_inventory"
+        line: 171
+      - name: ShelfIdToFloorId
+        returns: int32
+        line: 176
+      - name: GetProductionDateByIndex
+        returns: "(string, string)"
+        line: 199
+      - name: GetProductionDateSlice
+        returns: "[]string"
+        line: 214
+
+  - name: CentralKitchenFrameInventoryFloor
+    table: ~
+    comment: "货架层数据结构(非DB表)"
+    line: 184
+    fields:
+      - name: List
+        type: "[]*CentralKitchenFrameInventory"
+        column: ~
+        json: ~
+        comment: ""
+      - name: Qty
+        type: int32
+        column: ~
+        json: ~
+        comment: ""
+      - name: CommodityId
+        type: int32
+        column: ~
+        json: ~
+        comment: ""
+      - name: FloorId
+        type: int32
+        column: ~
+        json: ~
+        comment: ""
+      - name: FrameId
+        type: int32
+        column: ~
+        json: ~
+        comment: ""
+
+  - name: CentralKitchenFrameInventoryToPoint
+    table: ~
+    comment: "货架库存到点位(查询结构)"
+    line: 192
+    fields:
+      - name: CommodityType
+        type: int32
+        column: commodity_type
+        json: commodity_type
+        comment: "商品类型"
+      - name: SkuNum
+        type: int32
+        column: sku_num
+        json: sku_num
+        comment: "sku num"
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: ""
+
+  - name: CentralKitchenCarPointExpiredStock
+    table: central_kitchen_car_point_expired_stock
+    comment: "货车点位过期库存表"
+    line: 235
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: "数量"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: ExpiredType
+        type: int32
+        column: expired_type
+        json: expired_type
+        comment: "销货类型 6:过期 7:商品破损 9:其他"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "销货状态 1:车上待处理 2央厨处理"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_point_expired_stock"
+        line: 247
+
+  - name: CentralKitchenExpiredStock
+    table: central_kitchen_expired_stock
+    comment: "央厨过期库存表"
+    line: 252
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: "数量"
+      - name: ExpiredType
+        type: int32
+        column: expired_type
+        json: expired_type
+        comment: "销货类型 6:过期 7:商品破损 9:其他"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_expired_stock"
+        line: 263
+
+  - name: CentralKitchenWarehouse
+    table: central_kitchen_warehouse
+    comment: "仓库表"
+    line: 268
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "仓库名称"
+      - name: WarehouseType
+        type: int32
+        column: warehouse_type
+        json: warehouse_type
+        comment: "仓库类型 1盒菜调料仓库，2:饮料甜品仓库"
+      - name: Address
+        type: string
+        column: address
+        json: address
+        comment: "仓库地址"
+      - name: Longitude
+        type: float32
+        column: longitude
+        json: longitude
+        comment: "经度"
+      - name: Latitude
+        type: float32
+        column: latitude
+        json: latitude
+        comment: "纬度"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_warehouse"
+        line: 279
+
+  - name: CentralKitchenFrame
+    table: central_kitchen_frame
+    comment: "央厨货架表"
+    line: 284
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "货架位置 1：高层架 2:低层架 3：蓝箱，4:分拣推车 5车厢"
+      - name: SupportCarType
+        type: string
+        column: support_car_type
+        json: support_car_type
+        comment: "支持的车类型 1：大货车 2：小货车"
+      - name: Postion
+        type: int32
+        column: postion
+        json: postion
+        comment: "货架位置 1：央厨 2：货车 3点位"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "货架名称"
+      - name: ShelfRows
+        type: int32
+        column: shelf_rows
+        json: shelf_rows
+        comment: "货架行数"
+      - name: ShelfCol
+        type: int32
+        column: shelf_col
+        json: shelf_col
+        comment: "货架列数"
+      - name: ShelfMax
+        type: int32
+        column: shelf_max
+        json: shelf_max
+        comment: "货道最大数量"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "0：空闲 1：占用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_frame"
+        line: 298
+
+  - name: TCar
+    table: t_car
+    comment: "数仓车辆库存"
+    line: 303
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: ""
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: ""
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: IsNew
+        type: int32
+        column: is_new
+        json: is_new
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "t_car"
+        line: 313
+
+  - name: TPointStock
+    table: t_point_stock
+    comment: "点位库存表"
+    line: 318
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: ""
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: ""
+      - name: Amount
+        type: int32
+        column: amount
+        json: amount
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "t_point_stock"
+        line: 327
+
+  - name: TCentralKitchenInventory
+    table: t_central_kitchen_inventory
+    comment: ""
+    line: 331
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: ""
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "t_central_kitchen_inventory"
+        line: 337
+
+  - name: CentralKitchenFrameFlow
+    table: central_kitchen_frame_flow
+    comment: "货架流水表"
+    line: 342
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+        comment: "任务id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "点位类型 1：入库，2：出库到点位推车，3：回库到央厨 4：销货 5:央厨开始分拣快照 6:央厨分拣完成入库"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "货车id"
+      - name: FrameId
+        type: int32
+        column: frame_id
+        json: frame_id
+        comment: "货架id"
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+        comment: "货架货道id"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: ProductionDate
+        type: string
+        column: production_date
+        json: production_date
+        comment: "批次"
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: "数量"
+      - name: BeforeQty
+        type: int32
+        column: before_qty
+        json: before_qty
+        comment: "原始数量"
+      - name: AfterQty
+        type: int32
+        column: after_qty
+        json: after_qty
+        comment: "操作后数量"
+      - name: OpPointId
+        type: int32
+        column: op_point_id
+        json: op_point_id
+        comment: "操作id"
+      - name: AdminId
+        type: int32
+        column: admin_id
+        json: admin_id
+        comment: "操作人id"
+      - name: AdminName
+        type: string
+        column: admin_name
+        json: admin_name
+        comment: "操作人name"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_frame_flow"
+        line: 362
+
+  - name: CentralKitchenTallymanOperation
+    table: central_kitchen_tallyman_operation
+    comment: "理货员操作记录"
+    line: 367
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "类型 1:央厨库存 2仓库库存 3车辆库存"
+      - name: OpType
+        type: int32
+        column: op_type
+        json: op_type
+        comment: "1:上架,2:调平,3:销货"
+      - name: TallymanId
+        type: int32
+        column: tallyman_id
+        json: tallyman_id
+        comment: "理货员id"
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "理货商品"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: ImageList
+        type: string
+        column: image_list
+        json: image_list
+        comment: ""
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: Reason
+        type: string
+        column: reason
+        json: reason
+        comment: "原因"
+      - name: ReasonType
+        type: int32
+        column: reason_type
+        json: reason_type
+        comment: "原因类型1:上错货 2:调整商品货道 3:盘点差异 4调拨出入库 5出库后回库 6:过期 7:商品破损 8:新品下架 9:其他 10:上架"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_tallyman_operation"
+        line: 383
+
+  - name: CentralKitchenFrameInventoryFloorBalance
+    table: ~
+    comment: "调平货架层数据结构(非DB表)"
+    line: 388
+    fields:
+      - name: List
+        type: "[]*CentralKitchenFrameInventoryFloorBalanceCommodity"
+        column: ~
+        json: ~
+        comment: ""
+      - name: ShelfMax
+        type: int32
+        column: ~
+        json: ~
+        comment: "货道最大数"
+      - name: CommodityId
+        type: int32
+        column: ~
+        json: ~
+        comment: ""
+      - name: FloorId
+        type: int32
+        column: ~
+        json: ~
+        comment: ""
+      - name: FrameId
+        type: int32
+        column: ~
+        json: ~
+        comment: ""
+      - name: Shelf
+        type: "[]*CentralKitchenFrameInventory"
+        column: ~
+        json: ~
+        comment: ""
+      - name: CommodityType
+        type: int32
+        column: ~
+        json: ~
+        comment: ""
+
+  - name: CentralKitchenFrameInventoryFloorBalanceCommodity
+    table: ~
+    comment: ""
+    line: 397
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: ProductionDate
+        type: string
+        column: production_date
+        json: production_date
+        comment: "批次"
+
+  - name: CentralKitchenTaskStockLog
+    table: central_kitchen_task_stock_log
+    comment: ""
+    line: 402
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+        comment: "任务id"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "货车id"
+      - name: EventId
+        type: int32
+        column: event_id
+        json: event_id
+        comment: "任务状态，1生成分拣单,2开始分拣,3分拣完成,4开始补货,5上架完成"
+      - name: BatchNo
+        type: string
+        column: batch_no
+        json: batch_no
+        comment: "批次"
+      - name: PointExt
+        type: string
+        column: point_ext
+        json: point_ext
+        comment: "点位库存"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_task_stock_log"
+        line: 413
+
+  - name: CentralKitchenTaskStockPoint
+    table: ~
+    comment: "任务库存点位(非DB表，JSON结构)"
+    line: 417
+    fields:
+      - name: PointId
+        type: int32
+        column: ~
+        json: point_id
+        comment: ""
+      - name: ValidStock
+        type: int32
+        column: ~
+        json: valid_stock
+        comment: ""
+      - name: Commodity
+        type: "map[int32]*CentralKitchenTaskStockPointItem"
+        column: ~
+        json: commodity
+        comment: ""
+
+  - name: CentralKitchenTaskStockPointItem
+    table: ~
+    comment: "任务库存点位商品项(非DB表，JSON结构)"
+    line: 422
+    fields:
+      - name: ValidStock
+        type: int32
+        column: ~
+        json: vs
+        comment: "有效库存"
+      - name: SaleStock
+        type: int32
+        column: ~
+        json: ss
+        comment: "可售库存"
+      - name: LockedStock
+        type: int32
+        column: ~
+        json: ls
+        comment: "锁定库存"
+      - name: ExpireStock
+        type: int32
+        column: ~
+        json: es
+        comment: "过期库存"
+
+  - name: TOutlinePointRank
+    table: t_outline_point_rank
+    comment: ""
+    line: 429
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: ""
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "货车id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: ""
+      - name: Rank
+        type: string
+        column: rank
+        json: rank
+        comment: ""
+      - name: Level
+        type: int32
+        column: level
+        json: level
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "t_outline_point_rank"
+        line: 437
+
+  - name: CentralKitchenHelpPoint
+    table: central_kitchen_help_point
+    comment: "救援点位"
+    line: 442
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: ""
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "货车id"
+      - name: UrgentPointCnt
+        type: int32
+        column: urgent_point_cnt
+        json: urgent_point_cnt
+        comment: "点位数"
+      - name: UrgentPointId
+        type: string
+        column: urgent_point_id
+        json: urgent_point_id
+        comment: "点位id逗号分割"
+      - name: IsFree
+        type: int32
+        column: is_free
+        json: is_free
+        comment: "货车id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_help_point"
+        line: 450
+
+  - name: CentralKitchenDriverLocation
+    table: central_kitchen_driver_location
+    comment: "司机位置表"
+    line: 455
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "类型: 1回调, 2上报"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: TallymanId
+        type: int32
+        column: tallyman_id
+        json: tallyman_id
+        comment: "理货员id"
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+        comment: "任务id"
+      - name: PreTaskId
+        type: int32
+        column: pre_task_id
+        json: pre_task_id
+        comment: "上一个任务id"
+      - name: PickingNo
+        type: string
+        column: picking_no
+        json: picking_no
+        comment: "分拣单号"
+      - name: Longitude
+        type: float32
+        column: longitude
+        json: longitude
+        comment: "经度"
+      - name: Latitude
+        type: float32
+        column: latitude
+        json: latitude
+        comment: "纬度"
+      - name: ReportTime
+        type: time.Time
+        column: report_time
+        json: report_time
+        comment: "上报时间"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_driver_location"
+        line: 470
+
+  - name: CentralKitchenCarRestockNavigation
+    table: central_kitchen_car_restock_navigation
+    comment: ""
+    line: 474
+    fields:
+      - name: ID
+        type: uint
+        column: id
+        json: id
+        gorm_extra: "primaryKey;autoIncrement"
+        comment: ""
+      - name: CarID
+        type: int32
+        column: car_id
+        json: car_id
+        comment: ""
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "1:进行中 3:完成"
+      - name: NextPoint
+        type: int32
+        column: next_point
+        json: next_point
+        comment: ""
+      - name: PointList
+        type: string
+        column: point_list
+        json: point_list
+        comment: ""
+      - name: BakPointList
+        type: string
+        column: bak_point_list
+        json: bak_point_list
+        comment: ""
+      - name: SkipPointList
+        type: string
+        column: skip_point_list
+        json: skip_point_list
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        gorm_extra: "autoCreateTime"
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        gorm_extra: "autoUpdateTime"
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_restock_navigation"
+        line: 487
+
+  - name: CentralKitchenDriverTime
+    table: central_kitchen_driver_time
+    comment: "司机耗时表"
+    line: 492
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+        comment: "任务id"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "任务状态，源自各任务表的状态"
+      - name: AdminId
+        type: int32
+        column: admin_id
+        json: admin_id
+        comment: "操作人id"
+      - name: AdminName
+        type: string
+        column: admin_name
+        json: admin_name
+        comment: "操作人姓名"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: EventId
+        type: int32
+        column: event_id
+        json: event_id
+        comment: "事件 -1终止行程 1:出发 2:到达 3:到达延误 4上架延误"
+      - name: DelaysType
+        type: int32
+        column: delays_type
+        json: delays_type
+        comment: "延误类型 1:大车限速 2:堵车 3:加油 4:下大雨 5:找停车位 6:登记、换牌 7:跳过点位 8:吃饭 9上厕所 10等开门 11交班 12:设备清理 13:整理车辆 14:临时去其他点位 15:车辆故障 99:其他"
+      - name: DelaysTime
+        type: string
+        column: delays_time
+        json: delays_time
+        comment: "延误时间 1-3"
+      - name: Image
+        type: string
+        column: image
+        json: image
+        comment: ""
+      - name: Longitude
+        type: float32
+        column: longitude
+        json: longitude
+        comment: "经度"
+      - name: Latitude
+        type: float32
+        column: latitude
+        json: latitude
+        comment: "纬度"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_driver_time"
+        line: 510
+
+  - name: CentralKitchenCarTaskExt
+    table: central_kitchen_car_task_ext
+    comment: ""
+    line: 514
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+        comment: "任务id"
+      - name: BeginClearTime
+        type: time.Time
+        column: begin_clear_time
+        json: begin_clear_time
+        comment: "开始清理时间"
+      - name: EndClearTime
+        type: time.Time
+        column: end_clear_time
+        json: end_clear_time
+        comment: "结束清理时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_task_ext"
+        line: 521
+
+  - name: CentralKitchenCarPointLog
+    table: central_kitchen_car_point_log
+    comment: "货车配送点位分配记录表"
+    line: 526
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "自增id"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: Version
+        type: int64
+        column: version
+        json: version
+        comment: "分配批次"
+      - name: IsRestock
+        type: int32
+        column: is_restock
+        json: is_restock
+        comment: "是否召回 0:未召回 1:召回"
+      - name: RestockTime
+        type: time.Time
+        column: restock_time
+        json: restock_time
+        comment: "预计缺货时间"
+      - name: IsMatch
+        type: int32
+        column: is_match
+        json: is_match
+        comment: "是否匹配"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_car_point_log"
+        line: 538
+
+  - name: CentralKitchenOtherTaskConf
+    table: central_kitchen_other_task_conf
+    comment: ""
+    line: 543
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primaryKey;autoIncrement"
+        comment: "ID"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "状态 -1废弃 1:有效"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: TaskName
+        type: string
+        column: task_name
+        json: task_name
+        comment: "任务名字"
+      - name: TaskDesc
+        type: string
+        column: task_desc
+        json: task_desc
+        comment: "任务描述"
+      - name: TaskFrequency
+        type: int32
+        column: task_frequency
+        json: task_frequency
+        comment: "任务频率 1:总1次 2:一天一次 3:一周1次 4:一月1次"
+      - name: StartTime
+        type: time.Time
+        column: start_time
+        json: start_time
+        comment: "开始时间"
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        comment: "结束时间"
+      - name: PointType
+        type: int32
+        column: point_type
+        json: point_type
+        comment: "0:全部点位 1:部分点位"
+      - name: PointIds
+        type: string
+        column: point_ids
+        json: point_ids
+        comment: "绑定点位逗号分割"
+      - name: OpType
+        type: int32
+        column: op_type
+        json: op_type
+        comment: "特殊操作 1:更新坐标 2更新点位图片"
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_other_task_conf"
+        line: 558
+
+  - name: CentralKitchenOtherTaskPoint
+    table: central_kitchen_other_task_point
+    comment: ""
+    line: 563
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primaryKey;autoIncrement"
+        comment: "ID"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "状态 -1废弃 1:待处理 2处理中 3完成"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: TaskConf
+        type: int32
+        column: task_conf
+        json: task_conf
+        comment: "任务配置"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: StartOp
+        type: time.Time
+        column: start_op
+        json: start_op
+        comment: "开始处理时间"
+      - name: FinishOp
+        type: time.Time
+        column: finish_op
+        json: finish_op
+        comment: "完成处理时间"
+      - name: OpId
+        type: int32
+        column: op_id
+        json: op_id
+        comment: ""
+      - name: OpName
+        type: string
+        column: op_name
+        json: op_name
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "central_kitchen_other_task_point"
+        line: 576
+
+  - name: CarTemperature
+    table: car_temperature
+    comment: "车辆温度记录表"
+    line: 581
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primaryKey;autoIncrement"
+        comment: "ID"
+      - name: CarNo
+        type: string
+        column: car_no
+        json: car_no
+        gorm_extra: "type:varchar(64)"
+        comment: "车牌号"
+      - name: Imei
+        type: string
+        column: imei
+        json: imei
+        gorm_extra: "type:varchar(64)"
+        comment: "设备IMEI号"
+      - name: Temperature
+        type: float64
+        column: temperature
+        json: temperature
+        gorm_extra: "type:decimal(10,1)"
+        comment: "温度"
+      - name: Time
+        type: int64
+        column: time
+        json: time
+        comment: "时间戳"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "car_temperature"
+        line: 590

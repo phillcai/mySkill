@@ -1,0 +1,40 @@
+source_file: app/internal/model/global_translate.go
+line_count: 17
+imports:
+  - time
+
+structs:
+  - name: GlobalTranslate
+    comment: "翻译表"
+    table_name: global_translate
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "名称"
+      - name: TextZh
+        type: string
+        column: text_zh
+        json: text_zh
+        comment: "中文"
+      - name: TextEn
+        type: string
+        column: text_en
+        json: text_en
+        comment: "英文"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

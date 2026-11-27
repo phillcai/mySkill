@@ -1,0 +1,256 @@
+source_file: app/subcmd/scripts/device_temp_v3.go
+line_count: 1024
+package: scripts
+description: >
+  温度监控V3版本（CLI工具 + 线上实时调用）：每小时获取最近6小时温度数据进行综合监控分析，
+  支持按小时监控和一次性全段分析两种模式，输出CSV文件或返回告警列表。
+
+structs:
+  - name: DeviceTempV3
+    line: 17
+    fields: []
+
+  - name: TempConfigV3
+    line: 190
+    fields:
+      - {name: NormalMin, type: float64}
+      - {name: NormalMax, type: float64}
+      - {name: HighTempThresh, type: float64}
+      - {name: HasDefrost, type: bool}
+      - {name: MinFluctuation, type: float64}
+      - {name: MaxFluctuation, type: float64}
+      - {name: DefrostMinTemp, type: float64}
+      - {name: DefrostMaxTemp, type: float64}
+      - {name: DefrostMinDuration, type: "int64 (秒)"}
+      - {name: DefrostMaxDuration, type: "int64 (秒)"}
+      - {name: DefrostMinCycle, type: "int64 (秒)"}
+      - {name: UpdateTime, type: int64}
+      - {name: DataPoints, type: int}
+
+  - name: TempAlertV3
+    line: 207
+    fields:
+      - {name: DeviceID, type: int32}
+      - {name: PointID, type: int32}
+      - {name: PointName, type: string}
+      - {name: ContainerType, type: int32}
+      - {name: SpiceCabinetType, type: int32}
+      - {name: AlertCode, type: int32}
+      - {name: AlertType, type: string}
+      - {name: AlertTime, type: time.Time}
+      - {name: Temperature, type: float64}
+      - {name: Threshold, type: float64}
+      - {name: Duration, type: int64}
+      - {name: Details, type: string}
+      - {name: HasDoorEvent, type: bool}
+      - {name: CheckTime, type: time.Time}
+      - {name: WindowStart, type: time.Time}
+      - {name: WindowEnd, type: time.Time}
+
+  - name: DefrostEventV3
+    line: 227
+    fields:
+      - {name: StartTime, type: int64}
+      - {name: EndTime, type: int64}
+      - {name: MaxTemp, type: float64}
+      - {name: Duration, type: int64}
+      - {name: PeakTime, type: int64}
+
+  - name: DoorEventV3
+    line: 236
+    fields:
+      - {name: Time, type: int64}
+      - {name: EventType, type: int32}
+      - {name: TempBefore, type: float64}
+      - {name: TempPeak, type: float64}
+
+functions:
+
+  - name: NewDeviceTempV3
+    line: 20
+    params: []
+    returns: ["*DeviceTempV3"]
+
+  - name: Command
+    line: 26
+    receiver: "*DeviceTempV3"
+    params: []
+    returns: [cli.Command]
+    description: >
+      CLI命令注册：名称 device_temp_v3 / dtv3
+    flags:
+      - {name: time, type: string, default: "", usage: "检查时间点 2006-01-02 15:04:05"}
+      - {name: hours, type: int, default: 6, usage: "获取最近N小时数据"}
+      - {name: output, type: string, default: "device_temp_v3_alerts.csv"}
+      - {name: hourly, type: bool, default: false, usage: "是否按小时监控"}
+
+  - name: Flags
+    line: 37
+    receiver: "*DeviceTempV3"
+
+  - name: Action
+    line: 65
+    receiver: "*DeviceTempV3"
+
+  - name: GetCurrentTemperatureAlert
+    line: 82
+    receiver: "*DeviceTempV3"
+    params: [devices "[]*model.AiDevice"]
+    returns: ["[]*TempAlertV3", error]
+    description: >
+      线上实时调用接口：获取当前所有设备的温度预警信息（非hourly模式，6小时窗口）。
+      被 LarkAlertNotice 调用。
+    logic:
+      - step: 若 devices 为空则获取所有活跃设备
+        dao: dao.DeviceDao.SearchActiveAiDeviceList(ctx)
+      - step: 遍历设备分析冷柜(containerType=1) + 调料柜(containerType=2)
+      - call: analyzeDeviceTempV3(ctx, device, pointInfo, containerType, time.Now(), 6, false)
+
+  - name: Execute
+    line: 123
+    receiver: "*DeviceTempV3"
+    params: [timeStr string, hours int, outputFile string, hourly bool]
+    returns: [error]
+    description: >
+      CLI执行入口：获取设备列表，逐设备分析，导出CSV。
+    logic:
+      - dao: dao.DeviceDao.SearchActiveAiDeviceList(ctx)
+      - call: analyzeDeviceTempV3(ctx, ..., hourly)
+      - call: exportToCSVV3(ctx, allAlerts, outputFile)
+
+  - name: analyzeDeviceTempV3
+    line: 244
+    params: [ctx, device, pointInfo, containerType int32, checkTime time.Time, hours int, hourly bool]
+    returns: ["[]*TempAlertV3"]
+    description: >
+      分析单个设备温度数据V3：取时间窗口数据，根据 hourly 选择按小时或全段分析。
+    logic:
+      - dao: dao.DeviceDao.GetDeviceContainerTypeTemperature(ctx, deviceId, containerType, start, end)
+      - step: 数据不足(< 30)跳过
+      - branch: hourly→analyzeHourlyMonitoringV3 / else→analyzeFullPeriodV3
+
+  - name: analyzeHourlyMonitoringV3
+    line: 282
+    params: [ctx, device, pointInfo, containerType, config, tempData, windowStart, windowEnd]
+    returns: ["[]*TempAlertV3"]
+    description: >
+      按小时监控分析：遍历时间范围内每个小时，过滤数据，运行监控规则。
+
+  - name: analyzeFullPeriodV3
+    line: 312
+    params: [ctx, device, pointInfo, containerType, config, tempData, windowStart, windowEnd]
+    returns: ["[]*TempAlertV3"]
+    description: 一次性分析整个时间段。
+
+  - name: filterTempDataByTimeRange
+    line: 322
+    params: [tempData, startTime, endTime]
+    returns: ["[]*model.AiDeviceContainerTemperature"]
+    description: 按时间范围过滤温度数据。
+
+  - name: runMonitoringRulesV3
+    line: 333
+    params: [ctx, device, pointInfo, containerType, config, tempData, windowStart, windowEnd]
+    returns: ["[]*TempAlertV3"]
+    description: >
+      运行所有V3监控规则：
+    logic:
+      - step: "1. 检测开门事件 detectDoorEventsV3"
+      - step: "2. 过滤开门数据 filterDoorEventsV3（前10分钟后20分钟）"
+      - step: "3. 检测除霜事件 detectDefrostEventsV3（在过滤后的数据上）"
+      - step: "4. 过滤除霜数据 filterDefrostEventsV3（前10分钟后10分钟）"
+      - step: "5. 温度范围检查 checkTempRangeV3 (alertCode -301/-311)"
+      - step: "6. 温度波动检查 checkTempFluctuationV3 (alertCode -302/-312)"
+      - notes: "除霜周期/时间/恢复检查已注释 (alertCode -303/-304/-305)"
+
+  - name: getTempConfigV3
+    line: 380
+    params: [spiceCabinetType int32, containerType int32]
+    returns: ["*TempConfigV3"]
+    description: >
+      获取V3温度配置，按容器类型和调料柜类型区分。
+    config:
+      containerType_1_冷柜: {NormalMin: -1, NormalMax: 5.5, HighTempThresh: 8, HasDefrost: true, MinFluctuation: 0.3, MaxFluctuation: 5.0, DefrostMinCycle: 9000}
+      spiceCabinetType_1_旧五易: {NormalMin: 0, NormalMax: 5.5, HasDefrost: true}
+      spiceCabinetType_2_赤普调料柜: {NormalMin: 0, NormalMax: 5, HasDefrost: false, MinFluctuation: 0.6}
+      spiceCabinetType_3_伍易: {NormalMin: 0, NormalMax: 5.5, HasDefrost: true}
+      spiceCabinetType_4_赤普饮料柜: {NormalMin: 0, NormalMax: 10, HasDefrost: false, MinFluctuation: 0.6}
+      spiceCabinetType_5_自研冷食柜: {NormalMin: -1, NormalMax: 5.5, HasDefrost: true}
+
+  - name: detectDoorEventsV3
+    line: 489
+    params: [tempData]
+    returns: ["[]*DoorEventV3"]
+    description: 检测开门事件：EventType > 1 的数据点。
+
+  - name: detectDefrostEventsV3
+    line: 507
+    params: [tempData, config]
+    returns: ["[]*DefrostEventV3"]
+    description: >
+      检测除霜事件V3：温度升到 DefrostMinTemp-DefrostMaxTemp(8-30°C)后快速下降到 NormalMax。
+      记录 StartTime/EndTime/MaxTemp/Duration/PeakTime。
+
+  - name: filterDoorEventsV3
+    line: 574
+    params: [tempData, doorEvents]
+    returns: ["[]*model.AiDeviceContainerTemperature"]
+    description: 过滤开门事件前10分钟后20分钟的温度数据。
+
+  - name: filterDefrostEventsV3
+    line: 604
+    params: [tempData, defrostEvents]
+    returns: ["[]*model.AiDeviceContainerTemperature"]
+    description: 过滤除霜事件前10分钟后10分钟的温度数据（使用 StartTime-600 到 EndTime+600）。
+
+  - name: checkTempRangeV3
+    line: 634
+    params: [ctx, device, pointInfo, containerType, config, tempData, checkTime]
+    returns: ["[]*TempAlertV3"]
+    description: >
+      温度范围检查：取最近60条数据，正常温度占比<70%产生告警。
+      alertCode = -301 - (containerType-1)*10
+
+  - name: checkTempFluctuationV3
+    line: 687
+    params: [ctx, device, pointInfo, containerType, config, tempData, checkTime]
+    returns: ["[]*TempAlertV3"]
+    description: >
+      温度波动检查：取最近30条数据，计算方差和温度范围。
+      - 非赤普(非2/4): variance<0.15且range<1.5→波动过小; variance>5.0→波动过大
+      - 赤普(2/4): range<MinFluctuation→波动过小; range>MaxFluctuation且variance>5.0→波动过大
+      alertCode = -302 - (containerType-1)*10
+
+  - name: checkDefrostCycleV3
+    line: 829
+    params: [ctx, device, pointInfo, containerType, config, defrostEvents, checkTime]
+    returns: ["[]*TempAlertV3"]
+    description: >
+      除霜周期检查（已注释调用）：相邻除霜间隔 < DefrostMinCycle(9000秒=2.5小时) → 告警。
+      alertCode = -303 - (containerType-1)*10
+
+  - name: checkDefrostDurationV3
+    line: 869
+    params: [ctx, device, pointInfo, containerType, config, defrostEvents, checkTime]
+    returns: ["[]*TempAlertV3"]
+    description: >
+      除霜时间检查（已注释调用）：最近一次除霜 duration > DefrostMaxDuration(1800秒=30分钟) → 告警。
+      alertCode = -304 - (containerType-1)*10
+
+  - name: checkPostDefrostTempV3
+    line: 909
+    params: [ctx, device, pointInfo, containerType, config, defrostEvents, tempData, checkTime]
+    returns: ["[]*TempAlertV3"]
+    description: >
+      除霜后温度恢复检查（已注释调用）：除霜结束后30分钟内温度仍 > NormalMax+2 → 告警。
+      alertCode = -305 - (containerType-1)*10
+
+  - name: exportToCSVV3
+    line: 957
+    params: [ctx, alerts, filename]
+    returns: [error]
+    description: >
+      导出到CSV文件V3（UTF-8 BOM），列：设备ID/点位ID/点位名称/柜子类型/调料柜类型/
+      告警码/告警类型/告警时间/检测时间/窗口开始时间/窗口结束时间/
+      当前温度/阈值/持续时间(分钟)/详细信息/是否有开门事件。
+    notes: 按告警时间排序输出

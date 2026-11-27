@@ -1,0 +1,322 @@
+source_file: constant/inventory.go
+line_count: 202
+constants:
+  - group: "InventoryType"
+    comment: "库存流水类型 1:出库 2:入库 3:锁定 4:上架 5:履约修正"
+    line: 8
+    values:
+      - name: INVENTORY_TYPE_OUT
+        value: 1
+        comment: "出库"
+      - name: INVENTORY_TYPE_IN
+        value: 2
+        comment: "入库"
+      - name: INVENTORY_TYPE_LOCK
+        value: 3
+        comment: "锁定"
+      - name: INVENTORY_TYPE_TOSHELF
+        value: 4
+        comment: "上架(门店库存上到设备)"
+      - name: INVENTORY_TYPE_REPAIR
+        value: 5
+        comment: "履约修正(系统校正)"
+
+  - group: "InventorySubType"
+    comment: "库存流水子类型 1:上架入库 2:调平入库 3:调平出库 4:销货出库 5:销售出库 6:锁定 7:解锁 8:系统校正 9:货道锁定 10:货道解锁"
+    line: 37
+    values:
+      - name: INVENTORY_SUBTYPE_1
+        value: 1
+        comment: "上架入库"
+      - name: INVENTORY_SUBTYPE_2
+        value: 2
+        comment: "调平入库"
+      - name: INVENTORY_SUBTYPE_3
+        value: 3
+        comment: "调平出库"
+      - name: INVENTORY_SUBTYPE_4
+        value: 4
+        comment: "销货出库"
+      - name: INVENTORY_SUBTYPE_5
+        value: 5
+        comment: "销售出库"
+      - name: INVENTORY_SUBTYPE_6
+        value: 6
+        comment: "锁定"
+      - name: INVENTORY_SUBTYPE_7
+        value: 7
+        comment: "解锁"
+      - name: INVENTORY_SUBTYPE_8
+        value: 8
+        comment: "系统校正"
+      - name: INVENTORY_SUBTYPE_9
+        value: 9
+        comment: "货道锁定"
+      - name: INVENTORY_SUBTYPE_10
+        value: 10
+        comment: "货道解锁"
+
+  - group: "InventoryReason"
+    comment: "库存操作原因 1:上错货 2:调整商品货道 3:盘点差异 4:调拨出入库 5:出库后回库 6:过期 7:商品破损 8:新品下架 9:其他 10:上架 11:运维工具调平入库 12:操作履约虚拟出库 13:慈善活动"
+    line: 79
+    values:
+      - name: Inventory_Reason_1
+        value: 1
+        comment: "上错货"
+      - name: Inventory_Reason_2
+        value: 2
+        comment: "调整商品货道"
+      - name: Inventory_Reason_3
+        value: 3
+        comment: "盘点差异"
+      - name: Inventory_Reason_4
+        value: 4
+        comment: "调拨出入库"
+      - name: Inventory_Reason_5
+        value: 5
+        comment: "出库后回库"
+      - name: Inventory_Reason_6
+        value: 6
+        comment: "过期"
+      - name: Inventory_Reason_7
+        value: 7
+        comment: "商品破损"
+      - name: Inventory_Reason_8
+        value: 8
+        comment: "新品下架"
+      - name: Inventory_Reason_9
+        value: 9
+        comment: "其他"
+      - name: Inventory_Reason_10
+        value: 10
+        comment: "上架入库"
+      - name: Inventory_Reason_11
+        value: 11
+        comment: "运维工具调平入库"
+      - name: Inventory_Reason_12
+        value: 12
+        comment: "操作履约虚拟出库"
+      - name: Inventory_Reason_13
+        value: 13
+        comment: "慈善活动"
+
+  - group: "InventoryFlowType"
+    comment: "出入库类型 1-20"
+    line: 145
+    values:
+      - name: Inventory_Flow_Type_1
+        value: 1
+        comment: "上架入库（投资商）"
+      - name: Inventory_Flow_Type_2
+        value: 2
+        comment: "上错货调平入库"
+      - name: Inventory_Flow_Type_3
+        value: 3
+        comment: "调整商品货道调平入库"
+      - name: Inventory_Flow_Type_4
+        value: 4
+        comment: "盘点差异调平入库"
+      - name: Inventory_Flow_Type_5
+        value: 5
+        comment: "调拨调平入库数（投资商）"
+      - name: Inventory_Flow_Type_6
+        value: 6
+        comment: "出库后回库调平入库"
+      - name: Inventory_Flow_Type_7
+        value: 7
+        comment: "销售已履约出库（投资商）"
+      - name: Inventory_Flow_Type_8
+        value: 8
+        comment: "销售未履约已补单履约数（投资商）"
+      - name: Inventory_Flow_Type_9
+        value: 9
+        comment: "销售未履约未补单履约数"
+      - name: Inventory_Flow_Type_10
+        value: 10
+        comment: "补单已履约出库"
+      - name: Inventory_Flow_Type_11
+        value: 11
+        comment: "补单未履约出库"
+      - name: Inventory_Flow_Type_12
+        value: 12
+        comment: "过期销货出库（投资商）"
+      - name: Inventory_Flow_Type_13
+        value: 13
+        comment: "破损销货出库数"
+      - name: Inventory_Flow_Type_14
+        value: 14
+        comment: "其他销货出库数"
+      - name: Inventory_Flow_Type_15
+        value: 15
+        comment: "测试下单出库"
+      - name: Inventory_Flow_Type_16
+        value: 16
+        comment: "临期库存炒制下单出库数（投资商）"
+      - name: Inventory_Flow_Type_17
+        value: 17
+        comment: "上错货调平出库"
+      - name: Inventory_Flow_Type_18
+        value: 18
+        comment: "调整商品货道调平出库"
+      - name: Inventory_Flow_Type_19
+        value: 19
+        comment: "盘点差异调平出库"
+      - name: Inventory_Flow_Type_20
+        value: 20
+        comment: "调拨调平出库"
+
+  - group: "InventoryCType"
+    comment: "cType 1:调平出库 2:调平入库 3:销货出库 4:新增入库 5:根据分拣计划入库"
+    line: 190
+    values:
+      - name: Inventory_CType_Balance_Out
+        value: 1
+        comment: "调平出库"
+      - name: Inventory_CType_Balance_In
+        value: 2
+        comment: "调平入库"
+      - name: Inventory_CType_Dispose_Out
+        value: 3
+        comment: "销货出库"
+      - name: Inventory_CType_PutIn
+        value: 4
+        comment: "新增入库"
+      - name: Inventory_CType_PutIn2
+        value: 5
+        comment: "根据分拣计划入库"
+
+  - group: "SortRecordOpType"
+    comment: "分拣记录操作类型 0:创建分拣单 1:上架 2:修改分拣单"
+    line: 197
+    values:
+      - name: SortRecord_OpType_Create
+        value: 0
+        comment: "创建分拣单"
+      - name: SortRecord_OpType_PutIn
+        value: 1
+        comment: "上架"
+      - name: SortRecord_OpType_Update
+        value: 2
+        comment: "修改分拣单"
+
+  - group: "ShelfStatus"
+    comment: "货道状态(位运算)"
+    line: 201
+    values:
+      - name: ShelfStatusDisabled
+        value: 1
+        comment: "0b1 禁用"
+      - name: ShelfStatusExpired
+        value: 2
+        comment: "0b10 过期"
+
+variables:
+  - name: InventoryTypeMap
+    type: "map[int32]string"
+    line: 16
+    entries:
+      1: "出库"
+      2: "入库"
+      3: "锁定"
+      4: "上架"
+      5: "履约修正"
+
+  - name: InventoryTypeMapEn
+    type: "map[int32]string"
+    line: 25
+    entries:
+      1: "Outbound"
+      2: "Inbound"
+      3: "Locked"
+      4: "Shelved"
+      5: "Performance correction"
+
+  - name: InventorySubTypeMap
+    type: "map[int32]string"
+    line: 51
+    entries:
+      1: "上架入库"
+      2: "调平入库"
+      3: "调平出库"
+      4: "销货出库"
+      5: "销售出库"
+      6: "锁定"
+      7: "解锁"
+      8: "系统校正"
+      9: "货道锁定"
+      10: "货道解锁"
+
+  - name: InventorySubTypeMapEn
+    type: "map[int32]string"
+    line: 64
+    entries:
+      1: "Storage"
+      2: "Leveling and storage"
+      3: "Inventory correction"
+      4: "Rejects"
+      5: "Standard order"
+      6: "lock"
+      7: "unlock"
+      8: "system calibration"
+      9: "shelf lock"
+      10: "shelf unlock"
+
+  - name: InventoryReasonMap
+    type: "map[int32]string"
+    line: 93
+    entries:
+      1: "上错货"
+      2: "调整商品货道"
+      3: "盘点差异"
+      4: "调拨出入库"
+      5: "出库后回库"
+      6: "过期"
+      7: "商品破损"
+      8: "新品下架"
+      9: "其他"
+      10: "上架入库"
+      11: "运维工具调平入库"
+      12: "操作履约虚拟出库"
+      13: "慈善活动"
+
+  - name: InventoryReasonMapEn
+    type: "map[int32]string"
+    line: 109
+    entries:
+      1: "Wrong goods"
+      2: "Adjust commodity cargo lanes"
+      3: "Inventory difference"
+      4: "Transfer in and out of storage"
+      5: "Return back to storage"
+      6: "Expired"
+      7: "Product damage"
+      8: "New product off the shelf"
+      9: "Others"
+      10: "on shelves and in storage"
+      11: "Maintenance tool leveling storage"
+      12: "Operation performance virtual outbound"
+
+  - name: InventoryFlowTypeMap
+    type: "map[int32]string"
+    line: 166
+    entries:
+      1: "上架入库"
+      2: "上错货调平入库"
+      3: "调整商品货道调平入库"
+      4: "盘点差异调平入库"
+      5: "调拨调平入库数"
+      6: "出库后回库调平入库"
+      7: "销售已履约出库"
+      8: "销售未履约已补单履约数"
+      9: "销售未履约未补单履约数"
+      10: "补单已履约出库"
+      11: "补单未履约出库"
+      12: "过期销货出库"
+      13: "破损销货出库数"
+      14: "其他销货出库数"
+      15: "测试下单出库"
+      16: "临期库存炒制下单出库数"
+      17: "上错货调平出库"
+      18: "调整商品货道调平出库"
+      19: "盘点差异调平出库"
+      20: "调拨调平出库"

@@ -1,0 +1,35 @@
+file: app/subcmd/scripts/message.go
+package: scripts
+description: 短信发送状态查询和邮件定时发送
+receiver_struct: SendOrder
+
+functions:
+  - name: QuerySmsSendStatus
+    receiver: "*SendOrder"
+    returns: error
+    comment: 查询短信发送状态（从 Redis ZSet 消费）
+    steps:
+      - 从 SmsSendRecordQueryZSetKey 取 score <= now 的记录
+      - 删除已取出的 ZSet 成员
+      - 反序列化 SmsSendLog
+      - 超过 120s → 标记失败
+      - Infobip 平台：
+        - GetSmsInfo 查询
+        - GroupID=3 → 成功
+        - GroupID=2 → 失败
+        - REJECTED_NOT_ENOUGH_CREDITS → 欠费失败
+        - 其他 → 30s 后重试（重新入队 ZSet）
+      - 阿里云平台（国内/海外）：
+        - GetSmsSendDetail 查询
+        - SendStatus=3 → 成功
+        - SendStatus=2 → 失败
+        - 其他 → 30s 后重试
+
+  - name: EmailSendSchedule
+    receiver: "*SendOrder"
+    returns: error
+    comment: 邮件定时发送
+    logic:
+      - dao.EmailDao.GetEmailWaitSendScheduleList(now 精确到分钟)
+      - 5 分钟去重锁
+      - go device_service.Admin.SendPromotionScheduleEmail 异步发送

@@ -1,0 +1,213 @@
+# Auto-generated from smart-cooker/app/api/ticket/route.go + service.go
+# Source proto: ticket.proto
+# Package: ticket
+# Total active routes: 12 (含2条 tallyman 别名路由)
+# Total interface methods: 10
+
+service:
+  struct: Service
+  delegates:
+    ticket: device_service.Ticket
+  imports:
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+
+routes:
+
+  # ===== 优惠券配置管理 =====
+
+  - path: /aiDeviceAdmin/ticketCreateUpdateConf
+    method: POST
+    handler: AdminTicketCreateUpdateConf
+    summary: "创建、修改优惠券基础信息"
+    tags: [Ticket]
+    request: proto.AdminTicketCreateUpdateConfReq
+    response: proto.AdminTicketCreateConfResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketCreateUpdateConf
+    route_line: 51
+    handler_line: 73
+    service_line: 18
+
+  - path: /aiDeviceAdmin/ticketBaseConfDetail
+    method: POST
+    handler: AdminTicketBaseConfDetail
+    summary: "优惠券详情"
+    tags: [Ticket]
+    request: proto.AdminTicketBaseConfDetailReq
+    response: proto.AdminTicketBaseConfDetailResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketBaseConfDetail
+    route_line: 52
+    handler_line: 91
+    service_line: 23
+
+  - path: /aiDeviceAdmin/ticketBaseConfList
+    method: POST
+    handler: AdminTicketBaseConfList
+    summary: "优惠券列表"
+    tags: [Ticket]
+    request: proto.AdminTicketBaseConfListReq
+    response: proto.AdminTicketBaseConfListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketBaseConfList
+    notes: "handler 中 input.Page>0 时赋值给 input.CurrentPage"
+    route_line: 53
+    handler_line: 109
+    service_line: 28
+
+  - path: /tallyman/ticketBaseConfList
+    method: POST
+    handler: AdminTicketBaseConfList
+    summary: "优惠券列表（tallyman 别名）"
+    tags: [Ticket]
+    request: proto.AdminTicketBaseConfListReq
+    response: proto.AdminTicketBaseConfListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketBaseConfList
+    notes: "与 /aiDeviceAdmin/ticketBaseConfList 共用同一 handler"
+    route_line: 54
+    handler_line: 109
+    service_line: 28
+
+  - path: /aiDeviceAdmin/ticketBaseConfStatus
+    method: POST
+    handler: AdminTicketBaseConfStatus
+    summary: "修改优惠券的状态"
+    tags: [Ticket]
+    request: proto.AdminTicketBaseConfStatusReq
+    response: proto.AdminTicketBaseConfStatusResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketBaseConfStatus
+    route_line: 55
+    handler_line: 130
+    service_line: 33
+
+  # ===== 用户与发券 =====
+
+  - path: /aiDeviceAdmin/ticketSearchUser
+    method: POST
+    handler: AdminTicketSearchUser
+    summary: "搜索用户"
+    tags: [Ticket]
+    request: proto.AdminTicketSearchUserReq
+    response: proto.AdminTicketSearchUserResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketSearchUser
+    route_line: 56
+    handler_line: 148
+    service_line: 38
+
+  - path: /aiDeviceAdmin/ticketSendUser
+    method: POST
+    handler: AdminTicketSendUser
+    summary: "给用户发券"
+    tags: [Ticket]
+    request: proto.AdminTicketSendUserReq
+    response: proto.AdminTicketSendUserResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketSendUser
+    route_line: 57
+    handler_line: 166
+    service_line: 43
+
+  - path: /tallyman/ticketSendUser
+    method: POST
+    handler: AdminTicketSendUser
+    summary: "给用户发券（tallyman 别名）"
+    tags: [Ticket]
+    request: proto.AdminTicketSendUserReq
+    response: proto.AdminTicketSendUserResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketSendUser
+    notes: "与 /aiDeviceAdmin/ticketSendUser 共用同一 handler"
+    route_line: 58
+    handler_line: 166
+    service_line: 43
+
+  - path: /aiDeviceAdmin/ticketSearchUserTicket
+    method: POST
+    handler: AdminTicketSearchUserTicket
+    summary: "查询用户的优惠券"
+    tags: [Ticket]
+    request: proto.AdminTicketSearchUserTicketReq
+    response: proto.AdminTicketSearchUserTicketResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AdminTicketSearchUserTicket
+    route_line: 59
+    handler_line: 184
+    service_line: 48
+
+  # ===== APP 端 =====
+
+  - path: /app/inputCodeGetTicket
+    method: POST
+    handler: AppInputCodeGetTicket
+    summary: "APP输码领券"
+    tags: [Ticket]
+    request: proto.AppInputCodeGetTicketReq
+    response: proto.AppInputCodeGetTicketResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Ticket.AppInputCodeGetTicket
+    route_line: 60
+    handler_line: 202
+    service_line: 53
+
+  # ===== 导出 =====
+
+  - path: /admin/reportTicketUserExport
+    method: GET
+    handler: AdminReportTicketUserExport
+    summary: "优惠券下载"
+    tags: [Ticket]
+    request: proto.AdminReportTicketUserExportReq
+    response: proto.AdminReportTicketUserExportResp
+    bind: Query
+    params:
+      - name: ticket_conf_id
+        source: query
+        type: int32
+    service_delegate: device_service.Ticket.AdminReportTicketUserExport
+    route_line: 61
+    handler_line: 219
+    service_line: 58
+
+  - path: /admin/reportTicketUserListExport
+    method: GET
+    handler: AdminReportTicketUserListExport
+    summary: "优惠券使用列表导出"
+    tags: [Ticket]
+    request: proto.AdminReportTicketUserListExportReq
+    response: proto.AdminReportTicketUserExportResp
+    bind: Query
+    params:
+      - name: begin_time
+        source: query
+        type: string
+      - name: end_time
+        source: query
+        type: string
+      - name: title
+        source: query
+        type: string
+      - name: ticket_code
+        source: query
+        type: string
+      - name: user_id
+        source: query
+        type: int64
+      - name: phone
+        source: query
+        type: string
+      - name: status
+        source: query
+        type: int32
+      - name: use_begin_time
+        source: query
+        type: string
+      - name: use_end_time
+        source: query
+        type: string
+    service_delegate: device_service.Ticket.AdminReportTicketUserListExport
+    route_line: 62
+    handler_line: 233
+    service_line: 63

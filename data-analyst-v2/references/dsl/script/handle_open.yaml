@@ -1,0 +1,381 @@
+source_file: app/subcmd/scripts/handle_open.go
+line_count: 2470
+functions:
+  - name: NewHandle
+    line: 45
+    params: []
+    returns: ["*Handle"]
+    logic: "创建Handle实例"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Handle.Command
+    line: 55
+    params: []
+    returns: ["cli.Command"]
+    logic: "返回CLI命令定义, name=admin, aliases=ho, usage=后台"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Handle.Flags
+    line: 65
+    params: []
+    returns: ["[]cli.Flag"]
+    logic: "返回CLI参数, 兼容框架-c参数"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Handle.Action
+    line: 73
+    params: []
+    returns: ["cli.ActionFunc"]
+    logic: "返回Action函数, 调用cmd.Complete()"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Handle.Adyen
+    line: 78
+    params: []
+    returns: ["error"]
+    logic: "Adyen支付测试: 获取支付方式→执行支付存储→创建Terminal Cloud API客户端"
+    dao_calls: ["dao.PayDao.GetPayWayById"]
+    service_calls: ["adyen_pay.AdyenPayClient.PaymentAndStore", "adyen_pay.AdyenPayClient.CreateTerminalCloudAPIClient"]
+    notes: "测试函数, 硬编码参数"
+
+  - name: sendMsgToSgPhones
+    line: 111
+    params: []
+    returns: ["error"]
+    logic: "批量发送短信给新加坡手机号, 每条间隔200ms"
+    dao_calls: []
+    service_calls: ["send_message.Sms.SendSgMessage"]
+    notes: "硬编码手机号和内容"
+
+  - name: dingHuoCale
+    line: 128
+    params: ["pointId int32", "startTime string"]
+    returns: ["error"]
+    logic: "订货计算: 解析开始时间→调用PointIntelligentOrderingSendPointByPointId, 默认7天订单周期"
+    dao_calls: []
+    service_calls: ["NewSendOrder().PointIntelligentOrderingSendPointByPointId"]
+    notes: "默认pointId=14"
+
+  - name: TestOrderProduct
+    line: 144
+    params: []
+    returns: []
+    logic: "测试订单商品分摊: 获取订单→获取商品列表→调用SplitActivityPrice"
+    dao_calls: ["dao.OrderDao.GetOrderByOrderNo", "dao.OrderDao.GetOrderProductList"]
+    service_calls: ["NewSendOrder().SplitActivityPrice"]
+    notes: "硬编码orderNo"
+
+  - name: doRepaire
+    line: 152
+    params: []
+    returns: ["error"]
+    logic: "修复订单商品: 查询2024-01-13后source=0,is_wms_out=0,has_agreement=1的订单商品→对order_mode=1或3的执行补单协议"
+    dao_calls: ["dao.GormDB().Find", "dao.OrderDao.GetOrderByOrderNo", "dao.Inventory.BuOrderProductFlowAgreement"]
+    service_calls: []
+    notes: "数据修复脚本"
+
+  - name: DataV3
+    line: 165
+    params: []
+    returns: []
+    logic: "批量生成V3日报: 循环最近68天→每天调用ReportPointDataPullV3"
+    dao_calls: []
+    service_calls: ["NewSendOrder().ReportPointDataPullV3"]
+    notes: ""
+
+  - name: CreateOrderHourExcel
+    line: 189
+    params: []
+    returns: []
+    logic: "创建小时维度订单Excel: 获取全部点位→创建小时Excel→上传OSS"
+    dao_calls: ["dao.AdminDao.SearchAllPointList", "dao.ReportDao.CreateHourExcel"]
+    service_calls: []
+    notes: ""
+
+  - name: errorOrderExcel
+    line: 200
+    params: ["beginTime string", "endTime string", "pointIds []int32", "dayNo string"]
+    returns: []
+    logic: "生成异常订单Excel: 查询status in(-1,-10,-8)的订单→导出Excel到OSS"
+    dao_calls: ["dao.GormDB().Table('order').Find"]
+    service_calls: ["http.ExportExcelSheetsToOss"]
+    notes: "异常状态: -1异常, -10异常已处理, -8取消订单"
+
+  - name: DoTestRuning
+    line: 250
+    params: []
+    returns: ["error"]
+    logic: |
+      商品复购分析脚本:
+      1. 计算过去31天的SKU数量(按点位/天/小时)
+      2. 统计库存流水(销货/上架数量)
+      3. 遍历订单商品, 计算复购调整转化率
+      4. 使用系数xishu/capaXishu/jishu调整复购权重
+      5. 计算7日/15日/30日复购率
+      6. 生成Excel报表上传OSS
+      7. 更新commodity_repurchase_adjusted表
+      8. 更新commodity表的sort字段(按复购调整转化率排序)
+    dao_calls:
+      - "dao.AdminDao.GetAllPointListByMonitor"
+      - "dao.GormDB('master_cli').Table(reportPointHour).Find"
+      - "dao.GormDB('master_cli').Table('inventory_flow').Find"
+      - "dao.GormDB('master_cli').Table('order_product as a').Joins.Find"
+      - "dao.ReportDao.GetCommodityShowUv"
+      - "dao.PayDao.GetOrderPayAdyenByOrderNo"
+      - "dao.GormDB('master_cli').Table('report_user_commodity_pay_log').Find"
+      - "dao.Commodity.GetByIds"
+      - "dao.Commodity.GetCommodityMealList"
+      - "dao.GormDB().Create(commodityRepurchaseAdjustedList)"
+      - "dao.GormDB().Transaction(删除+创建CommodityRepurchaseAdjusted, 更新Commodity.sort)"
+    service_calls: ["http.ExportExcelSheetsToOss"]
+    notes: "核心商品评分算法, 参数: xishu(默认2.0), capaXishu(默认1.8), jishu(默认1.1)"
+
+  - name: giftCardActivityCreate
+    line: 800
+    params: []
+    returns: ["error"]
+    logic: "批量创建礼品卡活动: 获取模板→循环105次创建礼品卡配置和活动→导出CSV"
+    dao_calls:
+      - "dao.ActivityDao.GetGiftCardActivityByCode"
+      - "dao.ActivityDao.GetGiftCardConfByCode"
+      - "dao.ActivityDao.CreateGiftCardConf"
+      - "dao.ActivityDao.CreateGiftCardActivity"
+    service_calls: ["device_service.Activity.GetNewCardCode", "http.UploadCsv"]
+    notes: "硬编码活动码"
+
+  - name: Handle.Complete
+    line: 858
+    params: []
+    returns: ["error"]
+    logic: |
+      主命令分发器: 根据os.Args[4]分发到不同子命令:
+      - TestTemperatureMonitor/TestTemperatureAlert/TestCarTemperatureFetch/TestCentralKitchenFetch/TestTemperatureAlarmCheck/TestTemperatureConsecutiveAlarm: 温度监控测试
+      - dev模式: OrderRefundApplyCheck
+      - ActivityAutoScript, DessertExpireTimeCheck, giftCardActivityCreate, GetPointClosePeakMinutes
+      - FeedbackReview, TestCSDropVideo*, OrderRefundApplyCheck
+      - TestGrabMarketing/TestGrabFinance/TestGrabFinanceRange/BatchImportGrabMarketing: Grab数据
+      - ShelfStockExpired, GetCKDrinkSortingList, InitPointDataPullV6, SyncCKMonthCostData
+      - SendLastWeekNewPointToMerchants, InitPointMonthDataPullV6, BuReportTakeawayPointDataPullV5
+      - BuFiledReportV6, GetVirtualCKDrinkSortingList, TestMemberExpiredSubscription
+      - InventoryPointLockedCheck, GetDrinkSortingListByDelivery, NotifyGrabUpdateMenu
+      - DailyCutPointCloseLog, DeviceCopyStockAToB, ClearDeviceStock, XiniDeviceBuHuoNoFinish
+      - RefreshCommodityMenuCategoryId, AdminImportPointExtExcel, GetFiveMonthActivity
+      - BuFenTicketPrice, GetCarRoute系列, CreateCentralKitchenCarTasks系列
+      - InitCentralkitchenTask, InitCharityTask, CheckCharityDeliveryQty
+      - SyncCentralKitchenWeekProduction, CreateCentralKitchenWeekProduction系列
+      - TempSyncPointRestock*, SyncYundingCustomer*, CheckSpiceCabinetTemplate
+      - CheckMenuCommodity, AutoRemoveCommodityTag, InitDeviceTemplate
+      - CreateCentralKitchenInventorySnapshot, SyncCentralKitchenProductionData
+      - GetPointApprovalList, SyncLarkApprovalList, TempHandlePointApproval
+      - SyncPointTypeToLarkBitable, InitPointMenu, RefreshOldCommodityMenu
+      - SyncYingshiDevices, SyncCommodityListToLarkBitable, UpdateCommodityShelfType
+      - AutoActivateBoxMealSpices, MemberExpireSendUserGift, CreateUserPointPop
+      - EveryDayNetsSettle, AgainOnePointOrder, BuOrderExt, KSyncDataFromChina
+      - SendEmployeeTicket, AgainSuanOneOrder, AgainMonthConfig
+      - ReportMonthPointDataPullV5, ReportMonthOnePointDataPullV5
+      - GetFlashDealCommodity, ReferTokenToDevice, CCPPSendOrderRefund
+      - memberSub, BuReportPointDataPullV5, ImportRecommendCommodity
+      - hotfixtest, dotest, reportDay/reportDayHour/reportDayPrd/reportDayHourPrd
+      - SendTicketToUsa, DataV3, dayReport, TakeawayTax, TakeawayReport, sendMsg
+      - ReportPointDataPullV5, SendGtoReport, TestFirebase
+      - setup_seminar_calendar, verify_seminar_calendar_sharing
+      - dinghuo, adyen, report, reportCommodity
+    dao_calls: ["(多个, 取决于分支)"]
+    service_calls: ["(多个, 取决于分支)"]
+    notes: "核心命令路由, 约900行, 覆盖所有手动执行脚本"
+
+  - name: Handle.TestTemperatureMonitor
+    line: 1767
+    params: []
+    returns: ["error"]
+    logic: "测试完整温度监控流程: 调用MonitorTemperatures()"
+    dao_calls: []
+    service_calls: ["NewSendReport().MonitorTemperatures"]
+    notes: ""
+
+  - name: Handle.TestTemperatureAlert
+    line: 1784
+    params: []
+    returns: ["error"]
+    logic: "测试温度告警发送: 创建LarkAlertSender→发送测试告警到指定群聊"
+    dao_calls: []
+    service_calls: ["temperature_monitor.NewLarkAlertSender().Send"]
+    notes: "目标群聊: oc_4b5e2177e2a81f2f898317530a10ca4e"
+
+  - name: Handle.TestCarTemperatureFetch
+    line: 1813
+    params: []
+    returns: ["error"]
+    logic: "测试车辆温度数据获取: 创建CarTemperatureSource→获取最近3分钟数据→存入数据库"
+    dao_calls: ["dao.CarTemperature.BatchInsertCarTemperature"]
+    service_calls: ["tempmon.NewCarTemperatureSource().FetchTemperatureData"]
+    notes: ""
+
+  - name: Handle.TestCentralKitchenFetch
+    line: 1865
+    params: []
+    returns: ["error"]
+    logic: "测试央厨温度数据获取: 创建CentralKitchenSource→获取数据→检查设备状态→存入数据库"
+    dao_calls: ["dao.CentralKitchenTemperature.BatchInsertCentralKitchenTemperature"]
+    service_calls: ["tempmon.NewCentralKitchenSource().FetchTemperatureData", "ckSource.CheckDeviceStatus"]
+    notes: "默认deviceAddr=33024809"
+
+  - name: Handle.TestTemperatureAlarmCheck
+    line: 1939
+    params: []
+    returns: ["error"]
+    logic: "测试温度告警检测: 创建测试读数→调用AlarmService.CheckAlarms"
+    dao_calls: []
+    service_calls: ["temperature_monitor.NewAlarmService().CheckAlarms"]
+    notes: "阈值: 0-10度C"
+
+  - name: Handle.TestTemperatureConsecutiveAlarm
+    line: 1997
+    params: []
+    returns: ["error"]
+    logic: |
+      测试连续违规告警:
+      1. 清除缓存
+      2. Period1: 第一次违规, count=1, 不发告警
+      3. Period2: 第二次连续违规, count=2, 触发告警
+      4. 验证: violation counter清除, rate limit激活(30分钟冷却)
+    dao_calls: []
+    service_calls: ["temperature_monitor.NewAlarmService().CheckAlarms", "cache.DelStringByCacheKey", "cache.GetStringByCacheKey"]
+    notes: "需要2次连续3分钟周期违规才触发告警"
+
+  - name: sortAdPointList
+    line: 2149
+    params: ["pointList []*model.Point"]
+    returns: []
+    logic: "为广告点位列表添加ID后缀到点位名称"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Handle.ReportPointDataOldErr
+    line: 2156
+    params: []
+    returns: ["error"]
+    logic: "更新最近60天旧异常数据报表"
+    dao_calls: ["dao.ReportDao.UpdateOldErrDatePointReport"]
+    service_calls: []
+    notes: ""
+
+  - name: Handle.ReportPointDataPull
+    line: 2168
+    params: []
+    returns: ["error"]
+    logic: "生成昨天的点位日报"
+    dao_calls: []
+    service_calls: ["cmd.ReportPointDataPullByDate"]
+    notes: ""
+
+  - name: Handle.ReportPointWeekDataPull
+    line: 2183
+    params: ["nowTime time.Time"]
+    returns: ["error"]
+    logic: "生成周报: 计算上周一到上周日→创建周报"
+    dao_calls: ["dao.ReportDao.CreateWeekPointReport"]
+    service_calls: []
+    notes: ""
+
+  - name: Handle.ReportPointDataPullByDate
+    line: 2193
+    params: ["lastDate string"]
+    returns: ["error"]
+    logic: "按日期生成点位日报"
+    dao_calls: ["dao.ReportDao.CreateDatePointReport"]
+    service_calls: []
+    notes: "lastDate格式: Y-m-d"
+
+  - name: Handle.ReportCommodityDataPullByDate
+    line: 2202
+    params: ["lastDate string"]
+    returns: ["error"]
+    logic: "按日期统计商品报表: 获取所有监控点位→创建商品日报"
+    dao_calls: ["dao.AdminDao.GetAllPointListByMonitor", "dao.ReportDao.CreateDateCommodityReport"]
+    service_calls: []
+    notes: ""
+
+  - name: Handle.ReportPointMonthDataPull
+    line: 2216
+    params: []
+    returns: ["error"]
+    logic: "生成月份账单"
+    dao_calls: ["dao.ReportDao.CreateMonthPointReport"]
+    service_calls: []
+    notes: ""
+
+  - name: Handle.SendPointRunningStatus
+    line: 2236
+    params: []
+    returns: ["error"]
+    logic: "发送点位运行状态报告: 获取监控点位→获取运行详情→通过企业微信发送格式化报告"
+    dao_calls: ["dao.AdminDao.GetAllPointListByMonitor", "dao.ReportDao.GetDatePointRuningStatus"]
+    service_calls: ["robotmessage.GlobalNotifyService.SendTestMessage"]
+    notes: "包含订单数/支付率/平均出餐时间等指标"
+
+  - name: Handle.TakeawayTax
+    line: 2297
+    params: []
+    returns: ["error"]
+    logic: "处理Grab外卖税旧数据: 查询source=8订单→按8%税率反推税费→更新order_product的tax_price和pay_price"
+    dao_calls: ["dao.GormDB().Find", "dao.OrderDao.GetOrderProductList", "dao.OrderDao.UpdateOneOrderProduct"]
+    service_calls: ["device_service.Order.GetTaxPriceByTotalPrice"]
+    notes: "beginTime=2023-12-02, taxRate=8%"
+
+  - name: Handle.TakeawayReport
+    line: 2343
+    params: []
+    returns: ["error"]
+    logic: "重新生成外卖报表: 对point_id=12最近12天→删除旧数据→重新计算→插入V2报表"
+    dao_calls:
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.ReportDao.DeletePointReportDayV2"
+      - "dao.ReportDao.InsertPointReportDayV2"
+    service_calls: ["device_service.Inventory.CalculateOneDayPointReport"]
+    notes: ""
+
+  - name: Handle.SendEmailToUser
+    line: 2372
+    params: []
+    returns: ["error"]
+    logic: "批量发送调研邮件给美国用户, 约500个邮箱"
+    dao_calls: []
+    service_calls: ["aws_sdk.SendToMail"]
+    notes: "硬编码邮箱列表"
+
+  - name: Handle.SendTicketToUsa
+    line: 2392
+    params: []
+    returns: ["error"]
+    logic: "批量发送优惠券给美国用户: 3批用户→发送优惠券→发送邮件和Push"
+    dao_calls: []
+    service_calls: ["device_service.Ticket.AdminTicketSendUser", "send_message.SendMessage"]
+    notes: "硬编码用户ID列表和ticketId"
+
+  - name: Handle.ReportV4
+    line: 2431
+    params: []
+    returns: ["error"]
+    logic: "生成V4报表: dev模式只跑昨天日报; 生产模式循环112天→每天生成日报+24小时报"
+    dao_calls: []
+    service_calls: ["NewSendReport().ReportPointDataDayV4", "NewSendReport().ReportPointDataHourV4"]
+    notes: ""
+
+  - name: Handle.ComputeOrderProductExt
+    line: 2456
+    params: []
+    returns: ["error"]
+    logic: "计算订单商品扩展数据: 获取订单→获取商品列表→获取订单扩展→分摊活动/手续费/优惠券/礼品卡/积分"
+    dao_calls: ["dao.OrderDao.GetOrderByOrderNo", "dao.OrderDao.GetOrderProductList", "dao.OrderDao.SearchOrderExt"]
+    service_calls: ["NewSendOrder().SplitActivityPrice"]
+    notes: "5分钟执行一次"

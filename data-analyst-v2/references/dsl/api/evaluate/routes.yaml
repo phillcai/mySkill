@@ -1,0 +1,115 @@
+# Auto-generated from smart-cooker/app/api/evaluate/route.go + service.go
+# Source proto: evaluate.proto
+# Package: evaluate
+# Total active routes: 7
+# Total interface methods: 7
+
+service:
+  struct: Service
+  delegates:
+    evaluate: device_service.Evaluate
+  imports:
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+
+routes:
+
+  # ===== 后台评论管理 =====
+
+  - path: /admin/searchEvaluate
+    method: POST
+    handler: AdminSearchEvaluate
+    summary: "后台搜索评论"
+    tags: [Evaluate]
+    request: proto.AdminSearchEvaluateReq
+    response: proto.AdminSearchEvaluateResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Evaluate.AdminSearchEvaluate
+    notes: "handler 中默认 page=1, pageSize=20"
+    route_line: 44
+    handler_line: 61
+    service_line: 18
+
+  - path: /admin/searchEvaluateNew
+    method: POST
+    handler: AdminSearchEvaluateNew
+    summary: "后台搜索新版评论"
+    tags: [Evaluate]
+    request: proto.AdminSearchEvaluateNewReq
+    response: proto.AdminSearchEvaluateNewResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Evaluate.AdminSearchEvaluateNew
+    notes: "handler 中默认 page=1, pageSize=20"
+    route_line: 50
+    handler_line: 187
+    service_line: 48
+
+  # ===== 用户端评论 =====
+
+  - path: /aiDeviceOrder/searchUnEvaluate
+    method: POST
+    handler: UserSearchUnEvaluate
+    summary: "用户查询待评论"
+    tags: [Evaluate]
+    request: proto.UserSearchUnEvaluateReq
+    response: proto.UserSearchUnEvaluateResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Evaluate.UserSearchUnEvaluate
+    notes: "handler 中默认 page=1, pageSize=20"
+    route_line: 45
+    handler_line: 85
+    service_line: 23
+
+  - path: /aiDeviceOrder/submitEvaluate
+    method: POST
+    handler: UserSubmitEvaluate
+    summary: "用户评论"
+    tags: [Evaluate]
+    request: proto.UserSubmitEvaluateReq
+    response: proto.UserSubmitEvaluateResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Evaluate.UserSubmitEvaluate
+    route_line: 46
+    handler_line: 109
+    service_line: 28
+
+  - path: /aiDeviceOrder/searchEvaluateByOrder
+    method: POST
+    handler: UserSearchEvaluateByOrder
+    summary: "根据订单查询评论"
+    tags: [Evaluate]
+    request: proto.UserSearchEvaluateByOrderReq
+    response: proto.UserSearchEvaluateByOrderResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Evaluate.UserSearchEvaluateByOrder
+    route_line: 47
+    handler_line: 127
+    service_line: 33
+
+  - path: /aiDeviceOrder/searchEvaluateByCommodityId
+    method: POST
+    handler: UserSearchEvaluateByCommodityId
+    summary: "根据商品id查询已评论"
+    tags: [Evaluate]
+    request: proto.UserSearchEvaluateByCommodityIdReq
+    response: proto.UserSearchEvaluateByCommodityIdResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Evaluate.UserSearchEvaluateByCommodityId
+    notes: "handler 中默认 page=1, pageSize=20"
+    route_line: 48
+    handler_line: 145
+    service_line: 38
+
+  # ===== APP 端评论 =====
+
+  - path: /app/userOrderSubmitEvaluate
+    method: POST
+    handler: AppUserOrderSubmitEvaluate
+    summary: "用户订单提交评论"
+    tags: [Evaluate]
+    request: proto.AppUserOrderSubmitEvaluateReq
+    response: proto.AppUserOrderSubmitEvaluateResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Evaluate.AppUserOrderSubmitEvaluate
+    route_line: 49
+    handler_line: 169
+    service_line: 43

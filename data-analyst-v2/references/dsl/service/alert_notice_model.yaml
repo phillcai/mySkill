@@ -1,0 +1,19 @@
+source_file: app/service/alert_notice/model.go
+line_count: 40
+package: alert_notice
+
+methods: []
+
+structs:
+  - name: CommonNoticeAlertReqModel
+    fields: [AlertLevel int32, ErrCode int32, TitleZh string, TitleEn string, ContentZh string, ContentEn string]
+  - name: DeviceNewSendRobotMessageInnerReq
+    fields: [TemplateKey string, Message string, SendUsers []string, SendEmail []string, Type string, Img *Image, News []*News, Title string]
+  - name: DeviceNewSendRobotMessageInnerImage
+    fields: [Base64 string, Md5 string]
+  - name: DeviceNewSendRobotMessageNews
+    fields: [Title string, Description string, Url string, Picurl string]
+  - name: GlobalNotifyResp
+    fields: [Code int32, Msg string]
+  - name: AlertNoticeTransfer
+    fields: [Email []string, Mobile []string]

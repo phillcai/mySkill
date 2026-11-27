@@ -1,0 +1,18 @@
+source_file: app/service/exporttask/names/names.go
+line_count: 11
+package: names
+
+methods:
+  - name: ExportOrderCommodityTaskQueue
+    line: 5
+    receiver: ""
+    params: "version string"
+    returns: "string"
+    logic: "返回 fmt.Sprintf('export_order_commodity_task_%s', version)"
+
+  - name: ExportOrderTaskQueue
+    line: 9
+    receiver: ""
+    params: "version string"
+    returns: "string"
+    logic: "返回 fmt.Sprintf('export_order_task_%s', version)"

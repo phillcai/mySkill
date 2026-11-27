@@ -1,0 +1,23 @@
+file: app/subcmd/scripts/send_report_cs_dashboard.go
+package: scripts
+description: CS Dashboard 每日预计算和批量回填
+receiver_struct: SendReport
+
+functions:
+  - name: CsDashboardDailyCompute
+    receiver: "*SendReport"
+    returns: error
+    comment: "每日预计算 CS Dashboard 数据（计算昨天的）"
+    logic:
+      - yesterday = time.Now().AddDate(0,0,-1)
+      - dao.CsDashboardCacheDao.ComputeDailyForAllPoints(ctx, yesterday)
+
+  - name: CsDashboardBackfillCompute
+    receiver: "*SendReport"
+    returns: error
+    comment: "批量回填过去 3 个月的 CS Dashboard 预计算缓存（一次性）"
+    logic:
+      - startDate = 昨天 - 3 个月
+      - 逐日调用 ComputeDailyForAllPoints
+      - 每 7 天打印进度
+      - 统计总天数和失败天数

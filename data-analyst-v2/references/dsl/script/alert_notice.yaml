@@ -1,0 +1,233 @@
+source_file: app/subcmd/scripts/alert_notice.go
+line_count: 1251
+package: scripts
+description: Lark预警汇总 + 新预警通知 + 预警同步飞书多维表格 + 设备正常但点位停业检测
+imports:
+  - context
+  - encoding/json
+  - fmt
+  - sort
+  - strings
+  - time
+  - alibabacloud-go/tea
+  - aliyun
+  - infobip
+  - send_message
+  - conf2
+  - cast
+  - proto
+  - cache
+  - constconfig
+  - lark
+  - qlog
+  - constant
+  - dao
+  - model
+  - util
+  - utils
+  - alert_notice (service)
+  - device_service
+
+functions:
+
+  - name: LarkAlertNotice
+    line: 44
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    description: >
+      每小时Lark预警汇总：发送到预警群。按商户分组汇总9类预警信息，生成Lark卡片消息。
+    cron: 未在本文件注册（由 send_report.go 注册）
+    logic:
+      - step: 获取所有开启监控的点位
+        dao: dao.AdminDao.GetAllPointListByMonitor(ctx, 0, 500, [])
+        notes: 构建 pointIds/pointNames/stopPointIds/pointInfoMap
+      - step: 获取手动停业记录
+        dao: dao.LogDao.BatchGetPointCloseLogMap(ctx, stopPointIdList)
+      - step: 获取营业中但监控被关闭的点位
+        dao: dao.PointDao.GetPointOpenListNotMonitor(ctx)
+      - step: 获取所有监控点位的设备
+        dao: dao.DeviceDao.GetDeviceMapByPointId(ctx, pointIds)
+        notes: 构建 deviceIds/devices 列表，同时从 cache 获取 MCU 仓禁用数
+      - step: 获取温度曲线预警
+        call: NewDeviceTempV3().GetCurrentTemperatureAlert(devices)
+      - step: 获取设备子柜信息
+        dao: dao.DeviceDao.GetDeviceContainerListByIds(ctx, deviceIds)
+        notes: 构建 containerIdMap[deviceId][containerType] = containerId
+      - step: 获取设备餐具库存
+        dao: dao.Inventory.BatchGetDeviceDishesInventory(ctx, deviceIds)
+      - step: 获取设备打包袋库存
+        dao: dao.Inventory.GetInventoryDevicePackageByDeviceIdList(ctx, deviceIds)
+      - step: 获取设备丰巢柜订单信息
+        dao: dao.DeviceDao.BatchGetDeviceStorageBoxOrderByDeviceId(ctx, deviceIds)
+      - step: 查询24小时内的异常订单数
+        dao: dao.OrderDao.GetOrderErrorNumByDeviceId(ctx, deviceIds, now-24h)
+      - step: 获取最近一条心跳的点餐屏记录
+        dao: dao.DeviceDao.GetLatestScreenByPointId(ctx, pointIds)
+      - step: 获取前一小时设备订单成功数
+        dao: dao.OrderDao.GetOrderSuccessNumByDeviceId(ctx, deviceIds, now-1h, now)
+      - step: 遍历所有点位，按companyId分组聚合9类预警
+        details:
+          - "1. 设备故障: error_code<0（-9需超15分钟）"
+          - "2. 温度异常: 冷柜/调料柜 cache温度超10℃持续10分钟"
+          - "3. MCU故障推送: 已注释"
+          - "4. 库存预警: 餐具<=5 / 打包袋<=5"
+          - "5. 暂存位已满: Xmini暂存仓(cache DeviceWorkInfo) / X1.3丰巢柜"
+          - "6. 异常订单: 已注释"
+          - "7. 设备断网: 取餐屏/点餐屏/POS 心跳>600秒"
+          - "8. 冷柜/副柜/自研冷食柜暂停>10分钟: cache DeviceMcuStop type=2/3/4"
+          - "9. 支付成功率<20%: 下单数>5且成功率<20%（线下点餐屏/APP）"
+      - step: 额外预警
+        details:
+          - 手动停业记录
+          - 营业中点位监控被关闭
+          - 制作仓异常（MCU禁用）
+          - POS配置异常
+          - 调料柜状态异常（外置下架/内置自动下架）
+          - 温度曲线预警（除霜相关每天只报一次，加redis日期锁）
+      - step: 发送Lark通知
+        call: alert_notice.AlertNotice.CommonNoticeLark(ctx, LarkNoticeTypeMaintenance, companyId, title, alertMsg, nil, nil)
+        notes: title="【预警小时汇总】"+时间, prd-usa环境 companyId=2
+
+  - name: getErrorDuration
+    line: 890
+    receiver: (package-level)
+    params: [date time.Time]
+    returns: [string]
+    description: >
+      获取异常持续时间：3小时内按分钟显示，否则按小时显示。
+
+  - name: sendLarkNotice
+    line: 899
+    receiver: (package-level)
+    params: [ctx context.Context, companyId int32, title string, content string]
+    returns: [error]
+    description: >
+      发送Lark通知（旧版，已被 CommonNoticeLark 取代）。
+
+  - name: DoNewAlertNotice
+    line: 911
+    receiver: (package-level)
+    params: []
+    returns: [error]
+    description: >
+      新预警通知处理：从 alert_notice_record_new 表获取待处理的预警记录，
+      根据预警类型和通知次数，逐级升级发送电话/短信通知。
+    cron: "*/13 * * * * ?" (每13秒)
+    logic:
+      - step: 获取待处理预警列表
+        dao: dao.LogDao.GetAlertNoticeRecordNewByStatus(ctx)
+      - step: 获取预警配置列表
+        dao: dao.LogDao.GetAlertNoticeConfigNewList(ctx)
+      - step: 获取当前值班电话列表（运维+运营）
+        dao: dao.PointDao.GetCurrentAlertList(ctx, companyId, 0/1)
+        notes: 分3级（phoneArr1/2/3）
+      - step: 遍历预警记录
+        details:
+          - 跳过 isMonitor!=1 的点位
+          - "status=0 未处理: 到达 notifyTime 且 notifyNum < notifyMax 时发送"
+          - "status=1 已处理: lastDealHasSend=0 时发送最后一次通知"
+          - "type=1 运维, type=4 运营, type=6 运维+运营"
+          - 调用 AlertCodeCallPhone 发送通知
+
+  - name: AlertCodeCallPhone
+    line: 1012
+    receiver: (package-level)
+    params: [ctx "*qms.Context", phoneArr "[]string", recordNew "*model.AlertNoticeRecordNew", alertCodeInfo "*model.AlertNoticeConfigNew", pointInfo "*model.Point"]
+    returns: [error]
+    description: >
+      预警电话通知：发送Lark卡片 + 短信 + 语音电话。
+    logic:
+      - step: 发送Lark卡片通知
+        call: alert_notice.AlertNotice.SendAlertCardNotice(ctx, ...)
+      - step: 更新通知记录
+        details:
+          - "status=1: 设置 lastDealHasSend=1"
+          - "status=0: notifyNum++, 计算下次通知时间(从 noticeUpgradeTimes 配置)"
+        dao: dao.LogDao.UpdateAlertNoticeRecordNew(ctx, recordNew)
+      - step: 遍历电话列表发送
+        details:
+          - "65/1区号: infobip语音 + SMS短信（加redis防重 24h）"
+          - "86区号: 阿里云模板语音 + 阿里云模板短信（加redis防重 24h）"
+        dao: dao.SmsDao.SavePhoneCallLog(ctx, &log)
+
+  - name: getLarknNotickSelect
+    line: 1093
+    receiver: (package-level)
+    params: []
+    returns: [string]
+    description: >
+      返回预警同步飞书多维表格的 SQL SELECT 字段列表。
+    sql: >
+      a.id, UNIX_TIMESTAMP(a.create_time)*1000 as create_time, c.point_name,
+      a.device_id, b.title, UNIX_TIMESTAMP(a.first_deal_time)*1000 as first_deal_time,
+      a.first_deal_name, UNIX_TIMESTAMP(a.recovery_time)*1000 as recovery_time,
+      a.status, a.fault_cause,
+      case when first_deal_time>20200101 then TIMESTAMPDIFF(SECOND, a.create_time, a.first_deal_time) else 0 end as deal_sub,
+      case when recovery_time>20200101 then TIMESTAMPDIFF(SECOND, a.create_time, recovery_time) else 0 end as recover_sub,
+      a.ticket_id, UNIX_TIMESTAMP(a.last_deal_time)*1000 as estimated_repair_time
+
+  - name: DoNewAlertNoticeToLark
+    line: 1097
+    receiver: (package-level)
+    params: []
+    returns: [error]
+    description: >
+      预警记录同步到飞书多维表格（实时表）：每分钟同步最近1小时新增+72小时内更新的记录。
+    cron: "*/23 * * * * ?" (每23秒)
+    logic:
+      - step: qa环境跳过
+      - step: 查询最近1小时新增 或 72小时内且10分钟内有更新的记录
+        sql: >
+          SELECT {getLarknNotickSelect} FROM alert_notice_record_new a
+          LEFT JOIN alert_notice_config_new b ON a.alert_code=b.alert_code
+          LEFT JOIN point c ON a.point_id=c.id
+          WHERE a.create_time >= {now-60min} OR (a.create_time>{now-72h} AND a.update_time>={now-10min})
+      - step: 获取飞书多维表格已有记录
+        call: larkClient.GetBitableRecord(ctx, token, tableId, "")
+        notes: "token=CCW9bFnf0aRszNsaZUllyPCZgve, prd-sg tableId=tblUuu0X4DwmxZSd, prd-usa tableId=tblsjeO0Fi2hcyRe"
+      - step: 删除重复记录后批量插入
+        call: larkClient.DeleteBitableRecord / larkClient.BatchInsertBitableRecord
+
+  - name: DoNewAlertNoticeToLarkDay
+    line: 1165
+    receiver: (package-level)
+    params: []
+    returns: [error]
+    description: >
+      预警记录同步到飞书多维表格（历史表/日归档）：每天凌晨将30-60天前的数据归档到历史表，
+      并清理实时表中超过30天的数据。
+    cron: "29 2 0 * * ?" (每天0:02:29)
+    logic:
+      - step: qa环境跳过
+      - step: 查询30-60天前的预警记录
+        sql: >
+          SELECT {getLarknNotickSelect} FROM alert_notice_record_new a
+          LEFT JOIN alert_notice_config_new b ON a.alert_code=b.alert_code
+          LEFT JOIN point c ON a.point_id=c.id
+          WHERE a.create_time >= {now-60d} AND a.create_time < {now-30d}
+      - step: 归档到历史表
+        call: larkClient.DeleteBitableRecord(token, tableIdPre, ...) + BatchInsertBitableRecord
+        notes: "prd-sg tableIdPre=tbln161VJA120Xv1"
+      - step: 清理实时表中超30天的记录
+        call: larkClient.DeleteBitableRecord(token, tableId, ...)
+
+  - name: DoDeviceOpenButPointClose
+    line: 1226
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    description: >
+      设备正常但点位停业检测：设备心跳正常(status=1, heartbeat_time>=10分钟内)但点位停业(status=2, is_monitor=1)时发送预警。
+    logic:
+      - step: 查询设备正常但点位停业的记录
+        sql: >
+          SELECT b.* FROM ai_device a
+          INNER JOIN point b ON a.point_id=b.id
+          WHERE a.status=1 AND b.status=2 AND b.is_monitor=1 AND a.heartbeat_time >= {now-10min}
+      - step: 过滤停电等需要跳过的点位
+        dao: dao.FenJianCarDao.GetFailurePointIds(ctx)
+      - step: 过滤1小时内有停业记录的点位
+        dao: dao.LogDao.GetLastPointCloseLog(ctx, pointId)
+      - step: 发送预警
+        call: device_service.Report.DoPhoneWarning(ctx, point, device, -906, 1, 1, 1, 1)

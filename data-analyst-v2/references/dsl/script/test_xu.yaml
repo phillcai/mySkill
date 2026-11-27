@@ -1,0 +1,167 @@
+source_file: app/subcmd/scripts/test_xu.go
+line_count: 626
+functions:
+  - name: NewTestXu
+    line: 34
+    receiver: null
+    params: []
+    returns: ["*TestXu"]
+    logic: "创建TestXu实例。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Command
+    line: 42
+    receiver: "*TestXu"
+    params: []
+    returns: ["cli.Command"]
+    logic: "返回CLI命令: name=admin, alias=xu。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Flags
+    line: 52
+    receiver: "*TestXu"
+    params: []
+    returns: ["[]cli.Flag"]
+    logic: "返回命令行标志: -c(兼容框架)。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Action
+    line: 60
+    receiver: "*TestXu"
+    params: []
+    returns: ["cli.ActionFunc"]
+    logic: "返回CLI动作函数，调用Complete。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Complete
+    line: 67
+    receiver: "*TestXu"
+    params: []
+    returns: [error]
+    logic: |
+      手动执行想要的报表/功能的入口。通过os.Args[4]分派：
+      - doApiState: API状态处理
+      - task: 获取分拣任务路线(GetCarRouteByNearTime)
+      - AssignPoint: 车辆点位分配(AdvancedVehiclePointAssignmentAlgorithm) + CSV
+      - OptimizedAssignPoint: 优化版分配(OptimizedVehiclePointAssignment) + CSV
+      - KMeansAssignPoint: KMeans版分配(AdvancedVehiclePointAssignmentAlgorithmNew) + CSV
+      - CarPointAssignmentBi: 调用V1分配
+      - CarPointXuNiCHe: 调用虚拟车分配
+      - PointAssignmentBiVirtualCar: BI虚拟车分配
+      - GetNextPointByBiV2: 获取下一个补货点位
+      - PointSkipCalce: 点位跳过计算
+      - googlemap: Google Map路线计算
+      - BigStockWarning: 大点位库存预警
+      - GetOverallStockShortageRate: 整体缺货率
+      - getNextPoint: 获取下一个补货点(HTTP API)
+      - GoogleRouteLog: Google路线日志
+      - ExecutePointGoogleBaseScript: 执行点位Google距离脚本
+      - PointAddCommodityByBi: BI追加商品
+      - CarPointAssignmentBiV2/V3: V2/V3版本分配
+      - SyncPointAddr: 同步点位地址
+      - GetReportPointCommodityDataHour: 小时级商品报表
+      - tokenv3: Google reCAPTCHA v3验证
+      - LarkAlertNotice: Lark告警通知
+      - UpdateReportPointDayV6Fields: 更新V6报表字段
+      - GetPointRestockCount: 获取点位补货次数
+      - UpdateInvestorPointV6ToMonth: 更新投资商月度V6
+      - GetKitchenCostsByOrder: 获取厨房成本
+      - NewAutoTempConfig: 自动温度配置
+      - DeviceTempV3: V3版温度分析
+      - ReportMonthPointDataPullV6: 月度报表拉取
+      - EveryDayRouterReport: 每日路由报表
+      - sendXmini: 发送XMini设备指令
+      - AutomaticRefundByOrders: 自动退款
+      - TestCarTemperature: 测试车辆温度采集
+      - DoNewAlertNoticeToLark: Lark新告警通知
+      - TallymanShelfDeal: 理货员货道处理
+      - CreateCarAddBoxTask: 创建车辆加盒任务
+      - FixSelfColdCabinetShelfMax: 修复内置冷柜货道最大值
+      - dadianwei: 点位数据修复(inventory_device_shelf补全)
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskById
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.FenJianCarDao.AdvancedVehiclePointAssignmentAlgorithm
+      - dao.FenJianCarDao.GenerateAssignmentCSV
+      - dao.FenJianCarDao.OptimizedVehiclePointAssignment
+      - dao.FenJianCarDao.GetCentralKitchenCarList
+      - dao.FenJianCarDao.GetNextPointByBiV2
+      - dao.FenJianCarDao.PointAddCommodityByBi
+      - dao.ReportDao.GetOverallStockShortageRate
+      - dao.ReportPointDao.UpdateReportPointDayV6Fields
+      - dao.ReportPointDao.GetPointRestockCount
+      - dao.ReportPointDao.GetPointShortageHours
+      - dao.ReportPointDao.GetPointFaultCloseTime
+      - dao.ReportPointDao.UpdateInvestorPointV6ToMonth
+      - dao.ReportDao.GetKitchenCostsByOrder
+      - dao.ReportDao.GetKitchenCosts
+      - dao.DeviceDao.GetAllActiveOnlineDeviceList
+      - dao.GormDB().Where().Find
+      - dao.GormDB().Create
+      - dao.DeviceDao.GetDeviceInfo
+    service_calls:
+      - fenjian.Car.GetCarRouteByNearTime
+      - fenjian.Car.GetCarRouteBiGoogleMap
+      - fenjian.Car.GoogleRouteLog
+      - vehicle_allocation.AdvancedVehiclePointAssignmentAlgorithmNew
+      - google_recaptcha.VerifyV3
+      - device_service.NewService().SendDeviceOrScreenMsg
+      - http2.GetWithOutSidecar
+    notes: "调试/临时执行工具，通过命令行参数分派不同功能"
+
+  - name: dotest234
+    line: 501
+    receiver: null
+    params: ["uri string"]
+    returns: [string]
+    logic: "简单HTTP GET请求工具函数，60秒超时。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: test1
+    line: 530
+    receiver: null
+    params: []
+    returns: [error]
+    logic: |
+      测试告警电话和邮件逻辑。
+      解析告警时段配置(TimeRange) -> 匹配当前时段 -> 获取告警电话/邮件。
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.PointDao.SearchCompanyAlertTimeByWeekDay
+    service_calls: []
+    notes: "测试函数，未在Complete中调用"
+
+  - name: doApiState
+    line: 589
+    receiver: null
+    params: []
+    returns: [error]
+    logic: |
+      API状态处理。循环调用 dao.ApiStateDao.ApiStateDeal 直到无新数据。
+      仅在21:00-06:00执行，其他时间段退出。
+    dao_calls:
+      - dao.ApiStateDao.ApiStateDeal
+    service_calls: []
+    notes: ""
+
+  - name: sendVoice
+    line: 610
+    receiver: null
+    params: []
+    returns: [error]
+    logic: "发送短信测试(SMS_468560221模板)。"
+    dao_calls: []
+    service_calls:
+      - send_message.Sms.SendCommonSms
+    notes: "测试函数"

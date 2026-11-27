@@ -1,0 +1,607 @@
+file: pay.go
+package: dao
+receiver: Pay
+lines: 741
+
+methods:
+  # ========== Stripe ==========
+  - name: CreateOrderPayStripe
+    line: 22
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPayStripe"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_stripe
+    sql: "INSERT INTO order_pay_stripe (...) VALUES (...)"
+
+  - name: GetOrderPayStripeByPaymentIntentId
+    line: 30
+    receiver: "*Pay"
+    params: [ctx context.Context, paymentIntentId string]
+    returns: ["*model.OrderPayStripe", error]
+    sql_type: SELECT
+    table: order_pay_stripe
+    sql: "SELECT * FROM order_pay_stripe WHERE payment_intent_id = ?"
+
+  - name: GetOrderPayStripeByOrderNo
+    line: 39
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string, payWay int32]
+    returns: ["*model.OrderPayStripe", error]
+    sql_type: SELECT
+    table: order_pay_stripe
+    sql: "SELECT * FROM order_pay_stripe WHERE order_no = ? AND pay_way = ?"
+
+  - name: GetSuccessStripeByOrderNo
+    line: 48
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayStripe", error]
+    sql_type: SELECT
+    table: order_pay_stripe
+    sql: "SELECT * FROM order_pay_stripe WHERE order_no = ? AND status = 1 ORDER BY id DESC"
+
+  - name: UpdateOrderPayStripeById
+    line: 57
+    receiver: "*Pay"
+    params: [ctx context.Context, id int32, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: order_pay_stripe
+    sql: "UPDATE order_pay_stripe SET ..., update_time = NOW() WHERE id = ?"
+
+  # ========== PayPal ==========
+  - name: CreateOrderPaypal
+    line: 66
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPayPaypal"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_paypal
+    sql: "INSERT INTO order_pay_paypal (...) VALUES (...)"
+
+  - name: GetOrderPaypalByPaypalPayId
+    line: 74
+    receiver: "*Pay"
+    params: [ctx context.Context, paypalPayId string]
+    returns: ["*model.OrderPayPaypal", error]
+    sql_type: SELECT
+    table: order_pay_paypal
+    sql: "SELECT * FROM order_pay_paypal WHERE paypal_pay_id = ?"
+
+  - name: GetOrderPaypalByOrderNo
+    line: 83
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayPaypal", error]
+    sql_type: SELECT
+    table: order_pay_paypal
+    sql: "SELECT * FROM order_pay_paypal WHERE order_no = ? ORDER BY id DESC"
+
+  - name: GetOrderPaypalSuccessByOrderNo
+    line: 92
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayPaypal", error]
+    sql_type: SELECT
+    table: order_pay_paypal
+    sql: "SELECT * FROM order_pay_paypal WHERE order_no = ? AND status = 1 ORDER BY id DESC"
+
+  - name: UpdateOrderPaypalById
+    line: 101
+    receiver: "*Pay"
+    params: [ctx context.Context, id int32, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: order_pay_paypal
+    sql: "UPDATE order_pay_paypal SET ..., update_time = NOW() WHERE id = ?"
+
+  # ========== Third Account ==========
+  - name: CreateUsersThirdAccount
+    line: 110
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.UsersThirdAccount"]
+    returns: [error]
+    sql_type: INSERT
+    table: users_third_account
+    sql: |
+      -- 先查是否存在
+      SELECT * FROM users_third_account WHERE user_id = ? AND account_type = ? AND pay_way = ?
+      -- 不存在则插入
+      INSERT INTO users_third_account (...) VALUES (...)
+    notes: 幂等：已存在则不插入
+
+  - name: SearchUsersThirdAccount
+    line: 125
+    receiver: "*Pay"
+    params: [ctx context.Context, userId int64, accountType int32, payway int32]
+    returns: ["*model.UsersThirdAccount", error]
+    sql_type: SELECT
+    table: users_third_account
+    sql: "SELECT * FROM users_third_account WHERE user_id = ? AND account_type = ? AND pay_way = ?"
+
+  - name: SearchUsersThirdAccountList
+    line: 134
+    receiver: "*Pay"
+    params: [ctx context.Context, userId int64]
+    returns: ["[]*model.UsersThirdAccount", error]
+    sql_type: SELECT
+    table: users_third_account
+    sql: "SELECT * FROM users_third_account WHERE user_id = ?"
+
+  # ========== PayWays ==========
+  - name: GetPayWays
+    line: 142
+    receiver: "*Pay"
+    params: [ctx context.Context, companyId int32, platform int32]
+    returns: ["[]*model.OrderPayWays", error]
+    sql_type: SELECT
+    table: order_pay_ways
+    sql: "SELECT * FROM order_pay_ways WHERE company_id = ? AND platform = ? AND status = 0 ORDER BY sort DESC"
+
+  - name: GetPayWaysByScreen
+    line: 151
+    receiver: "*Pay"
+    params: [ctx context.Context, companyId int32, platform int32, pointId int32, deviceVersion int32]
+    returns: ["[]*model.OrderPayWays", error]
+    sql_type: SELECT
+    table: order_pay_ways
+    sql: |
+      -- 先查点位专属: WHERE company_id=? AND platform=? AND status=0 AND point_id=?
+      -- 如有结果（过滤旧版本不支持的paymentType后），直接返回
+      -- 否则查全局: WHERE company_id=? AND platform=? AND status=0 AND point_id=0
+    notes: |
+      deviceVersion < 231020 返回空。
+      过滤条件: AdyenOnline 类型在 deviceVersion < 24052401 时排除。
+
+  - name: GetPayWaysByCompanyPlatformInfo
+    line: 185
+    receiver: "*Pay"
+    params: [ctx context.Context, companyId int32, platform int32, paymentType int32]
+    returns: ["*model.OrderPayWays", error]
+    sql_type: SELECT
+    table: order_pay_ways
+    sql: "SELECT * FROM order_pay_ways WHERE company_id = ? AND platform = ? AND payment_type = ? AND status = 0"
+
+  - name: GetPayWaysByPaymentType
+    line: 194
+    receiver: "*Pay"
+    params: [ctx context.Context, paymentType int32]
+    returns: ["*model.OrderPayWays", error]
+    sql_type: SELECT
+    table: order_pay_ways
+    sql: "SELECT * FROM order_pay_ways WHERE payment_type = ? ORDER BY id DESC"
+
+  - name: GetPayWaysByPlatform
+    line: 203
+    receiver: "*Pay"
+    params: [ctx context.Context, platform int32, paymentType int32]
+    returns: ["[]*model.OrderPayWays", error]
+    sql_type: SELECT
+    table: order_pay_ways
+    sql: "SELECT * FROM order_pay_ways WHERE platform = ? AND payment_type = ? GROUP BY client_id"
+
+  - name: GetPayWayById
+    line: 211
+    receiver: "*Pay"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.OrderPayWays", error]
+    sql_type: SELECT
+    table: order_pay_ways
+    sql: "SELECT * FROM order_pay_ways WHERE id = ?"
+
+  - name: BatchGetPayWayByIds
+    line: 220
+    receiver: "*Pay"
+    params: [ctx context.Context, "ids []int32"]
+    returns: ["map[int32]*model.OrderPayWays", error]
+    sql_type: SELECT
+    table: order_pay_ways
+    sql: "SELECT * FROM order_pay_ways WHERE id IN (?)"
+    notes: 返回 map[id] -> OrderPayWays
+
+  # ========== PayNow ==========
+  - name: GetOrderPaynowByOrderNo
+    line: 236
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayPaynow", error]
+    sql_type: SELECT
+    table: order_pay_paynow
+    sql: "SELECT * FROM order_pay_paynow WHERE order_no = ? ORDER BY id DESC"
+
+  - name: GetOrderPaynowByTransactionId
+    line: 245
+    receiver: "*Pay"
+    params: [ctx context.Context, transactionId string]
+    returns: ["*model.OrderPayPaynow", error]
+    sql_type: SELECT
+    table: order_pay_paynow
+    sql: "SELECT * FROM order_pay_paynow WHERE transaction_id = ? ORDER BY id DESC"
+
+  - name: CreateOrderPaynow
+    line: 253
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPayPaynow"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_paynow
+    sql: "INSERT INTO order_pay_paynow (...) VALUES (...)"
+
+  - name: UpdateOrderPaynowMap
+    line: 260
+    receiver: "*Pay"
+    params: [ctx context.Context, id int32, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: order_pay_paynow
+    sql: "UPDATE order_pay_paynow SET ..., update_time = NOW() WHERE id = ?"
+
+  # ========== Omise ==========
+  - name: CreateOrderPayOmise
+    line: 269
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPayOmise"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_omise
+    sql: "INSERT INTO order_pay_omise (...) VALUES (...)"
+
+  - name: GetOrderPayOmiseByOrderNo
+    line: 278
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayOmise", error]
+    sql_type: SELECT
+    table: order_pay_omise
+    sql: "SELECT * FROM order_pay_omise WHERE order_no = ? ORDER BY id DESC LIMIT 1"
+
+  - name: GetOrderPayOmiseByChargeId
+    line: 290
+    receiver: "*Pay"
+    params: [ctx context.Context, chargeId string]
+    returns: ["*model.OrderPayOmise", error]
+    sql_type: SELECT
+    table: order_pay_omise
+    sql: "SELECT * FROM order_pay_omise WHERE charge_id = ? ORDER BY id DESC LIMIT 1"
+
+  - name: UpdateOrderPayOmiseMap
+    line: 302
+    receiver: "*Pay"
+    params: [ctx context.Context, id int64, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: order_pay_omise
+    sql: "UPDATE order_pay_omise SET ..., update_time = NOW() WHERE id = ?"
+
+  # ========== Adyen POS ==========
+  - name: CreateOrderPayAdyen
+    line: 311
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPayAdyen"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_adyen
+    sql: "INSERT INTO order_pay_adyen (...) VALUES (...)"
+
+  - name: UpdateOrderPayAdyenMap
+    line: 320
+    receiver: "*Pay"
+    params: [ctx context.Context, id int64, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: order_pay_adyen
+    sql: "UPDATE order_pay_adyen SET ..., update_time = NOW() WHERE id = ?"
+
+  - name: GetOrderPayAdyenByServiceId
+    line: 329
+    receiver: "*Pay"
+    params: [ctx context.Context, serviceId string, filed string, orderNo string]
+    returns: ["*model.OrderPayAdyen", error]
+    sql_type: SELECT
+    table: order_pay_adyen
+    sql: |
+      SELECT {filed} FROM order_pay_adyen
+      WHERE service_id = ?
+        [AND order_no = ?]  -- if orderNo != ""
+      ORDER BY id DESC
+    notes: filed 默认 "id,order_no,poiid,service_id,pay_time,status,pay_way,failed_msg,reason,psp_reference"
+
+  - name: GetOrderPayAdyenByOrderNo
+    line: 347
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string, filed string]
+    returns: ["*model.OrderPayAdyen", error]
+    sql_type: SELECT
+    table: order_pay_adyen
+    sql: |
+      SELECT {filed} FROM order_pay_adyen
+      WHERE order_no = ? ORDER BY id DESC
+    notes: 如果有 status=成功的记录优先返回，否则返回最新一条
+
+  - name: GetLastOrderPayAdyenByOrderNo
+    line: 367
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string, filed string]
+    returns: ["*model.OrderPayAdyen", error]
+    sql_type: SELECT
+    table: order_pay_adyen
+    sql: "SELECT {filed} FROM order_pay_adyen WHERE order_no = ? ORDER BY id DESC LIMIT 1"
+
+  # ========== Adyen Online ==========
+  - name: CreateOrderPayAdyenOnline
+    line: 379
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPayAdyenOnline"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_adyen_online
+    sql: "INSERT INTO order_pay_adyen_online (...) VALUES (...)"
+
+  # ========== Nets ==========
+  - name: CreateOrderPayNets
+    line: 389
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPayNets"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_nets
+    sql: "INSERT INTO order_pay_nets (...) VALUES (...)"
+
+  - name: GetOrderNetInfoByOrderNo
+    line: 398
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayNets", error]
+    sql_type: SELECT
+    table: order_pay_nets
+    sql: "SELECT * FROM order_pay_nets WHERE order_no = ?"
+
+  # ========== Adyen Online (continued) ==========
+  - name: FindOrderPayAdyenOnline
+    line: 408
+    receiver: "*Pay"
+    params: [ctx context.Context, pspReference string, isShort bool]
+    returns: ["*model.OrderPayAdyenOnline", error]
+    sql_type: SELECT
+    table: order_pay_adyen_online
+    sql: "SELECT [short_fields | *] FROM order_pay_adyen_online WHERE psp_reference = ?"
+
+  - name: FindOrderPayAdyenPos
+    line: 421
+    receiver: "*Pay"
+    params: [ctx context.Context, pspReference string, isShort bool]
+    returns: ["*model.OrderPayAdyen", error]
+    sql_type: SELECT
+    table: order_pay_adyen
+    sql: "SELECT [short_fields | *] FROM order_pay_adyen WHERE psp_reference = ?"
+
+  - name: FindOrderPayAdyenOnlineByOrder
+    line: 434
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string, isShort bool]
+    returns: ["*model.OrderPayAdyenOnline", error]
+    sql_type: SELECT
+    table: order_pay_adyen_online
+    sql: "SELECT [short_fields | *] FROM order_pay_adyen_online WHERE order_no = ? ORDER BY id DESC"
+    notes: 如果有 status=成功的记录优先返回
+
+  - name: UpdateOrderPayAdyenOnlineById
+    line: 455
+    receiver: "*Pay"
+    params: [ctx context.Context, id int64, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: order_pay_adyen_online
+    sql: |
+      UPDATE order_pay_adyen_online
+      SET ..., update_time = NOW()
+      WHERE id = ?
+        [AND status != 1]  -- 如果更新的 status != 1，则不覆盖已成功的记录
+
+  - name: GetLastOrderPayingAdyenByPoiidNew
+    line: 471
+    receiver: "*Pay"
+    params: [ctx context.Context, poiid string, nowId int64, orderNo string, filed string]
+    returns: ["*model.OrderPayAdyen", error]
+    sql_type: SELECT
+    table: order_pay_adyen
+    sql: "SELECT {filed} FROM order_pay_adyen WHERE poiid = ? AND id < ? AND order_no != ? ORDER BY id DESC LIMIT 1"
+    notes: 仅返回 status=待支付 的记录，否则返回 nil
+
+  - name: GetLastOrderPayingAdyenByPoiid
+    line: 486
+    receiver: "*Pay"
+    params: [ctx context.Context, poiid string, nowId int64, filed string]
+    returns: ["*model.OrderPayAdyen", error]
+    sql_type: SELECT
+    table: order_pay_adyen
+    sql: |
+      SELECT {filed} FROM order_pay_adyen
+      WHERE poiid = ? AND status = ? AND create_time > ? AND id < ?
+      ORDER BY id DESC
+    notes: 查询2分钟内的上一个等待支付的订单
+
+  - name: GetOrderPayLogs
+    line: 499
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["[]*model.OrderPayLog", error]
+    sql_type: SELECT
+    table: order_pay_log
+    sql: "SELECT * FROM order_pay_log WHERE order_no = ? ORDER BY id DESC"
+
+  # ========== School ==========
+  - name: CreateOrderPaySchool
+    line: 511
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPaySchool"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_school
+    sql: "INSERT INTO order_pay_school (...) VALUES (...)"
+
+  - name: GetOrderPaySchoolByOrderNo
+    line: 523
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPaySchool", error]
+    sql_type: SELECT
+    table: order_pay_school
+    sql: "SELECT * FROM order_pay_school WHERE order_no = ? AND status = 1 AND tran_type = 'VendMoney' ORDER BY id DESC"
+
+  # ========== Ascan ==========
+  - name: CreateOrderPayAscan
+    line: 532
+    receiver: "*Pay"
+    params: [ctx context.Context, "param *model.OrderPayAscan"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_ascan
+    sql: "INSERT INTO order_pay_ascan (...) VALUES (...)"
+
+  # ========== CCPP ==========
+  - name: CreateOrderPayCcpp
+    line: 541
+    receiver: "*Pay"
+    params: [ctx context.Context, "payLog *model.OrderPayCcpp"]
+    returns: [error]
+    sql_type: INSERT
+    table: order_pay_ccpp
+    sql: "INSERT INTO order_pay_ccpp (...) VALUES (...)"
+
+  - name: GetOrderPayAscanByOrderNo
+    line: 551
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayAscan", error]
+    sql_type: SELECT
+    table: order_pay_ascan
+    sql: "SELECT * FROM order_pay_ascan WHERE order_no = ? ORDER BY id DESC"
+
+  - name: GetOrderPayAscanSuccessByOrderNo
+    line: 560
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayAscan", error]
+    sql_type: SELECT
+    table: order_pay_ascan
+    sql: "SELECT * FROM order_pay_ascan WHERE order_no = ? AND status = 1 ORDER BY id DESC"
+
+  - name: GetOrderPayAscanByIdentifier
+    line: 569
+    receiver: "*Pay"
+    params: [ctx context.Context, "date time.Time", identifier string]
+    returns: ["*model.OrderPayAscan", error]
+    sql_type: SELECT
+    table: order_pay_ascan
+    sql: "SELECT * FROM order_pay_ascan WHERE date = ? AND identifier = ?"
+
+  - name: GetOrderPayCcppByOrderNo
+    line: 578
+    receiver: "*Pay"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.OrderPayCcpp", error]
+    sql_type: SELECT
+    table: order_pay_ccpp
+    sql: "SELECT * FROM order_pay_ccpp WHERE order_no = ? ORDER BY id DESC"
+    notes: 如果有 status=成功的记录优先返回
+
+  - name: UpdateOrderPayCcppMap
+    line: 595
+    receiver: "*Pay"
+    params: [ctx context.Context, id int64, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: order_pay_ccpp
+    sql: "UPDATE order_pay_ccpp SET ..., update_time = NOW() WHERE id = ?"
+
+  - name: GetUserCcppCards
+    line: 604
+    receiver: "*Pay"
+    params: [ctx context.Context, userId int64]
+    returns: ["[]*model.UserCcppCards", error]
+    sql_type: SELECT
+    table: user_ccpp_cards
+    sql: "SELECT * FROM user_ccpp_cards WHERE user_id = ? AND status = 1 ORDER BY id DESC"
+
+  - name: GetUserCcppCardsById
+    line: 613
+    receiver: "*Pay"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.UserCcppCards", error]
+    sql_type: SELECT
+    table: user_ccpp_cards
+    sql: "SELECT * FROM user_ccpp_cards WHERE id = ?"
+
+  - name: UpdateOrderPayAscanById
+    line: 622
+    receiver: "*Pay"
+    params: [ctx context.Context, id int64, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: order_pay_ascan
+    sql: "UPDATE order_pay_ascan SET ..., update_time = NOW() WHERE id = ?"
+
+  - name: DeleteUserCcppCardsById
+    line: 631
+    receiver: "*Pay"
+    params: [ctx context.Context, id int32]
+    returns: [error]
+    sql_type: UPDATE
+    table: user_ccpp_cards
+    sql: "UPDATE user_ccpp_cards SET status = -1, update_time = NOW() WHERE id = ?"
+    notes: 逻辑删除
+
+  - name: GenerateAscanIdentifier
+    line: 642
+    receiver: "*Pay"
+    params: [ctx context.Context, deviceId int32]
+    returns: [string, error]
+    sql_type: SELECT
+    table: order_pay_ascan
+    sql: "SELECT COALESCE(MAX(identifier), '000000') FROM order_pay_ascan WHERE device_id = ? AND date = ?"
+    notes: |
+      先尝试 Redis INCR。失败时查DB获取最大标识号+1。
+      每日从 000001 到 999999 循环。
+
+  - name: GetOrderPayAscanByPointIdAndDateRange
+    line: 682
+    receiver: "*Pay"
+    params: [ctx context.Context, pointId int32, "startDate time.Time", "endDate time.Time"]
+    returns: ["[]*model.OrderPayAscan", error]
+    sql_type: SELECT
+    table: order_pay_ascan
+    sql: "SELECT * FROM order_pay_ascan WHERE point_id = ? AND date >= ? AND date <= ? ORDER BY date DESC, id DESC"
+
+  - name: DeleteUserCcppCardsByToken
+    line: 692
+    receiver: "*Pay"
+    params: [ctx context.Context, customerToken string]
+    returns: [error]
+    sql_type: UPDATE
+    table: user_ccpp_cards
+    sql: "UPDATE user_ccpp_cards SET status = -1, update_time = NOW() WHERE customer_token = ?"
+    notes: 逻辑删除
+
+  - name: CreateUserCcppCards
+    line: 703
+    receiver: "*Pay"
+    params: [ctx context.Context, "userCcppCards *model.UserCcppCards"]
+    returns: [error]
+    sql_type: INSERT
+    table: user_ccpp_cards
+    sql: |
+      -- 先查重: SELECT * FROM user_ccpp_cards WHERE user_id = ? AND customer_token = ?
+      -- 不存在则: INSERT INTO user_ccpp_cards (...) VALUES (...)
+    notes: 幂等：已存在则不插入
+
+  - name: IsCcppTestPoint
+    line: 720
+    receiver: "*Pay"
+    params: [ctx context.Context, pointId int32]
+    returns: [bool]
+    sql_type: NONE
+    notes: |
+      从 AdminDao.GetAdminConfigValue(ctx, "isCcppTestPoint") 获取配置。
+      "all" -> true; 逗号分隔的 pointId 列表匹配 -> true; 否则 false

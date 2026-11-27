@@ -1,0 +1,76 @@
+source_file: app/internal/model/seminar_schedule.go
+line_count: 34
+imports:
+  - time
+
+constants:
+  - name: WeekdaySunday
+    value: 0
+  - name: WeekdayMonday
+    value: 1
+  - name: WeekdayTuesday
+    value: 2
+  - name: WeekdayWednesday
+    value: 3
+  - name: WeekdayThursday
+    value: 4
+  - name: WeekdayFriday
+    value: 5
+  - name: WeekdaySaturday
+    value: 6
+
+structs:
+  - name: SeminarSchedule
+    comment: "研讨会时间表配置(周期性)"
+    table_name: seminar_schedule
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "时间表名称 (如 'Tuesday Afternoon')"
+      - name: Weekday
+        type: int32
+        column: weekday
+        json: weekday
+        comment: "星期几 0=周日, 1=周一, 2=周二, ..., 6=周六"
+      - name: StartTime
+        type: string
+        column: start_time
+        json: start_time
+        comment: "开始时间 (HH:MM:SS)"
+      - name: EndTime
+        type: string
+        column: end_time
+        json: end_time
+        comment: "结束时间 (HH:MM:SS)"
+      - name: Capacity
+        type: int32
+        column: capacity
+        json: capacity
+        comment: "每场最大人数"
+      - name: DurationMinutes
+        type: int32
+        column: duration_minutes
+        json: duration_minutes
+        comment: "研讨会时长(分钟)"
+      - name: IsActive
+        type: int32
+        column: is_active
+        json: is_active
+        comment: "状态 1=启用 0=禁用"
+      - name: CreatedAt
+        type: time.Time
+        column: created_at
+        json: created_at
+        comment: "创建时间"
+      - name: UpdatedAt
+        type: time.Time
+        column: updated_at
+        json: updated_at
+        comment: "更新时间"

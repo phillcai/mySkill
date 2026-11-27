@@ -1,0 +1,19 @@
+service_file: common.go
+package: fenjian
+description: 分拣通用请求转发
+
+structs: []
+
+variables: []
+
+methods:
+
+  - name: TallymanCommon
+    line: 10
+    receiver: "*CarService"
+    params: [ctx *qms.Context, req *proto.GlobalCommonReq]
+    returns: ["*proto.GlobalCommonResp", error]
+    logic: >
+      tallyman 通用请求转发。直接委托给 common.TallymanCommon 处理，透传 ctx 和 req。
+    deps:
+      - common.TallymanCommon

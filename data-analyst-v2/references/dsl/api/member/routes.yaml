@@ -1,0 +1,241 @@
+source_files:
+  - app/api/member/route.go   # 391 lines (抽奖路由已迁至activity/admin模块)
+  - app/api/member/service.go  # 47 lines (HTTPServer接口, 无抽奖)
+module: member
+routes:
+  # ======================== 会员信息 ========================
+  - method: POST
+    path: /app/memberInfo
+    handler: AppMemberInfo
+    line: 121
+    summary: 获取用户会员信息
+    service_method: AppMemberInfo
+    service_line: 18
+    params:
+      req: proto.AppMemberInfoReq (JSON body)
+    resp: proto.AppMemberInfoResp
+    calls:
+      - device_service.Member.AppMemberInfo
+    notes: null
+
+  - method: POST
+    path: /app/memberScoreRecord
+    handler: AppMemberScoreRecord
+    line: 139
+    summary: 获取用户会员积分明细
+    service_method: AppMemberScoreRecord
+    service_line: 23
+    params:
+      req: proto.AppMemberScoreRecordReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.AppMemberScoreRecordResp
+    calls:
+      - device_service.Member.AppMemberScoreRecord
+    notes: null
+
+  # ======================== 会员订阅 ========================
+  - method: POST
+    path: /app/memberSubscription
+    handler: AppMemberSubscription
+    line: 163
+    summary: 订阅会员
+    service_method: AppMemberSubscription
+    service_line: 28
+    params:
+      req: proto.AppMemberSubscriptionReq (JSON body)
+    resp: proto.AppMemberSubscriptionResp
+    calls:
+      - device_service.Member.AppMemberSubscription
+    notes: null
+
+  - method: POST
+    path: /app/memberCancelSubscription
+    handler: AppMemberCancelSubscription
+    line: 201
+    summary: 订阅状态取消
+    service_method: AppMemberCancelSubscription
+    service_line: 34
+    params:
+      req: proto.AppMemberCancelSubscriptionReq (JSON body)
+    resp: proto.AppMemberCancelSubscriptionResp
+    calls:
+      - device_service.Member.AppMemberCancelSubscription
+    notes: null
+
+  - method: POST
+    path: /app/memberSubscriptionPay
+    handler: AppMemberSubscriptionPay
+    line: 247
+    summary: 订阅会员支付
+    service_method: AppMemberSubscriptionPay
+    service_line: 50
+    params:
+      req: proto.AppMemberSubscriptionPayReq (JSON body)
+    resp: proto.AppMemberSubscriptionPayResp
+    calls:
+      - device_service.Member.AppMemberSubscriptionPay
+    notes: null
+
+  - method: POST
+    path: /app/memberOrderCheck
+    handler: AppMemberOrderCheck
+    line: 265
+    summary: 会员订单状态查询
+    service_method: AppMemberOrderCheck
+    service_line: 56
+    params:
+      req: proto.AppMemberOrderCheckReq (JSON body)
+    resp: proto.AppMemberOrderCheckResp
+    calls:
+      - device_service.Member.AppMemberOrderCheck
+    notes: null
+
+  # ======================== 会员暂停 ========================
+  - method: POST
+    path: /app/memberPauseStatusOpen
+    handler: AppMemberPauseStatusOpen
+    line: 283
+    summary: 会员暂停状态-开启暂停
+    service_method: AppMemberPauseStatusOpen
+    service_line: 62
+    params:
+      req: proto.AppMemberPauseStatusOpenReq (JSON body)
+    resp: proto.AppMemberPauseStatusOpenResp
+    calls:
+      - device_service.Member.AppMemberPauseStatusOpen
+    notes: null
+
+  - method: POST
+    path: /app/memberPauseStatusEdit
+    handler: AppMemberPauseStatusEdit
+    line: 301
+    summary: 会员暂停状态-修改
+    service_method: AppMemberPauseStatusEdit
+    service_line: 67
+    params:
+      req: proto.AppMemberPauseStatusEditReq (JSON body)
+    resp: proto.AppMemberPauseStatusEditResp
+    calls:
+      - device_service.Member.AppMemberPauseStatusEdit
+    notes: null
+
+  - method: POST
+    path: /app/memberPauseStatusRecord
+    handler: AppMemberPauseStatusRecord
+    line: 319
+    summary: 会员暂停状态-记录
+    service_method: AppMemberPauseStatusRecord
+    service_line: 72
+    params:
+      req: proto.AppMemberPauseStatusRecordReq (JSON body)
+    resp: proto.AppMemberPauseStatusRecordResp
+    calls:
+      - device_service.Member.AppMemberPauseStatusRecord
+    notes: null
+
+  # ======================== 会员卡片/购买 ========================
+  - method: POST
+    path: /app/memberCardBuyRecord
+    handler: AppMemberCardBuyRecord
+    line: 337
+    summary: 会员购买记录
+    service_method: AppMemberCardBuyRecord
+    service_line: 77
+    params:
+      req: proto.AppMemberCardBuyRecordReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.AppMemberCardBuyRecordResp
+    calls:
+      - device_service.Member.AppMemberCardBuyRecord
+    notes: null
+
+  - method: POST
+    path: /app/memberCashbackSelect
+    handler: AppMemberCashbackSelect
+    line: 361
+    summary: 会员返现
+    service_method: AppMemberCashbackSelect
+    service_line: 82
+    params:
+      req: proto.AppMemberCashbackSelectReq (JSON body)
+    resp: proto.AppMemberCashbackSelectResp
+    calls:
+      - device_service.Member.AppMemberCashbackSelect
+    notes: null
+
+  - method: POST
+    path: /app/memberCardList
+    handler: AppMemberCardList
+    line: 379
+    summary: 会员卡片列表
+    service_method: AppMemberCardList
+    service_line: 87
+    params:
+      req: proto.AppMemberCardListReq (JSON body)
+    resp: proto.AppMemberCardListResp
+    calls:
+      - device_service.Member.AppMemberCardList
+    notes: null
+
+  - method: POST
+    path: /app/memberCardChange
+    handler: AppMemberCardChange
+    line: 397
+    summary: 会员卡片-切换
+    service_method: AppMemberCardChange
+    service_line: 92
+    params:
+      req: proto.AppMemberCardChangeReq (JSON body)
+    resp: proto.AppMemberCardChangeResp
+    calls:
+      - device_service.Member.AppMemberCardChange
+    notes: null
+
+  # ======================== 后台管理 ========================
+  - method: POST
+    path: /admin/companyMemberConfig
+    handler: AdminCompanyMemberConfig
+    line: 182
+    summary: 后台配置积分
+    service_method: AdminCompanyMemberConfig
+    service_line: 40
+    params:
+      req: proto.AdminCompanyMemberConfigReq (JSON body)
+    resp: proto.AdminCompanyMemberConfigResp
+    calls:
+      - device_service.Member.AdminCompanyMemberConfig
+    notes: null
+
+  - method: POST
+    path: /admin/companyMemberRecord
+    handler: AdminCompanyMemberRecord
+    line: 220
+    summary: 后台查询积分明细
+    service_method: AdminCompanyMemberRecord
+    service_line: 45
+    params:
+      req: proto.AdminCompanyMemberRecordReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.AdminCompanyMemberRecordResp
+    calls:
+      - device_service.Member.AdminCompanyMemberRecord
+    notes: handler层支持CurrentPage字段兼容(若CurrentPage>0则赋值给Page)
+
+  - method: POST
+    path: /admin/userMemberOrderUpdate
+    handler: AdminUserMemberOrderUpdate
+    line: 415
+    summary: 管理员处理会员退订+退款
+    service_method: AdminUserMemberOrderUpdate
+    service_line: 97
+    params:
+      req: proto.AdminUserMemberOrderUpdateReq (JSON body)
+    resp: proto.AdminUserMemberOrderUpdateResp
+    calls:
+      - device_service.Member.AdminUserMemberOrderUpdate
+    notes: null
+
+  # NOTE: 抽奖路由已全部迁移
+  # App端(4个) → activity/routes.yaml
+  # Admin端(7个) → admin/routes.yaml
+  # 详见 git commit 90350088b..481322c8f

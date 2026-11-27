@@ -1,0 +1,27 @@
+dao_file: yunding.go
+receiver: ~
+struct_var: ~
+notes_global: 包级函数，无 receiver
+methods:
+
+  - name: SaveCustomerDetail
+    line: 9
+    receiver: ~
+    params: [ctx context.Context, infos "[]*model.YundingCustomerDetail"]
+    returns: [error]
+    sql_type: insert
+    table: yunding_customer_detail
+    sql: "INSERT INTO yunding_customer_detail (...) VALUES (...)"
+    conditions: []
+    notes: 批量创建，空数组直接返回 nil
+
+  - name: SaveCustomerFlow
+    line: 16
+    receiver: ~
+    params: [ctx context.Context, infos "[]*model.YundingCustomerFlow"]
+    returns: [error]
+    sql_type: insert
+    table: yunding_customer_flow
+    sql: "INSERT INTO yunding_customer_flow (...) VALUES (...)"
+    conditions: []
+    notes: 批量创建，空数组直接返回 nil

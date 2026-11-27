@@ -1,0 +1,214 @@
+# Auto-generated from smart-cooker/app/api/company/route.go + service.go
+# Source proto: company.proto
+# Package: company
+# Total active routes: 14 (含2条 tallyman 别名路由)
+# Total interface methods: 13
+
+service:
+  struct: Service
+  delegates:
+    company: device_service.Company
+  imports:
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+  notes:
+    - "AdminGetCompanyVerifyCode/Set/Delete 三个方法从 middleware.GetCompanyId 获取 companyId，不使用请求体参数"
+
+routes:
+
+  # ===== 验证码管理 =====
+
+  - path: /admin/getCompanyVerifyCode
+    method: POST
+    handler: AdminGetCompanyVerifyCode
+    summary: "商户查询统一验证码"
+    tags: [Company]
+    request: proto.AdminGetCompanyVerifyCodeReq
+    response: proto.AdminGetCompanyVerifyCodeResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.AdminGetCompanyVerifyCode
+    notes: "service 层从 middleware.GetCompanyId 获取 companyId，忽略请求体"
+    route_line: 56
+    handler_line: 80
+    service_line: 20
+
+  - path: /admin/setCompanyVerifyCode
+    method: POST
+    handler: AdminSetCompanyVerifyCode
+    summary: "商户设置统一验证码"
+    tags: [Company]
+    request: proto.AdminGetCompanyVerifyCodeReq
+    response: proto.AdminGetCompanyVerifyCodeResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.AdminSetCompanyVerifyCode
+    notes: "service 层从 middleware.GetCompanyId 获取 companyId，忽略请求体"
+    route_line: 57
+    handler_line: 98
+    service_line: 29
+
+  - path: /admin/deleteCompanyVerifyCode
+    method: POST
+    handler: AdminDeleteCompanyVerifyCode
+    summary: "商户删除统一验证码"
+    tags: [Company]
+    request: proto.AdminGetCompanyVerifyCodeReq
+    response: proto.AdminGetCompanyVerifyCodeResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.AdminDeleteCompanyVerifyCode
+    notes: "service 层从 middleware.GetCompanyId 获取 companyId，忽略请求体"
+    route_line: 60
+    handler_line: 134
+    service_line: 43
+
+  # ===== 工艺查询 =====
+
+  - path: /devicex/searchCraft
+    method: POST
+    handler: DeviceXSearchCraft
+    summary: "设备查询工艺内容"
+    tags: [Company]
+    request: proto.DeviceXSearchCraftReq
+    response: proto.DeviceXSearchCraftResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.DeviceXSearchCraft
+    route_line: 58
+    handler_line: 116
+    service_line: 38
+
+  - path: /tallyman/searchCraft
+    method: POST
+    handler: DeviceXSearchCraft
+    summary: "设备查询工艺内容（tallyman 别名）"
+    tags: [Company]
+    request: proto.DeviceXSearchCraftReq
+    response: proto.DeviceXSearchCraftResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.DeviceXSearchCraft
+    notes: "与 /devicex/searchCraft 共用同一 handler"
+    route_line: 59
+    handler_line: 116
+    service_line: 38
+
+  # ===== 厨师管理 =====
+
+  - path: /admin/getChefListByCompany
+    method: POST
+    handler: ChefGetChefListByCompany
+    summary: "查询厨师列表"
+    tags: [Company]
+    request: proto.ChefGetChefListByCompanyReq
+    response: proto.ChefGetChefListByCompanyResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.ChefGetChefListByCompany
+    route_line: 61
+    handler_line: 152
+    service_line: 52
+
+  - path: /admin/getChefInfoByChefId
+    method: POST
+    handler: ChefGetChefInfoByChefId
+    summary: "查询单个厨师信息"
+    tags: [Company]
+    request: proto.ChefGetChefInfoByChefIdReq
+    response: proto.ChefGetChefInfoByChefIdResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.ChefGetChefInfoByChefId
+    route_line: 62
+    handler_line: 170
+    service_line: 57
+
+  - path: /admin/saveChefByCompanyId
+    method: POST
+    handler: ChefSaveChefByCompanyId
+    summary: "商户绑定厨师账号"
+    tags: [Company]
+    request: proto.ChefSaveChefByCompanyIdReq
+    response: proto.ChefSaveChefByCompanyIdResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.ChefSaveChefByCompanyId
+    route_line: 63
+    handler_line: 188
+    service_line: 62
+
+  - path: /admin/deleteChefByCompanyId
+    method: POST
+    handler: ChefDeleteChefByCompanyId
+    summary: "商户解除绑定厨师账号"
+    tags: [Company]
+    request: proto.ChefDeleteChefByCompanyIdReq
+    response: proto.ChefDeleteChefByCompanyIdResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.ChefDeleteChefByCompanyId
+    route_line: 64
+    handler_line: 206
+    service_line: 67
+
+  # ===== 商户详情 =====
+
+  - path: /admin/getCompanyDetail
+    method: POST
+    handler: AdminGetCompanyDetail
+    summary: "查询商户详情"
+    tags: [Company]
+    request: proto.AdminGetCompanyDetailReq
+    response: proto.AdminGetCompanyDetailResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.AdminGetCompanyDetail
+    route_line: 65
+    handler_line: 224
+    service_line: 72
+
+  - path: /admin/updateCompanyDetail
+    method: POST
+    handler: AdminUpdateCompanyDetail
+    summary: "修改商户信息"
+    tags: [Company]
+    request: proto.AdminGetCompanyDetailItem
+    response: proto.AdminUpdateCompanyDetailResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.AdminUpdateCompanyDetail
+    route_line: 66
+    handler_line: 242
+    service_line: 77
+
+  # ===== 支付手续费 =====
+
+  - path: /admin/searchCompanyFee
+    method: POST
+    handler: AdminSearchCompanyFee
+    summary: "后台-查询商户支付手续费"
+    tags: [Company]
+    request: proto.AdminSearchCompanyFeeReq
+    response: proto.AdminSearchCompanyFeeResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.AdminSearchCompanyFee
+    route_line: 67
+    handler_line: 260
+    service_line: 82
+
+  - path: /admin/updateCompanyFee
+    method: POST
+    handler: AdminUpdateCompanyFee
+    summary: "后台-新增修改商户支付手续费"
+    tags: [Company]
+    request: proto.AdminUpdateCompanyFeeReq
+    response: proto.AdminUpdateCompanyFeeResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.AdminUpdateCompanyFee
+    route_line: 68
+    handler_line: 278
+    service_line: 87
+
+  # ===== GPS =====
+
+  - path: /global/getCountryByGPS
+    method: POST
+    handler: GetCountryByGPS
+    summary: "经纬度查询国家"
+    tags: [Company]
+    request: proto.GetCountryByGPSReq
+    response: proto.GetCountryByGPSResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Company.GetCountryByGPS
+    route_line: 69
+    handler_line: 296
+    service_line: 92

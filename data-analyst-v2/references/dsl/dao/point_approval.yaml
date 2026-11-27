@@ -1,0 +1,125 @@
+dao_file: point_approval.go
+receiver: PointApproval
+struct_var: PointApprovalDao
+methods:
+
+  - name: CreatePointApproval
+    line: 16
+    receiver: "*PointApproval"
+    params: [ctx context.Context, info *model.PointApproval]
+    returns: [err error]
+    sql_type: insert
+    table: point_approval
+    sql: "INSERT INTO point_approval (...) VALUES (...)"
+    conditions: []
+    notes: 自动设置 create_time 和 update_time 为 time.Now()
+
+  - name: BatchCreatePointApproval
+    line: 26
+    receiver: "*PointApproval"
+    params: [ctx context.Context, infos "[]*model.PointApproval"]
+    returns: [err error]
+    sql_type: insert
+    table: point_approval
+    sql: "INSERT INTO point_approval (...) VALUES (...)"
+    conditions: []
+    notes: 批量创建
+
+  - name: GetPointApprovalListByInstanceIds
+    line: 31
+    receiver: "*PointApproval"
+    params: [ctx context.Context, instanceIds "[]string"]
+    returns: [ret "map[string][]*model.PointApproval", err error]
+    sql_type: select
+    table: point_approval
+    sql: "SELECT * FROM point_approval WHERE instance_id IN (?)"
+    conditions:
+      - instance_id IN (?)
+    notes: 返回 map，key=InstanceId，value=列表
+
+  - name: GetAllPointApprovalMap
+    line: 48
+    receiver: "*PointApproval"
+    params: [ctx context.Context]
+    returns: [ret "map[string][]*model.PointApproval", err error]
+    sql_type: select
+    table: point_approval
+    sql: "SELECT * FROM point_approval"
+    conditions: []
+    notes: 无条件全表查询，返回 map，key=InstanceId
+
+  - name: GetInvestorPointFavoriteMap
+    line: 64
+    receiver: "*PointApproval"
+    params: [ctx context.Context, investorId int32]
+    returns: [ret "map[int32]*model.InvestorPointFavorite", err error]
+    sql_type: select
+    table: investor_point_favorite
+    sql: "SELECT * FROM investor_point_favorite WHERE investor_id = ?"
+    conditions:
+      - investor_id = ?
+    notes: 返回 map，key=PointId
+
+  - name: GetPointApprovalListByStatus
+    line: 78
+    receiver: "*PointApproval"
+    params: [ctx context.Context, status int32]
+    returns: [list "[]*model.PointApproval", err error]
+    sql_type: select
+    table: point_approval
+    sql: "SELECT * FROM point_approval WHERE status = ?"
+    conditions:
+      - status = ?
+    notes: ""
+
+  - name: UpdatePointApproval
+    line: 87
+    receiver: "*PointApproval"
+    params: [ctx context.Context, info *model.PointApproval]
+    returns: [err error]
+    sql_type: update
+    table: point_approval
+    sql: >
+      UPDATE point_approval SET point_id=?, status=?, status_label=?,
+      task_list=?, end_time=?, update_time=NOW(), reverted=?,
+      op_time=?, opening_time=?, form_data=?, is_franchisee_selected=?
+      WHERE id = ?
+    conditions:
+      - id = ?
+    notes: 显式指定更新字段列表
+
+  - name: CreateInvestorPointFavorite
+    line: 106
+    receiver: "*PointApproval"
+    params: [ctx context.Context, info *model.InvestorPointFavorite]
+    returns: [err error]
+    sql_type: insert
+    table: investor_point_favorite
+    sql: "INSERT INTO investor_point_favorite (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: DeleteInvestorPointFavorite
+    line: 111
+    receiver: "*PointApproval"
+    params: [ctx context.Context, id int64]
+    returns: [err error]
+    sql_type: delete
+    table: investor_point_favorite
+    sql: "DELETE FROM investor_point_favorite WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: ""
+
+  - name: GetInvestorPointFavorite
+    line: 116
+    receiver: "*PointApproval"
+    params: [ctx context.Context, investorId int32, pointId int32]
+    returns: [info *model.InvestorPointFavorite, err error]
+    sql_type: select
+    table: investor_point_favorite
+    sql: "SELECT * FROM investor_point_favorite WHERE investor_id = ? AND point_id = ?"
+    conditions:
+      - investor_id = ?
+      - point_id = ?
+    notes: ""

@@ -1,0 +1,571 @@
+source_file: book.go
+line_count: 3972
+method_count: 37
+methods:
+  - name: doLogger
+    line: 32
+    end_line: 36
+    line_count: 5
+    receiver: ""
+    params: "ctx *qms.Context, soucre string, start int64"
+    returns: ""
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: DoScheduledBooking
+    line: 37
+    end_line: 54
+    line_count: 18
+    receiver: "*BookService"
+    params: "ctx *qms.Context, orderNo string, deviceId, bookDate, bookTime int32, bookedTimeBegin time.Time"
+    returns: error
+    logic:
+      - cache_read_write
+    dao_calls:
+      - cache.DelDeviceMakeTime
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.GetWaitCookerOrderProductByDeviceId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: RepairBooking
+    line: 55
+    end_line: 70
+    line_count: 16
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceId int32"
+    returns: error
+    logic:
+      - concurrency_lock
+      - cache_read_write
+      - json_marshal_unmarshal
+    dao_calls:
+      - cache.GetLockWithExpire
+      - dao.OrderDao.GetWaitCookerOrderProductByDeviceId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: TrainPointMakeTime
+    line: 71
+    end_line: 104
+    line_count: 34
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceId int32"
+    returns: string
+    logic:
+      - cache_read_write
+    dao_calls:
+      - cache.GetDeviceCellState
+      - cache.GetDeviceMakeTime
+      - cache.GetDeviceMcuList
+      - cache.SetDeviceMakeTime
+      - dao.BookedDao.GetBookedAllotByTimeLast
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: OrderTakeTrialNew
+    line: 105
+    end_line: 183
+    line_count: 79
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceId int32, orderProductList []*model.OrderProduct, isXmini int32"
+    returns: "(string, string, int64, int64, error)"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - json_marshal_unmarshal
+      - multi_loop_3
+    dao_calls:
+      - cache.GetDeviceMcuList
+      - cache.GetStringByCacheKey
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: OrderTrailByDeviceWork
+    line: 184
+    end_line: 399
+    line_count: 216
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceInfo *model.AiDevice"
+    returns: "(map[int32]int64, map[int32]int64, error)"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - json_marshal_unmarshal
+      - multi_loop_13
+    dao_calls:
+      - cache.GetDeviceMcuList
+      - cache.GetDeviceWorkInfo
+      - dao.OrderDao.GetOrderProductMapByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: OrderTakeTrialNewInMenu
+    line: 400
+    end_line: 432
+    line_count: 33
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceInfo *model.AiDevice, orderProductList []*model.OrderProduct"
+    returns: "(int64, int64, error)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: allotTrainCooker
+    line: 433
+    end_line: 522
+    line_count: 90
+    receiver: ""
+    params: "useCookNum, timeBefore int32, orderProduct *model.OrderProduct, bookedAllotByProductNew []*bookedCaleByProduct"
+    returns: "([]*bookedCaleByProduct, int64, int64)"
+    logic:
+      - result_sorting
+      - multi_loop_6
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: CalculateTrialOrderProductList
+    line: 523
+    end_line: 620
+    line_count: 98
+    receiver: "*BookService"
+    params: "ctx *qms.Context, req *proto.DeviceXMenuReq"
+    returns: "([]*model.OrderProduct, error)"
+    logic:
+      - multi_loop_5
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommodityMealInfo
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.DeviceDao.GetDeviceInfo
+    service_calls:
+      - Inventory.PackageOrderProductList
+    post_process: []
+    notes: ""
+  - name: OrderTakeTrial
+    line: 621
+    end_line: 818
+    line_count: 198
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceId int32, orderNo string, orderProductList []*model.OrderProduct"
+    returns: "(string, string, int64, int64, error)"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - multi_loop_6
+    dao_calls:
+      - cache.GetDeviceCellState
+      - cache.GetDeviceMcuList
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetWaitCookerOrderProductByDeviceId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GenBookAllotTrainByOrderProduct
+    line: 819
+    end_line: 1038
+    line_count: 220
+    receiver: "*BookService"
+    params: "ctx *qms.Context, orderNo string, productList []*model.OrderProduct, deviceId, bookDate, bookTime int32, bookedTimeBegin time.Time"
+    returns: "(map[string]*model.BookedAllotTrainLog, error)"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - multi_loop_8
+    dao_calls:
+      - cache.GetDeviceCellState
+      - cache.GetDeviceMcuList
+      - dao.BookedDao.GetBookedAllotByTimeNew
+      - dao.BookedDao.GetBookedMapByOrderNos
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDevicexMcuActLog
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.OrderDao.GetOrderProductByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: DoScheduledBookingByOrderProductNew
+    line: 1039
+    end_line: 1479
+    line_count: 441
+    receiver: "*BookService"
+    params: "ctx *qms.Context, orderNo string, productList []*model.OrderProduct, deviceId, bookDate, bookTime int32, bookedTimeBegin time.Time"
+    returns: error
+    logic:
+      - result_sorting
+      - async_goroutine
+      - cache_read_write
+      - json_marshal_unmarshal
+      - db_transaction
+      - mqtt_device_msg
+      - multi_loop_16
+    dao_calls:
+      - cache.GetDeviceCellState
+      - cache.GetDeviceMcuList
+      - cache.GetDeviceWorkInfo
+      - dao.BookedDao.GetBookedAllotByTimeNew
+      - dao.BookedDao.GetBookedAllotByTimeNewByIds
+      - dao.BookedDao.GetBookedMapByOrderNos
+      - dao.BookedDao.GetCurBookOrderTime
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDevicexMcuActLog
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.OrderDao.GetOrderProductByIds
+      - dao.OrderDao.GetOrderProductMapByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getPackageOtherProduct
+    line: 1480
+    end_line: 1489
+    line_count: 10
+    receiver: ""
+    params: "info *model.OrderProduct, orderProductMap map[int32]*model.OrderProduct"
+    returns: "(*model.OrderProduct, error)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: doColdOut
+    line: 1490
+    end_line: 1522
+    line_count: 33
+    receiver: ""
+    params: "v *model.OrderProduct, bInfo *model.BookedAllotTrainLog, bookedAllotMap map[string]*model.BookedAllotTrainLog, noCookLeave int32"
+    returns: "*model.BookedAllotTrainLog"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: doPackCook
+    line: 1523
+    end_line: 1560
+    line_count: 38
+    receiver: ""
+    params: "v *model.OrderProduct, bInfo *model.BookedAllotTrainLog, bookedAllotMap map[string]*model.BookedAllotTrainLog, packTime int32"
+    returns: "*model.BookedAllotTrainLog"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: checkProductNextStepToCacheNew
+    line: 1561
+    end_line: 1579
+    line_count: 19
+    receiver: ""
+    params: "otherProduct *model.OrderProduct, bookedAllotMap map[string]*model.BookedAllotTrainLog, startTime int64"
+    returns: "(bool, int64)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: doLeaveCook
+    line: 1580
+    end_line: 1671
+    line_count: 92
+    receiver: ""
+    params: "v, otherProduct *model.OrderProduct, bInfo *model.BookedAllotTrainLog, bookedAllotMap map[string]*model.BookedAllotTrainLog, leaveCook, cookToCache int32"
+    returns: "*model.BookedAllotTrainLog"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: doCacheToPack
+    line: 1672
+    end_line: 1716
+    line_count: 45
+    receiver: ""
+    params: "v, otherProduct *model.OrderProduct, bInfo *model.BookedAllotTrainLog, bookedAllotMap map[string]*model.BookedAllotTrainLog, cacheToPacke int32"
+    returns: "*model.BookedAllotTrainLog"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: doEnterCook
+    line: 1717
+    end_line: 1779
+    line_count: 63
+    receiver: ""
+    params: "v *model.OrderProduct, bInfo *model.BookedAllotTrainLog, bookedAllotMap map[string]*model.BookedAllotTrainLog, useCookNum, waveCanUse, enterCook int32"
+    returns: "*model.BookedAllotTrainLog"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getLastEnterCacheTime
+    line: 1780
+    end_line: 1827
+    line_count: 48
+    receiver: ""
+    params: "bookedAllotMap map[string]*model.BookedAllotTrainLog, v *model.OrderProduct, bookedStartTime int64"
+    returns: int64
+    logic:
+      - result_sorting
+      - multi_loop_3
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: doMainPickup
+    line: 1828
+    end_line: 2322
+    line_count: 495
+    receiver: ""
+    params: "v *model.OrderProduct, info *model.BookedAllotTrainLog, bookedAllotMap map[string]*model.BookedAllotTrainLog, deviceMcuList []*model.DeviceMcuStatus, startBefore int32, lastEnterToCache int64"
+    returns: "(*model.BookedAllotTrainLog, int32)"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - db_transaction
+      - mqtt_device_msg
+    dao_calls:
+      - cache.GetDeviceCellState
+      - cache.GetDeviceMcuList
+      - dao.BookedDao.GetBookedAllotByTime
+      - dao.OrderDao.GetOrderProductMapByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getOtherProductToPackTIme
+    line: 2323
+    end_line: 2368
+    line_count: 46
+    receiver: ""
+    params: "otherProduct *model.OrderProduct, bookedAllotMap map[string]*model.BookedAllotTrainLog"
+    returns: int64
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: checkProductNextStepToCache
+    line: 2369
+    end_line: 2402
+    line_count: 34
+    receiver: ""
+    params: "v *model.OrderProduct, bookedAllotMap map[string]*model.BookedAllotTrainLog, startTime int64"
+    returns: "(bool, int64)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: bookedAllotMapToList
+    line: 2403
+    end_line: 2414
+    line_count: 12
+    receiver: ""
+    params: "bookedAllotMap map[string]*model.BookedAllotTrainLog"
+    returns: "[]*model.BookedAllotTrainLog"
+    logic:
+      - result_sorting
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getNextF1ShelfIdAndFreeTime
+    line: 2415
+    end_line: 2450
+    line_count: 36
+    receiver: ""
+    params: "useCookNum int32, startTime int64, f1BookedAllot []*model.BookedAllotTrainLog"
+    returns: "(int64, int64, int32, bool)"
+    logic:
+      - multi_loop_3
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getNextWeiboShelfIdAndFreeTime
+    line: 2451
+    end_line: 2489
+    line_count: 39
+    receiver: ""
+    params: "useWeiboNum int32, startTime int64, weiboBookedAllot []*model.BookedAllotTrainLog"
+    returns: "(int64, int64, int32, bool)"
+    logic:
+      - multi_loop_3
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getVicePickOutTime
+    line: 2490
+    end_line: 2569
+    line_count: 80
+    receiver: ""
+    params: "bookedAllotMap map[string]*model.BookedAllotTrainLog, orderProduct *model.OrderProduct, startTime, caleTime int64, useTime int32"
+    returns: "(int64, int64, int32, bool)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: delayChangeEnterAllotTrainLog
+    line: 2570
+    end_line: 2624
+    line_count: 55
+    receiver: ""
+    params: "bookedAllotMap map[string]*model.BookedAllotTrainLog, delayEnterProductList []string, orderProductMap map[int32]*model.OrderProduct"
+    returns: ""
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: delayChangeAllotTrainLog
+    line: 2625
+    end_line: 2741
+    line_count: 117
+    receiver: ""
+    params: "bookedAllotMap map[string]*model.BookedAllotTrainLog, startTime, addTime int64, opType int32"
+    returns: ""
+    logic:
+      - result_sorting
+      - multi_loop_5
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getVicePickupTime
+    line: 2742
+    end_line: 2839
+    line_count: 98
+    receiver: ""
+    params: "bookedAllotMap map[string]*model.BookedAllotTrainLog, cookerType, useCookNum, waveCanUse int32, startTime int64"
+    returns: "(int64, int64, int32, bool)"
+    logic:
+      - multi_loop_3
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getBoxUseTimes
+    line: 2840
+    end_line: 2999
+    line_count: 160
+    receiver: ""
+    params: "ctx *qms.Context, deviceId int32, bookedAllot []*model.BookedAllotTrainLog, isXmini int32, deviceMcuList []*model.DeviceMcuStatus"
+    returns: "map[int32]*bookedCaleByProduct"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - json_marshal_unmarshal
+      - multi_loop_3
+    dao_calls:
+      - cache.SetStringByCacheKey
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getMainPickupTime
+    line: 3000
+    end_line: 3306
+    line_count: 307
+    receiver: ""
+    params: "bookedAllot []*model.BookedAllotTrainLog, orderProduct *model.OrderProduct, deviceMcuList []*model.DeviceMcuStatus, startTime, lastEnterToCache int64, isXmini int32, isBooked int64"
+    returns: "(int64, int64, int32, bool, int32)"
+    logic:
+      - result_sorting
+      - json_marshal_unmarshal
+      - multi_loop_12
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: sortBooedAllot
+    line: 3307
+    end_line: 3364
+    line_count: 58
+    receiver: ""
+    params: "bookedAllot []*model.BookedAllotTrainLog, opType int32, startTime int64"
+    returns: "[]*model.BookedAllotTrainLog"
+    logic:
+      - result_sorting
+      - json_marshal_unmarshal
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: UpdateRealShelfAndTime
+    line: 3365
+    end_line: 3640
+    line_count: 276
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceInfo *model.AiDevice, req *proto.DeviceXCookEventReportReqData, orderProduct *model.OrderProduct, oldProductCookState int32"
+    returns: error
+    logic:
+      - multi_loop_3
+    dao_calls:
+      - dao.BookedDao.GetBookedAllotTrainInfoByProductId
+      - dao.BookedDao.UpdateBookedAllotTrainRealTime
+      - dao.BookedDao.UpdateBookedAllotTrainRealTimeByIsOuts
+      - dao.BookedDao.UpdateBookedAllotTrainShelfId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: FirstTakeTime
+    line: 3641
+    end_line: 3657
+    line_count: 17
+    receiver: "*BookService"
+    params: "ctx *qms.Context, orderNo string, productList []*model.OrderProduct"
+    returns: error
+    logic: []
+    dao_calls:
+      - dao.OrderDao.SearchOrderExt
+      - dao.OrderDao.UpdateOrderExt
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetBookedCookerWaitTime
+    line: 3658
+    end_line: 3879
+    line_count: 222
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceInfo *model.AiDevice, cookerType int32"
+    returns: "(int32, int32)"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - multi_loop_13
+    dao_calls:
+      - cache.GetDeviceMcuList
+      - dao.BookedDao.GetBookedAllotTrainCookerByIsOut
+      - dao.BookedDao.GetBookedMapByOrderNos
+      - dao.OrderDao.GetOrderProductMapByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: TrainBookTime
+    line: 3880
+    end_line: 3972
+    line_count: 93
+    receiver: "*BookService"
+    params: "ctx *qms.Context, deviceId, pointId int32, item []*proto.DeviceXOrderProduct"
+    returns: "(int32, int32, int32, int32)"
+    logic:
+      - multi_loop_5
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommodityMealInfo
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.DeviceDao.GetDeviceInfo
+    service_calls: []
+    post_process: []
+    notes: ""

@@ -1,0 +1,100 @@
+service_file: tallyman_tasks.go
+package: device_service
+receiver: TallymanService
+description: 理货任务服务，含任务初始页面、MCU状态轮询、理货完成、CheckList确认
+
+methods:
+
+  - name: TallymanTasksInitPage
+    line: 21
+    receiver: "*TallymanService"
+    params: [ctx *qms.Context, req *proto.TallymanTasksInitPageReq]
+    returns: ["*proto.TallymanTasksInitPageResp", error]
+    logic: >
+      理货 tasks 初始页面。校验 DeviceId>0。查设备和点位信息。
+      组装数据：
+      - PointStatus: 点位状态
+      - SeasoningStock: 初始-1
+      - FuguiLastOpenTime: 最后一次丰巢开门时间（信令日志 FuGuiOpenDoor）
+      - PackageAmount: 打包袋数量（GetDevicePackageInfo）
+      - PackageLastTime: 最后一次补满打包袋时间（告警记录 type=Pack, status=Finish, remark="购物袋补满"）
+      - DeviceMcuStop: MCU暂停状态（从 cache JSON 解析）
+      - DishesStock/DishesLastTime: 冷柜库存和最后上架时间（按子柜遍历 ContainerTypeCold）
+      - SeasoningStock/SeasoningLastTime: 调料柜库存和最后上架时间（非冷柜）
+      - SmallTicketLastTime: 小票打印告警时间（type=Tickets）
+    deps:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceSignalLogByCode
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.PointDao.SearchDeviceAlarmInfo
+      - cache.GetDeviceMcuStop
+      - dao.DeviceDao.GetContainerByDeviceId
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.TallymanDao.SearchTallymanOperationRecord
+
+  - name: TallymanTasksDeviceMcuSignaling
+    line: 84
+    receiver: "*TallymanService"
+    params: [ctx *qms.Context, req *proto.TallymanTasksDeviceMcuSignalingReq]
+    returns: ["*proto.TallymanTasksDeviceMcuSignalingResp", error]
+    logic: >
+      理货 tasks - 循环查询MCU状态。Redis 分布式锁 1秒（防并发）。
+      校验 DeviceId>0 和用户已登录。查设备和点位。
+      点位营业中时检查设备是否能下单（CheckDeviceCanOrder），不能则标记为停业。
+      返回：PointStatus、FreezerDoorSwitch、FuGuiDoorSwitch、DeviceStatus、ErrorCode、WifiStatus。
+      MCU暂停状态从缓存解析。调料柜串口异常检测（CondimentStatus=-1）。
+      设备类型=1且控制系统=0：查最近10秒内的主控信令响应。
+        有响应 → 解析 FreezerDoorSwitch/FuGuiDoorSwitch/PackingReadySwitch。
+        无响应 → 创建信令日志并发送信令，sleep 200ms 后返回 McuSignalingWorking 错误。
+      其他设备类型 → FreezerDoorSwitch/FuGuiDoorSwitch 默认为1。
+    deps:
+      - cache.SetNxLockWithExpire
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - Devicex.CheckDeviceCanOrder
+      - cache.GetDeviceMcuStop
+      - dao.DeviceDao.GetDeviceSignalLogByCode
+      - mcu.McuClient.GetSignalingMainResponse
+      - dao.DeviceDao.CreateDeviceSignalLog
+      - NewService().SendSignaling
+      - Admin.GetWifiStatus
+
+  - name: TallymanTasksFinish
+    line: 164
+    receiver: "*TallymanService"
+    params: [ctx *qms.Context, req *proto.TallymanTasksInitPageReq]
+    returns: ["*proto.TallymanTasksFinishResp", error]
+    logic: >
+      理货 tasks - 理货完成。校验用户登录和 DeviceId>0。查设备和点位。
+      创建 TallymanTasksRecord（tallymanId=uid, pointId, deviceId, companyId, investorId）。
+      创建主控信令日志并发送信令查询。
+      更新小票打印告警状态为已完成(status=3)。
+      sleep 500ms 等待数据回传。返回 TasksRecordId。
+    deps:
+      - middleware.GetUid
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.TallymanDao.SaveTallymanTasksRecord
+      - dao.DeviceDao.CreateDeviceSignalLog
+      - NewService().SendSignaling
+      - dao.PointDao.UpdateDeviceAlarmInfo
+
+  - name: TallymanTasksFinishCheck
+    line: 216
+    receiver: "*TallymanService"
+    params: [ctx *qms.Context, req *proto.TallymanTasksFinishCheckReq]
+    returns: ["*proto.TallymanGlobalResp", error]
+    logic: >
+      理货 tasks - CheckList 确认。校验 TasksRecordId>0。
+      更新 TasksRecord 的 check_time。
+      查分拣车任务（GetCentralKitchenCarTaskById）：
+      - CompleteTally!=0 → 已完成，报错。
+      - OpState < PutInFinish → 请先完成上架。
+      - Redis 分布式锁 2秒 防并发。
+      - 更新 complete_tally = req.CompleteTally。
+    deps:
+      - dao.TallymanDao.UpdateTallymanTasksRecord
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskById
+      - cache.SetNxLockWithExpire
+      - dao.FenJianCarDao.UpdateCentralKitchenCarTaskById

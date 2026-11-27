@@ -1,0 +1,224 @@
+file: seminar_slot_dao.go
+receiver: SeminarSlotDao
+singleton: SeminarSlotDaoInstance
+
+methods:
+  - name: CreateSlot
+    line: 17
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slot "*model.SeminarSlot"]
+    returns: [error]
+    sql_type: INSERT
+    table: seminar_slot
+    sql: "INSERT INTO seminar_slot (...) VALUES (...)"
+    conditions: []
+    notes: "设置 created_at, updated_at = NOW()"
+
+  - name: CreateSlotIgnoreDuplicate
+    line: 27
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slot "*model.SeminarSlot"]
+    returns: [error]
+    sql_type: INSERT
+    table: seminar_slot
+    sql: "INSERT INTO seminar_slot (...) VALUES (...)"
+    conditions: []
+    notes: "设置 created_at, updated_at = NOW()。如果是重复键错误(UNIQUE KEY冲突)则忽略返回nil"
+
+  - name: GetSlotById
+    line: 42
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, id int64]
+    returns: ["*model.SeminarSlot", error]
+    sql_type: SELECT
+    table: seminar_slot
+    sql: "SELECT * FROM seminar_slot WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "结果为空返回nil,nil"
+
+  - name: GetSlotByIdForUpdate
+    line: 56
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, id int64]
+    returns: ["*model.SeminarSlot", error]
+    sql_type: SELECT
+    table: seminar_slot
+    sql: "SELECT * FROM seminar_slot WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: >
+      注意：原设计为 FOR UPDATE 加锁，但 QMS GORM 的 DAO 层每次 GormDB() 是新连接（非事务 tx），
+      FOR UPDATE 实际无效。并发安全由 Redis 锁保证。
+
+  - name: GetAvailableSlots
+    line: 68
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, startDate string, endDate string]
+    returns: ["[]*model.SeminarSlot", error]
+    sql_type: SELECT
+    table: seminar_slot
+    sql: "SELECT * FROM seminar_slot WHERE is_cancelled=0 [AND slot_date>=?] [AND slot_date<=?] ORDER BY slot_date ASC, slot_time ASC"
+    conditions:
+      - "is_cancelled = 0"
+      - "slot_date >= ?（可选，startDate非空）"
+      - "slot_date <= ?（可选，endDate非空）"
+    notes: ""
+
+  - name: GetSlotsByScheduleId
+    line: 86
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, scheduleId int64, startDate string, endDate string]
+    returns: ["[]*model.SeminarSlot", error]
+    sql_type: SELECT
+    table: seminar_slot
+    sql: "SELECT * FROM seminar_slot WHERE schedule_id=? [AND slot_date>=?] [AND slot_date<=?] ORDER BY slot_date ASC, slot_time ASC"
+    conditions:
+      - "schedule_id = ?"
+      - "slot_date >= ?（可选，startDate非空）"
+      - "slot_date <= ?（可选，endDate非空）"
+    notes: ""
+
+  - name: GetSlotByDateTime
+    line: 104
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slotDate string, slotTime string]
+    returns: ["*model.SeminarSlot", error]
+    sql_type: SELECT
+    table: seminar_slot
+    sql: "SELECT * FROM seminar_slot WHERE slot_date=? AND slot_time=?"
+    conditions:
+      - "slot_date = ?"
+      - "slot_time = ?"
+    notes: "结果 id==0 时返回 nil,nil"
+
+  - name: GetSlotsByDateRange
+    line: 116
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, startDate string, endDate string]
+    returns: ["[]*model.SeminarSlot", error]
+    sql_type: SELECT
+    table: seminar_slot
+    sql: "SELECT * FROM seminar_slot WHERE 1=1 [AND slot_date>=?] [AND slot_date<=?] ORDER BY slot_date ASC, slot_time ASC"
+    conditions:
+      - "1=1（基础条件）"
+      - "slot_date >= ?（可选，startDate非空）"
+      - "slot_date <= ?（可选，endDate非空）"
+    notes: "与 GetAvailableSlots 区别：不过滤 is_cancelled"
+
+  - name: UpdateSlot
+    line: 134
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slot "*model.SeminarSlot"]
+    returns: [error]
+    sql_type: UPDATE
+    table: seminar_slot
+    sql: "UPDATE seminar_slot SET ... WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "更新 updated_at = NOW()，Updates 传入 slot struct（GORM 零值不更新）"
+
+  - name: IncrementLockedCount
+    line: 143
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slotId int64, lockExpireTime time.Time]
+    returns: [error]
+    sql_type: UPDATE
+    table: seminar_slot
+    sql: "UPDATE seminar_slot SET locked_count=locked_count+1, lock_expire_time=?, updated_at=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "使用 gorm.Expr 实现原子 +1"
+
+  - name: DecrementLockedCount
+    line: 156
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slotId int64]
+    returns: [error]
+    sql_type: UPDATE
+    table: seminar_slot
+    sql: "UPDATE seminar_slot SET locked_count=CASE WHEN locked_count>0 THEN locked_count-1 ELSE 0 END, updated_at=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "使用 gorm.Expr 实现原子 -1（最小为0）"
+
+  - name: SyncBookedCount
+    line: 168
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slotId int64, count int32]
+    returns: [error]
+    sql_type: UPDATE
+    table: seminar_slot
+    sql: "UPDATE seminar_slot SET booked_count=?, updated_at=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "直接设置 booked_count 为实际值，替代累加方式"
+
+  - name: CancelSlot
+    line: 180
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slotId int64]
+    returns: [error]
+    sql_type: UPDATE
+    table: seminar_slot
+    sql: "UPDATE seminar_slot SET is_cancelled=1, updated_at=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: CleanupExpiredLocks
+    line: 192
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context]
+    returns: [int64, error]
+    sql_type: UPDATE
+    table: seminar_slot
+    sql: "UPDATE seminar_slot SET locked_count=0, lock_expire_time=NULL, updated_at=NOW() WHERE lock_expire_time<NOW() AND locked_count>0"
+    conditions:
+      - "lock_expire_time < NOW()"
+      - "locked_count > 0"
+    notes: "返回影响行数 RowsAffected"
+
+  - name: UpdateLarkCalendarEventId
+    line: 206
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slotId int64, eventId string]
+    returns: [error]
+    sql_type: UPDATE
+    table: seminar_slot
+    sql: "UPDATE seminar_slot SET lark_calendar_event_id=?, updated_at=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: GetSlotsWithScheduleInfo
+    line: 219
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, startDate string, endDate string]
+    returns: ["[]*model.SeminarSlotWithSchedule", error]
+    sql_type: SELECT
+    table: seminar_slot, seminar_schedule
+    sql: >
+      SELECT ss.*, sc.name AS schedule_name, sc.duration_minutes
+      FROM seminar_slot AS ss
+      INNER JOIN seminar_schedule sc ON ss.schedule_id = sc.id
+      WHERE ss.is_cancelled = 0
+      [AND ss.slot_date >= ?] [AND ss.slot_date <= ?]
+      ORDER BY ss.slot_date ASC, ss.slot_time ASC
+    conditions:
+      - "ss.is_cancelled = 0"
+      - "ss.slot_date >= ?（可选，startDate非空）"
+      - "ss.slot_date <= ?（可选，endDate非空）"
+    notes: "INNER JOIN seminar_schedule 获取 schedule_name 和 duration_minutes"
+
+  - name: UpdateCalendarEventId
+    line: 240
+    receiver: "*SeminarSlotDao"
+    params: [ctx context.Context, slotId int64, eventId string]
+    returns: [error]
+    sql_type: UPDATE
+    table: seminar_slot
+    sql: "UPDATE seminar_slot SET lark_calendar_event_id=?, updated_at=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "与 UpdateLarkCalendarEventId 功能相同（重复方法）"

@@ -1,0 +1,306 @@
+service_file: ticket.go
+package: device_service
+receiver: TicketService
+struct_var: Ticket
+description: 优惠券服务，处理优惠券配置CRUD、发券、领券、核销计算、退款优惠券、价格分摊等
+
+methods:
+
+  - name: AdminTicketCreateUpdateConf
+    line: 35
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminTicketCreateUpdateConfReq]
+    returns: ["*proto.AdminTicketCreateConfResp", error]
+    logic: >
+      创建/修改优惠券基础信息。
+      校验：发行时间格式(10位)、TicketCode唯一、相对日期>0、绝对日期非空。
+      异常订单优惠券强制 TicketIssueUser=Other。
+      折扣范围 0~1，InitNum 默认999，TicketWay 默认线上。
+      动态码+全部用户强制改为部分用户。OfferType=1+OffMaxPrice<=0默认2000。
+      构建 TicketConfigPoint 列表（无点位则 PointId=0）。
+      TicketConfId=0 → 插入(生成 MJ+10位随机码)，动态码异步 BatchSendTicketMoreCode。
+      TicketConfId>0 → 更新。刷新缓存版本。
+    enums:
+      ticket_valid_type: "TicketValidTypeDay:相对天数, TicketValidTypeDateTime:绝对日期"
+      ticket_use_source: "TicketUseSourceOrderErr:异常订单"
+      get_method: "TicketGetMethodMoreCode:动态码, TicketGetMethodInput:固定码"
+      ticket_way: "TicketWayOnline:线上"
+    deps:
+      - dao.TicketDao.GetTicketConfByCode
+      - dao.TicketDao.InsertTicketConf
+      - dao.TicketDao.UpdateTicketConf
+      - cache.SetUpdateTicketConfVersion
+      - BatchSendTicketMoreCode (async)
+
+  - name: BatchSendTicketMoreCode
+    line: 154
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, param *model.TicketConfig, uid int64]
+    returns: [error]
+    logic: >
+      动态码批量创建优惠券。InitNum上限9999。
+      生成3位前缀(base34)+5位随机码(base34)组合。
+      批量创建 ticket_user 记录。
+    deps:
+      - dao.TicketDao.GetTicketConfAutoNum
+      - util.ConvertToFixedLengthBase34
+      - BatchGetTicketSecretCode
+      - dao.TicketDao.InitTicketUser
+
+  - name: BatchGetTicketSecretCode
+    line: 204
+    receiver: "*TicketService"
+    params: [num int]
+    returns: ["[]string"]
+    logic: >
+      获取巨量不重复优惠券码。用 map 去重，防死循环上限 num+1000。
+
+  - name: GetTicketSecretCode
+    line: 223
+    receiver: "*TicketService"
+    params: []
+    returns: [string]
+    logic: >
+      生成单个优惠券兑换码：10000000 + rand(0~9999999)，转 base34 固定5位。
+
+  - name: AdminTicketBaseConfDetail
+    line: 230
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminTicketBaseConfDetailReq]
+    returns: ["*proto.AdminTicketBaseConfDetailResp", error]
+    logic: >
+      优惠券详情。查 ticket_config + 关联点位列表 + 已使用数量。
+    deps:
+      - dao.TicketDao.GetTicketConfById
+      - dao.TicketDao.GetTicketPointByTicketId
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.TicketDao.GetTicketUserNumByConf
+
+  - name: GetDetail
+    line: 267
+    receiver: "*TicketService"
+    params: [ticketConf *model.TicketConfig]
+    returns: ["*proto.AdminTicketBaseConfDetailData"]
+    logic: 将 TicketConfig model 转换为 proto 详情数据。
+
+  - name: GetStatus
+    line: 298
+    receiver: "*TicketService"
+    params: [status int32, ticketIssueStart time.Time, ticketIssueFinish time.Time]
+    returns: [int32]
+    logic: >
+      计算优惠券实际状态。Open 状态下：未到开始时间→NotBegin，过了结束时间→Finish。
+
+  - name: AdminTicketBaseConfList
+    line: 312
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminTicketBaseConfListReq]
+    returns: ["*proto.AdminTicketBaseConfListResp", error]
+    logic: >
+      优惠券列表。分页查询 ticket_config，批量关联点位信息。
+    deps:
+      - dao.TicketDao.GetTicketSearch
+      - dao.TicketDao.BatchGetTicketPointByTicketId
+      - dao.AdminDao.SearchPointInfoByIds
+
+  - name: AdminTicketBaseConfStatus
+    line: 373
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminTicketBaseConfStatusReq]
+    returns: ["*proto.AdminTicketBaseConfStatusResp", error]
+    logic: 修改优惠券状态。
+    deps:
+      - dao.TicketDao.GetTicketConfById
+      - dao.TicketDao.UpdateTicketConfMap
+
+  - name: AdminTicketSearchUser
+    line: 391
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminTicketSearchUserReq]
+    returns: ["*proto.AdminTicketSearchUserResp", error]
+    logic: >
+      搜索用户。支持按 userId(逗号分隔) 或 phone(逗号分隔) 搜索。
+    deps:
+      - dao.UserDao.BatchGetUserSearch
+
+  - name: AdminTicketSendUser
+    line: 419
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminTicketSendUserReq]
+    returns: ["*proto.AdminTicketSendUserResp", error]
+    logic: >
+      给用户发券。
+      校验库存(InitNum >= SendNum + 发送数)。
+      区分 tallyman/admin 获取操作人名称。
+      创建 ticket_user 列表，根据 TicketValidType 设置有效期。
+      设置弹窗缓存。
+    deps:
+      - dao.TicketDao.GetTicketConfById
+      - dao.AdminDao.FindAdminUserTallymanById
+      - dao.AdminDao.FindAdminUserByUserId
+      - dao.TicketDao.InsertTicketUser
+      - cache.SetSendUserTicketPop
+
+  - name: AdminTicketSearchUserTicket
+    line: 505
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminTicketSearchUserTicketReq]
+    returns: ["*proto.AdminTicketSearchUserTicketResp", error]
+    logic: >
+      查询用户的优惠券。支持按 TicketCode/Title/Phone/UserId/Status/时间范围筛选。
+      分页查询 ticket_user，关联用户手机号和优惠券配置码。
+      过期(未使用+ValidEndTime<now) → OverTime。未生效(ValidBeginTime>now) → NotBegin。
+    deps:
+      - dao.TicketDao.GetTicketSearch
+      - dao.UserDao.BatchGetUserSearch
+      - dao.TicketDao.GetTicketUserSearch
+      - dao.TicketDao.GetTicketConfByIds
+
+  - name: GetZeroTime
+    line: 615
+    receiver: "*TicketService"
+    params: [d time.Time]
+    returns: [time.Time]
+    logic: 返回指定日期的 23:59:59。
+
+  - name: GetTicketMinPriceByProduct
+    line: 620
+    receiver: "*TicketService"
+    params: [minPrice int32, productList []*CreateOrderProductNew, userTicket *model.TicketUser]
+    returns: [int32]
+    logic: >
+      获取商品的最低价格（用于优惠券可用判断）。
+      WhichOne>0 时找第N个商品的价格。
+
+  - name: GetTicketMinPriceCanUse
+    line: 642
+    receiver: "*TicketService"
+    params: [minPrice int32, productList []*CreateOrderProductNew, userTicket *model.TicketUser]
+    returns: [bool]
+    logic: >
+      判断优惠券是否满足使用条件。
+      WhichOne>0 时检查商品数量是否足够。
+      ProductMinPrice > 实际商品价 → 不可用。
+
+  - name: GetTicketCanDiscountPrice
+    line: 673
+    receiver: "*TicketService"
+    params: [uid int64, companyId int32, minPrice int32, productList []*CreateOrderProductNew, userTicket *model.TicketUser]
+    returns: [int32, int32]
+    logic: >
+      计算优惠券可优惠金额。
+      OfferType=0(金额): 直接取 TicketPrice。
+      OfferType=1(折扣): productPrice × (1-discount)，不超过 OffMaxPrice。
+      优惠不超过 minPrice。返回 (discountFen, ticketFreeCommodityId)。
+
+  - name: GetTicketPrice
+    line: 731
+    receiver: "*TicketService"
+    params: [order *model.Order, list []*CreateOrderProductNew, ticketFreeCommodityId int32, userTicket *model.TicketUser]
+    returns: []
+    logic: >
+      优惠券价格分摊算法。
+      单个商品优惠(ticketFreeCommodityId匹配) → 直接扣，会员第二月买一送一设 FreeType=2。
+      多商品分摊 → 按商品价格比例分摊，最后一个商品用减值法防一分钱问题。
+
+  - name: GetCardAndTicketPrice
+    line: 790
+    receiver: "*TicketService"
+    params: [order *model.Order, orderProduct []*model.OrderProduct]
+    returns: []
+    logic: >
+      分摊礼品卡、实付、税、礼品卡税到每个商品。
+      按 (ProductPrice - TicketPrice - ActivityPrice) 的比例分摊。
+      最后一个商品用减值法。FlashDeal 实付>供应价时清除 FreeType。
+
+  - name: OffLineTicketSendUser
+    line: 859
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, activityId int32, ticketConf *model.TicketConfig, user *model.Users]
+    returns: ["*model.TicketUser", error]
+    logic: >
+      线下给用户发券。
+      校验：库存、状态有效、发行用户限制(新用户24小时内+非重复注册、会员/非会员)。
+      创建 ticket_user，ComeFrom="OffLineActivity{activityId}"。
+    deps:
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.TicketDao.InsertTicketUser
+      - cache.SetSendUserTicketPop
+
+  - name: AppInputCodeGetTicket
+    line: 921
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AppInputCodeGetTicketReq]
+    returns: ["*proto.AppInputCodeGetTicketResp", error]
+    logic: >
+      APP输码领券。校验码存在+GetMethod=固定码、用户未领过。
+      调 OffLineTicketSendUser 发券。
+    deps:
+      - dao.TicketDao.GetTicketConfByCode
+      - dao.TicketDao.CheckUserHasByTicketConfId
+      - OffLineTicketSendUser
+
+  - name: AdminReportTicketUserExport
+    line: 973
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminReportTicketUserExportReq]
+    returns: ["*proto.AdminReportTicketUserExportResp", error]
+    logic: >
+      优惠券下载(动态码)。导出 Excel：No, Issued Time, Coupon Code, Status, Redemption Time。
+    deps:
+      - dao.TicketDao.GetTicketUserByConfId
+      - util.ExportExcelSheets
+
+  - name: MenuCommoditySaleOutTicket
+    line: 1022
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, uid int64, list []*proto.DeviceXShortageProduct, createList []*proto.DeviceXOrderProduct]
+    returns: ["*proto.NotEnoughSendTicket"]
+    logic: >
+      菜单商品售罄给用户发券。
+      条件：今日未发过、有盒菜缺货、全部盒菜缺货、有虚拟商品或120秒内有下单行为。
+      从 admin_config 读 commoditySaleOutTicket 配置ID，检查未发过则发券。
+    deps:
+      - cache.GetStringByCacheKey
+      - dao.Commodity.GetByIds
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.TicketDao.CheckTicketUserByConfIdAndUser
+      - AdminTicketSendUser
+
+  - name: AdminReportTicketUserListExport
+    line: 1102
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, req *proto.AdminReportTicketUserListExportReq]
+    returns: ["*proto.AdminReportTicketUserExportResp", error]
+    logic: >
+      优惠券使用列表导出。
+      默认 BeginTime=一个月前。关联订单信息获取点位名称。
+      Excel列：数字优惠码、发行事件ID、名称、优惠金额、用户ID、手机号、领取时间、使用状态、使用时间、关联订单号、点位名称、点位ID。
+    deps:
+      - dao.TicketDao.GetTicketUserSearch
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.PointDao.SearchPointListByIds
+      - dao.UserDao.BatchGetUserSearch
+      - dao.TicketDao.GetTicketConfByIds
+      - util.ExportExcelSheets
+
+  - name: getTicketUserStatusString
+    line: 1246
+    receiver: "(package-level)"
+    params: [status int32]
+    returns: [string]
+    logic: >
+      优惠券状态字符串：0=有效, 1=已使用, 2=已过期, 3=待生效。
+
+  - name: UserRefundTicket
+    line: 1262
+    receiver: "*TicketService"
+    params: [ctx *qms.Context, userId int64, orderNo string, applyPrice int32]
+    returns: [error]
+    logic: >
+      用户退款-优惠券退款。
+      从 admin_config 获取 autoRefundTicketConf 配置ID。
+      调 dao.TicketDao.CreateTicketUserFromConfig 创建优惠券。
+    deps:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.TicketDao.CreateTicketUserFromConfig

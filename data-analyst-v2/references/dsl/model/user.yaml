@@ -1,0 +1,1218 @@
+source_file: model/user.go
+line_count: 392
+structs:
+  - name: Users
+    table: users
+    comment: "用户表"
+    line: 6
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Openid
+        type: string
+        column: openid
+        json: openid
+        comment: "openid"
+      - name: Nickname
+        type: string
+        column: nickname
+        json: nickname
+        comment: "昵称"
+      - name: Gender
+        type: int32
+        column: gender
+        json: gender
+        comment: "性别：0未知，1男，2女"
+      - name: Province
+        type: string
+        column: province
+        json: province
+        comment: "省"
+      - name: City
+        type: string
+        column: city
+        json: city
+        comment: "市"
+      - name: Country
+        type: string
+        column: country
+        json: country
+        comment: "县"
+      - name: Avatarurl
+        type: string
+        column: avatarurl
+        json: avatarurl
+        comment: "头像"
+      - name: Unionid
+        type: string
+        column: unionid
+        json: unionid
+        comment: "unionid"
+      - name: PhoneRegion
+        type: string
+        column: phone_region
+        json: phone_region
+        comment: "手机号区号"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "绑定手机号"
+      - name: Source
+        type: int32
+        column: source
+        json: source
+        comment: "用户来源：1微信小程序,2:手机号注册"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "注册时商户id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "用户状态：1可用，2禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: Account
+        type: string
+        column: account
+        json: account
+        comment: "账号"
+      - name: Password
+        type: string
+        column: password
+        json: password
+        comment: "密码"
+      - name: Email
+        type: string
+        column: email
+        json: email
+        comment: "邮箱"
+      - name: VersionCode
+        type: string
+        column: version_code
+        json: version_code
+        comment: "用户版本号"
+      - name: ComeFrom
+        type: string
+        column: come_from
+        json: come_from
+        comment: "来源"
+      - name: LastPointId
+        type: int32
+        column: last_point_id
+        json: last_point_id
+        comment: "最后一次下单点位"
+      - name: FirstPointId
+        type: int32
+        column: first_point_id
+        json: first_point_id
+        comment: "首次支付点位"
+      - name: InviteCode
+        type: string
+        column: invite_code
+        json: invite_code
+        comment: "邀请码"
+      - name: ComPoint
+        type: int32
+        column: com_point
+        json: com_point
+        comment: "注册来源点位id"
+      - name: AgainRegister
+        type: int32
+        column: again_register
+        json: again_register
+        comment: "是否重复注册 1:重复注册 2：重复且享受首单"
+      - name: EmailRule
+        type: string
+        column: email_rule
+        json: email_rule
+        comment: "邮箱发送规则 1:订单消息 2:促销信息"
+      - name: ShareTime
+        type: time.Time
+        column: share_time
+        json: share_time
+        comment: "应用商店评价时间"
+      - name: OriginalPhone
+        type: string
+        column: original_phone
+        json: original_phone
+        comment: "原始手机"
+      - name: FirstBindFree
+        type: int32
+        column: first_bind_free
+        json: first_bind_free
+        comment: "首次绑定送的活动 -1:不送 0:未送 大于0:活动id"
+      - name: FirstPaymentType
+        type: int32
+        column: first_payment_type
+        json: first_payment_type
+        comment: "首次支付渠道 10adyen 15ccpp"
+    methods:
+      - name: TableName
+        returns: string
+        value: "users"
+        line: 44
+
+  - name: UsersFirebase
+    table: users_firebase
+    comment: ""
+    line: 48
+    fields:
+      - name: ID
+        type: int64
+        column: id
+        json: "id,ommitempty"
+        comment: ""
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: ""
+      - name: FirebaseToken
+        type: string
+        column: firebase_token
+        json: firebase_token
+        comment: ""
+      - name: ExpireTime
+        type: int64
+        column: expire_time
+        json: expire_time
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_firebase"
+        line: 58
+
+  - name: UsersDeviceInfo
+    table: users_device_info
+    comment: "用户设备信息"
+    line: 63
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "最后绑定的uid"
+      - name: Did
+        type: string
+        column: did
+        json: did
+        comment: "安卓ios设备唯一id"
+      - name: LastLoginTime
+        type: time.Time
+        column: last_login_time
+        json: last_login_time
+        comment: "最后登录时间"
+      - name: Platform
+        type: int32
+        column: platform
+        json: platform
+        comment: "0:安卓 1:ios"
+      - name: PhoneVersion
+        type: string
+        column: phone_version
+        json: phone_version
+        comment: "手机版本"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_device_info"
+        line: 75
+
+  - name: UserPaymentInfo
+    table: user_payment_info
+    comment: ""
+    line: 102
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: UserId
+        type: int32
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: LastPointId
+        type: int32
+        column: last_point_id
+        json: last_point_id
+        comment: "最后一次下单点位"
+      - name: FirstPointId
+        type: int32
+        column: first_point_id
+        json: first_point_id
+        comment: "首次下单点位"
+      - name: TotalAmount
+        type: int32
+        column: total_amount
+        json: total_amount
+        comment: "总计支付金额"
+      - name: TotalNum
+        type: int32
+        column: total_num
+        json: total_num
+        comment: "总支付订单"
+      - name: TotalAmountMonth
+        type: int32
+        column: total_amount_month
+        json: total_amount_month
+        comment: "31天内支付金额"
+      - name: TotalNumMonth
+        type: int32
+        column: total_num_month
+        json: total_num_month
+        comment: "31天内支付笔数"
+      - name: TotalRefund
+        type: int32
+        column: total_refund
+        json: total_refund
+        comment: "总计退款金额"
+      - name: FirstPayTime
+        type: time.Time
+        column: first_pay_time
+        json: first_pay_time
+        comment: "首次支付时间"
+      - name: LastPayTime
+        type: time.Time
+        column: last_pay_time
+        json: last_pay_time
+        comment: "最后支付时间"
+      - name: LastPaymentType
+        type: string
+        column: last_payment_type
+        json: last_payment_type
+        comment: "最后一个支付方式"
+      - name: LastPaymentId
+        type: int32
+        column: last_payment_id
+        json: last_payment_id
+        comment: "最后一个支付id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: TotalAmountTax
+        type: int32
+        column: total_amount_tax
+        json: total_amount_tax
+        comment: "总计支付税费"
+      - name: TotalAmountMonthTax
+        type: int32
+        column: total_amount_month_tax
+        json: total_amount_month_tax
+        comment: "31天内支付金额税费"
+    methods:
+      - name: TableName
+        returns: string
+        value: "user_payment_info"
+        line: 122
+
+  - name: DeviceActivateList
+    table: device_activate_list
+    comment: ""
+    line: 145
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Did
+        type: string
+        column: did
+        json: did
+        comment: "安卓ios设备唯一id"
+      - name: Platform
+        type: int32
+        column: platform
+        json: platform
+        comment: "0:安卓 1:ios"
+      - name: DeviceBrand
+        type: string
+        column: device_brand
+        json: device_brand
+        comment: "手机品牌"
+      - name: DeviceMode
+        type: string
+        column: device_mode
+        json: device_mode
+        comment: "手机型号"
+      - name: ComForm
+        type: string
+        column: com_form
+        json: com_form
+        comment: "来源"
+      - name: ComPoint
+        type: int32
+        column: com_point
+        json: com_point
+        comment: "来源点位"
+      - name: AppName
+        type: string
+        column: app_name
+        json: app_name
+        comment: "包名"
+      - name: ActiveDay
+        type: time.Time
+        column: active_day
+        json: active_day
+        comment: "注册时间"
+      - name: ActiveIp
+        type: string
+        column: active_ip
+        json: active_ip
+        comment: "注册ip"
+      - name: Extend
+        type: string
+        column: extend
+        json: extend
+        comment: "扩展信息"
+      - name: VersionCode
+        type: int32
+        column: version_code
+        json: version_code
+        comment: "设备版本号"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "device_activate_list"
+        line: 162
+
+  - name: UsersOrderPoint
+    table: users_order_point
+    comment: "用户下过单的点位"
+    line: 167
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "user_id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: OrderTime
+        type: time.Time
+        column: order_time
+        json: order_time
+        comment: "下单时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_order_point"
+        line: 174
+
+  - name: UsersAlertRecord
+    table: users_alert_record
+    comment: "用户提醒记录"
+    line: 179
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "user_id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:待处理,2:已处理"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: AlertType
+        type: int32
+        column: alert_type
+        json: alert_type
+        comment: "类型 1:到货提醒 2:开业提醒"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_alert_record"
+        line: 190
+
+  - name: UsersPushConf
+    table: users_push_conf
+    comment: "用户推送配置"
+    line: 195
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1有效 -1:失效"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "任务标题"
+      - name: UserType
+        type: int32
+        column: user_type
+        json: user_type
+        comment: "用户画像 0全部用户 参考用户枚举"
+      - name: Subject
+        type: string
+        column: subject
+        json: subject
+        comment: "推送标题"
+      - name: Body
+        type: string
+        column: body
+        json: body
+        comment: "推送内容"
+      - name: BodyEmail
+        type: string
+        column: body_email
+        json: body_email
+        comment: "推送内容email"
+      - name: Week
+        type: string
+        column: week
+        json: week
+        comment: "周几 all:所有"
+      - name: Minute
+        type: string
+        column: minute
+        json: minute
+        comment: "分钟10:01"
+      - name: SendType
+        type: int32
+        column: send_type
+        json: send_type
+        comment: "发送类型 0:所有平台，1：仅email，2：仅firebase 3:仅短信"
+      - name: PushType
+        type: int32
+        column: push_type
+        json: push_type
+        comment: "推送类型 1提醒类 2:营销类 3权益类"
+      - name: EventType
+        type: int32
+        column: event_type
+        json: event_type
+        comment: "发送时机 1脚本定时发送 2:会员续费触发 3付费会员扣款失败 4:取餐1小时后发送 5flashDeal"
+      - name: ExtMessage
+        type: string
+        column: ext_message
+        json: ext_message
+        comment: "扩展"
+      - name: EmailCode
+        type: string
+        column: email_code
+        json: email_code
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_push_conf"
+        line: 214
+
+  - name: UsersPushRecord
+    table: users_push_record
+    comment: "用户推送记录"
+    line: 219
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: PushConfId
+        type: int32
+        column: push_conf_id
+        json: push_conf_id
+        comment: "配置id"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: PushStatus
+        type: int32
+        column: push_status
+        json: push_status
+        comment: "推送状态 1:成功 -1失败"
+      - name: SendType
+        type: int32
+        column: send_type
+        json: send_type
+        comment: "发送类型 1：仅email，2：仅firebase 3:仅短信"
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_push_record"
+        line: 230
+
+  - name: UsersPushUnsubscribe
+    table: users_push_unsubscribe
+    comment: "用户退订记录"
+    line: 235
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: PushConfId
+        type: int32
+        column: push_conf_id
+        json: push_conf_id
+        comment: "配置id"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_push_unsubscribe"
+        line: 244
+
+  - name: TAppPush
+    table: t_app_push
+    comment: ""
+    line: 248
+    fields:
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: UserType
+        type: int32
+        column: user_type
+        json: user_type
+        comment: "用户画像"
+      - name: Dt
+        type: time.Time
+        column: dt
+        json: dt
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "t_app_push"
+        line: 254
+
+  - name: UsersSearchOrderRecord
+    table: users_search_order_record
+    comment: "用户搜索订单记录"
+    line: 259
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: OpType
+        type: int32
+        column: op_type
+        json: op_type
+        comment: "类型 1:搜索 2:取走"
+      - name: PhoneRegion
+        type: string
+        column: phone_region
+        json: phone_region
+        comment: "手机号区号"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "绑定手机号"
+      - name: Request
+        type: string
+        column: request
+        json: request
+        comment: ""
+      - name: Response
+        type: string
+        column: response
+        json: response
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_search_order_record"
+        line: 272
+
+  - name: UsersPopConf
+    table: users_pop_conf
+    comment: "用户弹窗配置"
+    line: 277
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1有效 -1:失"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "弹窗标题"
+      - name: PopType
+        type: int32
+        column: pop_type
+        json: pop_type
+        comment: "弹窗类型 1:新发券 2:券快到期 3:权益快到期"
+      - name: ExpireDay
+        type: int32
+        column: expire_day
+        json: expire_day
+        comment: "距离到期多少天"
+      - name: JumpUrl
+        type: string
+        column: jump_url
+        json: jump_url
+        comment: "跳转url"
+      - name: ValidBeginTime
+        type: time.Time
+        column: valid_begin_time
+        json: valid_begin_time
+        comment: "开始有效时间"
+      - name: ValidEndTime
+        type: time.Time
+        column: valid_end_time
+        json: valid_end_time
+        comment: "最晚有效时间"
+      - name: BgImageBefore
+        type: string
+        column: bg_image_before
+        json: bg_image_before
+        comment: "背景图-前"
+      - name: BgImageAfter
+        type: string
+        column: bg_image_after
+        json: bg_image_after
+        comment: "背景图-后"
+      - name: JoinUser
+        type: int32
+        column: join_user
+        json: join_user
+        comment: "1:所有用户,2:指定, 4:付费会员 5:非付费 6:新用户"
+      - name: PointType
+        type: int32
+        column: point_type
+        json: point_type
+        comment: "0:全部点位 1:部分点位"
+      - name: PopNum
+        type: int32
+        column: pop_num
+        json: pop_num
+        comment: "推送周期 1:永久1次 2一周一次 3一月一次"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_pop_conf"
+        line: 296
+
+  - name: UsersPopUser
+    table: users_pop_user
+    comment: "用户弹窗回复"
+    line: 301
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未回复，1：已回复"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: ConfId
+        type: int32
+        column: conf_id
+        json: conf_id
+        comment: "配置id"
+      - name: EventId
+        type: int32
+        column: event_id
+        json: event_id
+        comment: "事件id 优惠券或者活动"
+      - name: AckTime
+        type: time.Time
+        column: ack_time
+        json: ack_time
+        comment: "回复时间"
+      - name: EventType
+        type: int32
+        column: event_type
+        json: event_type
+        comment: "事件类型 1:优惠券 3活动 4礼品卡"
+      - name: PopDay
+        type: string
+        column: pop_day
+        json: pop_day
+        comment: "时间"
+      - name: PopType
+        type: int32
+        column: pop_type
+        json: pop_type
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_pop_user"
+        line: 315
+
+  - name: UsersPopPoint
+    table: users_pop_point
+    comment: "用户弹窗点位"
+    line: 320
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: ConfId
+        type: int32
+        column: conf_id
+        json: conf_id
+        comment: "配置id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_pop_point"
+        line: 329
+
+  - name: UserFeedbackRecord
+    table: user_feedback_record
+    comment: "用户反馈表"
+    line: 334
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: EventTime
+        type: time.Time
+        column: event_time
+        json: event_time
+        comment: "事件埋点时间 3分钟后发起"
+      - name: FeedbackType
+        type: int32
+        column: feedback_type
+        json: feedback_type
+        comment: "反馈类型 1用户没点击商品, 2:没点击Add to cart, 3没点击Place order,4:用户取餐 5:没使用积分"
+      - name: SendTime
+        type: time.Time
+        column: send_time
+        json: send_time
+        comment: "发送push时间 当天只能发一次"
+      - name: CallbackTime
+        type: time.Time
+        column: callback_time
+        json: callback_time
+        comment: "用户反馈时间 用户如果反馈了调研（其中一个场景），需要等14天后才再发调研"
+    methods:
+      - name: TableName
+        returns: string
+        value: "user_feedback_record"
+        line: 346
+
+  - name: UserFeedbackDetail
+    table: user_feedback_detail
+    comment: "用户反馈内容"
+    line: 351
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态-1失败 0未评论 1:已评论"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: FeedbackType
+        type: int32
+        column: feedback_type
+        json: feedback_type
+        comment: "反馈类型 1用户没点击商品, 2:没点击Add to cart, 3没点击Place order,4:用户取餐 5:没使用积分"
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "内容"
+      - name: CallbackTime
+        type: time.Time
+        column: callback_time
+        json: callback_time
+        comment: "回复时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "user_feedback_detail"
+        line: 362
+
+  - name: UsersPushTask
+    table: users_push_task
+    comment: ""
+    line: 366
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1有效 -1:失效"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "任务标题"
+      - name: TaskKey
+        type: string
+        column: task_key
+        json: task_key
+        comment: "任务标题"
+      - name: Minute
+        type: string
+        column: minute
+        json: minute
+        comment: "分钟10:01"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_push_task"
+        line: 377
+
+  - name: UsersFavorites
+    table: users_favorites
+    comment: ""
+    line: 382
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:有效 -1删除"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "uid"
+    methods:
+      - name: TableName
+        returns: string
+        value: "users_favorites"
+        line: 391

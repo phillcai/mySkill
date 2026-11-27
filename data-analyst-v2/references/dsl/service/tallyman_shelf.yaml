@@ -1,0 +1,49 @@
+service_file: tallyman_shelf.go
+package: device_service
+receiver: TallymanService
+description: 理货货道管理服务，含商品有效期修改、货道调整、过期商品清理
+
+methods:
+
+  - name: TallymanInventoryCommodityExpiredMode
+    line: 19
+    receiver: "*TallymanService"
+    params: [ctx *qms.Context, req *proto.TallymanInventoryCommodityExpiredModeReq]
+    returns: ["*proto.TallymanInventoryCommodityExpiredModeResp", error]
+    logic: >
+      修改商品有效期。获取当前 uid，调 BathUpdateShelfTime 批量更新
+      指定设备和子柜下的货道有效期。
+    deps:
+      - middleware.GetUid
+      - dao.Inventory.BathUpdateShelfTime
+
+  - name: TallymanInventoryCommodityChannelAdjustment
+    line: 29
+    receiver: "*TallymanService"
+    params: [ctx *qms.Context, req *proto.TallymanInventoryCommodityChannelAdjustmentReq]
+    returns: ["*proto.TallymanInventoryCommodityChannelAdjustmentResp", error]
+    logic: >
+      一键冷柜商品货道调整（2025-02-24后已禁用，直接返回错误）。
+      原逻辑：查货道库存列表，按商品ID汇总数量、锁定量、有效期。
+      锁定量不足有效期的补充默认+5天。
+      按商品分组的货道列表从小到大排序（ShelfId升序），重新分配数量和有效期。
+      事务中批量更新 amount/lock_amount/tally_times。
+    status: disabled
+    deps:
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.GormDB().Transaction
+
+  - name: TallymanInventoryCommodityExpiredClear
+    line: 165
+    receiver: "*TallymanService"
+    params: [ctx *qms.Context, req *proto.TallymanInventoryCommodityExpiredClearReq]
+    returns: ["*proto.TallymanInventoryCommodityExpiredClearResp", error]
+    logic: >
+      一键过期商品清理。查货道库存列表，解析每个货道的 tallyTimes。
+      比较每个日期与当天（now.Format("2006-01-02")），
+      早于当天的计为过期数，扣减 Amount，保留未过期的 TallyTimes。
+      事务中批量更新有变更的货道（amount/tally_times/update_time）。
+    note: "SQL 中有 typo: 'company_id+?' 应为 'commodity_id=?'"
+    deps:
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.GormDB().Transaction

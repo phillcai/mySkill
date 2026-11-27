@@ -1,0 +1,71 @@
+service_file: lucky_draw_notification.go
+package: device_service
+receiver: LuckyDrawService
+description: 抽奖通知服务，含延时队列调度、消费处理、条件检查和Push发送
+
+constants:
+  defaultDrawReminderMinutes: {value: 60, note: 默认抽奖提醒延迟分钟数}
+
+structs:
+  - name: luckyDrawNotificationTask
+    note: Redis ZSet member 结构
+    fields:
+      - {name: OrderNo, type: string, json: order_no}
+      - {name: Uid, type: int64, json: uid}
+      - {name: OrderCompletedAt, type: string, json: order_completed_at, note: RFC3339格式}
+
+methods:
+
+  - name: ScheduleDrawNotification
+    line: 31
+    receiver: "*LuckyDrawService"
+    params: [ctx *qms.Context, orderNo string, uid int64]
+    returns: []
+    logic: >
+      订单支付成功后，将抽奖通知检查任务写入 Redis ZSet 延时队列。
+      带 recover 防 panic。校验 uid>0 和 orderNo 非空。
+      读取 luckyDrawConfig 配置，开关关闭时不调度。
+      获取 DrawReminderMinutes（默认60分钟）。
+      构建 task JSON，score = now + delayMinutes*60。
+      写入 ZSet key=LuckyDrawNotificationZSetKey。
+    deps:
+      - dao.AdminDao.GetAdminConfigValue ("luckyDrawConfig")
+      - luckydraw.ParseAdminConfig
+      - cache.AddZSet
+
+  - name: ProcessDrawNotificationQueue
+    line: 73
+    receiver: "*LuckyDrawService"
+    params: [ctx *qms.Context]
+    returns: [error]
+    logic: >
+      消费 Redis ZSet 延时队列中到期的任务（cron 每分钟调用）。
+      GetZSet 获取 score 在 [0, now] 范围的任务列表。
+      逐条：先删除（防重复消费）→ JSON 解析 → 校验 uid/orderNo →
+      解析 orderCompletedAt → 调 executeDrawNotificationCheck。
+    deps:
+      - cache.GetZSet
+      - cache.DelZSet
+      - executeDrawNotificationCheck
+
+  - name: executeDrawNotificationCheck
+    line: 114
+    receiver: "*LuckyDrawService"
+    params: [ctx *qms.Context, orderNo string, uid int64, orderCompletedAt time.Time]
+    returns: []
+    logic: >
+      延迟后执行抽奖通知条件检查。带 recover 防 panic。
+      四层过滤（任一不通过则跳过）：
+      0. 抽奖开关已关闭 → 不发送。
+      1. 用户下单后已完成至少一次抽奖(HasUserDrawnSince) → 不发送。
+      2. 用户当天剩余抽奖次数为0(GetUserTodayDrawCount<=0) → 不发送。
+      3. 订单已取消(order==nil 或 Status<0) → 不发送。
+      全部通过 → 调 NotificationService.CreateNotification 发送Push。
+      通知类型=NotificationTypeLuckyDrawReminder，SendPush=true。
+    deps:
+      - dao.AdminDao.GetAdminConfigValue ("luckyDrawConfig")
+      - luckydraw.ParseAdminConfig
+      - dao.LuckyDrawDao.HasUserDrawnSince
+      - dao.LuckyDrawDao.GetUserTodayDrawCount
+      - dao.OrderDao.GetOrderByOrderNo
+      - notification.Notification.CreateNotification

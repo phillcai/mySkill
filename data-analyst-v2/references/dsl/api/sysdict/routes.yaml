@@ -1,0 +1,160 @@
+# Auto-generated from smart-cooker/app/api/sysdict/route.go + service.go
+# Source proto: sys_dict.proto
+# Package: sysdict
+# Total active routes: 10 (含1条 /api/ 别名路由)
+# Total interface methods: 9
+# Notes: service 层直接操作 dao，不委托 device_service；handler 用 ctx.JSONPB 输出而非 appHttp.Output
+
+service:
+  struct: Service
+  delegates: null
+  imports:
+    - dao: "git.geebento.com/go/smart-cooker/app/internal/dao"
+    - model: "git.geebento.com/go/smart-cooker/app/internal/model"
+  notes:
+    - "与其他模块不同，sysdict service 直接调用 dao 层，无 device_service 中间层"
+    - "handler 使用 ctx.Status + ctx.JSONPB 输出，非 appHttp.Output"
+
+routes:
+
+  # ===== 字典项 CRUD =====
+
+  - path: /admin/sys-dict/save
+    method: POST
+    handler: SaveSysDict
+    summary: "保存字典项"
+    tags: [SysDict]
+    request: proto.SaveSysDictReq
+    response: proto.SysDictResp
+    bind: ShouldBindJSON
+    service_call: dao.SaveSysDict
+    notes: "id>0 更新，id=0 新增；必填: module_code, dict_code, code"
+    route_line: 48
+    handler_line: 68
+    service_line: 153
+
+  - path: /admin/sys-dict/delete
+    method: POST
+    handler: DeleteSysDict
+    summary: "删除字典项（逻辑删除，设置 is_enabled=0）"
+    tags: [SysDict]
+    request: proto.DeleteSysDictReq
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    service_call: dao.DeleteSysDictByID
+    route_line: 49
+    handler_line: 90
+    service_line: 20
+
+  - path: /admin/sys-dict/getById
+    method: POST
+    handler: GetSysDictById
+    summary: "按ID获取字典项"
+    tags: [SysDict]
+    request: proto.GetSysDictByIdReq
+    response: proto.SysDictResp
+    bind: ShouldBindJSON
+    service_call: dao.GetSysDictByID
+    route_line: 50
+    handler_line: 112
+    service_line: 36
+
+  - path: /admin/sys-dict/list
+    method: POST
+    handler: ListSysDicts
+    summary: "按模块+字典类型查询字典项列表（可筛选启用/禁用，分页，排序）"
+    tags: [SysDict]
+    request: proto.ListSysDictsReq
+    response: proto.ListSysDictsResp
+    bind: ShouldBindJSON
+    service_call: dao.ListSysDicts
+    notes: "默认 page=1, pageSize=100"
+    route_line: 51
+    handler_line: 134
+    service_line: 68
+
+  - path: /api/sys-dict/list
+    method: POST
+    handler: ListSysDicts
+    summary: "按模块+字典类型查询字典项列表（API 别名路由）"
+    tags: [SysDict]
+    request: proto.ListSysDictsReq
+    response: proto.ListSysDictsResp
+    bind: ShouldBindJSON
+    service_call: dao.ListSysDicts
+    notes: "与 /admin/sys-dict/list 共用同一 handler"
+    route_line: 52
+    handler_line: 134
+    service_line: 68
+
+  - path: /admin/sys-dict/batchAdd
+    method: POST
+    handler: BatchAddSysDict
+    summary: "批量添加字典"
+    tags: [SysDict]
+    request: proto.BatchAddSysDictReq
+    response: proto.BatchAddSysDictResp
+    bind: ShouldBindJSON
+    service_call: dao.BatchCreateSysDict
+    notes: "必填: module_code, dict_code, code；跳过 nil 元素"
+    route_line: 53
+    handler_line: 156
+    service_line: 115
+
+  - path: /admin/sys-dict/batchDelete
+    method: POST
+    handler: BatchDeleteSysDict
+    summary: "批量删除"
+    tags: [SysDict]
+    request: proto.BatchDeleteSysDictReq
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    service_call: dao.BatchDeleteSysDictByIDs
+    notes: "过滤 id<=0 的无效 ID"
+    route_line: 54
+    handler_line: 178
+    service_line: 202
+
+  - path: /admin/sys-dict/batchUpdate
+    method: POST
+    handler: BatchUpdateSysDict
+    summary: "批量更新"
+    tags: [SysDict]
+    request: proto.BatchUpdateSysDictReq
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    service_call: "dao.BatchCreateSysDict (id=0) + dao.BatchUpdateSysDict (id>0)"
+    notes: "id>0 更新，id=0 新增；必填: module_code, dict_code, code"
+    route_line: 55
+    handler_line: 200
+    service_line: 236
+
+  # ===== 模糊搜索 =====
+
+  - path: /admin/sys-dict/fuzzySearchModuleCode
+    method: POST
+    handler: FuzzySearchModuleCode
+    summary: "模糊搜索模块编码"
+    tags: [SysDict]
+    request: proto.FuzzySearchModuleCodeReq
+    response: proto.FuzzySearchModuleCodeResp
+    bind: ShouldBindJSON
+    service_call: dao.FuzzySearchModuleCodes
+    notes: "LIKE 分页查询，默认 pageSize=20"
+    route_line: 56
+    handler_line: 222
+    service_line: 298
+
+  - path: /admin/sys-dict/fuzzySearchDictCode
+    method: POST
+    handler: FuzzySearchDictCode
+    summary: "模糊搜索字典类型编码"
+    tags: [SysDict]
+    request: proto.FuzzySearchDictCodeReq
+    response: proto.FuzzySearchDictCodeResp
+    bind: ShouldBindJSON
+    service_call: dao.FuzzySearchDictCodes
+    notes: "LIKE 分页查询，可按 module_code 过滤，默认 pageSize=20"
+    route_line: 57
+    handler_line: 244
+    service_line: 339

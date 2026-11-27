@@ -1,0 +1,51 @@
+# Auto-generated from smart-cooker/app/api/device_power/route.go + service.go
+# Source proto: device_power.proto
+# Package: device_power
+# Total active routes: 2
+# Total interface methods: 2
+
+service:
+  struct: Service
+  delegates: {}
+  imports: []
+  notes: "Service 直接调用 dao.DeviceDao，未通过中间 service 层委托"
+
+routes:
+
+  # ===== 设备用电量 =====
+
+  - path: /device/power/usageTotal
+    method: POST
+    handler: DevicePowerUsageTotal
+    summary: "统计某台设备指定日期内的用电量"
+    description: "读取某台设备[YYYY-MM-DD, YYYY-MM-DD)之间的用电量"
+    tags: [Device_Power]
+    request: proto.DevicePowerUsageTotalReq
+    response: proto.DevicePowerUsageTotalResp
+    bind: ShouldBindJSON
+    service_delegate: dao.DeviceDao.GetDevicePowerUsageTotal
+    service_logic: |
+      1. 校验 DeviceId > 0
+      2. 解析 StartDate/EndDate（格式 "2006-01-02"）
+      3. endDate 自动 +1天（左闭右开区间）
+      4. 校验 startDate 不晚于 endDate
+      5. 调用 dao 获取汇总用电量
+      6. 返回 PowerUsage（float32）
+
+  - path: /device/power/usageDailyList
+    method: POST
+    handler: DevicePowerUsageDailyList
+    summary: "统计某台设备指定日期内每日的用电量"
+    description: "读取某台设备[YYYY-MM-DD, YYYY-MM-DD)之间的每日用电量"
+    tags: [Device_Power]
+    request: proto.DevicePowerUsageDailyListReq
+    response: proto.DevicePowerUsageDailyListResp
+    bind: ShouldBindJSON
+    service_delegate: dao.DeviceDao.GetDevicePowerUsageDailyList
+    service_logic: |
+      1. 校验 DeviceId > 0
+      2. 解析 StartDate/EndDate（格式 "2006-01-02"）
+      3. endDate 自动 +1天（左闭右开区间）
+      4. 校验 startDate 不晚于 endDate
+      5. 调用 dao 获取每日用电量列表
+      6. 返回 []DailyPowerUsageItem{Date, PowerUsage(float32)}

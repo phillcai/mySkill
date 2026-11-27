@@ -1,0 +1,39 @@
+source_file: app/service/wechat_pay/pay.go
+line_count: 130
+package: wechat_pay
+struct: PayService
+singleton: "Pay = &PayService{}"
+constants:
+  PayTypeWechat: 1
+  PayTypeWechatScan: 2
+
+methods:
+  - name: CreateOrder
+    line: 56
+    receiver: "*PayService"
+    params: "ctx *qms.Context, req *CreateOrderRequest"
+    returns: "*CreateOrderResponse, error"
+    logic: "设ReqId/MAppId/PayType/NotifyUrl/Sign → HTTP POST /api/create_order"
+    notes: "创建微信支付单;PayType:1小程序 2扫码"
+
+  - name: GetSign
+    line: 80
+    receiver: ""
+    params: "mAppId int32, payType int32, outTradeNo string, mAppKey string"
+    returns: "string"
+    logic: "MD5签名:key=mAppKey&m_app_id&pay_type&out_trade_no&key=mAppKey → toLower"
+
+  - name: MD5
+    line: 85
+    receiver: ""
+    params: "s string"
+    returns: "string"
+    logic: "MD5哈希"
+
+  - name: CreateRefundOrder
+    line: 113
+    receiver: "*PayService"
+    params: "ctx *qms.Context, req *CreateRefundOrderReq"
+    returns: "*CreateRefundOrderResp, error"
+    logic: "设ReqId/MAppId/NotifyUrl/Sign → HTTP POST /api/create_refund"
+    notes: "发起微信退款"

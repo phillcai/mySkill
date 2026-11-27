@@ -1,0 +1,418 @@
+source_file: constant/commodity.go
+line_count: 331
+constants:
+  - group: "CommodityCategory"
+    comment: "商品分类 1:盒菜 2:米饭 3:调料 4:餐具 5:饮料 6:甜品 7:打包袋 8:小吃 9:果昔"
+    line: 9
+    values:
+      - name: CommodityTypeBox
+        value: 1
+        comment: "盒菜"
+      - name: CommodityTypeRice
+        value: 2
+        comment: "米饭"
+      - name: CommodityTypeSpices
+        value: 3
+        comment: "调料"
+      - name: CommodityTypeTableware
+        value: 4
+        comment: "餐具"
+      - name: CommodityTypeDrink
+        value: 5
+        comment: "饮料"
+      - name: CommodityTypeDessert
+        value: 6
+        comment: "甜品"
+      - name: CommodityTypeBags
+        value: 7
+        comment: "打包袋"
+      - name: CommodityTypeSnack
+        value: 8
+        comment: "小吃"
+      - name: CommodityTypeSmoothie
+        value: 9
+        comment: "果昔"
+
+  - group: "ChefAppTableStatus"
+    comment: "状态 0:正常 -1:删除"
+    line: 70
+    values:
+      - name: ChefAppTableStatusOpen
+        value: 0
+        comment: "正常"
+      - name: ChefAppTableStatusDelete
+        value: -1
+        comment: "删除"
+
+  - group: "XYChefCraftRotation"
+    comment: "旋转 0:不旋转 1:旋转360 2:半旋转180"
+    line: 74
+    values:
+      - name: XYChefCraftRotationClose
+        value: 0
+        comment: "不旋转"
+      - name: XYChefCraftRotationOpen360
+        value: 1
+        comment: "旋转360"
+      - name: XYChefCraftRotationOpen180
+        value: 2
+        comment: "半旋转180"
+
+  - group: "XYChefCraftFrySequence"
+    comment: "STOP_THEN_ROTATION 0:先转后停 1:先停后转"
+    line: 79
+    values:
+      - name: XYChefCraftFrySequenceRotationThenStop
+        value: 0
+        comment: "先转后停"
+      - name: XYChefCraftFrySequenceStopThenRotation
+        value: 1
+        comment: "先停后转"
+
+  - group: "XYChefCraftTemperatureType"
+    comment: "温度类型 1:下盖280/上盖260 2:下盖240/上盖220"
+    line: 83
+    values:
+      - name: XYChefCraftTemperatureType280
+        value: 1
+        comment: "下盖280/上盖260"
+      - name: XYChefCraftTemperatureType240
+        value: 2
+        comment: "下盖240/上盖220"
+
+  - group: "XYChefCraft280Temperature"
+    comment: "280温度类型上下温"
+    line: 87
+    values:
+      - name: XYChefCraft280UpperTemperature
+        value: 260
+        comment: "280上温"
+      - name: XYChefCraft280DownTemperature
+        value: 280
+        comment: "280下温"
+
+  - group: "XYChefCraft240Temperature"
+    comment: "240温度类型上下温"
+    line: 91
+    values:
+      - name: XYChefCraft240UpperTemperature
+        value: 220
+        comment: "240上温"
+      - name: XYChefCraft240DownTemperature
+        value: 240
+        comment: "240下温"
+
+  - group: "MenuCommodityStatue"
+    comment: "菜单商品状态 1:在售 2:下架"
+    line: 95
+    values:
+      - name: MenuCommodityStatueOpen
+        value: 1
+        comment: "在售"
+      - name: MenuCommodityStatueClose
+        value: 2
+        comment: "下架"
+
+  - group: "SelfMenuType"
+    comment: "菜单类型 1:普通类型 2:外卖类型"
+    line: 99
+    values:
+      - name: SelfMenuTypeDefault
+        value: 1
+        comment: "普通类型"
+      - name: SelfMenuTypeTakeaway
+        value: 2
+        comment: "外卖类型"
+
+  - group: "MenuCommodityType"
+    comment: "菜单商品类型 1:普通商品 2:套餐商品"
+    line: 102
+    values:
+      - name: MenuCommodityTypeDefault
+        value: 1
+        comment: "普通商品"
+      - name: MenuCommodityTypeMeal
+        value: 2
+        comment: "套餐商品"
+
+  - group: "CommodityRecommendMustTotal"
+    comment: "推荐商品必推总数"
+    line: 106
+    values:
+      - name: CommodityRecommendMustTotal
+        value: 3
+        comment: "推荐商品必推总数"
+
+  - group: "BoxType"
+    comment: "餐盒类型 -1:无 0:铝箔盒/A1 Box 1:米饭盒(微波) 2:冷菜盒 3:多格盒/3-Tier Box 4:铝箔盒/A1 Box 5:单格盒/Single Tier Box 6:便当盒/Bento box 7:圆碗/Round bowl"
+    line: 109
+    values:
+      - name: BoxTypeNone
+        value: -1
+        comment: "无"
+      - name: BoxTypeDishes
+        value: 0
+        comment: "铝箔盒/A1 Box"
+      - name: BoxTypeRice
+        value: 1
+        comment: "米饭盒(微波)"
+      - name: BoxTypeColdDishes
+        value: 2
+        comment: "冷菜盒"
+      - name: BoxType2in1
+        value: 3
+        comment: "多格盒/3-Tier Box"
+      - name: BoxTypeF1ColdDishes
+        value: 4
+        comment: "铝箔盒/A1 Box"
+      - name: BoxTypeNewRice
+        value: 5
+        comment: "单格盒/Single Tier Box"
+      - name: BoxType917
+        value: 6
+        comment: "便当盒/Bento box"
+      - name: BoxType800
+        value: 7
+        comment: "圆碗/Round bowl"
+
+  - group: "CommodityTag"
+    comment: "商品标签 0:none 1:top picks 2:most reordered 3:new arrival 4:customize"
+    line: 127
+    values:
+      - name: CommodityTagNone
+        value: 0
+        comment: "none"
+      - name: CommodityTagTopPicks
+        value: 1
+        comment: "top picks"
+      - name: CommodityTagMostReordered
+        value: 2
+        comment: "most reordered"
+      - name: CommodityTagNewArrival
+        value: 3
+        comment: "new arrival"
+      - name: CommodityTagCustomize
+        value: 4
+        comment: "customize"
+
+  - group: "MenuRestrictionType"
+    comment: "菜单销售限制类型 1:商品分类 2:商品价格 3:过敏源 4:指定商品"
+    line: 310
+    values:
+      - name: MenuRestrictionTypeCommodityType
+        value: 1
+        comment: "商品分类"
+      - name: MenuRestrictionTypePrice
+        value: 2
+        comment: "商品价格"
+      - name: MenuRestrictionTypeAllergy
+        value: 3
+        comment: "过敏源"
+      - name: MenuRestrictionTypeCommodity
+        value: 4
+        comment: "指定商品"
+
+  - group: "ExpireLimitTempRange"
+    comment: "商品保质期温度范围类型"
+    line: 316
+    values:
+      - name: ExpireLimitTempRange0To5
+        value: 1
+        comment: "0-5℃"
+      - name: ExpireLimitTempRange0To10
+        value: 2
+        comment: "0-10℃"
+      - name: ExpireLimitTempRange0ToOff18
+        value: 3
+        comment: "-18℃-0℃"
+
+variables:
+  - name: CommodityTypeStringMap
+    type: "map[int32]string"
+    line: 19
+    entries:
+      1: "盒菜"
+      2: "米饭"
+      3: "调料"
+      4: "餐具"
+      5: "饮料"
+      6: "甜品"
+      7: "打包袋"
+      8: "小吃"
+      9: "果昔"
+
+  - name: CommodityTypeStringMapEn
+    type: "map[int32]string"
+    line: 30
+    entries:
+      1: "Main"
+      2: "Rice"
+      3: "Condiments"
+      4: "Utensils"
+      5: "Drink"
+      6: "Dessert"
+      7: "Bags"
+      8: "Snack"
+      9: "Smoothie"
+
+  - name: CommodityTypeUseCooker
+    type: "[]int32"
+    comment: "使用炒制仓的商品类型"
+    line: 55
+    entries:
+      - 1
+      - 2
+
+  - name: CommodityTypeNotCooker
+    type: "[]int32"
+    comment: "不使用炒制仓的商品类型"
+    line: 61
+    entries:
+      - 3
+      - 4
+      - 5
+      - 6
+      - 8
+
+  - name: BoxTypeInt32Map
+    type: "map[string]int32"
+    line: 119
+    entries:
+      "无餐盒商品": -1
+      "F1菜盒": 0
+      "3 TierTray": 3
+      "Single tray": 5
+
+  - name: CommodityTagStringMap
+    type: "map[int32]string"
+    line: 133
+    entries:
+      0: "none"
+      1: "top picks"
+      2: "most reordered"
+      3: "new arrival"
+      4: "customize"
+
+  - name: CommodityTagIdMap
+    type: "map[string]int32"
+    line: 140
+    entries:
+      "none": 0
+      "top picks": 1
+      "most reordered": 2
+      "new arrival": 3
+      "customize": 4
+
+  - name: AllergensEN
+    type: "[]string"
+    comment: "过敏原英文列表(按索引)"
+    line: 204
+    entries:
+      0: "Peanuts"
+      1: "Tree nuts"
+      2: "Dairy"
+      3: "Eggs"
+      4: "Fish"
+      5: "Shellfish"
+      6: "Wheat"
+      7: "Soy"
+      8: "Celery"
+      9: "Mustard"
+      10: "Sesame"
+      11: "Sulphites"
+
+  - name: BoxHeightMap
+    type: "map[int32]int32"
+    comment: "餐盒高度配置(mm)"
+    line: 263
+    entries:
+      0: 81
+      1: 46
+      2: 46
+      3: 64
+      4: 81
+      5: 46
+      6: 65
+
+  - name: BoxWaistHeightMap
+    type: "map[int32]int32"
+    comment: "餐盒腰线高度配置(mm)"
+    line: 274
+    entries:
+      0: 41
+      1: 41
+      2: 41
+      3: 41
+      4: 41
+      5: 41
+      6: 41
+
+  - name: BoxWeiboHeightMap
+    type: "map[int32]int32"
+    comment: "双微波餐盒高度配置(mm)"
+    line: 286
+    entries:
+      6: 65
+      7: 80
+      5: 48
+      3: 65
+
+  - name: BoxWeiboLengthMap
+    type: "map[int32]int32"
+    comment: "双微波长度配置-平行方向(竖货道盒长度mm)"
+    line: 294
+    entries:
+      6: 214
+      7: 150
+      5: 188
+      3: 188
+
+  - name: BoxWeiboLength2Map
+    type: "map[int32]int32"
+    comment: "双微波长度配置-平行方向(横货道推盒长度mm)"
+    line: 302
+    entries:
+      6: 128
+      7: 150
+      5: 141
+      3: 141
+
+  - name: SpiceCabinetTypeToTempRangeMap
+    type: "map[int32]int32"
+    comment: "调料柜类型到温度范围的映射"
+    line: 324
+    entries:
+      1: 1
+      2: 1
+      3: 1
+      5: 1
+      4: 2
+
+functions:
+  - name: GetCommodityTypeMsg
+    line: 42
+    comment: "获取商品分类文案(支持中英文)"
+
+  - name: GetCommodityBoxTypeMsg
+    line: 148
+    comment: "获取餐盒类型文案: -1无餐盒 0F1菜盒 1米饭盒(微波) 2冷菜盒(沙拉) 3 2in1微波盒 4F1冷菜盒 5新米饭盒"
+
+  - name: GetCommodityShelfTypeMsg
+    line: 169
+    comment: "获取上架货道规格文案: 1大盒 2小盒 3大料 4餐具 5中料 6小料 7饮料"
+
+  - name: GetCommoditySpicyLevelMsg
+    line: 190
+    comment: "获取辣度文案: 0不辣 1微辣 2中辣 3特辣"
+
+  - name: GetCommodityAllergenMsg
+    line: 220
+    comment: "根据逗号分隔的索引字符串返回过敏原英文名列表"
+
+  - name: GetCommodityIsSaleMsg
+    line: 237
+    comment: "获取是否独立销售文案: 1独立销售 2搭配销售 3既搭配又单独"
+
+  - name: GetCommodityTagMsg
+    line: 250
+    comment: "获取商品标签文案: 1Top Picks 2Most Reordered 3New Arrival"

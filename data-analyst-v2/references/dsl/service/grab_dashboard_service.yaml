@@ -1,0 +1,107 @@
+service_file: grab_dashboard_service.go
+package: device_service
+receiver: GrabDashboardService
+description: Grab外卖数据看板服务，计算财务、营销指标及环比对比
+
+methods:
+
+  - name: NewGrabDashboardService
+    line: 17
+    receiver: (package-level)
+    params: []
+    returns: ["*GrabDashboardService"]
+    logic: 创建 GrabDashboardService 实例。
+
+  - name: GetGrabDashboard
+    line: 22
+    receiver: "*GrabDashboardService"
+    params: [ctx *qms.Context, req *proto.GetGrabDashboardReq]
+    returns: ["*proto.GetGrabDashboardResp", error]
+    logic: >
+      获取Grab数据看板。
+      1. 校验 startDate/endDate 格式和逻辑（endDate >= startDate）。
+      2. 计算天数 = endDate - startDate + 1。
+      3. pointId=0 时查门店数量（GetGrabStoreList）。
+      4. 调 calculateFinanceMetrics 计算财务指标。
+      5. 调 calculateMarketingMetrics 计算营销指标。
+      6. days<=7 时调 calculateComparison 计算环比。
+    deps:
+      - dao.TakeawayDao.GetGrabStoreList
+      - calculateFinanceMetrics
+      - calculateMarketingMetrics
+      - calculateComparison
+
+  - name: calculateFinanceMetrics
+    line: 83
+    receiver: "*GrabDashboardService"
+    params: [ctx *qms.Context, startDate string, endDate string, pointId int32, days int]
+    returns: ["*proto.DashboardFinance", error]
+    logic: >
+      计算财务指标。从 GetGrabFinanceDataGrouped 获取分组数据，两遍遍历：
+      第一遍：识别取消订单（status=canceled, categoryId=0/1）。
+      第二遍：
+        - categoryId=0/1: 统计总订单数、已结算数、取消数；已结算且 netTotal>0 计入毛收入。
+        - categoryId=3, subCategoryId=4: 取消订单补偿金额；跟踪补偿的取消订单。
+        - categoryId=3, subCategoryId=23: 事故扣款(负值)/申诉成功(正值)。
+        - categoryId=4: 广告费用（取绝对值）。
+      净补偿 = positive + negative（negative已是负数）。
+      毛收入 += 净补偿。净收入 = 毛收入 - 广告费 - 事故扣款。
+      计算比率：广告费占比、ROAS、未申诉事故率、未补偿取消率。
+      金额单位：分（cents），SGD = cents/100。日均净收入 = netRevenue / days。
+    deps:
+      - dao.TakeawayDao.GetGrabFinanceDataGrouped
+
+  - name: calculateMarketingMetrics
+    line: 250
+    receiver: "*GrabDashboardService"
+    params: [ctx *qms.Context, startDate string, endDate string, pointId int32]
+    returns: ["*proto.DashboardMarketing", error]
+    logic: >
+      计算营销指标。从 GetGrabMarketingDataAggregated 获取聚合数据。
+      CVR = conversions / impressions。CTR = clicks / impressions。
+      加购率 = addToCart / clicks。弃购率 = 1 - (conversions / addToCart)。
+    deps:
+      - dao.TakeawayDao.GetGrabMarketingDataAggregated
+
+  - name: calculateComparison
+    line: 291
+    receiver: "*GrabDashboardService"
+    params: [ctx *qms.Context, req *proto.GetGrabDashboardReq, days int, currentFinance *proto.DashboardFinance, currentMarketing *proto.DashboardMarketing]
+    returns: ["*proto.DashboardComparison", error]
+    logic: >
+      计算环比对比数据。上一周期 = startDate 前推 days 天。
+      分别计算上周期的财务和营销指标，然后 calculatePercentChange 计算各项变化百分比：
+      订单数、收入、广告费、事故扣款、CVR、CTR、广告费占比、ROAS、未申诉率、未补偿率。
+    deps:
+      - calculateFinanceMetrics
+      - calculateMarketingMetrics
+      - calculatePercentChange
+      - dao.TakeawayDao.GetGrabStoreList
+
+  - name: calculatePercentChange
+    line: 356
+    receiver: "*GrabDashboardService"
+    params: [oldValue float64, newValue float64]
+    returns: [float64]
+    logic: >
+      计算百分比变化。oldValue=0 且 newValue=0 → 0；oldValue=0 → 100；
+      否则 ((newValue - oldValue) / oldValue) * 100。
+
+  - name: divideFinanceMetrics
+    line: 367
+    receiver: "*GrabDashboardService"
+    params: [metrics *proto.DashboardFinance, count int]
+    returns: [proto.DashboardFinance]
+    logic: >
+      平均财务指标（按门店数均分）。count=0 直接返回原值。
+      订单数和金额除以 count 后四舍五入。比率和百分比保持不变。
+
+  - name: divideMarketingMetrics
+    line: 421
+    receiver: "*GrabDashboardService"
+    params: [metrics *proto.DashboardMarketing, count int]
+    returns: [proto.DashboardMarketing]
+    logic: >
+      平均营销指标（按门店数均分）。count=0 直接返回原值。
+      绝对量（impressions/clicks/addToCart/conversions）除以 count 后四舍五入。
+      比率（CVR/CTR/加购率/弃购率）保持不变。

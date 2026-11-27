@@ -1,0 +1,136 @@
+source_files:
+  - app/api/apsdelivery/route.go
+  - app/api/apsdelivery/service.go
+
+module: apsdelivery
+
+routes:
+  - method: POST
+    path: /aps_order/make/list
+    handler: ApsMakingList
+    line: 69
+    service_method: ApsMakingList
+    service_line: 19
+    params:
+      request: proto.ApsMakingListRequest
+      response: proto.ApsMakingListResponse
+    calls:
+      - aps_delivery.ApsService.ApsMakingList(ctx, req.PointId, req.Type)
+    notes: "排产列表。校验: PointId != 0 && Type > 0 && Type < 4"
+
+  - method: POST
+    path: /aps_order/make
+    handler: ApsMake
+    line: 87
+    service_method: ApsMake
+    service_line: 27
+    params:
+      request: proto.ApsMakeRequest
+      response: proto.ApsMakeResponse
+    calls:
+      - aps_delivery.ApsService.ApsMake(ctx, req.DeliveryId, req.CommodityId)
+    notes: "微波炒制"
+
+  - method: POST
+    path: /aps_order/make/finish
+    handler: ApsMakeFinish
+    line: 105
+    service_method: ApsMakeFinish
+    service_line: 33
+    params:
+      request: proto.ApsMakeFinishRequest
+      response: proto.ApsMakeFinishResponse
+    calls:
+      - aps_delivery.ApsService.ApsMakeFinish(ctx, req.DeliveryId)
+    notes: "完成打包"
+
+  - method: POST
+    path: /aps_order/quick/order
+    handler: QuickOrder
+    line: 135
+    service_method: QuickOrder
+    service_line: 38
+    params:
+      request: proto.QuickOrderRequest
+      response: proto.QuickOrderResponse
+    calls:
+      - aps_delivery.ApsService.QuickOrder(ctx, req)
+    notes: "快捷下单"
+
+  - method: POST
+    path: /aps_order/out_take/order
+    handler: OutTakeOrder
+    line: 153
+    service_method: OutTakeOrder
+    service_line: 43
+    params:
+      request: proto.OutTakeOrderRequest
+      response: proto.OutTakeOrderResponse
+    calls:
+      - aps_delivery.ApsService.OutTakeOrder(ctx, req)
+    notes: "外卖快捷下单"
+
+  - method: POST
+    path: /aps_order/out_take/items
+    handler: OutTakeItems
+    line: 172
+    service_method: OutTakeItems
+    service_line: 48
+    params:
+      request: proto.OutTakeItemsRequest
+      response: proto.OutTakeItemsResponse
+    calls:
+      - aps_delivery.ApsService.OutTakeItems(ctx, req)
+    notes: "外卖商品列表"
+
+  - method: POST
+    path: /aps_order/out_take/item_add
+    handler: OutTakeItemsAdd
+    line: 190
+    service_method: OutTakeItemsAdd
+    service_line: 54
+    params:
+      request: proto.OutTakeItemsAddRequest
+      response: proto.OutTakeItemsAddResponse
+    calls:
+      - aps_delivery.ApsService.OutTakeItemsAdd(ctx, req)
+    notes: "外卖商品映射添加/修改"
+
+  - method: POST
+    path: /aps_order/status
+    handler: OrderStatus
+    line: 208
+    service_method: OrderStatus
+    service_line: 60
+    params:
+      request: proto.OrderStatusRequest
+      response: proto.OrderStatusResponse
+    calls:
+      - aps_delivery.ApsService.OrderStatus(ctx, req)
+    notes: "订单监控"
+
+  - method: POST
+    path: /aps_order/formPoint/skipAutoOrder
+    handler: PointSkipAutoOrder
+    line: 226
+    service_method: PointSkipAutoOrder
+    service_line: 67
+    params:
+      request: proto.PointSkipAutoOrderRequest
+      response: proto.PointSkipAutoOrderResponse
+    calls:
+      - aps_delivery.ApsService.PointSkipAutoOrder(ctx, req)
+    notes: "设备v1禁用 启用k1,自动调整库存 订单"
+
+  - method: POST
+    path: /aps_order/productError/deal
+    handler: OrderProductOperation
+    line: 245
+    service_method: OrderProductOperation
+    service_line: 73
+    params:
+      request: proto.OrderProductOperationRequest
+      response: proto.OrderProductOperationResponse
+    calls:
+      - aps_delivery.ApsService.OrderProductOperation(ctx, req)
+    notes: "订单异常商品处理"

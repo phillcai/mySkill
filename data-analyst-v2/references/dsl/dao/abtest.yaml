@@ -1,0 +1,21 @@
+dao_file: abtest.go
+receiver: AbTest
+struct_var: AbTestDao
+notes_global: 纯内存 AB 测试分流器，无数据库操作
+methods:
+
+  - name: IsHitAb
+    line: 14
+    receiver: "*AbTest"
+    params: [key string, uid int32, value int32]
+    returns: [int32]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: >
+      纯内存方法，无 SQL。
+      value >= 100 直接命中返回 1。
+      uid <= 0 或 value <= 0 返回 0。
+      否则用 CRC32("{key}_{uid}") % 100 < value 判断是否命中。
+      返回 0（未命中）或 1（命中）。

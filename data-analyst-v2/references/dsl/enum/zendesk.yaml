@@ -1,0 +1,26 @@
+source_file: constant/zendesk.go
+line_count: 14
+constants:
+  - group: "ZendeskItemDrop"
+    comment: "zendesk工单未掉落物品的视频收集lark表格"
+    line: 4
+    values:
+      - name: BiTableKeyItemDrop
+        value: "ZG5JbU1VQapatesiuQilYYo2gpd"
+        comment: "lark多维表格Key"
+      - name: TableIdItemDrop
+        value: "tblK2eWcgANWihBS"
+        comment: "lark表格ID"
+
+  - group: "ZendeskMachineTicket"
+    comment: "zendesk工单machine标签的数据收集lark表格（无视频）"
+    line: 10
+    values:
+      - name: BiTableKeyMachineTicket
+        value: "ZG5JbU1VQapatesiuQilYYo2gpd"
+        comment: "使用相同的BiTableKey"
+      - name: TableIdMachineTicket
+        value: "tblfuVYhoR6gbMyr"
+        comment: "lark表格ID"
+
+variables: []

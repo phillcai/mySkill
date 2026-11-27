@@ -1,0 +1,29 @@
+file: app/subcmd/scripts/setup_seminar_calendar.go
+package: scripts
+description: Seminar 日历共享设置（共享应用日历给销售团队）
+
+functions:
+  - name: SetupSeminarCalendar
+    params:
+      - { name: c, type: "*qms.Context" }
+    returns: void
+    comment: "初始化 Seminar 日历共享"
+    steps:
+      - seminar.LoadSeminarConfig(ctx) 加载配置
+      - 检查 LarkCalendarEnabled 和 LarkCalendarId
+      - 检查 SalesEmails 配置
+      - lark.GetSeminarCalendarClient() 获取客户端
+      - ListCalendarACL 列出现有权限
+      - 遍历 SalesEmails 调用 ShareCalendarWithUser(reader 权限)
+      - 验证最终 ACL 列表
+      - 返回 JSON 结果
+
+  - name: VerifySeminarCalendarSharing
+    params:
+      - { name: c, type: "*qms.Context" }
+    returns: void
+    comment: 验证 Seminar 日历共享状态
+    logic:
+      - 加载配置
+      - ListCalendarACL 获取所有权限
+      - 返回 ACL 列表 JSON

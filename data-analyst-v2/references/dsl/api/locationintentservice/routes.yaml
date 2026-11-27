@@ -1,0 +1,213 @@
+# Auto-generated from smart-cooker/app/api/locationintentservice/route.go + service.go
+# Source proto: location_intent.proto
+# Package: locationintentservice
+# Total active routes: 13
+# Total interface methods: 13
+
+service:
+  struct: Service
+  delegate: locationintent.LocationIntentServiceInstance
+  init: "locationintent.InitLocationIntentService() in NewService()"
+  imports:
+    - locationintent: "git.geebento.com/go/smart-cooker/app/service/locationintent"
+    - dao: "git.geebento.com/go/smart-cooker/app/internal/dao"
+    - scripts: "git.geebento.com/go/smart-cooker/app/subcmd/scripts"
+
+routes:
+
+  # ===== CRUD =====
+
+  - path: /admin/location-intent/create
+    method: POST
+    handler: CreateLocationIntent
+    summary: "新增点位意向"
+    tags: [LocationIntentService]
+    request: proto.CreateLocationIntentReq
+    response: proto.LocationIntentResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.CreateLocationIntent
+    notes: |
+      service.go 内联逻辑：
+      1. 校验 req.LocationIntent 非 nil
+      2. ValidateOnRuleStruct 校验必填字段（location_name, location_category, status）
+      3. 初始化空数组（OperationHour, FoodReplenishmentTiming, LocationVideo, LocationImage）
+      4. 调用 CreateLocationIntent
+      5. MapLocationCategoryToUint32 转换类型
+      6. toProtoLocationIntent 转换输出
+      7. 查 AdminDao 补充 CreatorName
+
+  - path: /admin/location-intent/getById
+    method: POST
+    handler: GetLocationIntentById
+    summary: "查询单个点位意向"
+    tags: [LocationIntentService]
+    request: proto.GetLocationIntentByIdReq
+    response: proto.LocationIntentResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.GetLocationIntentByID
+    notes: |
+      service.go 内联逻辑：
+      1. 校验 req.Id != 0
+      2. 调用 GetLocationIntentByID
+      3. MapLocationCategoryToUint32 + toProtoLocationIntent
+      4. 查 AdminDao 补充 CreatorName
+
+  - path: /admin/location-intent/getByPage
+    method: POST
+    handler: ListLocationIntents
+    summary: "分页查询点位意向"
+    tags: [LocationIntentService]
+    request: proto.ListLocationIntentReq
+    response: proto.ListLocationIntentResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    defaults:
+      page: 1
+      page_size: 10
+      max_page_size: 100
+    service_delegate: locationintent.LocationIntentServiceInstance.ListLocationIntents
+    notes: "normalizePagination: page<1→1, size<=0→10, size>100→100"
+
+  - path: /admin/location-intent/updateById
+    method: POST
+    handler: UpdateLocationIntent
+    summary: "更新点位意向"
+    tags: [LocationIntentService]
+    request: proto.UpdateLocationIntentReq
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.UpdateLocationIntent
+    notes: |
+      service.go 内联逻辑：
+      1. 校验 req.Id != 0 且 req.LocationIntent 非 nil
+      2. 初始化空数组（OperationHour, FoodReplenishmentTiming, LocationVideo, LocationImage）
+      3. 调用 UpdateLocationIntent
+
+  - path: /admin/location-intent/delete
+    method: POST
+    handler: DeleteLocationIntent
+    summary: "删除点位意向"
+    tags: [LocationIntentService]
+    request: proto.DeleteLocationIntentReq
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.DeleteLocationIntent
+    notes: "校验 req.Id != 0"
+
+  # ===== 查询辅助 =====
+
+  - path: /admin/location-intent/getCumstomerNameByCond
+    method: POST
+    handler: GetLocationIntentCustomerNameByCond
+    summary: "查询postal or hp已存在的客户经理名字"
+    tags: [LocationIntentService]
+    request: proto.GetLocationIntentCustomerNameByCondReq
+    response: proto.GetLocationIntentCustomerNameByCondResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.GetLocationIntentCreatorByCond
+    notes: |
+      校验：postal 或 (hp_area_number + hp) 至少有一组非空
+      返回 CustomerExists{Exists: bool, CustomerName: string}
+
+  - path: /admin/location-intent/getManagerListUnderManager
+    method: POST
+    handler: GetManagerListUnderManager
+    summary: "获取客户经理列表"
+    tags: [LocationIntentService]
+    request: proto.EmptyMessage
+    response: proto.GetManagerListUnderManagerResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.GetManagerListUnderManager
+    notes: "从 middleware.GetUid(ctx) 获取当前用户ID，查询其下属经理列表"
+
+  # ===== 同步与审批 =====
+
+  - path: /admin/location-intent/refreshLocationIntentOrg
+    method: POST
+    handler: RefreshLocationIntentOrg
+    summary: "从 config 刷新点位意图的组织架构"
+    tags: [LocationIntentService]
+    request: proto.EmptyMessage
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.RefeshManagerMap
+
+  - path: /admin/location-intent/syncBitableFromDB
+    method: POST
+    handler: SyncBitableFromDB
+    summary: "同步点位意图到多维表格"
+    tags: [LocationIntentService]
+    request: proto.EmptyMessage
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: scripts.LocationIntentSchedule{}.SyncLocationIntentBitable
+    notes: "调用 subcmd/scripts 包的定时任务函数"
+
+  - path: /admin/location-intent/submitToLarkApproval
+    method: POST
+    handler: SubmitToLarkApproval
+    summary: "提交点位意图到 Lark 审批"
+    tags: [LocationIntentService]
+    request: proto.SubmitToLarkApprovalReq
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.SetInentToSubmitting
+    notes: "校验 req.Id != 0；调用 SetInentToSubmitting 设置为提交中状态"
+
+  - path: /admin/location-intent/syncApprovalStatus
+    method: POST
+    handler: SyncApprovalStatus
+    summary: "同步点位意图审批状态"
+    tags: [LocationIntentService]
+    request: proto.EmptyMessage
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.SyncApprovalsStatus
+
+  # ===== 统计报表 =====
+
+  - path: /admin/location-intent/statisticLocationIntentByManager
+    method: POST
+    handler: StatisticLocationIntentByManager
+    summary: "统计客户经理的点位意图"
+    tags: [LocationIntentService]
+    request: proto.StatisticLocationIntentByManagerReq
+    response: proto.StatisticLocationIntentByManagerResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.StatisticLocationIntentByManager
+
+  - path: /admin/location-intent/bdConversionFunnelReport
+    method: POST
+    handler: GetBDConversionFunnelReport
+    summary: "BD转化漏斗报表"
+    tags: [LocationIntentService]
+    request: proto.BDConversionFunnelReq
+    response: proto.BDConversionFunnelResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.GetBDConversionFunnelReport
+    notes: "校验 start_time 和 end_time 必填"
+
+  # ===== 状态流转 =====
+
+  - path: /admin/location-intent/transitionStatus
+    method: POST
+    handler: TransitionLocationIntentStatus
+    summary: "状态流转"
+    tags: [LocationIntentService]
+    request: proto.TransitionLocationIntentStatusReq
+    response: proto.HttpRespEmptyData
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: locationintent.LocationIntentServiceInstance.TransitionLocationIntentStatus

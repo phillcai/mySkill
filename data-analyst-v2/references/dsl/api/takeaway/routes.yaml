@@ -1,0 +1,274 @@
+# Auto-generated from smart-cooker/app/api/takeaway/route.go + service.go
+# Source proto: takeaway.proto
+# Package: takeaway
+# Total active routes: 19
+# Total interface methods: 20
+
+service:
+  struct: Service
+  delegates:
+    takeaway: device_service.Takeaway
+    doordash: device_service.Doordash
+    uber: device_service.TakeawayUber
+    grab: device_service.TakeawayGrab
+    grab_dashboard: device_service.NewGrabDashboardService()
+  imports:
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+    - dao: "git.geebento.com/go/smart-cooker/app/internal/dao"
+    - grab: "git.geebento.com/go/smart-cooker/app/internal/component/grab"
+
+routes:
+
+  # ===== 后台管理 =====
+
+  - path: /admin/pointTakeawaySave
+    method: POST
+    handler: AdminPointTakeawaySave
+    summary: "点位外卖平台配置-保存"
+    tags: [Takeaway]
+    request: proto.AdminPointTakeawaySaveReq
+    response: proto.PointTakeawaySuccessResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Takeaway.AdminPointTakeawaySave
+
+  - path: /admin/pointTakeawaySearch
+    method: POST
+    handler: AdminPointTakeawaySearch
+    summary: "点位外卖平台配置-查看"
+    tags: [Takeaway]
+    request: proto.AdminPointTakeawaySearchReq
+    response: proto.AdminPointTakeawaySearchResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Takeaway.AdminPointTakeawaySearch
+
+  - path: /admin/pointTakeawayDelete
+    method: POST
+    handler: AdminPointTakeawayDelete
+    summary: "点位外卖平台配置-删除"
+    tags: [Takeaway]
+    request: proto.AdminPointTakeawayDeleteReq
+    response: proto.PointTakeawaySuccessResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Takeaway.AdminPointTakeawayDelete
+
+  - path: /admin/takeawayCommodityList
+    method: POST
+    handler: AdminTakeawayCommodityList
+    summary: "查询外卖门店商品列表"
+    tags: [Takeaway]
+    request: proto.AdminTakeawayCommodityListReq
+    response: proto.AdminTakeawayCommodityListResp
+    bind: ShouldBindJSON
+    defaults:
+      page: 1
+      page_size: 20
+    service_delegate: device_service.Takeaway.AdminTakeawayCommodityList
+
+  - path: /admin/takeawayCommodityBindSave
+    method: POST
+    handler: AdminTakeawayCommodityBindSave
+    summary: "外卖门店商品-绑定菜单商品"
+    tags: [Takeaway]
+    request: proto.AdminTakeawayCommodityBindSaveReq
+    response: proto.PointTakeawaySuccessResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Takeaway.AdminTakeawayCommodityBindSave
+
+  - path: /admin/pointTakeawayBindMenu
+    method: POST
+    handler: AdminPointTakeawayBindMenu
+    summary: "点位外卖平台配置-绑定菜单"
+    tags: [Takeaway]
+    request: proto.AdminPointTakeawayBindMenuReq
+    response: proto.PointTakeawaySuccessResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Takeaway.AdminPointTakeawayBindMenu
+
+  - path: /admin/pointTakeawayMenuSync
+    method: POST
+    handler: AdminPointTakeawayMenuSync
+    summary: "点位外卖平台刷新菜单"
+    tags: [Takeaway]
+    request: proto.AdminPointTakeawayMenuSyncReq
+    response: proto.PointTakeawaySuccessResp
+    bind: ShouldBindJSON
+    service_delegate: INLINE
+    notes: |
+      service.go 内联逻辑：
+      1. dao.TakeawayDao.GetTakeawayById(conf_id)
+      2. 如果 platform_type == Grab，异步调用 grab.GrabClient.NotifyGrabUpdateMenu
+      3. 更新 sync_time = now()
+      4. 返回空成功
+
+  - path: /admin/updateTakeawayBusinessTime
+    method: POST
+    handler: UpdateTakeawayBusinessTime
+    summary: "更新外卖营业时间"
+    tags: [Takeaway]
+    request: proto.UpdateTakeawayBusinessTimeReq
+    response: proto.UpdateTakeawayBusinessTimeResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Takeaway.UpdateTakeawayBusinessTime
+
+  - path: /admin/grabDashboard
+    method: GET
+    handler: GetGrabDashboard
+    summary: "获取Grab数据看板"
+    description: "获取Grab数据看板，包含财务和营销指标"
+    tags: [Takeaway]
+    request: proto.GetGrabDashboardReq
+    response: proto.GetGrabDashboardResp
+    bind: MANUAL_QUERY
+    query_params:
+      - name: start_date
+        type: string
+        required: true
+        description: "开始日期 YYYY-MM-DD"
+      - name: end_date
+        type: string
+        required: true
+        description: "结束日期 YYYY-MM-DD"
+      - name: point_id
+        type: int32
+        required: false
+        default: 0
+        description: "点位ID，0=all stores"
+    service_delegate: device_service.NewGrabDashboardService().GetGrabDashboard
+
+  # ===== DoorDash 集成 =====
+
+  - path: /doordash/notify
+    method: POST
+    handler: TakeawayDoordashNotify
+    summary: "doordash统一接收"
+    tags: [Takeaway]
+    request: proto.TakeawayDoordashNotifyReq
+    response: proto.TakeawayDoordashNotifyResp
+    bind: ShouldBindJSON
+    service_delegate: NOOP  # service.go 直接返回空 resp
+    notes: "service.go 返回空 TakeawayDoordashNotifyResp{}，不做任何处理"
+
+  - path: /doordash/orderNotify
+    method: POST
+    handler: DashOrderNotify
+    summary: "doordash订单接收"
+    tags: [Takeaway]
+    request: model.DashOrderReq
+    response: proto.DashOrderNotifyResp
+    bind: ShouldBindJSON
+    output_mode: CUSTOM_HTTP_CODE  # OutputWithHttpCode(StatusAccepted)
+    http_status: 202
+    service_delegate: device_service.Doordash.TakeawayDoordashNotify
+    notes: "成功返回 HTTP 202 Accepted；请求类型用 model.DashOrderReq 而非 proto"
+
+  - path: /doordash/pullMenuUpdate/:location_id
+    method: GET
+    handler: TakeawayDoordashPullMenuUpdate
+    summary: "doordash pull 菜单更新"
+    tags: [Takeaway]
+    request: proto.TakeawayDoordashPullMenuUpdateReq
+    response: model.DoordashMenu
+    bind: ShouldBindUri  # 从 URI 路径参数绑定 location_id
+    extra_params:
+      - name: ids
+        source: query
+        type: string
+    output_mode: JSON_DIRECT  # ctx.JSON 直接输出
+    service_delegate: device_service.Takeaway.TakeawayDoordashPullMenuUpdate
+
+  - path: /doordash/dasherStatus
+    method: POST
+    handler: DoorDashDasherStatus
+    summary: "doordash订单配送状态接收"
+    tags: [Takeaway]
+    request: proto.DoorDashDasherStatusReq
+    response: proto.DoorDashDasherStatusResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Doordash.DoorDashDasherStatus
+
+  # ===== Uber 集成 =====
+
+  - path: /uber/orderNotify
+    method: POST
+    handler: UberOrderNotify
+    summary: "uber订单接收"
+    tags: [Takeaway]
+    request: proto.UberOrderNotifyReq
+    response: proto.UberOrderNotifyResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: device_service.TakeawayUber.UberOrderNotify
+
+  # ===== Grab 集成 =====
+
+  - path: /grab/oauth/token
+    method: POST
+    handler: GrabOauthToken
+    summary: "grab来获取token"
+    tags: [Takeaway]
+    request: proto.GrabOauthTokenReq
+    response: proto.GrabOauthTokenResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: device_service.TakeawayGrab.GrabOauthToken
+
+  - path: /grab/merchant/menu
+    method: GET
+    handler: GrabMerchantMenu
+    summary: "grab主动来获取菜单"
+    tags: [Takeaway]
+    request: proto.GrabMerchantMenuReq
+    response: "interface{}"  # 动态类型
+    bind: MANUAL_QUERY
+    query_params:
+      - name: merchantID
+        type: string
+      - name: partnerMerchantID
+        type: string
+    output_mode: JSON_DIRECT  # ctx.JSON 直接输出
+    service_delegate: device_service.TakeawayGrab.GrabMerchantMenu
+    notes: "返回 interface{} 类型，JSON 序列化后日志打印"
+
+  - path: /grab/orders
+    method: POST
+    handler: GrabNotifyOrders
+    summary: "grab主动推送订单"
+    tags: [Takeaway]
+    request: proto.GrabNotifyOrdersReq
+    response: proto.GrabNotifyOrdersResp
+    bind: NONE  # handler 不调用 ShouldBindJSON
+    output_mode: JSON_DIRECT
+    service_delegate: device_service.TakeawayGrab.GrabNotifyOrders
+
+  - path: /grab/webhook
+    method: POST
+    handler: GrabWebhook
+    summary: "grab Webhook"
+    tags: [Takeaway]
+    request: proto.GrabWebhookReq
+    response: proto.GrabWebhookResp
+    bind: ShouldBindJSON
+    output_mode: JSON_DIRECT
+    service_delegate: NOOP  # service.go 直接返回空 GrabWebhookResp{}
+    notes: "service.go 返回空 GrabWebhookResp{}，不做任何处理"
+
+  - path: /grab/order/state
+    method: PUT
+    handler: GrabOrderState
+    summary: "grab主动同步订单状态"
+    tags: [Takeaway]
+    request: proto.GrabOrderStateReq
+    response: proto.GrabOrderStateResp
+    bind: ShouldBindJSON
+    output_mode: JSON_DIRECT
+    service_delegate: device_service.TakeawayGrab.GrabOrderState
+
+  - path: /grab/updateOrderDetail
+    method: POST
+    handler: GrabUpdateOrderDetail
+    summary: "grab更新外卖订单信息"
+    tags: [Takeaway]
+    request: proto.GrabUpdateOrderDetailReq
+    response: proto.GrabUpdateOrderDetailResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.TakeawayGrab.GrabUpdateOrderDetail

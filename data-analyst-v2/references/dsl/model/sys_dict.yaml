@@ -1,0 +1,81 @@
+source_file: app/internal/model/sys_dict.go
+line_count: 22
+imports: []
+
+structs:
+  - name: SysDict
+    comment: "系统字典表（按模块划分，支持多语言）"
+    table_name: sys_dict
+    fields:
+      - name: ID
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key;autoIncrement"
+        comment: "字典项唯一标识（自增ID）"
+      - name: ModuleCode
+        type: string
+        column: module_code
+        json: module_code
+        gorm_extra: "size:50;not null"
+        comment: "模块编码"
+      - name: DictCode
+        type: string
+        column: dict_code
+        json: dict_code
+        gorm_extra: "size:50;not null"
+        comment: "字典类型编码"
+      - name: Code
+        type: string
+        column: code
+        json: code
+        gorm_extra: "size:50;not null"
+        comment: "字典项编码"
+      - name: Value
+        type: string
+        column: value
+        json: value
+        gorm_extra: "size:100"
+        comment: "字典项原始业务值"
+      - name: ValueEn
+        type: string
+        column: value_en
+        json: value_en
+        gorm_extra: "size:100;not null"
+        comment: "英文显示值"
+      - name: ValueCn
+        type: string
+        column: value_cn
+        json: value_cn
+        gorm_extra: "size:100;not null"
+        comment: "中文显示值"
+      - name: Sort
+        type: uint8
+        column: sort
+        json: sort
+        gorm_extra: "type:tinyint unsigned;default:0"
+        comment: "排序权重"
+      - name: IsEnabled
+        type: uint8
+        column: is_enabled
+        json: is_enabled
+        gorm_extra: "type:tinyint unsigned;not null;default:1"
+        comment: "是否启用"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        gorm_extra: "size:255"
+        comment: "备注"
+      - name: CreateTime
+        type: string
+        column: create_time
+        json: create_time
+        gorm_extra: "not null;default:CURRENT_TIMESTAMP"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: string
+        column: update_time
+        json: update_time
+        gorm_extra: "not null;default:CURRENT_TIMESTAMP"
+        comment: "更新时间"

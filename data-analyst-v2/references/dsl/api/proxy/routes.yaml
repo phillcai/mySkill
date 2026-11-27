@@ -1,0 +1,42 @@
+source_files:
+  - app/api/proxy/route.go (123 lines)
+package: proxy
+tags: Proxy
+
+service_delegates: []  # 无 service.go，逻辑全部在 route.go 的 HTTP.Proxy 方法中
+
+notes: |
+  proxy 模块没有 service.go，所有逻辑在 route.go 中。
+  RegisterHTTP 接收 *gin.Engine（非 rest.ServerOption），不使用 rest.Gin()。
+  路由通过 conf.Get().ServiceConf 动态注册：遍历配置中的 prefix -> service 映射，
+  对每个 prefix 注册 g.Any(prefix+"/*path", handler)。
+  Proxy handler 根据 serviceConf 配置转发请求到目标服务：
+  - POST: 读取 body，用 http.Client(timeout=90s) 转发
+  - 其他方法: 用 rest.ContextGet 转发
+  - 支持 RemovePrefix（去掉路由前缀）
+  - 从 ctx.Get("uid") 注入 uid header
+  - 响应直接用 ctx.Data 透传 body
+
+routes:
+  # 动态路由，根据 conf.Get().ServiceConf 配置注册
+  - path: "{prefix}/*path"
+    method: ANY  # g.Any 注册，支持所有 HTTP 方法
+    handler: Proxy
+    summary: 通用服务代理转发
+    request_type: raw body (透传)
+    response_type: raw body (透传)
+    bind: none
+    delegate: inline (HTTP.Proxy)
+    notes: |
+      动态路由：遍历 conf.Get().ServiceConf 中的所有 prefix，
+      每个 prefix 注册 g.Any(prefix+"/*path", handler)。
+      配置结构 conf.Service:
+        - Host: 目标服务地址
+        - RemovePrefix: 是否去掉路由前缀
+        - IsUseSidecar: 是否使用 sidecar（当前注释掉了）
+      转发逻辑:
+        - POST: http.Client{Timeout: 90s} 直接转发
+        - GET/其他: rest.ContextGet 转发
+      响应: ctx.Data(statusCode, contentType, body) 透传
+
+route_count: dynamic  # 路由数量由运行时配置决定

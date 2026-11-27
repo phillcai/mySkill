@@ -1,0 +1,73 @@
+source_file: app/service/cos_commodity/commodity.go
+line_count: 356
+package: cos_commodity
+struct: CommodityService
+singleton: "Commodity = &CommodityService{}"
+
+methods:
+  - name: GetPointCompany
+    line: 114
+    receiver: "*CommodityService"
+    params: "ctx *qms.Context, req *GetPointCompanyReq"
+    returns: "*GetPointCompanyResp, error"
+    logic: "HTTP POST /commodity/getPointCompany"
+
+  - name: GetPointCompanyId
+    line: 121
+    receiver: "*CommodityService"
+    params: "ctx *qms.Context, pointIds []int64"
+    returns: "map[int64]int64, error"
+    logic: "调用GetPointCompany → 返回点位→生产仓映射"
+
+  - name: GetPointMenu
+    line: 137
+    receiver: "*CommodityService"
+    params: "ctx *qms.Context, req *GetPointMenuReq"
+    returns: "*GetPointMenuResp, error"
+    logic: "HTTP POST /commodity/getPointMenu"
+
+  - name: GetCommodityInfo
+    line: 144
+    receiver: "*CommodityService"
+    params: "ctx *qms.Context, req *GetCommodityInfoReq"
+    returns: "*GetCommodityInfoResp, error"
+    logic: "HTTP POST /commodity/getCommodityInfo"
+
+  - name: GetDetailByCommodityIds
+    line: 173
+    receiver: "*CommodityService"
+    params: "commodityIds []int64, pointId int"
+    returns: "map[string]CommodityInfo"
+    logic: "HTTP POST /commodity/GetPointCommodityMulti → 按Id构建map"
+    notes: "通过多个商品id获取名称/头图/价格/菜品id"
+
+  - name: GetCommodityCategory
+    line: 203
+    receiver: "*CommodityService"
+    params: "cateIds []int"
+    returns: "map[int]string"
+    logic: "HTTP POST /commodity/getSpuCateInfo → 按Id构建map"
+
+  - name: GetCommodityCookerType
+    line: 229
+    receiver: "*CommodityService"
+    params: "commodityMap map[string]CommodityInfo"
+    returns: "map[int]int"
+    logic: "获取分类信息 → 米饭→微波 / 含'沙拉'→微波 / 其他→炒菜"
+    notes: "CookerTypeDishes=1, CookerTypeMicrowave=2"
+
+  - name: GetWeekCommodityList
+    line: 273
+    receiver: "*CommodityService"
+    params: "areaId int64"
+    returns: "map[string]GetWeekCommodityListData"
+    logic: "HTTP POST /commodity/aiorder/commodityList → 按SupplyProductId构建map"
+
+  - name: GetSupplyCookCodeMap
+    line: 316
+    receiver: "*CommodityService"
+    params: "ctx *qms.Context, tempType int32"
+    returns: "map[int64]string"
+    logic: "Redis缓存(protobuf) → 过期则查DB(GetDishesCraftList) → 缓存24h"
+    dao_calls: [dao.AigoDao.GetDishesCraftList]
+    notes: "获取炒菜码;缓存5min有效+24h TTL"

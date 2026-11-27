@@ -1,0 +1,3622 @@
+source_file: dao/admin.go
+line_count: 3339
+methods:
+  - name: GetAllCompany
+    line: 35
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.Company"
+      - type: error
+    sql: |
+      SELECT * FROM company WHERE status = ?
+    sql_type: SELECT
+    table: company
+    conditions:
+      - "status = ? (AdminUserStatusOpen)"
+    notes: "获取所有商户"
+
+  - name: CreateCompany
+    line: 44
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.Company"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO company (...)
+    sql_type: INSERT
+    table: company
+    conditions: []
+    notes: "创建商户, 自动设status/create_time/update_time"
+
+  - name: GetCompanyInfo
+    line: 55
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: int32
+    returns:
+      - type: "*model.Company"
+      - type: error
+    sql: |
+      SELECT * FROM company WHERE id = ?
+    sql_type: SELECT
+    table: company
+    conditions:
+      - "id = ?"
+    notes: "查询商户信息"
+
+  - name: GetCompanyInfoMap
+    line: 65
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.Company"
+      - type: error
+    sql: |
+      SELECT * FROM company WHERE id IN (?)
+    sql_type: SELECT
+    table: company
+    conditions:
+      - "id IN (?)"
+    notes: "批量查询商户信息"
+
+  - name: GetCompanyPriceUnit
+    line: 81
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: int32
+    returns:
+      - type: int32
+    sql: |
+      SELECT * FROM company WHERE id = ?
+    sql_type: SELECT
+    table: company
+    conditions:
+      - "id = ?"
+    notes: "获取商户币种"
+
+  - name: CreateAdminUser
+    line: 93
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminUser"
+      - name: roleIds
+        type: "[]int32"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      INSERT INTO admin_user (...)
+      INSERT INTO admin_user_role (user_id, role_id) VALUES ...  -- batch
+    sql_type: INSERT
+    table: admin_user
+    conditions: []
+    notes: "创建用户, 事务, 含角色关联"
+
+  - name: UpdateAdminUser
+    line: 128
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminUser"
+      - name: roleIds
+        type: "[]int32"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE admin_user SET name=?, account=?, rule=?, describe=?, phone=?, can_test_order=?, phone_region=?, lark_uid=? WHERE id = ?
+      INSERT IGNORE INTO admin_user_role (user_id, role_id) VALUES ...  -- batch
+      DELETE FROM admin_user_role WHERE user_id = ? AND role_id NOT IN (?)  -- 或全删
+    sql_type: UPDATE
+    table: admin_user
+    conditions:
+      - "id = ?"
+    notes: "修改用户, 事务, 含角色增删"
+
+  - name: DeleteAdminUser
+    line: 179
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userId
+        type: int32
+      - name: account
+        type: string
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_user SET account = CONCAT(?, '_', ?), status = ? WHERE id = ?
+    sql_type: UPDATE
+    table: admin_user
+    conditions:
+      - "id = ?"
+    notes: "删除用户(逻辑删除), 修改account避免唯一键冲突"
+
+  - name: UpdateAdminUserById
+    line: 189
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userId
+        type: int32
+      - name: paramMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_user SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: admin_user
+    conditions:
+      - "id = ?"
+    notes: "通用更新用户"
+
+  - name: SearchAdminUser
+    line: 197
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: account
+        type: string
+    returns:
+      - type: "*model.AdminUser"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user WHERE account = ?
+    sql_type: SELECT
+    table: admin_user
+    conditions:
+      - "account = ?"
+    notes: "根据账号查找用户, 含角色权限合并"
+
+  - name: AdminUserWithRule
+    line: 210
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: user
+        type: "*model.AdminUser"
+    returns:
+      - type: error
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "获取用户权限, 调用SearchAdminUserRoleByUserId+FormatRoleRuleString, 无直接SQL"
+
+  - name: FormatRoleRuleString
+    line: 224
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: roles
+        type: "[]*model.AdminRole"
+      - name: ruleStr
+        type: string
+    returns:
+      - type: string
+      - type: error
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "将角色权限合并为json字符串, 纯计算"
+
+  - name: SearchAdminUserByPhone
+    line: 261
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: phone
+        type: string
+      - name: phoneRegion
+        type: string
+    returns:
+      - type: "*model.AdminUser"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user WHERE phone = ? AND phone_region = ?
+    sql_type: SELECT
+    table: admin_user
+    conditions:
+      - "phone = ?"
+      - "phone_region = ?"
+    notes: "根据手机号查找"
+
+  - name: SearchAdminUserByUserId
+    line: 273
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userId
+        type: int32
+    returns:
+      - type: "*model.AdminUser"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user WHERE id = ? LIMIT 1
+    sql_type: SELECT
+    table: admin_user
+    conditions:
+      - "id = ?"
+    notes: "查找用户(First), 含权限"
+
+  - name: FindAdminUserByUserId
+    line: 286
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userId
+        type: int32
+    returns:
+      - type: "*model.AdminUser"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user WHERE id = ?
+    sql_type: SELECT
+    table: admin_user
+    conditions:
+      - "id = ?"
+    notes: "查找用户(Find), 不含权限"
+
+  - name: FindAdminUserByUserIds
+    line: 295
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.AdminUser"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user WHERE id IN (?)
+    sql_type: SELECT
+    table: admin_user
+    conditions:
+      - "id IN (?)"
+    notes: "批量查找用户"
+
+  - name: GetAdminUserList
+    line: 307
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userIds
+        type: "[]int32"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "map[int32]*model.AdminUser"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user WHERE id IN (?) AND company_id = ? (可选)
+    sql_type: SELECT
+    table: admin_user
+    conditions:
+      - "id IN (?)"
+      - "company_id = ? (可选)"
+    notes: "获取后台用户信息"
+
+  - name: SearchAdminUserList
+    line: 330
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminUserSearchReq"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]*model.AdminUser"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT COUNT(*) FROM admin_user WHERE status = ? AND name LIKE ? AND account = ? AND company_id = ?
+      SELECT * FROM admin_user WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: admin_user
+    conditions:
+      - "status = ? (Open)"
+      - "name LIKE ? (可选)"
+      - "account = ? (可选)"
+      - "company_id = ? (可选)"
+    notes: "获取后台用户列表, 分页"
+
+  - name: GetAllMenu
+    line: 354
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuType
+        type: int32
+    returns:
+      - type: "[]*model.AdminMenu"
+      - type: error
+    sql: |
+      SELECT * FROM admin_menu WHERE menu_type = ?
+    sql_type: SELECT
+    table: admin_menu
+    conditions:
+      - "menu_type = ?"
+    notes: "获取后台菜单"
+
+  - name: GetAllMenuMap
+    line: 363
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuType
+        type: int32
+    returns:
+      - type: "map[string]*model.AdminMenu"
+      - type: "map[int32]*model.AdminMenu"
+      - type: error
+    sql: |
+      SELECT * FROM admin_menu WHERE menu_type = ?
+    sql_type: SELECT
+    table: admin_menu
+    conditions:
+      - "menu_type = ?"
+    notes: "获取后台菜单Map, 按name和id两个维度"
+
+  - name: CreateAdminUserTallyman
+    line: 379
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminUserTallyman"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO admin_user_tallyman (...)
+    sql_type: INSERT
+    table: admin_user_tallyman
+    conditions: []
+    notes: "创建理货员"
+
+  - name: UpdateAdminUserTallyman
+    line: 391
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminUserTallyman"
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_user_tallyman SET name=?, account=?, point_id_list=?, rule_manager=?, lark_uid=?, gift_rule=? WHERE id = ?
+    sql_type: UPDATE
+    table: admin_user_tallyman
+    conditions:
+      - "id = ?"
+    notes: "修改理货员"
+
+  - name: DeleteAdminUserTallyman
+    line: 407
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: tallymanId
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_user_tallyman SET status = ? WHERE id = ?
+    sql_type: UPDATE
+    table: admin_user_tallyman
+    conditions:
+      - "id = ?"
+    notes: "删除理货员(逻辑删除)"
+
+  - name: ResetAdminUserTallyman
+    line: 418
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: tallymanId
+        type: int32
+      - name: password
+        type: string
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_user_tallyman SET password = ? WHERE id = ?
+    sql_type: UPDATE
+    table: admin_user_tallyman
+    conditions:
+      - "id = ?"
+    notes: "理货员重置密码"
+
+  - name: SearchAdminUserTallymanList
+    line: 429
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminUserTallyManSearchReq"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]*model.AdminUserTallyman"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT COUNT(*) FROM admin_user_tallyman WHERE status = ? AND name LIKE ? AND account = ? AND company_id = ?
+      SELECT * FROM admin_user_tallyman WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: admin_user_tallyman
+    conditions:
+      - "status = ? (Open)"
+      - "动态条件"
+    notes: "获取理货员列表, 分页"
+
+  - name: SearchAdminUserTallymanById
+    line: 453
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: tallymanId
+        type: int32
+    returns:
+      - type: "*model.AdminUserTallyman"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_tallyman WHERE id = ? LIMIT 1
+    sql_type: SELECT
+    table: admin_user_tallyman
+    conditions:
+      - "id = ?"
+    notes: "查找理货员(First)"
+
+  - name: FindAdminUserTallymanById
+    line: 462
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: tallymanId
+        type: int32
+    returns:
+      - type: "*model.AdminUserTallyman"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_tallyman WHERE id = ?
+    sql_type: SELECT
+    table: admin_user_tallyman
+    conditions:
+      - "id = ?"
+    notes: "查找理货员(Find)"
+
+  - name: BatchAdminUserTallymanByIds
+    line: 471
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: tallymanIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.AdminUserTallyman"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_tallyman WHERE id IN (?)
+    sql_type: SELECT
+    table: admin_user_tallyman
+    conditions:
+      - "id IN (?)"
+    notes: "批量查找理货员"
+
+  - name: CreateAdminUserInvestor
+    line: 487
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminUserInvestor"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      INSERT INTO admin_user_investor (...)
+    sql_type: INSERT
+    table: admin_user_investor
+    conditions: []
+    notes: "创建投资商"
+
+  - name: UpdateAdminUserInvestorById
+    line: 518
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+      - name: params
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_user_investor SET ..., update_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: admin_user_investor
+    conditions:
+      - "id = ?"
+    notes: "更新投资商"
+
+  - name: UpdateInvestorApprovalById
+    line: 530
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+      - name: params
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE investor_approval SET ..., update_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: investor_approval
+    conditions:
+      - "id = ?"
+    notes: "更新投资商候选表"
+
+  - name: GetAdminUserInvestorById
+    line: 542
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+    returns:
+      - type: "*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor WHERE id = ?
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "id = ?"
+    notes: "查找投资商"
+
+  - name: GetAdminUserInvestor
+    line: 554
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+    returns:
+      - type: "*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor WHERE id = ?
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "id = ?"
+    notes: "查找投资商(同上)"
+
+  - name: GetInvestorApprovalById
+    line: 563
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+    returns:
+      - type: "*model.InvestorApproval"
+      - type: error
+    sql: |
+      SELECT * FROM investor_approval WHERE id = ?
+    sql_type: SELECT
+    table: investor_approval
+    conditions:
+      - "id = ?"
+    notes: "根据id查找投资商候选表"
+
+  - name: GetInvestorApprovalListByIds
+    line: 572
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.InvestorApproval"
+      - type: error
+    sql: |
+      SELECT * FROM investor_approval WHERE id IN (?)
+    sql_type: SELECT
+    table: investor_approval
+    conditions:
+      - "id IN (?)"
+    notes: "批量查找投资商候选表"
+
+  - name: GetInvestorApprovalByName
+    line: 588
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+    returns:
+      - type: "*model.InvestorApproval"
+      - type: error
+    sql: |
+      SELECT * FROM investor_approval WHERE name = ?
+    sql_type: SELECT
+    table: investor_approval
+    conditions:
+      - "name = ?"
+    notes: "根据名称查找投资商候选表"
+
+  - name: GetInvestorApprovalByPhone
+    line: 597
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: phoneRegion
+        type: string
+      - name: phone
+        type: string
+    returns:
+      - type: "*model.InvestorApproval"
+      - type: error
+    sql: |
+      SELECT * FROM investor_approval WHERE phone_region = ? AND contact_phone = ?
+    sql_type: SELECT
+    table: investor_approval
+    conditions:
+      - "phone_region = ?"
+      - "contact_phone = ?"
+    notes: "根据手机号查找投资商候选表"
+
+  - name: CreateInvestorApproval
+    line: 606
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.InvestorApproval"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO investor_approval (...)
+    sql_type: INSERT
+    table: investor_approval
+    conditions: []
+    notes: "创建投资商候选表"
+
+  - name: DeleteInvestorApprovalById
+    line: 614
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      DELETE FROM investor_approval WHERE id = ?
+    sql_type: DELETE
+    table: investor_approval
+    conditions:
+      - "id = ?"
+    notes: "删除投资商候选表(物理删除)"
+
+  - name: GetAdminUserInvestorByName
+    line: 622
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+    returns:
+      - type: "*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor WHERE name = ? ORDER BY id DESC
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "name = ?"
+    notes: "根据投资商名称查找"
+
+  - name: SearchAdminUserInvestorId
+    line: 631
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: ids
+        type: "[]int32"
+      - name: name
+        type: string
+    returns:
+      - type: "[]int32"
+    sql: |
+      SELECT * FROM admin_user_investor WHERE id > 0 AND id IN (?) AND name LIKE ? ORDER BY id DESC
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "id IN (?) (可选)"
+      - "name LIKE ? (可选)"
+    notes: "获取投资商id列表"
+
+  - name: GetAdminUserBrandList
+    line: 651
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: brandUserIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.AdminUserBrand"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_brand WHERE id IN (?)
+    sql_type: SELECT
+    table: admin_user_brand
+    conditions:
+      - "id IN (?)"
+    notes: "查找品牌联系人列表"
+
+  - name: GetAdminUserBrandInfo
+    line: 667
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+    returns:
+      - type: "*model.AdminUserBrand"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_brand WHERE id = ?
+    sql_type: SELECT
+    table: admin_user_brand
+    conditions:
+      - "id = ?"
+    notes: "获取品牌商联系人"
+
+  - name: GetAdminUserBrand
+    line: 676
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: phoneRegion
+        type: string
+      - name: phone
+        type: string
+      - name: companyId
+        type: int32
+    returns:
+      - type: "*model.AdminUserBrand"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_brand WHERE phone_region = ? AND phone = ? AND company_id = ? (可选)
+    sql_type: SELECT
+    table: admin_user_brand
+    conditions:
+      - "phone_region = ?"
+      - "phone = ?"
+      - "company_id = ? (可选)"
+    notes: "获取品牌商联系人by手机号"
+
+  - name: GetBrandUserList
+    line: 689
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: int32
+      - name: name
+        type: string
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.AdminUserBrand"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT COUNT(*) FROM admin_user_brand WHERE company_id = ? AND user_name LIKE ?
+      SELECT * FROM admin_user_brand WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: admin_user_brand
+    conditions:
+      - "company_id = ?"
+      - "user_name LIKE ? (可选)"
+    notes: "获取品牌商列表, 分页"
+
+  - name: SaveAdminUserBrand
+    line: 706
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: info
+        type: "*model.AdminUserBrand"
+    returns:
+      - type: error
+    sql: |
+      -- id == 0: INSERT INTO admin_user_brand (...)
+      -- id > 0: UPDATE admin_user_brand SET user_name=?, phone_region=?, phone=?, account_type=?, update_time=? WHERE id = ?
+    sql_type: INSERT
+    table: admin_user_brand
+    conditions:
+      - "id = ? (更新时)"
+    notes: "保存品牌商联系人(新建或更新)"
+
+  - name: GetAdminUserInvestorByPhone
+    line: 722
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: phoneRegion
+        type: string
+      - name: phone
+        type: string
+    returns:
+      - type: "*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor WHERE phone_region = ? AND contact_phone = ?
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "phone_region = ?"
+      - "contact_phone = ?"
+    notes: "根据手机号查找投资商"
+
+  - name: GetInvestorByAdminUserId
+    line: 731
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adminUserId
+        type: int32
+      - name: investorId
+        type: int32
+    returns:
+      - type: "*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor WHERE admin_user_id = ?
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "admin_user_id = ?"
+    notes: "查找投资商by登录id, 平台账号时按investorId查"
+
+  - name: GetInvestorInfoByAdminUserId
+    line: 750
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adminUserId
+        type: int32
+    returns:
+      - type: "*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor WHERE admin_user_id = ?
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "admin_user_id = ?"
+    notes: "查找投资商by admin_user_id"
+
+  - name: GetInvestorIdByInvestorName
+    line: 759
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+    returns:
+      - type: "[]int32"
+    sql: |
+      SELECT * FROM admin_user_investor WHERE name LIKE ?
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "name LIKE ?"
+    notes: "查找投资商id by名称模糊搜索"
+
+  - name: GetAdminUserInvestorByIdList
+    line: 776
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor WHERE id IN (?)
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "id IN (?)"
+    notes: "批量查投资商map"
+
+  - name: GetAllAdminUserInvestorMap
+    line: 791
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "map[int32]*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions: []
+    notes: "获取所有投资商map"
+
+  - name: GetAllInvestorList
+    line: 804
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions: []
+    notes: "获取所有投资商"
+
+  - name: GetInvestorsByKey
+    line: 813
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: key
+        type: string
+    returns:
+      - type: "[]*model.AdminUserInvestor"
+      - type: error
+    sql: |
+      -- 数字: SELECT * FROM admin_user_investor WHERE id = ?
+      -- 非数字: SELECT * FROM admin_user_investor WHERE name LIKE ?
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "id = ? 或 name LIKE ?"
+    notes: "根据名称模糊搜索加盟商"
+
+  - name: UpdateAdminUserInvestor
+    line: 828
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminUserInvestor"
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_user_investor SET name=?, status=?, contact_people=?, phone_region=?, contact_phone=?, contact_district=?, contact_address=?, fee_percent=?, investor_type=?, email=?, subscribe_new_point=? WHERE id = ?
+    sql_type: UPDATE
+    table: admin_user_investor
+    conditions:
+      - "id = ?"
+    notes: "修改投资商"
+
+  - name: SearchAdminUserInvestorList
+    line: 849
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminUserInvestorSearchReq"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]*model.AdminUserInvestor"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT COUNT(*) FROM admin_user_investor WHERE 1=1 AND name LIKE ? AND status IN (?) AND company_id = ? ...
+      SELECT * FROM admin_user_investor WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: admin_user_investor
+    conditions:
+      - "动态条件: name, status, company_id, contact_people, contact_phone"
+    notes: "获取投资商列表, 分页"
+
+  - name: GetPointBusinessTimeByPointId
+    line: 879
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+    returns:
+      - type: "map[string]*model.PointBusinessTime"
+      - type: error
+    sql: |
+      SELECT * FROM point_business_time WHERE point_id = ?
+    sql_type: SELECT
+    table: point_business_time
+    conditions:
+      - "point_id = ?"
+    notes: "根据点位id获取运营时间"
+
+  - name: GetPointBusinessTimeByPointIdAndWeekDay
+    line: 895
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointIds
+        type: "[]int32"
+      - name: weekDay
+        type: string
+    returns:
+      - type: "map[int32]*model.PointBusinessTime"
+      - type: error
+    sql: |
+      SELECT * FROM point_business_time WHERE point_id IN (?) AND week_day = ?
+    sql_type: SELECT
+    table: point_business_time
+    conditions:
+      - "point_id IN (?)"
+      - "week_day = ?"
+    notes: "根据点位ids获取当天的运营时间"
+
+  - name: SavePointBusinessTimeByPointId
+    line: 914
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: "*qms.Context"
+      - name: pointId
+        type: int32
+      - name: list
+        type: "[]*model.PointBusinessTime"
+    returns:
+      - type: error
+    sql: |
+      -- 对每条记录:
+      -- 存在: UPDATE point_business_time SET ... WHERE id = ?
+      -- 不存在: INSERT INTO point_business_time (...)
+    sql_type: UPDATE
+    table: point_business_time
+    conditions:
+      - "id = ?"
+    notes: "保存运营时间(upsert)"
+
+  - name: UpdatePointInfo
+    line: 941
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.Point"
+    returns:
+      - type: error
+    sql: |
+      UPDATE point SET point_name=?, point_district=?, point_address=?, menu_id=?, ... WHERE id = ?
+    sql_type: UPDATE
+    table: point
+    conditions:
+      - "id = ?"
+    notes: "修改点位, 含缓存清除和操作日志"
+
+  - name: UpdatePointInfoByMap
+    line: 987
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: param
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE point SET ..., update_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: point
+    conditions:
+      - "id = ?"
+    notes: "修改点位(动态字段)"
+
+  - name: CreateNewPointCloseLog
+    line: 1004
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: opType
+        type: int32
+      - name: closeLog
+        type: "*model.PointCloseLog"
+    returns:
+      - type: error
+    sql: |
+      SELECT * FROM point_close_log WHERE point_id = ? AND status = 0 AND op_type = ?
+      INSERT INTO point_close_log (...)  -- 不存在时
+    sql_type: INSERT
+    table: point_close_log
+    conditions:
+      - "point_id = ?"
+      - "status = 0"
+      - "op_type = ?"
+    notes: "新增点位关闭记录"
+
+  - name: CreatePointInfo
+    line: 1027
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.Point"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO point (...)
+    sql_type: INSERT
+    table: point
+    conditions: []
+    notes: "创建点位, 默认关闭+无人模式"
+
+  - name: SearchPointList
+    line: 1049
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminPointListSearchReq"
+      - name: companyId
+        type: int32
+      - name: investorId
+        type: "[]int32"
+      - name: pointIds
+        type: "[]int32"
+      - name: halalPointIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.Point"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT p.* FROM point AS p
+      LEFT JOIN point_ext AS pe ON p.id = pe.point_id
+      WHERE p.is_delete = 0 AND ...
+      ORDER BY p.id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "JOIN point_ext"
+      - "is_delete = 0"
+      - "动态条件: has_led, is_halal, point_name, bd/sales, monitor, status, company_id, investor_id, open_status, father_id等"
+    notes: "获取点位列表, 分页"
+
+  - name: SearchOnlinePointList
+    line: 1126
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+      - name: pageSize
+        type: int32
+      - name: orderStr
+        type: string
+      - name: versionCode
+        type: int32
+      - name: favoritePointIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT *, CASE WHEN id IN (?) THEN 1 ELSE 0 END AS is_favorite
+      FROM point
+      WHERE is_test = ? AND is_show = ? AND is_delete = 0 AND open_status = ?
+        AND father_id <= 0 (或 father_id != -1)
+        AND (point_name LIKE ? OR point_address LIKE ? OR point_district LIKE ?)
+      ORDER BY ? LIMIT ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "is_test = 0"
+      - "is_show = 1"
+      - "is_delete = 0"
+      - "open_status = Open"
+    notes: "查询在线点位(App端)"
+
+  - name: SearchOnlinePointListByCoordinate
+    line: 1156
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+      - name: pageSize
+        type: int32
+      - name: orderStr
+        type: string
+      - name: versionCode
+        type: int32
+      - name: favoritePointIds
+        type: "[]int32"
+      - name: longitude
+        type: float64
+      - name: latitude
+        type: float64
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT *, CASE WHEN id IN (?) THEN 1 ELSE 0 END AS is_favorite,
+        ST_Distance_Sphere(POINT(longitude, latitude), POINT(?, ?)) AS distance
+      FROM point
+      WHERE is_test = ? AND is_show = ? AND is_delete = 0 AND open_status = ?
+        AND longitude BETWEEN -180 AND 180 AND latitude BETWEEN -90 AND 90
+      ORDER BY is_favorite DESC, distance ASC LIMIT ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "含坐标距离排序"
+    notes: "根据坐标查询在线点位"
+
+  - name: SearchOnlinePointListHasTest
+    line: 1190
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE is_show = ? AND is_delete = 0 AND father_id <= 0
+        AND point_name LIKE ? ORDER BY id DESC LIMIT ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "is_show = 1"
+      - "is_delete = 0"
+      - "father_id <= 0"
+    notes: "查询在线点位(含测试)"
+
+  - name: SearchPointByName
+    line: 1204
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+    returns:
+      - type: "*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE point_name = ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "point_name = ?"
+    notes: "查询点位by名称"
+
+  - name: SearchPointListLike
+    line: 1213
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: int32
+      - name: pointIds
+        type: "[]int32"
+      - name: pointName
+        type: string
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.Point"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE is_delete = 0 AND point_name LIKE ? AND company_id = ? AND id IN (?)
+      ORDER BY is_monitor DESC, id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "is_delete = 0"
+      - "动态条件"
+    notes: "根据点位id、点位名字查询点位列表, 分页"
+
+  - name: SearchPointIdsByCompanyId
+    line: 1237
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]int32"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE company_id = ? ORDER BY id DESC
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "company_id = ?"
+    notes: "查询商户下的所有点位id"
+
+  - name: SearchPointInfoById
+    line: 1253
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+    returns:
+      - type: "*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE id = ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "id = ?"
+    notes: "根据点位id获取明细, 含Redis缓存"
+
+  - name: SearchTestOrderPointList
+    line: 1274
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginTime
+        type: string
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE order_mode = ? AND order_mode_time < ? AND is_delete = 0
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "order_mode = ? (PointOrderModeTest)"
+      - "order_mode_time < ?"
+      - "is_delete = 0"
+    notes: "获取测试订单模式的点位列表"
+
+  - name: SearchNetsPointList
+    line: 1283
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE payment_type = 12 AND is_delete = 0
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "payment_type = 12"
+      - "is_delete = 0"
+    notes: "获取Nets支付点位列表"
+
+  - name: SearchPointInfoByIds
+    line: 1292
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE id IN (?) AND is_delete = 0
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "id IN (?)"
+      - "is_delete = 0"
+    notes: "根据点位ids获取明细map"
+
+  - name: SearchPointListByIds
+    line: 1308
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE id IN ? AND is_delete = 0
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "id IN ?"
+      - "is_delete = 0"
+    notes: "根据点位ids获取列表"
+
+  - name: GetAllPointList
+    line: 1320
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: offset
+        type: int
+      - name: limit
+        type: int
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE status = ? AND is_delete = 0 LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "status = ? (PointStatusOpen)"
+      - "is_delete = 0"
+    notes: "查询所有开启的点位"
+
+  - name: GetAllPointListByStatus
+    line: 1329
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: offset
+        type: int
+      - name: limit
+        type: int
+      - name: status
+        type: "[]int32"
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE status IN (?) AND is_delete = 0 LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "status IN (?)"
+      - "is_delete = 0"
+    notes: "查询所有未停业的点位"
+
+  - name: GetAllPointMapByStatus
+    line: 1341
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: offset
+        type: int
+      - name: limit
+        type: int
+      - name: status
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE status IN (?) AND is_delete = 0 LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "status IN (?)"
+      - "is_delete = 0"
+    notes: "同上, 返回map"
+
+  - name: SearchPointIdByName
+    line: 1357
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointName
+        type: string
+    returns:
+      - type: "[]int32"
+    sql: |
+      SELECT * FROM point WHERE point_name LIKE ? AND is_delete = 0
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "point_name LIKE ?"
+      - "is_delete = 0"
+    notes: "根据点位名称查询点位id列表"
+
+  - name: GetPointIdByInvestorId
+    line: 1376
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+      - name: pointName
+        type: string
+    returns:
+      - type: "[]int32"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE investor_id = ? AND is_delete = 0 AND point_name LIKE ? (可选)
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "investor_id = ?"
+      - "is_delete = 0"
+    notes: "获取投资商的点位id列表"
+
+  - name: GetPointListByInvestorId
+    line: 1396
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+      - name: pointName
+        type: string
+    returns:
+      - type: "map[int32]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE investor_id = ? AND is_delete = 0 AND point_name LIKE ? (可选)
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "investor_id = ?"
+      - "is_delete = 0"
+    notes: "获取投资商的点位map"
+
+  - name: GetPointListByInvestorIdAndPointId
+    line: 1416
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+      - name: pointId
+        type: int32
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE investor_id = ? AND is_delete = 0 AND id = ? (可选) ORDER BY id ASC
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "investor_id = ?"
+      - "is_delete = 0"
+    notes: "获取投资商的点位列表"
+
+  - name: GetPointMapByCompanyId
+    line: 1432
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: int32
+    returns:
+      - type: "map[int32]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE company_id = ? AND is_delete = 0
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "company_id = ?"
+      - "is_delete = 0"
+    notes: "获取商户点位map"
+
+  - name: GetMenuByMenuId
+    line: 1448
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuId
+        type: int32
+    returns:
+      - type: "*model.Menu"
+      - type: error
+    sql: |
+      SELECT * FROM menu WHERE id = ?
+    sql_type: SELECT
+    table: menu
+    conditions:
+      - "id = ?"
+    notes: "查询菜单信息"
+
+  - name: GetPointListByInvestor
+    line: 1460
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: "[]int32"
+    returns:
+      - type: "map[int32][]*proto.PointInfoItem"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE investor_id IN (?)
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "investor_id IN (?)"
+    notes: "获取投资商的点位列表(批量)"
+
+  - name: GetInvestorCommodityList
+    line: 1488
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminUserInvestorCommodityReq"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]*InvestorCommodityItem"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT c.id, c.name, c.price,
+        CASE WHEN ISNULL(ic.supply_price) THEN c.supply_price ELSE ic.supply_price END AS supply_price
+      FROM commodity AS c
+      LEFT JOIN admin_user_investor_commodity AS ic ON c.id = ic.commodity_id AND ic.investor_id = ?
+      WHERE c.company_id = ?
+      ORDER BY c.id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: commodity
+    conditions:
+      - "JOIN admin_user_investor_commodity"
+      - "company_id = ?"
+    notes: "查询投资商商品列表, 含自定义供应价"
+
+  - name: SaveInvestorCommodity
+    line: 1500
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminUserInvestorCommodityUpdateReq"
+      - name: companyId
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_commodity WHERE commodity_id = ? AND investor_id = ?
+      -- 存在: UPDATE admin_user_investor_commodity SET supply_price = ? WHERE id = ?
+      -- 不存在: INSERT INTO admin_user_investor_commodity (...)
+    sql_type: UPDATE
+    table: admin_user_investor_commodity
+    conditions: []
+    notes: "保存投资商商品供应价(upsert)"
+
+  - name: CreateAdMaterial
+    line: 1519
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminAdMaterialSaveReq"
+      - name: companyId
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      INSERT INTO ad_material (...)
+      INSERT INTO ad_point (ad_id, point_id, create_time) VALUES ...  -- batch
+    sql_type: INSERT
+    table: ad_material
+    conditions: []
+    notes: "新增广告, 事务"
+
+  - name: GetAdPointListByAdId
+    line: 1582
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adId
+        type: int32
+    returns:
+      - type: "[]*model.AdPoint"
+      - type: error
+    sql: |
+      SELECT * FROM ad_point WHERE ad_id = ?
+    sql_type: SELECT
+    table: ad_point
+    conditions:
+      - "ad_id = ?"
+    notes: "获取广告展示的点位"
+
+  - name: GetAdPointList
+    line: 1591
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: adIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.AdPoint"
+      - type: error
+    sql: |
+      SELECT * FROM ad_point WHERE point_id = ? AND ad_id IN (?) (可选)
+    sql_type: SELECT
+    table: ad_point
+    conditions:
+      - "point_id = ?"
+      - "ad_id IN (?) (可选)"
+    notes: "获取广告展示的点位"
+
+  - name: CreateAdPoint
+    line: 1604
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adPoints
+        type: "[]*model.AdPoint"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO ad_point (...) VALUES ...
+    sql_type: INSERT
+    table: ad_point
+    conditions: []
+    notes: "批量创建广告点位"
+
+  - name: DeleteAdPoint
+    line: 1612
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adIds
+        type: "[]int32"
+      - name: pointId
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      DELETE FROM ad_point WHERE ad_id IN (?) AND point_id = ?
+    sql_type: DELETE
+    table: ad_point
+    conditions:
+      - "ad_id IN (?)"
+      - "point_id = ?"
+    notes: "删除广告点位"
+
+  - name: GetAdPointListByAdIdList
+    line: 1620
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adIdList
+        type: "[]int32"
+    returns:
+      - type: "map[int32][]int32"
+      - type: error
+    sql: |
+      SELECT * FROM ad_point WHERE ad_id IN (?)
+    sql_type: SELECT
+    table: ad_point
+    conditions:
+      - "ad_id IN (?)"
+    notes: "批量获取广告点位"
+
+  - name: UpdateAdMaterial
+    line: 1640
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adId
+        type: int32
+      - name: param
+        type: "map[string]interface{}"
+      - name: deleteIds
+        type: "[]int32"
+      - name: addAdPoint
+        type: "[]*model.AdPoint"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE ad_material SET ... WHERE id = ?
+      DELETE FROM ad_point WHERE id IN (?)  -- 删除
+      INSERT INTO ad_point (...)  -- 新增
+    sql_type: UPDATE
+    table: ad_material
+    conditions:
+      - "id = ?"
+    notes: "修改广告素材, 事务"
+
+  - name: SearchAdMaterialList
+    line: 1667
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminAdMaterialSearchReq"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]*model.AdMaterial"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM ad_material WHERE company_id = ? AND ...
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: ad_material
+    conditions:
+      - "company_id = ?"
+      - "动态条件: name, ad_type, show_screen, status, ad_show_status等"
+    notes: "搜索广告素材, 分页"
+
+  - name: SearchAdMaterialListNoTotal
+    line: 1711
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminAdMaterialSearchReq"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]*model.AdMaterial"
+      - type: error
+    sql: |
+      SELECT * FROM ad_material WHERE company_id = ? AND ...
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: ad_material
+    conditions:
+      - "company_id = ?"
+    notes: "查询广告素材(不含总数)"
+
+  - name: DeleteAdMaterial
+    line: 1734
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adId
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      DELETE FROM ad_material WHERE id = ?
+      DELETE FROM ad_point WHERE ad_id = ?
+    sql_type: DELETE
+    table: ad_material
+    conditions:
+      - "id = ?"
+    notes: "删除广告素材, 事务"
+
+  - name: UpdateAdMaterialStatus
+    line: 1754
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adId
+        type: int32
+      - name: param
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE ad_material SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: ad_material
+    conditions:
+      - "id = ?"
+    notes: "修改广告素材状态"
+
+  - name: SearchAdMaterialById
+    line: 1765
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adId
+        type: int32
+    returns:
+      - type: "*model.AdMaterial"
+      - type: error
+    sql: |
+      SELECT * FROM ad_material WHERE id = ?
+    sql_type: SELECT
+    table: ad_material
+    conditions:
+      - "id = ?"
+    notes: "查询广告素材"
+
+  - name: SearchAdMaterialMapByIds
+    line: 1772
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.AdMaterial"
+      - type: error
+    sql: |
+      SELECT * FROM ad_material WHERE id IN (?)
+    sql_type: SELECT
+    table: ad_material
+    conditions:
+      - "id IN (?)"
+    notes: "批量查询广告素材"
+
+  - name: GetAdPointListByPointId
+    line: 1786
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: beginAdId
+        type: int32
+      - name: showScreen
+        type: int32
+      - name: adTypes
+        type: "[]int32"
+    returns:
+      - type: "[]*model.AdMaterial"
+      - type: error
+    sql: |
+      SELECT am.* FROM ad_material AS am
+      LEFT JOIN ad_point AS ap ON am.id = ap.ad_id
+      WHERE am.id > ? AND ap.point_id = ? AND am.show_screen = ? AND am.ad_type IN (?) AND am.status = 1
+      ORDER BY am.id ASC LIMIT 100
+    sql_type: SELECT
+    table: ad_material
+    conditions:
+      - "JOIN ad_point"
+      - "status = 1"
+    notes: "批量查询点位的广告素材"
+
+  - name: GetAllAdPointListByPointId
+    line: 1810
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginAdId
+        type: int32
+      - name: showScreen
+        type: int32
+      - name: adTypes
+        type: "[]int32"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]*model.AdMaterial"
+      - type: error
+    sql: |
+      SELECT * FROM ad_material AS am
+      WHERE am.id > ? AND am.show_screen = ? AND am.company_id = ? AND am.ad_type IN (?)
+        AND am.status = 1 AND (am.ad_show_type = 0 OR (am.ad_show_type = 1 AND ad_show_begin < ? AND ad_show_end > ?))
+      ORDER BY am.sort_value DESC, am.id DESC LIMIT 1000
+    sql_type: SELECT
+    table: ad_material
+    conditions:
+      - "status = 1"
+      - "时间范围检查"
+    notes: "查所有广告素材(按时间过滤)"
+
+  - name: CheckAdMatchPoint
+    line: 1832
+    receiver: "*Admin"
+    params:
+      - name: version
+        type: int32
+      - name: platform
+        type: int32
+      - name: ad
+        type: "*model.AdMaterial"
+      - name: adPoints
+        type: "[]int32"
+      - name: pointId
+        type: int32
+      - name: deviceModel
+        type: int32
+    returns:
+      - type: bool
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "校验广告是否匹配点位, 纯计算无SQL"
+
+  - name: CheckAdMatchUser
+    line: 1883
+    receiver: "*Admin"
+    params:
+      - name: isMember
+        type: int32
+      - name: ad
+        type: "*model.AdMaterial"
+      - name: userInfo
+        type: "*model.Users"
+      - name: firstOrder
+        type: string
+      - name: nextTicket
+        type: int32
+      - name: nextDessert
+        type: int32
+    returns:
+      - type: bool
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "校验用户画像匹配, 纯计算无SQL"
+
+  - name: GetAdPointListByApp
+    line: 1935
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginAdId
+        type: int32
+      - name: showScreen
+        type: int32
+      - name: adTypes
+        type: "[]int32"
+      - name: companyId
+        type: int32
+    returns:
+      - type: "[]*model.AdMaterial"
+      - type: error
+    sql: |
+      SELECT * FROM ad_material AS am
+      WHERE am.id > ? AND am.show_screen = ? AND am.company_id = ? AND am.ad_type IN (?)
+        AND am.status = 1 AND ...
+      ORDER BY am.sort_value DESC, am.id DESC LIMIT 100
+    sql_type: SELECT
+    table: ad_material
+    conditions:
+      - "status = 1"
+    notes: "批量查询APP Banner"
+
+  - name: BatchGetAdPointList
+    line: 1956
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: showScreen
+        type: int32
+      - name: adTypes
+        type: "[]int32"
+    returns:
+      - type: "[]*model.AdMaterial"
+      - type: error
+    sql: |
+      SELECT * FROM ad_material WHERE status = 1 AND show_screen = ? AND ad_type IN (?)
+      ORDER BY id DESC LIMIT 100
+    sql_type: SELECT
+    table: ad_material
+    conditions:
+      - "status = 1"
+    notes: "批量查询广告素材"
+
+  - name: GetDeviceScreenByAdId
+    line: 1972
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adId
+        type: int32
+    returns:
+      - type: "[]*model.AiDeviceScreen"
+      - type: error
+    sql: |
+      SELECT a.* FROM ai_device_screen AS a
+      LEFT JOIN ad_point AS b ON a.point_id = b.point_id
+      WHERE b.ad_id > ? ORDER BY a.id ASC LIMIT 100
+    sql_type: SELECT
+    table: ai_device_screen
+    conditions:
+      - "JOIN ad_point"
+    notes: "根据广告id获取对应的点位点餐屏id"
+
+  - name: GetAiDeviceByAdId
+    line: 1985
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: adId
+        type: int32
+    returns:
+      - type: "[]*model.AiDevice"
+      - type: error
+    sql: |
+      SELECT a.* FROM ai_device AS a
+      LEFT JOIN ad_point AS b ON a.point_id = b.point_id
+      WHERE b.ad_id > ? ORDER BY a.id ASC LIMIT 100
+    sql_type: SELECT
+    table: ai_device
+    conditions:
+      - "JOIN ad_point"
+    notes: "根据广告id获取对应点位的设备id"
+
+  - name: GetMerchantKeyValueByKey
+    line: 1998
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: key
+        type: string
+    returns:
+      - type: "*model.AdminConfig"
+      - type: error
+    sql: |
+      SELECT * FROM admin_config WHERE config_key = ? AND state = 0
+    sql_type: SELECT
+    table: admin_config
+    conditions:
+      - "config_key = ?"
+      - "state = 0"
+    notes: "根据Key查询商户键值对信息"
+
+  - name: SearchMerchantKeyValueList
+    line: 2009
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminMerchantKeyValueListReq"
+    returns:
+      - type: "[]*model.AdminConfig"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM admin_config WHERE 1=1 AND state = 0 AND config_key = ? AND config_value = ?
+      ORDER BY update_time DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: admin_config
+    conditions:
+      - "state = 0"
+      - "动态条件"
+    notes: "获取商户键值对列表, 分页"
+
+  - name: CreateMerchantKeyValue
+    line: 2031
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminConfig"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO admin_config (...)
+    sql_type: INSERT
+    table: admin_config
+    conditions: []
+    notes: "创建商户键值对"
+
+  - name: UpdateMerchantKeyValue
+    line: 2044
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: Id
+        type: int32
+      - name: param
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_config SET ... WHERE id = ?
+      SELECT * FROM admin_config WHERE id = ?
+    sql_type: UPDATE
+    table: admin_config
+    conditions:
+      - "id = ?"
+    notes: "更新商户键值对, 含缓存清除"
+
+  - name: UpdateAdminConfigByKey
+    line: 2063
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: configKey
+        type: string
+      - name: configValue
+        type: string
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_config SET config_value = ? WHERE config_key = ?
+    sql_type: UPDATE
+    table: admin_config
+    conditions:
+      - "config_key = ?"
+    notes: "按key更新配置值, 含缓存清除"
+
+  - name: DelMerchantKeyValueById
+    line: 2080
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: Id
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_config SET config_key = CONCAT(config_key, '_', ?), state = 1 WHERE id = ?
+    sql_type: UPDATE
+    table: admin_config
+    conditions:
+      - "id = ?"
+    notes: "删除商户键值对(逻辑删除, 改key避免唯一冲突)"
+
+  - name: SearchAllCompany
+    line: 2094
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminGetCompanyListReq"
+    returns:
+      - type: "[]*model.Company"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM company WHERE 1=1 AND id = ? AND name LIKE ? AND ...
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: company
+    conditions:
+      - "动态条件: company_id, name, address, company_type, contacts_name, contacts_phone, bd_name"
+    notes: "获取商户列表, 分页"
+
+  - name: CreateCompanyInit
+    line: 2131
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.Company"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      INSERT INTO company (...)
+      INSERT INTO admin_user (name, account, password, ..., company_id, ...)
+    sql_type: INSERT
+    table: company
+    conditions: []
+    notes: "创建商户+管理员, 事务"
+
+  - name: UpdateCompanyInit
+    line: 2159
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+      - name: paramMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE company SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: company
+    conditions:
+      - "id = ?"
+    notes: "更新商户"
+
+  - name: GetAllPointListByMonitor
+    line: 2167
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: offset
+        type: int
+      - name: limit
+        type: int
+      - name: pointIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE is_monitor = 1 AND is_delete = 0 AND is_test = 0 AND id IN (?) (可选) LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "is_monitor = 1"
+      - "is_delete = 0"
+      - "is_test = 0"
+    notes: "查询所有需要发送报表的点位"
+
+  - name: GetAllPointListByMonitorCompanyId
+    line: 2180
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: int32
+      - name: offset
+        type: int
+      - name: limit
+        type: int
+      - name: pointIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE company_id = ? AND is_monitor = 1 AND is_delete = 0 AND is_test = 0 LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "company_id = ?"
+      - "is_monitor = 1"
+      - "is_delete = 0"
+      - "is_test = 0"
+    notes: "查询需要发送报表的点位(按商户)"
+
+  - name: SearchAllPointList
+    line: 2193
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: offset
+        type: int
+      - name: limit
+        type: int
+    returns:
+      - type: "[]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM point WHERE is_delete = 0 LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: point
+    conditions:
+      - "is_delete = 0"
+    notes: "查询所有点位"
+
+  - name: GetAdminConfigValue
+    line: 2201
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: configKey
+        type: string
+    returns:
+      - type: string
+      - type: error
+    sql: |
+      SELECT * FROM admin_config WHERE config_key = ? AND state = 0
+    sql_type: SELECT
+    table: admin_config
+    conditions:
+      - "config_key = ?"
+      - "state = 0"
+    notes: "获取配置值, 含Redis缓存(60s/300s)"
+
+  - name: GetAdminConfigByKeys
+    line: 2247
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: configKeys
+        type: "[]string"
+    returns:
+      - type: "[]*model.AdminConfig"
+      - type: error
+    sql: |
+      SELECT * FROM admin_config WHERE config_key IN (?) AND state = 0
+    sql_type: SELECT
+    table: admin_config
+    conditions:
+      - "config_key IN (?)"
+      - "state = 0"
+    notes: "批量获取配置值, 含Redis缓存"
+
+  - name: IsTestUser
+    line: 2296
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userId
+        type: int32
+    returns:
+      - type: bool
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "判断是否测试用户, 读取admin_config的app_test_user配置"
+
+  - name: SearchAdminRoleList
+    line: 2317
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+      - name: companyId
+        type: int32
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.AdminRole"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM admin_role WHERE status = ? AND name LIKE ? AND company_id = ?
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: admin_role
+    conditions:
+      - "status = ? (Open)"
+      - "动态条件"
+    notes: "获取角色列表, 分页"
+
+  - name: UpdateAdminRole
+    line: 2344
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminRole"
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_role SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: admin_role
+    conditions:
+      - "id = ?"
+    notes: "修改角色, 用Save(全量更新)"
+
+  - name: CreateAdminRole
+    line: 2366
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminRole"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO admin_role (...)
+    sql_type: INSERT
+    table: admin_role
+    conditions: []
+    notes: "创建角色, 先校验名称唯一"
+
+  - name: SearchAdminRoleById
+    line: 2390
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: roleId
+        type: int32
+    returns:
+      - type: "*model.AdminRole"
+      - type: error
+    sql: |
+      SELECT * FROM admin_role WHERE id = ? LIMIT 1
+    sql_type: SELECT
+    table: admin_role
+    conditions:
+      - "id = ?"
+    notes: "查询角色"
+
+  - name: SearchAdminRoleByIds
+    line: 2397
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: roleIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.AdminRole"
+      - type: error
+    sql: |
+      SELECT * FROM admin_role WHERE id IN (?)
+    sql_type: SELECT
+    table: admin_role
+    conditions:
+      - "id IN (?)"
+    notes: "批量查询角色"
+
+  - name: SearchAdminRoleByName
+    line: 2407
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+      - name: companyId
+        type: int32
+    returns:
+      - type: "*model.AdminRole"
+      - type: error
+    sql: |
+      SELECT * FROM admin_role WHERE name = ? AND company_id = ? AND status = ? LIMIT 1
+    sql_type: SELECT
+    table: admin_role
+    conditions:
+      - "name = ?"
+      - "company_id = ?"
+      - "status = ? (Open)"
+    notes: "按名称查询角色"
+
+  - name: SearchAdminUserRoleByUserId
+    line: 2414
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userId
+        type: int32
+    returns:
+      - type: "[]*model.AdminRole"
+      - type: error
+    sql: |
+      SELECT admin_role.* FROM admin_role
+      JOIN admin_user_role ON admin_role.id = admin_user_role.role_id
+      WHERE admin_user_role.user_id = ? AND admin_role.status = ?
+    sql_type: SELECT
+    table: admin_role
+    conditions:
+      - "JOIN admin_user_role"
+      - "user_id = ?"
+      - "status = ? (Open)"
+    notes: "获取用户角色列表"
+
+  - name: GetNewsList
+    line: 2430
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: title
+        type: string
+      - name: state
+        type: int32
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.News"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM news WHERE status = ? AND state = ? AND title LIKE ?
+      ORDER BY deploy_time DESC, id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: news
+    conditions:
+      - "status = ? (Open)"
+      - "动态条件"
+    notes: "获取品牌动态列表, 分页"
+
+  - name: AddNews
+    line: 2459
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.News"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO news (...)
+    sql_type: INSERT
+    table: news
+    conditions: []
+    notes: "新增品牌动态"
+
+  - name: UpdateNews
+    line: 2467
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+      - name: param
+        type: "*model.News"
+    returns:
+      - type: error
+    sql: |
+      UPDATE news SET title=?, content=?, pic_url=?, video_url=?, update_time=? WHERE id = ?
+    sql_type: UPDATE
+    table: news
+    conditions:
+      - "id = ?"
+    notes: "编辑品牌动态"
+
+  - name: DeleteNews
+    line: 2479
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      UPDATE news SET status = ? WHERE id = ? AND state = ?
+    sql_type: UPDATE
+    table: news
+    conditions:
+      - "id = ?"
+      - "state = ? (UnDeploy)"
+    notes: "删除品牌动态(逻辑删除, 需先下架)"
+
+  - name: DeployNews
+    line: 2484
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+      - name: state
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      SELECT * FROM news WHERE id = ? LIMIT 1
+      UPDATE news SET state = ?, update_time = ?, deploy_time = ? (首次上架) WHERE id = ?
+    sql_type: UPDATE
+    table: news
+    conditions:
+      - "id = ?"
+    notes: "品牌动态上下架"
+
+  - name: GetInvestorPointAgainList
+    line: 2501
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: begin
+        type: string
+      - name: end
+        type: string
+      - name: id
+        type: int32
+    returns:
+      - type: "[]*model.AdminUserInvestorPoint"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point
+      WHERE point_id = ? AND ((begin_time <= ? AND end_time >= ?) OR (begin_time <= ? AND end_time >= ?))
+        AND id != ? (可选)
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "point_id = ?"
+      - "时间重叠检查"
+    notes: "查询投资商点位是否被重复选中"
+
+  - name: CreateInvestorPoint
+    line: 2516
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminUserInvestorPoint"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE point SET is_show_investor = 0, investor_id = ? (当前生效时) WHERE id = ?
+      INSERT INTO admin_user_investor_point (...)
+    sql_type: INSERT
+    table: admin_user_investor_point
+    conditions: []
+    notes: "创建投资商点位关联, 事务"
+
+  - name: UpdateInvestorPointByPoint
+    line: 2550
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.AdminUserInvestorPoint"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE admin_user_investor_point SET status = 3 WHERE point_id = ? AND status = 2
+      INSERT INTO admin_user_investor_point (...)
+    sql_type: UPDATE
+    table: admin_user_investor_point
+    conditions:
+      - "point_id = ?"
+    notes: "点位更换投资商, 事务"
+
+  - name: GetInvestorPointById
+    line: 2569
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+    returns:
+      - type: "*model.AdminUserInvestorPoint"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point WHERE id = ?
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "id = ?"
+    notes: "查投资商点位记录"
+
+  - name: GetInvestorPointListByPointId
+    line: 2580
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+    returns:
+      - type: "[]*model.AdminUserInvestorPoint"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point WHERE point_id = ?
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "point_id = ?"
+    notes: "查点位的投资商记录"
+
+  - name: UpdateInvestorPointById
+    line: 2592
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+      - name: paramMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE admin_user_investor_point SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: admin_user_investor_point
+    conditions:
+      - "id = ?"
+    notes: "更新投资商点位记录, 可能同步更新point表"
+
+  - name: SearchInvestorPointList
+    line: 2614
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.AdminUserInvestorPoint"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point WHERE investor_id = ?
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "investor_id = ?"
+    notes: "获取投资商点位列表, 分页"
+
+  - name: GetUnEndInvestorPointList
+    line: 2629
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.AdminUserInvestorPoint"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point WHERE status IN (1, 2) ORDER BY id DESC
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "status IN (1, 2)"
+    notes: "获取未结束的投资商点位"
+
+  - name: GetPointListByAdminUserInvestorPoint
+    line: 2639
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+    returns:
+      - type: "map[int32]*model.Point"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point WHERE investor_id = ?
+      -- 然后查 point 表
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "investor_id = ?"
+    notes: "根据investor_id获取点位列表"
+
+  - name: GetInvestorPointListByInvestorId
+    line: 2663
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+    returns:
+      - type: "[]*model.AdminUserInvestorPoint"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point WHERE investor_id = ? ORDER BY id DESC
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "investor_id = ?"
+    notes: "根据investor_id查所有点位记录"
+
+  - name: GetValidInvestorPoint
+    line: 2672
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorId
+        type: int32
+      - name: pointId
+        type: int32
+    returns:
+      - type: "*model.AdminUserInvestorPoint"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point
+      WHERE investor_id = ? AND point_id = ? AND status IN (1, 2) ORDER BY id DESC
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "investor_id = ?"
+      - "point_id = ?"
+      - "status IN (1, 2)"
+    notes: "获取有效的点位加盟商合作信息"
+
+  - name: GetInvestorPointListByInvestorIds
+    line: 2682
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: investorIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32][]*model.AdminUserInvestorPoint"
+      - type: error
+    sql: |
+      SELECT * FROM admin_user_investor_point WHERE investor_id IN (?)
+    sql_type: SELECT
+    table: admin_user_investor_point
+    conditions:
+      - "investor_id IN (?)"
+    notes: "批量查询投资商的点位关联记录"
+
+  - name: GetAdminUserByOpenId
+    line: 2703
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: larkUid
+        type: string
+    returns:
+      - type: "*model.AdminUser"
+      - type: error
+    sql: |
+      SELECT * FROM lark_user WHERE lark_uid = ? AND status = 1 LIMIT 1
+      SELECT * FROM admin_user WHERE lark_uid = ? ORDER BY id DESC
+      -- 不存在时自动创建 admin_user
+    sql_type: SELECT
+    table: lark_user
+    conditions:
+      - "lark_uid = ?"
+      - "status = 1"
+    notes: "通过Lark openId获取后台用户, 不存在自动创建"
+
+  - name: GetLarkUserMap
+    line: 2760
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "map[string]*model.LarkUser"
+      - type: error
+    sql: |
+      SELECT * FROM lark_user
+    sql_type: SELECT
+    table: lark_user
+    conditions: []
+    notes: "获取所有lark用户"
+
+  - name: GetAllLarkUserList
+    line: 2774
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.LarkUser"
+      - type: error
+    sql: |
+      SELECT * FROM lark_user WHERE status = 1
+    sql_type: SELECT
+    table: lark_user
+    conditions:
+      - "status = 1"
+    notes: "获取所有活跃lark用户"
+
+  - name: CreateLarkUser
+    line: 2783
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "[]*model.LarkUser"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO lark_user (...) VALUES ...
+    sql_type: INSERT
+    table: lark_user
+    conditions: []
+    notes: "批量新增lark用户"
+
+  - name: CreateLarkDepartment
+    line: 2791
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "[]*model.LarkDepartment"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO lark_department (...) VALUES ...
+    sql_type: INSERT
+    table: lark_department
+    conditions: []
+    notes: "批量新增lark部门"
+
+  - name: GetLarkDepartmentMap
+    line: 2799
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "map[string]*model.LarkDepartment"
+      - type: error
+    sql: |
+      SELECT * FROM lark_department
+    sql_type: SELECT
+    table: lark_department
+    conditions: []
+    notes: "获取lark部门列表"
+
+  - name: GetLarkUserEnv
+    line: 2813
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: larkUid
+        type: string
+    returns:
+      - type: string
+      - type: error
+    sql: |
+      SELECT * FROM lark_user WHERE lark_uid = ? AND status = 1
+      SELECT * FROM lark_department WHERE status = 1 ORDER BY `order` ASC
+    sql_type: SELECT
+    table: lark_user
+    conditions:
+      - "lark_uid = ?"
+    notes: "获取lark用户所属环境, 遍历部门树判断"
+
+  - name: GetLarkUserByName
+    line: 2855
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: name
+        type: string
+    returns:
+      - type: "*model.LarkUser"
+      - type: error
+    sql: |
+      SELECT * FROM lark_user WHERE name = ? AND status = 1
+    sql_type: SELECT
+    table: lark_user
+    conditions:
+      - "name = ?"
+      - "status = 1"
+    notes: "获取lark用户by name"
+
+  - name: GetLarkUserBDSales
+    line: 2865
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: larkUid
+        type: string
+    returns:
+      - type: bool
+      - type: bool
+      - type: error
+    sql: |
+      SELECT * FROM lark_user WHERE lark_uid = ? AND status = 1
+      SELECT * FROM lark_department WHERE status = 1 ORDER BY `order` ASC
+    sql_type: SELECT
+    table: lark_user
+    conditions:
+      - "lark_uid = ?"
+    notes: "获取lark用户是BD还是Sales"
+
+  - name: GetPriceStrategyList
+    line: 2904
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: companyId
+        type: int32
+      - name: name
+        type: string
+      - name: commodityType
+        type: int32
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.PriceStrategy"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM price_strategy WHERE company_id = ? AND status = 1 AND name LIKE ? AND commodity_type = ?
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: price_strategy
+    conditions:
+      - "company_id = ?"
+      - "status = 1"
+      - "动态条件"
+    notes: "获取价格策略列表, 分页"
+
+  - name: SavePriceStrategy
+    line: 2924
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.PriceStrategy"
+    returns:
+      - type: error
+    sql: |
+      -- id > 0: UPDATE price_strategy SET name=?, commodity_type=?, price=?, update_time=? WHERE id = ?
+      -- id == 0: INSERT INTO price_strategy (...)
+    sql_type: UPDATE
+    table: price_strategy
+    conditions:
+      - "id = ? (更新时)"
+    notes: "保存价格策略(新建或更新)"
+
+  - name: DeletePriceStrategy
+    line: 2940
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      UPDATE price_strategy SET status = 2, update_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: price_strategy
+    conditions:
+      - "id = ?"
+    notes: "删除价格策略(逻辑删除)"
+
+  - name: GetMenuPriceStrategyList
+    line: 2948
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuId
+        type: int32
+    returns:
+      - type: "[]*model.PriceStrategy"
+      - type: error
+    sql: |
+      SELECT price_strategy_id FROM menu_price_strategy WHERE menu_id = ?
+      SELECT * FROM price_strategy WHERE id IN (?)
+    sql_type: SELECT
+    table: menu_price_strategy
+    conditions:
+      - "menu_id = ?"
+    notes: "获取菜单价格策略列表"
+
+  - name: GetMenuPriceStrategyByMenuIds
+    line: 2964
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]map[int32]int32"
+      - type: error
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "获取菜单价格策略, 调用GetMenuPriceStrategyListByMenuIds"
+
+  - name: GetMenuPriceStrategyListByMenuIds
+    line: 2988
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32][]*model.PriceStrategy"
+      - type: error
+    sql: |
+      SELECT * FROM menu_price_strategy WHERE menu_id IN (?)
+      SELECT * FROM price_strategy WHERE id IN (?)
+    sql_type: SELECT
+    table: menu_price_strategy
+    conditions:
+      - "menu_id IN (?)"
+    notes: "批量获取菜单价格策略"
+
+  - name: BindMenuPriceStrategy
+    line: 3031
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuId
+        type: int32
+      - name: priceStrategyId
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      DELETE FROM menu_price_strategy WHERE menu_id = ? AND price_strategy_id = ?  -- 解绑旧的
+      INSERT INTO menu_price_strategy (menu_id, price_strategy_id, ...)
+      UPDATE menu_commodity SET enable_custom_price = 2, custom_price = ?, update_time = ? WHERE id = ?  -- for each
+    sql_type: INSERT
+    table: menu_price_strategy
+    conditions: []
+    notes: "绑定菜单价格策略, 事务, 含更新商品价格"
+
+  - name: DeleteMenuPriceStrategy
+    line: 3123
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuId
+        type: int32
+      - name: priceStrategyId
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      DELETE FROM menu_price_strategy WHERE menu_id = ? AND price_strategy_id = ?
+      UPDATE menu_commodity SET enable_custom_price = 0, custom_price = 0, update_time = ? WHERE id = ?  -- for each
+    sql_type: DELETE
+    table: menu_price_strategy
+    conditions:
+      - "menu_id = ?"
+      - "price_strategy_id = ?"
+    notes: "删除菜单价格策略, 事务, 含重置商品价格"
+
+  - name: GetPriceStrategyById
+    line: 3188
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+    returns:
+      - type: "*model.PriceStrategy"
+      - type: error
+    sql: |
+      SELECT * FROM price_strategy WHERE id = ?
+    sql_type: SELECT
+    table: price_strategy
+    conditions:
+      - "id = ?"
+    notes: "获取价格策略信息"
+
+  - name: GetPriceStrategyByCommodityType
+    line: 3197
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuId
+        type: int32
+      - name: commodityType
+        type: int32
+    returns:
+      - type: "*model.PriceStrategy"
+      - type: error
+    sql: |
+      SELECT t1.* FROM price_strategy AS t1
+      LEFT JOIN menu_price_strategy AS t2 ON t1.id = t2.price_strategy_id
+      WHERE t2.menu_id = ? AND t1.commodity_type = ?
+    sql_type: SELECT
+    table: price_strategy
+    conditions:
+      - "JOIN menu_price_strategy"
+      - "menu_id = ?"
+      - "commodity_type = ?"
+    notes: "获取价格策略by商品类型"
+
+  - name: GetMenuIdsByPriceStrategyIds
+    line: 3209
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: priceStrategyIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32][]int32"
+      - type: error
+    sql: |
+      SELECT * FROM menu_price_strategy WHERE price_strategy_id IN (?)
+    sql_type: SELECT
+    table: menu_price_strategy
+    conditions:
+      - "price_strategy_id IN (?)"
+    notes: "获取价格策略绑定的菜单ID列表"
+
+  - name: GetPriceStrategyListByCommodityType
+    line: 3225
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: commodityType
+        type: int32
+    returns:
+      - type: "[]*model.PriceStrategy"
+      - type: error
+    sql: |
+      SELECT * FROM price_strategy WHERE status = 1 AND commodity_type = ? (可选)
+    sql_type: SELECT
+    table: price_strategy
+    conditions:
+      - "status = 1"
+      - "commodity_type = ? (可选)"
+    notes: "获取价格策略列表by商品类型"
+
+  - name: GetPriceStrategyIDByName
+    line: 3237
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: commodityType
+        type: int32
+      - name: name
+        type: string
+    returns:
+      - type: int32
+      - type: error
+    sql: |
+      SELECT id FROM price_strategy WHERE commodity_type = ? AND name = ? AND status = 1
+    sql_type: SELECT
+    table: price_strategy
+    conditions:
+      - "commodity_type = ?"
+      - "name = ?"
+      - "status = 1"
+    notes: "按名称获取价格策略ID"
+
+  - name: GetTakeawayBusinessTimeByStoreId
+    line: 3245
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: storeId
+        type: string
+    returns:
+      - type: "map[string]*model.PointTakeawayBusinessTime"
+      - type: error
+    sql: |
+      SELECT * FROM point_takeaway_business_time WHERE store_id = ?
+    sql_type: SELECT
+    table: point_takeaway_business_time
+    conditions:
+      - "store_id = ?"
+    notes: "根据storeId获取外卖营业时间"
+
+  - name: SaveTakeawayBusinessTimeByStoreId
+    line: 3261
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: "*qms.Context"
+      - name: storeId
+        type: string
+      - name: list
+        type: "[]*model.PointTakeawayBusinessTime"
+    returns:
+      - type: error
+    sql: |
+      -- 对每条记录:
+      -- 存在: UPDATE point_takeaway_business_time SET ... WHERE id = ?
+      -- 不存在: INSERT INTO point_takeaway_business_time (...)
+    sql_type: UPDATE
+    table: point_takeaway_business_time
+    conditions: []
+    notes: "保存外卖营业时间(upsert)"
+
+  - name: SaveMenuRestriction
+    line: 3289
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuId
+        type: int32
+      - name: data
+        type: "[]*model.MenuRestriction"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE menu_restriction SET status = 2, update_time = ? WHERE menu_id = ?
+      INSERT INTO menu_restriction (...) VALUES ...
+    sql_type: UPDATE
+    table: menu_restriction
+    conditions:
+      - "menu_id = ?"
+    notes: "保存菜单销售限制(先逻辑删旧数据再插新)"
+
+  - name: GetMenuRestrictionList
+    line: 3317
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuId
+        type: int32
+    returns:
+      - type: "[]*model.MenuRestriction"
+      - type: error
+    sql: |
+      SELECT * FROM menu_restriction WHERE menu_id = ? AND status = 1
+    sql_type: SELECT
+    table: menu_restriction
+    conditions:
+      - "menu_id = ?"
+      - "status = 1"
+    notes: "获取菜单销售限制列表"
+
+  - name: GetMenuRestrictionListByMenuIds
+    line: 3326
+    receiver: "*Admin"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: menuIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32][]*model.MenuRestriction"
+      - type: error
+    sql: |
+      SELECT * FROM menu_restriction WHERE menu_id IN (?) AND status = 1
+    sql_type: SELECT
+    table: menu_restriction
+    conditions:
+      - "menu_id IN (?)"
+      - "status = 1"
+    notes: "批量获取菜单销售限制列表"

@@ -1,0 +1,86 @@
+source_files:
+  - app/api/fenjianpoint/route.go (157 lines)
+  - app/api/fenjianpoint/service.go (50 lines)
+package: fenjianpoint
+proto_source: fenjian_point.proto
+tags: FenJianPoint
+
+service_delegates:
+  - service: device_service.Tallyman
+    methods:
+      - FenJianPointPre
+      - FenJianPointSumbit
+      - FenJianPointFramePage
+      - FenJianPointCheckStock
+      - FenJianPointCharityCommoditySave
+  - service: common.TallymanCommon
+    methods:
+      - FenJianPointCommon
+
+notes: |
+  所有路由注册时均绑定到 FenJianPointCommon handler（tallyman 通用转发）。
+  FenJianPointPre/Sumbit/FramePage/CheckStock/CharityCommoditySave 有独立 handler 函数体，
+  但路由实际绑定的是 FenJianPointCommon。
+  FenJianPointCommon handler 不做 ShouldBindJSON，直接渲染 output.Data（util.FixJSON）。
+  注意: route.go 第45行路径拼写为 /tallyman/tenJianPointFramePage（t 而非 f），是源码原始拼写。
+
+routes:
+  # ===== tallyman 路由 (全部绑定 FenJianPointCommon handler) =====
+  - path: /tallyman/fenJianPointPre
+    method: POST
+    handler: FenJianPointCommon  # 路由注册绑定的是 Common handler
+    summary: 点位预分拣(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+    bind: none
+    delegate: common.TallymanCommon
+    notes: 直接渲染返回 output.Data，不走 appHttp.Output
+
+  - path: /tallyman/fenJianPointSumbit
+    method: POST
+    handler: FenJianPointCommon
+    summary: 点位预分拣上架(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+    bind: none
+    delegate: common.TallymanCommon
+
+  - path: /tallyman/tenJianPointFramePage
+    method: POST
+    handler: FenJianPointCommon
+    summary: 点位预分拣首页(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+    bind: none
+    delegate: common.TallymanCommon
+    notes: 路径拼写 tenJian（t 而非 f），是源码原始拼写
+
+  - path: /tallyman/fenJianPointCheckStock
+    method: POST
+    handler: FenJianPointCommon
+    summary: 查询调料库存(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+    bind: none
+    delegate: common.TallymanCommon
+
+  - path: /tallyman/fenJianPointCharityCommoditySave
+    method: POST
+    handler: FenJianPointCommon
+    summary: 慈善活动商品保存(转发)
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+    bind: none
+    delegate: common.TallymanCommon
+
+  - path: /tallyman/fenJianPointCommon
+    method: POST
+    handler: FenJianPointCommon
+    summary: tallyman通用请求转发
+    request_type: proto.GlobalCommonReq
+    response_type: proto.GlobalCommonResp
+    bind: none
+    delegate: common.TallymanCommon
+    notes: 直接渲染返回 output.Data（util.FixJSON），不走 appHttp.Output
+
+route_count: 6

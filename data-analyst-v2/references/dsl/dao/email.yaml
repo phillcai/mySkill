@@ -1,0 +1,220 @@
+file: email.go
+receiver: Email
+singleton: EmailDao
+
+methods:
+  - name: SaveUserEmailConfig
+    line: 16
+    receiver: "*Email"
+    params: [ctx context.Context, uid int32, emailType int32, state int32]
+    returns: [error]
+    sql_type: INSERT/UPDATE
+    table: user_email_config
+    sql: |
+      -- 先查询是否存在
+      SELECT * FROM user_email_config WHERE user_id=? AND email_type=?
+      -- 不存在则INSERT
+      INSERT INTO user_email_config (user_id, email_type, state) VALUES (?,?,?)
+      -- 存在则UPDATE
+      UPDATE user_email_config SET state=? WHERE user_id=? AND email_type=?
+    conditions:
+      - "user_id = ?"
+      - "email_type = ?"
+    notes: "先查后写（upsert 模式），内部调用 GetUserEmailConfig 判断记录是否存在"
+
+  - name: GetUserEmailConfig
+    line: 35
+    receiver: "*Email"
+    params: [ctx context.Context, uid int32, emailType int32]
+    returns: ["*model.UserEmailConfig", error]
+    sql_type: SELECT
+    table: user_email_config
+    sql: "SELECT * FROM user_email_config WHERE user_id=? AND email_type=?"
+    conditions:
+      - "user_id = ?"
+      - "email_type = ?"
+    notes: ""
+
+  - name: SaveEmailTemplate
+    line: 45
+    receiver: "*Email"
+    params: [ctx context.Context, info "*model.EmailTemplate"]
+    returns: [error]
+    sql_type: INSERT/UPDATE
+    table: email_template
+    sql: |
+      -- id==0 → INSERT (设置 create_time, update_time)
+      -- id>0  → UPDATE name, subject, file_path, placeholder, remark, update_time WHERE id=?
+    conditions:
+      - "id = ?（更新时）"
+    notes: "upsert 模式，id==0 新增，id>0 更新指定字段"
+
+  - name: GetEmailTemplate
+    line: 67
+    receiver: "*Email"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.EmailTemplate", error]
+    sql_type: SELECT
+    table: email_template
+    sql: "SELECT * FROM email_template WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: GetEmailTemplateByCode
+    line: 77
+    receiver: "*Email"
+    params: [ctx context.Context, code string]
+    returns: ["*model.EmailTemplate", error]
+    sql_type: SELECT
+    table: email_template
+    sql: "SELECT * FROM email_template WHERE code=?"
+    conditions:
+      - "code = ?"
+    notes: ""
+
+  - name: GetEmailTemplateList
+    line: 87
+    receiver: "*Email"
+    params: [ctx context.Context, name string, page int32, pageSize int32]
+    returns: ["[]*model.EmailTemplate", int64, error]
+    sql_type: SELECT
+    table: email_template
+    sql: "SELECT * FROM email_template WHERE 1=1 [AND name LIKE '%?%'] ORDER BY id DESC LIMIT ?,?"
+    conditions:
+      - "1=1（基础条件）"
+      - "name LIKE '%?%'（可选，name非空）"
+    notes: "分页查询，先COUNT再OFFSET+LIMIT，默认 page=1, pageSize=20"
+
+  - name: GetEmailTemplateListByIds
+    line: 113
+    receiver: "*Email"
+    params: [ctx context.Context, ids "[]int32"]
+    returns: ["map[int32]*model.EmailTemplate", error]
+    sql_type: SELECT
+    table: email_template
+    sql: "SELECT * FROM email_template WHERE id IN (?)"
+    conditions:
+      - "id IN (?)"
+    notes: "返回 map[id => template]，空列表直接返回空map"
+
+  - name: GetEmailTemplateNameList
+    line: 130
+    receiver: "*Email"
+    params: [ctx context.Context]
+    returns: ["[]*model.EmailTemplate", error]
+    sql_type: SELECT
+    table: email_template
+    sql: "SELECT * FROM email_template"
+    conditions: []
+    notes: "获取所有模板（全表查询）"
+
+  - name: GetEmailSendLogByTemplateId
+    line: 140
+    receiver: "*Email"
+    params: [ctx context.Context, templateIds "[]int32", businessIds "[]string"]
+    returns: ["[]*model.EmailSendLog", error]
+    sql_type: SELECT
+    table: email_send_log
+    sql: "SELECT * FROM email_send_log WHERE template_id IN (?) AND send_status=0 [AND business_id IN (?)]"
+    conditions:
+      - "template_id IN (?)"
+      - "send_status = 0"
+      - "business_id IN (?)（可选，businessIds非空）"
+    notes: "空 templateIds 直接返回空列表"
+
+  - name: GetEmailSendLogList
+    line: 159
+    receiver: "*Email"
+    params: [ctx context.Context, templateId int32, userId int32, date int32, email string, businessId string, page int32, pageSize int32]
+    returns: ["[]*model.EmailSendLog", int64, error]
+    sql_type: SELECT
+    table: email_send_log
+    sql: "SELECT * FROM email_send_log WHERE 1=1 [AND ...] ORDER BY id DESC LIMIT ?,?"
+    conditions:
+      - "1=1（基础条件）"
+      - "template_id = ?（可选，templateId>0）"
+      - "user_id = ?（可选，userId>0）"
+      - "date = ?（可选，date>0）"
+      - "email = ?（可选，email非空）"
+      - "business_id = ?（可选，businessId非空）"
+    notes: "分页查询，默认 page=1, pageSize=20"
+
+  - name: GetEmailSendLogByMessageId
+    line: 197
+    receiver: "*Email"
+    params: [ctx context.Context, messageId string]
+    returns: ["*model.EmailSendLog", error]
+    sql_type: SELECT
+    table: email_send_log
+    sql: "SELECT * FROM email_send_log WHERE message_id=?"
+    conditions:
+      - "message_id = ?"
+    notes: ""
+
+  - name: SaveEmailSendLog
+    line: 207
+    receiver: "*Email"
+    params: [ctx context.Context, info "*model.EmailSendLog"]
+    returns: [error]
+    sql_type: INSERT/UPDATE
+    table: email_send_log
+    sql: |
+      -- id==0 → INSERT (设置 create_time, update_time)
+      -- id>0  → UPDATE is_open, is_unsubscribe, is_click, update_time WHERE id=?
+    conditions:
+      - "id = ?（更新时）"
+    notes: "upsert 模式"
+
+  - name: GetEmailSendScheduleList
+    line: 227
+    receiver: "*Email"
+    params: [ctx context.Context, templateId int32, page int32, pageSize int32]
+    returns: ["[]*model.EmailSendSchedule", int64, error]
+    sql_type: SELECT
+    table: email_send_schedule
+    sql: "SELECT * FROM email_send_schedule WHERE 1=1 [AND template_id=?] ORDER BY send_time DESC LIMIT ?,?"
+    conditions:
+      - "1=1（基础条件）"
+      - "template_id = ?（可选，templateId>0）"
+    notes: "分页查询，默认 page=1, pageSize=20，ORDER BY send_time DESC"
+
+  - name: SaveEmailSendSchedule
+    line: 253
+    receiver: "*Email"
+    params: [ctx context.Context, info "*model.EmailSendSchedule"]
+    returns: [error]
+    sql_type: INSERT/UPDATE
+    table: email_send_schedule
+    sql: |
+      -- id==0 → INSERT (设置 create_time, update_time)
+      -- id>0  → UPDATE template_id, file_path, send_time, status, remark, update_time WHERE id=?
+    conditions:
+      - "id = ?（更新时）"
+    notes: "upsert 模式"
+
+  - name: UpdateEmailSendSchedule
+    line: 273
+    receiver: "*Email"
+    params: [ctx context.Context, id int32, sendState int32]
+    returns: [error]
+    sql_type: UPDATE
+    table: email_send_schedule
+    sql: "UPDATE email_send_schedule SET send_state=? WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "仅更新 send_state 字段"
+
+  - name: GetEmailWaitSendScheduleList
+    line: 278
+    receiver: "*Email"
+    params: [ctx context.Context, sendTime string]
+    returns: ["[]*model.EmailSendSchedule", error]
+    sql_type: SELECT
+    table: email_send_schedule
+    sql: "SELECT * FROM email_send_schedule WHERE send_time=? AND send_state=0 AND status=0"
+    conditions:
+      - "send_time = ?"
+      - "send_state = 0"
+      - "status = 0"
+    notes: "获取待发送的邮件计划"

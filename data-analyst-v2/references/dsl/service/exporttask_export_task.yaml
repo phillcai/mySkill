@@ -1,0 +1,57 @@
+source_file: app/service/exporttask/export_task.go
+line_count: 165
+package: exporttask
+struct: Service
+singleton: "ExportTask = &Service{}"
+
+methods:
+  - name: NewService
+    line: 21
+    receiver: ""
+    params: ""
+    returns: "*Service"
+
+  - name: GetUserExportTaskList
+    line: 25
+    receiver: "*Service"
+    params: "ctx *qms.Context, req *proto.GetUserExportTaskListReq"
+    returns: "*proto.GetUserExportTaskListResp, error"
+    logic: "获取uid → 分页 → 查询任务列表 → 批量获取创建人 → entityToProto → 构建分页"
+    dao_calls: [dao.ExportTaskDao.GetUserExportTaskList, dao.AdminDao.SearchAdminUserByUserId]
+
+  - name: entityToProto
+    line: 99
+    receiver: "*Service"
+    params: "ctx *qms.Context, task *model.ExportTask"
+    returns: "*proto.ExportTaskData"
+    logic: "model转proto(处理nil指针字段)"
+
+  - name: SaveTask
+    line: 125
+    receiver: "*Service"
+    params: "ctx *qms.Context, task *model.ExportTask"
+    returns: "error"
+    logic: "dao.ExportTaskDao.SaveTask"
+    dao_calls: [dao.ExportTaskDao.SaveTask]
+
+  - name: GetFinishedTaskByTaskNameAndParams
+    line: 132
+    receiver: "*Service"
+    params: "ctx *qms.Context, taskName string, params string"
+    returns: "*model.ExportTask, error"
+    dao_calls: [dao.ExportTaskDao.GetFinishedTaskByTaskNameAndParams]
+
+  - name: SaveNewTask
+    line: 136
+    receiver: "*Service"
+    params: "ctx *qms.Context, taskName string, params string, creatorId int32, description string"
+    returns: "error"
+    logic: "构建ExportTask(status=pending) → SaveTask"
+
+  - name: FinishTask
+    line: 147
+    receiver: "*Service"
+    params: "ctx *qms.Context, url string, fileName string, taskId int64"
+    returns: "error"
+    logic: "GetTaskById → 设status=finished/finishTime/fileUrl/fileName → SaveTask"
+    dao_calls: [dao.ExportTaskDao.GetTaskById]

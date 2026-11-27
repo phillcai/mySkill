@@ -1,0 +1,306 @@
+service_file: cs_dashboard.go
+package: device_service
+receiver: CsDashboardService
+struct_var: CsDashboard
+description: 客服数据看板服务，提供核心KPI、渠道分布、退款监控、履约概览、履约交叉钻取等多个 Dashboard 数据
+
+methods:
+
+  - name: normalizeFilter
+    line: 25
+    receiver: "*CsDashboardService"
+    params: [req *proto.CsDashboardFilterReq]
+    returns: [error]
+    logic: >
+      校验并设置默认筛选条件。
+      StartDate 默认14天前，EndDate 默认昨天，GroupDays 默认1。
+
+  - name: CsDashboardExecutive
+    line: 39
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, req *proto.CsDashboardFilterReq]
+    returns: ["*proto.CsDashboardExecutiveResp", error]
+    logic: >
+      Dashboard 1: 核心数据。
+      无额外筛选时优先读缓存(tryLoadCachedDays → aggregateCachedExecutive)。
+      实时查询：
+      - Zendesk KPI: 工单总量、工单/订单比率、自动退款率、SelfService自动解决率、电话工单占比。
+      - 退款 KPI: 退款申请率、订单退款率、自动退款率、退款金额。
+      - 订单&履约 KPI: 支付订单数、异常订单率、退款+补发占比(>=2%告警)、补发率、非异常商品履约完成率。
+      - 迷你趋势线: feedback_order_ratio、auto_refund_rate、phone_ratio、fulfillment_rate。
+    deps:
+      - tryLoadCachedDays
+      - aggregateCachedExecutive
+      - dao.CsDashboardDao.GetFeedbackKpi
+      - dao.CsDashboardDao.GetRefundKpi
+      - dao.CsDashboardDao.GetOrderKpi
+      - dao.CsDashboardDao.GetFulfillmentKpi
+      - buildTrendPoints
+
+  - name: buildTrendPoints
+    line: 144
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, filter dao.CsDashboardFilter, metric string, groupDays int32]
+    returns: ["[]*proto.CsTrendPoint"]
+    logic: >
+      构建迷你趋势线数据。DAO按天返回，groupDays>1时在内存做分桶平均(mergeTrendByGroupDays)。
+    deps:
+      - dao.CsDashboardDao.GetKpiMiniTrend
+      - mergeTrendByGroupDays
+
+  - name: dateValueToTrendPoints
+    line: 164
+    receiver: "(package-level)"
+    params: [rows []*model.CsDashboardDateValue]
+    returns: ["[]*proto.CsTrendPoint"]
+    logic: 将 DateValue 切片直接转换为 TrendPoint，不做分桶。
+
+  - name: parseDate
+    line: 173
+    receiver: "(package-level)"
+    params: [s string]
+    returns: [time.Time, error]
+    logic: >
+      多格式日期解析：优先 "2006-01-02"，然后 RFC3339、datetime 格式，最后截取前10字符。
+
+  - name: mergeTrendByGroupDays
+    line: 196
+    receiver: "*CsDashboardService"
+    params: [rows []*model.CsDashboardDateValue, groupDays int32]
+    returns: ["[]*proto.CsTrendPoint"]
+    logic: >
+      将每日趋势数据按 groupDays 分桶取平均值。
+      日期解析失败降级为不分桶直接返回。
+
+  - name: CsDashboardChannelDistribution
+    line: 246
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, req *proto.CsDashboardFilterReq]
+    returns: ["*proto.CsDashboardChannelDistributionResp", error]
+    logic: >
+      Dashboard 2: 渠道分布总览。
+      缓存优先(无 SourceChannel 筛选时)。
+      实时查询：
+      - 各渠道每日反馈量趋势(ChannelDailyTrend)。
+      - Main Issue Type 分布(从 secondary_category 聚合)。
+      - Issue Type 细分。
+      - 各渠道工单占比(ChannelShare)。
+      - 渠道平均处理时长(ChannelProcessTime)。
+      - 8业务渠道工单明细分类(TicketChannelBreakdown)。
+    deps:
+      - tryLoadCachedDays
+      - aggregateCachedChannelDistribution
+      - dao.CsDashboardDao.GetOrderKpi
+      - dao.CsDashboardDao.GetChannelDailyTrend
+      - dao.CsDashboardDao.GetIssueTypeDistribution
+      - dao.CsDashboardDao.GetIssueTypeDetail
+      - dao.CsDashboardDao.GetChannelShare
+      - dao.CsDashboardDao.GetChannelProcessTime
+      - dao.CsDashboardDao.GetTicketChannelRawRows
+      - buildTicketChannelBreakdown
+
+  - name: buildMultiTrendFromChannelDaily
+    line: 376
+    receiver: "*CsDashboardService"
+    params: [rows []*dao.CsDashboardChannelDateCountRow]
+    returns: ["[]*proto.CsMultiTrendPoint"]
+    logic: 将渠道日统计行按日期分组，转换为多系列趋势点。
+
+  - name: CsDashboardH5SelfService
+    line: 397
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, req *proto.CsDashboardFilterReq]
+    returns: ["*proto.CsDashboardH5SelfServiceResp", error]
+    logic: "Dashboard 3: H5自助服务分析（Stub）。h5_events 表未创建，返回空数据。"
+
+  - name: CsDashboardRefundMonitor
+    line: 406
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, req *proto.CsDashboardFilterReq]
+    returns: ["*proto.CsDashboardRefundMonitorResp", error]
+    logic: >
+      Dashboard 4: 退款与补发监控。
+      - 退款/补发综合趋势(buildRefundTrend)。
+      - 退款原因分布(buildRefundReasons)。
+      - 自动vs人工审核趋势。
+      - 退款用户统计(UV、高风险用户、高频用户、总退款金额)。
+      - 退款执行状态(buildRefundExecutionStats)。
+    deps:
+      - dao.CsDashboardDao.GetRefundTrend
+      - dao.CsDashboardDao.GetOrderCountByBucket
+      - dao.CsDashboardDao.GetReplaceCountByBucket
+      - dao.CsDashboardDao.GetRefundReasonDistribution
+      - dao.CsDashboardDao.GetAutoManualReviewTrend
+      - dao.CsDashboardDao.GetRefundUserStats
+      - dao.CsDashboardDao.GetRefundExecutionStatus
+
+  - name: buildRefundTrend
+    line: 486
+    receiver: "*CsDashboardService"
+    params: [refundRows []*dao.CsDashboardRefundTrendRow, orderRows []*dao.CsDashboardOrderDateCountRow, replaceRows []*dao.CsDashboardReplaceDateCountRow]
+    returns: ["[]*proto.CsRefundTrendItem"]
+    logic: 合并退款、订单、补发数据为趋势线。计算退款率、补发率、退款+补发占比。
+
+  - name: buildRefundReasons
+    line: 521
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, rows []*dao.CsDashboardRefundReasonRow]
+    returns: ["[]*proto.CsRefundReasonItem"]
+    logic: 构建退款原因分布，从 admin_config 获取原因名称。
+
+  - name: buildRefundExecutionStats
+    line: 548
+    receiver: "*CsDashboardService"
+    params: [rows []*dao.CsDashboardRefundExecutionRow]
+    returns: ["*proto.CsRefundExecutionStats"]
+    logic: >
+      构建退款执行状态统计。分类：
+      coupon_success, channel_success, coupon_fail, channel_fail, convert_coupon_success, convert_coupon_fail。
+
+  - name: CsDashboardFulfillmentOverview
+    line: 571
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, req *proto.CsDashboardFilterReq]
+    returns: ["*proto.CsDashboardFulfillmentOverviewResp", error]
+    logic: >
+      Dashboard 5a: 订单履约概览。
+      - 每日履约概览(DailyOverview)。
+      - 商品类型×设备类型热力图(ProductDeviceHeatmap)。
+      - 不同订单类型履约完成率。
+      - 各维度趋势线(device_type, product_type, order_type, store_age, point_category, user_type)。
+      - 多维度分解总览(Decomposition)。
+    deps:
+      - dao.CsDashboardFulfillmentDao.GetDailyFulfillmentOverview
+      - dao.CsDashboardFulfillmentDao.GetProductDeviceHeatmap
+      - dao.CsDashboardFulfillmentDao.GetOrderTypeFulfillment
+      - dao.CsDashboardFulfillmentDao.GetFulfillmentTrendByDimension
+      - dao.CsDashboardFulfillmentDao.GetFulfillmentDecomposition
+
+  - name: CsDashboardFulfillmentDrill
+    line: 656
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, req *proto.CsDashboardFulfillmentDrillReq]
+    returns: ["*proto.CsDashboardFulfillmentDrillResp", error]
+    logic: >
+      Dashboard 5b: 履约交叉钻取。
+      查交叉表(RowDimension × ColDimension)，计算每个单元格的履约率。
+      <94% → alert, <96% → warn, >=96% → good。
+    deps:
+      - dao.CsDashboardFulfillmentDao.GetCrossTable
+
+  - name: dimensionKeyLabel
+    line: 715
+    receiver: "(package-level)"
+    params: [dimension string, key string]
+    returns: [string]
+    logic: >
+      将维度原始 key 转换为可读名称。
+      device_type → GetDeviceTypeName, order_type → GetOrderSourceName,
+      product_type → GetCommodityTypeName, 其他直接返回 key。
+
+  - name: buildHeatmapCells
+    line: 732
+    receiver: "*CsDashboardService"
+    params: [rows []*dao.CsDashboardFulfillmentCrossRow]
+    returns: ["[]*proto.CsHeatmapCell"]
+    logic: 构建热力图单元格（行=商品类型，列=设备类型），计算履约率+级别。
+
+  - name: buildOrderTypeFulfillment
+    line: 756
+    receiver: "*CsDashboardService"
+    params: [rows []*dao.CsDashboardFulfillmentGroupRow]
+    returns: ["[]*proto.CsOrderTypeFulfillmentItem"]
+    logic: 构建订单类型履约数据，计算 CompletedProducts/ValidProducts 的履约率。
+
+  - name: buildFulfillmentMultiTrend
+    line: 775
+    receiver: "*CsDashboardService"
+    params: [rows []*dao.CsDashboardFulfillmentDateGroupRow, dimension string]
+    returns: ["[]*proto.CsMultiTrendPoint"]
+    logic: 构建履约多系列趋势，按日期分组+维度转可读名称。
+
+  - name: buildDecomposition
+    line: 799
+    receiver: "*CsDashboardService"
+    params: [rows []*dao.CsDashboardDecompositionRow]
+    returns: ["[]*proto.CsFulfillmentDecompositionGroup"]
+    logic: >
+      构建多维度分解数据。按 Dimension 分组，每个维度值计算履约率+级别+占比。
+
+  - name: tryLoadCachedDays
+    line: 851
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, startDate string, endDate string, pointId int32, excludeReviews bool]
+    returns: ["[]*model.CsDashboardDaily", bool]
+    logic: >
+      尝试从缓存加载日期范围数据。
+      不含今天（今天未预计算）。缓存不完整时自动回填缺失日期。
+      回填失败则回退到实时查询。
+    deps:
+      - dao.CsDashboardCacheDao.GetCachedDailyMetrics
+      - dao.CsDashboardCacheDao.ComputeAndSaveDailyMetrics
+
+  - name: aggregateCachedExecutive
+    line: 920
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, rows []*model.CsDashboardDaily, groupDays int32]
+    returns: ["*proto.CsDashboardExecutiveData"]
+    logic: >
+      从缓存数据聚合 Executive Dashboard 指标。
+      聚合所有天数的 feedbackTotal、orderCount、refundCount 等，
+      计算各 KPI 比率，构建趋势线(支持groupDays分桶)。
+
+  - name: aggregateCachedChannelDistribution
+    line: 1096
+    receiver: "*CsDashboardService"
+    params: [ctx *qms.Context, rows []*model.CsDashboardDaily]
+    returns: ["*proto.CsDashboardChannelDistributionData"]
+    logic: >
+      从缓存数据聚合渠道分布指标。
+      从 JSON 列解析 FeedbackByMainIssue、FeedbackBySecondary、FeedbackByChannel，
+      聚合 Main Issue Type 分布、细分、渠道占比、渠道每日趋势、渠道加权平均处理时长。
+
+  - name: buildTicketChannelBreakdown
+    line: 1260
+    receiver: "(package-level)"
+    params: [rows []*model.CsTicketChannelRawRow]
+    returns: ["[]*proto.CsTicketChannelItem"]
+    logic: >
+      将 DAO 原始行映射为 8 业务渠道+子渠道计数列表。
+      固定输出顺序：voice → whatsapp → messaging → app → h5 → web → email → other_api。
+
+  - name: classifyTicketChannel
+    line: 1317
+    receiver: "(package-level)"
+    params: [row *model.CsTicketChannelRawRow]
+    returns: [channel string, subChannel string]
+    logic: >
+      将一行原始分组数据映射到 (渠道, 子渠道)。
+      优先级：Zendesk via.channel > source_channel。
+      voice: voice/phone/outbound_voice/cti/cti_outbound/voicemail/cti_voicemail。
+      whatsapp: whatsapp/WhatsApp。
+      messaging: native_messaging/messaging/line/facebook_messenger/wechat/sunshine_conversations_api。
+      source_channel=11(RefundApply): come_from=h5 → H5/refund, 否则 → App/refund。
+      source_channel=1,12(InApp,SelfService): → App/子渠道由classifyAppSub决定。
+      source_channel=13(H5): → H5/子渠道由classifyWechatFeedbackSub决定。
+      web: source_channel=2 或 zendesk web/web_form/web_widget/chat/mobile_sdk/mobile。
+      email: source_channel=4 或 zendesk email。
+      other_api: zendesk api/system/rule。
+
+  - name: classifyAppSub
+    line: 1364
+    receiver: "(package-level)"
+    params: [sourceType int, feedbackType *int]
+    returns: [string]
+    logic: >
+      推导 app 渠道的子渠道。
+      sourceType=OrderReview → order_review，否则由 classifyWechatFeedbackSub 决定。
+
+  - name: classifyWechatFeedbackSub
+    line: 1372
+    receiver: "(package-level)"
+    params: [feedbackType *int]
+    returns: [string]
+    logic: >
+      根据 wechat_feedback_submissions.feedback_type 推导子渠道。
+      feedbackType=Payment → payment，否则 → other。

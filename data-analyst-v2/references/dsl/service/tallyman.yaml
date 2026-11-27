@@ -1,0 +1,893 @@
+source_file: service/device_service/tallyman.go
+line_count: 6212
+methods:
+  - name: TallymanDeviceSignalingSend
+    line: 39
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceSignalingSendReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "验证用户登录和参数，防重复请求锁，校验设备存在和在线状态，校验理货员权限和点位绑定，创建信令日志，异步发送设备信令（InstructionType=999走数据消息，否则走标准信令）"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.TallymanDao.SearchTallymanById, dao.DeviceDao.CreateDeviceSignalLog]
+    service_calls: [NewService().SendDeviceOrScreenDataMsg, NewService().SendSignaling]
+    post_process: "异步goroutine发送MQTT消息"
+    notes: "InstructionType=999用于特殊数据消息通道"
+
+  - name: TallymanDeviceSignalingStatusQuery
+    line: 97
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceSignalingStatusQueryReq"}]
+    returns: [{type: "*proto.TallymanDeviceSignalingStatusQueryResp"}, {type: error}]
+    logic: "验证登录和参数，查询设备和信令日志，将AckCode从base64解码为16进制字符串返回"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.GetDeviceSignalLogInfo]
+    service_calls: []
+    post_process: "base64解码AckCode并转为16进制"
+    notes: ""
+
+  - name: TallymanDeviceSignalingStatusBatchQuery
+    line: 134
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceSignalingStatusBatchQueryReq"}]
+    returns: [{type: "*proto.TallymanDeviceSignalingStatusBatchQueryResp"}, {type: error}]
+    logic: "批量查询信令状态，验证参数和设备，批量获取信令日志并逐条解码AckCode为16进制"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.BatchGetDeviceSignalLogInfo]
+    service_calls: []
+    post_process: "批量base64解码AckCode"
+    notes: ""
+
+  - name: TallymanToolsOrderProductList
+    line: 181
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsOrderProductListReq"}]
+    returns: [{type: "*proto.TallymanToolsOrderProductListResp"}, {type: error}]
+    logic: "根据订单号查询订单及其商品列表，过滤未付款订单，返回每个商品的cook_state、清货状态、锁定状态、出库状态等详情"
+    dao_calls: [dao.OrderDao.GetOrderByOrderNo, dao.OrderDao.GetOrderProductList]
+    service_calls: []
+    post_process: "组装OrderProduct为proto结构"
+    notes: "cook_state=255表示取消"
+
+  - name: TallymanUserLogin
+    line: 229
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanUserLoginReq"}]
+    returns: [{type: "*proto.TallymanUserLoginResp"}, {type: error}]
+    logic: "理货员账号密码登录：查询理货员信息，校验状态和密码，生成7天有效JWT Token"
+    dao_calls: [dao.TallymanDao.SearchTallymanUser]
+    service_calls: [util.GenerateTokenByUserIdV2]
+    post_process: "返回token、理货员信息、权限列表"
+    notes: "JWT Subject为JWTSubjectTallyman"
+
+  - name: TallymanUserUpdatePassword
+    line: 263
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanUserUpdatePasswordReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "理货员修改密码：验证旧密码正确后更新新密码"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.TallymanDao.UpdateTallymanById]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanPointList
+    line: 292
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanPointListReq"}]
+    returns: [{type: "*proto.TallymanPointListResp"}, {type: error}]
+    logic: "理货员点位列表：按公司和权限过滤点位，批量查询设备、子柜、货道、库存、临期/过期数量、打包袋数量，计算未设置理货时间的货道数，按pointId倒序"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.PointDao.SearchPointListByAll, dao.DeviceDao.GetDeviceMapByPointId, dao.DeviceDao.BatchGetContainerByDeviceId, dao.Inventory.BatchGetInventoryShelfByDeviceId, dao.Commodity.GetByIds, dao.Inventory.GetInventoryPointToDeviceByPointIdsNew, dao.Inventory.GetInventoryDeviceExpireStock, dao.Inventory.GetInventoryDevicePackageByDeviceIdList]
+    service_calls: [self.TallymanTasksList]
+    post_process: "聚合冷柜/饮料甜品库存，计算UnsetNum（未设置理货时间的货道数）"
+    notes: "支持输入设备ID(>40000)反查点位"
+
+  - name: TallymanPointInfo
+    line: 465
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanPointInfoReq"}]
+    returns: [{type: "*proto.TallymanPointInfoResp"}, {type: error}]
+    logic: "理货员点位详情：获取点位、设备、子柜列表，查询每个子柜的货道库存详情（含商品名、理货时间、过期配置），以及待上架商品和采购计划状态"
+    dao_calls: [dao.AdminDao.SearchPointInfoById, dao.DeviceDao.GetDeviceInfoByPointId, dao.DeviceDao.GetContainerByDeviceId, dao.Inventory.GetInventoryShelfByDeviceId, dao.Commodity.GetByIds, dao.Commodity.BatchGetCommodityExtendMapByIds, dao.Inventory.GetPointCommodityWait, dao.Inventory.GetPointPurchasePlanInfoByPointDate, dao.DeviceDao.GetContainerShelfByContainerId]
+    service_calls: [self.TallymanTasksList]
+    post_process: "计算HasPre状态(0=无预上架,1=有待分配,2=已确认采购计划)"
+    notes: ""
+
+  - name: TallymanPointCommodity
+    line: 603
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanPointInfoReq"}]
+    returns: [{type: "*proto.TallymanPointCommodityResp"}, {type: error}]
+    logic: "点位商品库：获取点位菜单商品和外卖菜单商品的并集，支持按商品类型和货架类型过滤"
+    dao_calls: [dao.AdminDao.SearchPointInfoById, dao.Commodity.QueryMenuCommodityByMenuId, dao.TakeawayDao.GetTakeawayByPointId, dao.Commodity.QueryMenuCommodityByMenuIds, dao.Commodity.GetCommodityMealInfo, dao.Commodity.GetByIds, dao.Commodity.BatchGetCommodityExtendMapByIds]
+    service_calls: []
+    post_process: "标记saleType=1(外卖专属商品)"
+    notes: "外卖菜单的套餐商品会展开为子商品"
+
+  - name: TallymanCommodityPutInPre
+    line: 690
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCommodityPutInPreReq"}]
+    returns: [{type: "*proto.TallymanCommodityPutInPreResp"}, {type: error}]
+    logic: "预上架试算：根据商品列表和子柜容量，调用Inventory.ApiInShelfPre计算货道分配方案，返回已分配和未分配商品列表"
+    dao_calls: [dao.DeviceDao.GetDeviceContainerById, dao.Commodity.GetByIds]
+    service_calls: [Inventory.ApiInShelfPre]
+    post_process: "排序：已分配按shelfId升序，未分配按commodityId降序"
+    notes: ""
+
+  - name: TallymanCommodityPutInSubmit
+    line: 764
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCommodityPutInSubmitReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "上架提交：验证理货员、子柜、设备、点位，同步商品价格，创建操作记录，调用库存出入库API，记录温度埋点，异步刷新外卖库存和同步货道"
+    dao_calls: [dao.AdminDao.SearchAdminUserTallymanById, dao.DeviceDao.GetDeviceContainerById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById]
+    service_calls: [Commodity.SyncCommodityPrice, Inventory.ApiShelfOutByUser, self.TallymanOperationTemperature, Takeaway.TakeawayReferStock, NewService().DeviceSyncShelfStock]
+    post_process: "异步goroutine刷新Grab库存和同步货道"
+    notes: "reasonType固定为10"
+
+  - name: TallymanCommodityBalance
+    line: 842
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCommodityPutInSubmitReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "调平操作：区分正负数量分别做调平入库和调平出库，记录操作日志，温度埋点，异步发送到货push、刷新外卖库存、同步货道。特殊逻辑：寿司上架触发push通知"
+    dao_calls: [dao.AdminDao.SearchAdminUserTallymanById, dao.DeviceDao.GetDeviceContainerById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById]
+    service_calls: [Commodity.SyncCommodityPrice, Inventory.ApiShelfOutByUser, self.TallymanOperationTemperature, Wechat.WechatMenuArrivalAddStock, Takeaway.TakeawayReferStock, NewService().DeviceSyncShelfStock, Push.SendSushiUpPush]
+    post_process: "寿司商品上架时推送到关联点位(366→50,367→54)"
+    notes: ""
+
+  - name: TallymanCommodityDispose
+    line: 970
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCommodityDisposeReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "销货操作：负数转正数，调用库存出库API，记录温度埋点，异步刷新外卖库存和同步货道。如果关联分拣车(carId>0)，创建过期库存记录"
+    dao_calls: [dao.AdminDao.SearchAdminUserTallymanById, dao.DeviceDao.GetDeviceContainerById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.FenJianCarDao.CreateCentralKitchenCarPointExpiredStock]
+    service_calls: [Commodity.SyncCommodityPrice, Inventory.ApiShelfOutByUser, self.TallymanOperationTemperature, Takeaway.TakeawayReferStock, NewService().DeviceSyncShelfStock]
+    post_process: "分拣车关联时创建CentralKitchenCarPointExpiredStock记录"
+    notes: ""
+
+  - name: GetErrStr
+    line: 1074
+    receiver: TallymanService
+    params: [{name: ret, type: int32}]
+    returns: [{type: string}]
+    logic: "根据错误码查询InventoryOperationErrMap返回中文错误描述"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "纯工具方法"
+
+  - name: TallymanOperationRecord
+    line: 1082
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanOperationRecordReq"}]
+    returns: [{type: "*proto.TallymanOperationRecordResp"}, {type: error}]
+    logic: "查询理货员操作记录：按操作类型和设备名称搜索，批量查询设备、子柜、点位、理货员名称，分页返回"
+    dao_calls: [dao.AdminDao.SearchAdminUserTallymanById, dao.DeviceDao.GetDeviceBySearchByName, dao.TallymanDao.GetTallymanOperationRecord, dao.DeviceDao.BatchGetDeviceMap, dao.DeviceDao.BatchGetDeviceContainerByIds, dao.AdminDao.SearchPointInfoByIds, dao.TallymanDao.SearchTallymanMapByIds]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanOperationDetail
+    line: 1163
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanOperationDetailReq"}]
+    returns: [{type: "*proto.TallymanOperationDetailResp"}, {type: error}]
+    logic: "查询操作记录明细：获取记录详情、点位名称、子柜信息、图片列表和商品明细"
+    dao_calls: [dao.TallymanDao.GetTallymanOperationRecordDetail, dao.AdminDao.SearchPointInfoById, dao.DeviceDao.GetDeviceContainerById, dao.TallymanDao.GetTallymanOperationRecordDetailList]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanOperationTemperature
+    line: 1209
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: containerId, type: int32}, {name: eventType, type: int32}]
+    returns: [{type: error}]
+    logic: "理货员操作时温度记录埋点，写入Redis缓存"
+    dao_calls: []
+    service_calls: [cache.SetTallyManOperationTemperature]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanGetPointAlarmList
+    line: 1215
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanGetPointAlarmListReq"}]
+    returns: [{type: "*proto.TallymanGetPointAlarmListResp"}, {type: error}]
+    logic: "物料告警列表查询：按理货员公司ID和可选pointId过滤处理中的告警，关联点位名称"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.PointDao.SearchPointAlarmList, dao.PointDao.SearchPointListByIds]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanUpdatePointAlarm
+    line: 1260
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanUpdatePointAlarmReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "物料告警完成：更新告警状态为完成，创建操作日志，如果是打包袋告警则补满打包袋，删除缓存"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.PointDao.GetPointAlarmInfo, dao.PointDao.UpdatePointAlarmInfo, dao.Inventory.AddFullInventoryDevicePackage]
+    service_calls: [cache.DelDeviceMaterialAlarm]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanPackingBagFull
+    line: 1300
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanPackingBagFullReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "打包袋补满：补满设备打包袋库存，删除物料告警缓存和打包袋告警缓存"
+    dao_calls: [dao.Inventory.AddFullInventoryDevicePackage]
+    service_calls: [cache.DelDeviceMaterialAlarm, cache.DelDevicePackageAlarm]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanPackingBagSearch
+    line: 1315
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanPackingBagSearchReq"}]
+    returns: [{type: "*proto.TallymanPackingBagSearchResp"}, {type: error}]
+    logic: "打包袋查询：获取设备打包袋信息，返回剩余数量、锁定数量和满载数量"
+    dao_calls: [dao.Inventory.GetDevicePackageInfo, dao.DeviceDao.GetDeviceInfo]
+    service_calls: []
+    post_process: "满载数量从constconfig.GetPackageInitNum计算"
+    notes: ""
+
+  - name: TallymanCommodityPutInNewPre
+    line: 1339
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCommodityPutInPreNewReq"}]
+    returns: [{type: "*proto.TallymanCommodityPutInPreNewResp"}, {type: error}]
+    logic: "分拣预上架试算：根据当日分拣待上架数量和现有货道情况，计算每个货道的预分配数量。区分已分配、未分配、分配明细三个列表"
+    dao_calls: [dao.DeviceDao.GetDeviceContainerById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.DeviceDao.GetContainerShelfByContainerId, dao.Inventory.FindCabinetInventoryShelfList, dao.Inventory.GetPointCommodityWait, dao.Commodity.GetByIds]
+    service_calls: []
+    post_process: "按shelfMax分配数量，保留原有理货时间"
+    notes: ""
+
+  - name: TallymanCommodityPutInNewSubmit
+    line: 1561
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCommodityPutInSubmitNewReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "分拣上架提交：校验数量不能低于原有库存且不超过最大容量，校验待上架数量充足，调用库存入库API，记录温度埋点，异步通知"
+    dao_calls: [dao.AdminDao.SearchAdminUserTallymanById, dao.DeviceDao.GetDeviceContainerById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.Inventory.FindCabinetInventoryShelfList, dao.Inventory.GetPointCommodityWait]
+    service_calls: [Commodity.SyncCommodityPriceNew, Inventory.ApiShelfPreInByUser, self.TallymanOperationTemperature, Wechat.WechatMenuArrivalAddStock, Takeaway.TakeawayReferStock]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsPointList
+    line: 1684
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsPointListReq"}]
+    returns: [{type: "*proto.TallymanToolsPointListResp"}, {type: error}]
+    logic: "运维人员点位列表：按公司和权限过滤点位（含监控中），查询设备状态、告警日志、处理记录、设备问题反馈，按告警等级P1/P2分类，支持按PLevel过滤"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.PointDao.SearchPointListByAll, dao.DeviceDao.GetDeviceMapByPointId, dao.LogDao.GetDealAlertLogByPoints, dao.PointDao.BatchGetPointHandleLog, dao.TallymanDao.GetDeviceIssueMapByState, dao.LogDao.GetDealAlertNewLogByPointAndALertStatus]
+    service_calls: [Devicex.CheckDeviceCanOrder]
+    post_process: "设备不可下单时标记点位为停业；读取Redis冷柜暂停状态"
+    notes: "支持设备ID(>40000)反查点位"
+
+  - name: TallymanToolsDeviceDetail
+    line: 1876
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsDeviceDetailReq"}]
+    returns: [{type: "*proto.TallymanToolsDeviceDetailResp"}, {type: error}]
+    logic: "运维设备详情：聚合设备状态、主控板信息（发热仓/微波仓/主控/门状态/果昔机）、丰巢柜空闲数、运行参数、异常/故障记录、滞留餐盒分析、24小时订单统计、停业日志、POS状态等"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.DeviceDao.SearchDeviceScreenByDeviceId, dao.TallymanDao.GetCustomerAssistRecord, dao.Inventory.GetDevicePackageInfo, dao.LogDao.GetDeviceErrorLogList, dao.CookDao.GetCookingOrderProduct, dao.OrderDao.GetOrderProductMapByIds, dao.OrderDao.GetOrderMapByOrderNos, dao.LogDao.GetNewDeviceMcuLog, dao.OrderDao.GetOrderListByStatusNoTotal, dao.LogDao.GetBatchPointCloseLog]
+    service_calls: [self.TallymanDeviceStorageBoxDetail, Devicex.CheckDeviceCanOrder, Fault.GetFaultLogList, self.GetErrorPosition, self.CookStateGetPosition, self.GetCookMapState]
+    post_process: "从Redis读取MCU状态、POS在线、暂停状态等缓存数据"
+    notes: "返回数据极为丰富，是运维核心页面"
+
+  - name: TallymanToolsDeviceMqtt
+    line: 2205
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsDeviceMqttReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "运维MQTT指令发送：按消息类型设置频率限制（日志上报60s，餐盒信息3s，默认1s），保存信令操作日志，发送MQTT消息，记录操作日志"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.DeviceDao.CreateDeviceSignalLog]
+    service_calls: [NewService().SendDeviceOrScreenMsg, Admin.MqttOpLog]
+    post_process: ""
+    notes: "支持mqtt_list批量消息和req_id单条消息"
+
+  - name: TallymanToolsFaultSubmit
+    line: 2298
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsFaultSubmitReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "处理故障：更新故障日志状态、操作人、备注和操作时间"
+    dao_calls: [dao.FaultDao.UpdateFaultLog]
+    service_calls: []
+    post_process: ""
+    notes: "status=1已处理，-1删除"
+
+  - name: TallymanToolsErrorSubmit
+    line: 2317
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsErrorSubmitReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "处理异常：更新设备异常日志状态、操作人、备注和操作时间"
+    dao_calls: [dao.LogDao.UpdateDeviceErrorLog]
+    service_calls: []
+    post_process: ""
+    notes: "status=1待处理，2已处理，-1已删除"
+
+  - name: TallymanToolsFaultRecords
+    line: 2336
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsFaultRecordsReq"}]
+    returns: [{type: "*proto.TallymanToolsFaultRecordsResp"}, {type: error}]
+    logic: "故障记录列表：按设备ID或理货员管辖的设备查询故障日志，分页返回"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.DeviceDao.GetDeviceIdsByPointId]
+    service_calls: [Fault.GetFaultLogList]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsErrorRecords
+    line: 2385
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsErrorRecordsReq"}]
+    returns: [{type: "*proto.TallymanToolsErrorRecordsResp"}, {type: error}]
+    logic: "异常记录列表：按设备查询异常日志，关联视频文件，分页返回"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.DeviceDao.GetDeviceIdsByPointId, dao.LogDao.GetDeviceErrorLogList, dao.PointVideoDao.GetPointVideoListByBusinessIds, dao.DeviceDao.BatchGetDeviceMap]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsGetRunParam
+    line: 2455
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsGetRunParamReq"}]
+    returns: [{type: "*proto.TallymanToolsGetRunParamResp"}, {type: error}]
+    logic: "查询运行参数：支持按异常ID或故障ID定位时间窗口（±10秒），默认查24小时内最近3条MCU日志"
+    dao_calls: [dao.LogDao.GetDeviceErrorLogOne, dao.FaultDao.GetFaultLogById, dao.LogDao.GetDeviceMcuLogByTime]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsGetErrorOrder
+    line: 2492
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsGetErrorOrderReq"}]
+    returns: [{type: "*proto.TallymanToolsGetErrorOrderResp"}, {type: error}]
+    logic: "查询设备滞留订单：实时计算炒制中商品，按selectType过滤（0滞留/1待取盒/2运行中/3可一键清仓），关联订单、外卖信息、补单记录、停留时间"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.CookDao.GetCookingOrderProduct, dao.DeviceDao.GetCookReportLogMaxTime, dao.LogDao.BatchGetTallymanRepeatLog, dao.OrderDao.GetOrderMapByOrderNos, dao.TakeawayDao.GetTakeawayOrderMapByOrderNo, dao.OrderDao.GetOrderProductList]
+    service_calls: [self.GetErrorPosition, self.GetCookMapState, self.CookStateGetPosition, self.GetOpType]
+    post_process: "按取餐码分组商品"
+    notes: "丰巢柜zhiLiuCookState=CookStateSaveFoodOk"
+
+  - name: GetErrorPosition
+    line: 2687
+    receiver: TallymanService
+    params: [{name: errorCode, type: int32}, {name: cookStatus, type: int32}, {name: state, type: int32}]
+    returns: [{type: int32}]
+    logic: "根据设备错误码和炒制状态判断：0=滞留餐盒，1=待取盒餐盒，2=运行餐盒。按错误码类型（餐盒类型错误/货道推盒异常/天车异常/打包仓异常/出餐口异常/丰巢柜异常）分别判断"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "纯逻辑判断方法"
+
+  - name: GetOpType
+    line: 2733
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderProductId, type: int32}, {name: cookState, type: int32}, {name: isWmsOut, type: int32}, {name: hasAgreement, type: int32}, {name: delayStatus, type: int32}, {name: clearanceStatus, type: int32}, {name: zhiLiuCookState, type: int32}]
+    returns: [{type: "[]int32"}]
+    logic: "获取运维可操作按钮列表：1回库/2废弃/3履约/5补单，根据炒制状态、出库状态、履约状态、清仓状态判断"
+    dao_calls: [dao.LogDao.GetRepeatLogByOrderProductId]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: CookStateGetPosition
+    line: 2754
+    receiver: TallymanService
+    params: [{name: cookState, type: int32}, {name: cookerType, type: int32}]
+    returns: [{type: int32}]
+    logic: "根据cook_state映射到物理位置：3冷柜天车/4缓存区/5副柜天车/6发热仓/7微波仓/10暂存位/11打包夹手/12打包袋/13取餐口"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "纯映射方法"
+
+  - name: GetCookMapState
+    line: 2775
+    receiver: TallymanService
+    params: [{name: cookState, type: int32}]
+    returns: [{type: int32}]
+    logic: "将cook_state映射为包裹状态：1待炒制(0-1)/2炒制中(2-13)/3待取餐(14-15)/4已完成(16)"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "纯映射方法"
+
+  - name: TallymanToolsSendErrorOrder
+    line: 2790
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsSendErrorOrderReq"}]
+    returns: [{type: "*proto.TallymanToolsSendErrorOrderResp"}, {type: error}]
+    logic: "处理滞留订单：按opType执行不同操作——1回库(未出库解锁/已出库调平入库)/2废弃(未出库出库)/3履约(cookState改16)/5补单(调用TallymanToolsOrderProductRepeat)。创建处理日志"
+    dao_calls: [dao.LogDao.GetDeviceProcessingLog, dao.OrderDao.GetOrderProductById, dao.DeviceDao.GetDeviceInfo, dao.OrderDao.GetOrderByOrderNo, dao.AdminDao.SearchPointInfoById, dao.TallymanDao.SearchTallymanById, dao.OrderDao.UpdateOneOrderProduct, dao.DeviceDao.GetContainerShelf, dao.LogDao.GetRepeatLogByOrderProductId, dao.LogDao.AddTallymanRepeatLog, dao.DeviceDao.GetDevicexCookReportMax, dao.OrderDao.GetOrderProductList, dao.TakeawayDao.GetTakeawayOrderByOrderNo, dao.LogDao.CreateDeviceProcessingLog]
+    service_calls: [Inventory.ApiUnLock, Inventory.ApiShelfOutByUser, Inventory.ApiOutByOrder, Inventory.BuOrderProductFlowAgreement, self.TallymanToolsOrderProductRepeat, self.GetErrStr, self.GetCookMapState, self.CookStateGetPosition]
+    post_process: "防重复请求锁2s"
+    notes: "核心运维操作方法"
+
+  - name: TallymanToolsOrderProductRepeat
+    line: 2990
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderProductId, type: int32}]
+    returns: [{type: int32}, {type: error}]
+    logic: "理货员补单：查询原商品和订单，释放未出库已锁定的库存，检查库存充足，创建新的OrderProduct（source=1标记为补单），锁定库存，更新订单成本和预约信息"
+    dao_calls: [dao.OrderDao.GetOrderProductById, dao.OrderDao.GetOrderByOrderNo, dao.AdminDao.SearchPointInfoById, dao.GormDB().Create, dao.OrderDao.UpdateOneOrder, dao.BookedDao.GetBookedByOrderNo, dao.BookedDao.UpdateBookedDataById]
+    service_calls: [Inventory.ApiUnLock, Inventory.GetCommodityStocks, Inventory.ApiLock]
+    post_process: "新商品ProductPrice=0（补单不计价）"
+    notes: "返回新OrderProduct ID"
+
+  - name: TallymanToolsSendRepeatOrder
+    line: 3069
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}]
+    returns: [{type: error}]
+    logic: "补单商品下发：先重置正常等待订单，再查询所有理货员补单状态的预约记录，过滤已处理订单后逐个下发"
+    dao_calls: [dao.BookedDao.GetTallymanRepeatBookedList, dao.OrderDao.GetOrderMapByOrderNos]
+    service_calls: [NewService().ResetSendReferOrderToDevice, Order.SendOrderToDevice]
+    post_process: "每次下发间隔10ms"
+    notes: ""
+
+  - name: TallymanToolsSendErrorOrderRecords
+    line: 3097
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsSendErrorOrderRecordsReq"}]
+    returns: [{type: "*proto.TallymanToolsSendErrorOrderRecordsResp"}, {type: error}]
+    logic: "订单处理记录列表：查询设备处理日志，关联补单记录和订单商品信息，分页返回"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.DeviceDao.GetDeviceIdsByPointId, dao.LogDao.BatchGetDeviceProcessingLog, dao.LogDao.BatchGetTallymanRepeatLog, dao.OrderDao.GetOrderProductMapByIds]
+    service_calls: []
+    post_process: "从Content JSON反序列化恢复记录详情"
+    notes: ""
+
+  - name: TallymanToolsSendProductClearance
+    line: 3149
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsSendProductClearanceReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "一键清仓：批量更新商品清仓状态为处理中，通过MQTT发送清仓指令到设备"
+    dao_calls: [dao.OrderDao.BatchClearOrderProduct]
+    service_calls: [NewService().SendDeviceOrScreenDataMsg]
+    post_process: "防重复锁3分钟"
+    notes: ""
+
+  - name: TallymanToolsPointStatusSwitch
+    line: 3179
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsPointStatusSwitchReq"}, {name: opType, type: int32}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "暂停/恢复营业：校验已关店不能恢复、食安停业只能后台恢复，创建停业日志，恢复时发送飞书通知、重新下发待取盒和补单订单、清除异常缓存、刷新设备首页"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.LogDao.GetLastPointCloseLog, dao.AdminDao.SearchAdminUserByUserId, dao.TallymanDao.SearchTallymanById, dao.PointDao.GetPointTemperatureAlarm, dao.PointDao.UpdatePointTemperatureAlarm, dao.CompanyDao.GetCompanyInfo]
+    service_calls: [Point.UpdatePointStatus, self.TallymanToolsErrorOrderSendAgain, self.TallymanToolsSendRepeatOrder, NewService().SendReferHomePageToDeviceNew, robotmessage.GlobalNotifyService.SendCommonReportMessage, cache.DeleteDevicePingErrorData]
+    post_process: "恢复营业时发送飞书通知，包含异常开始和恢复时间"
+    notes: "opType区分操作来源：后台/设备屏幕/理货员"
+
+  - name: TallymanToolsErrorOrderSendAgain
+    line: 3283
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsWaitingSendAgainReq"}]
+    returns: [{type: "*proto.TallymanToolsWaitingSendAgainResp"}, {type: error}]
+    logic: "异常订单中待取盒餐盒自动补单：查询所有已发送等待炒制的订单，对cookState<=1且无错误的商品重新锁定库存，更新预约状态等待设备下发"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.OrderDao.GetHasSendWaitCookOrderList, dao.OrderDao.GetOrderProductList, dao.AdminDao.SearchPointInfoById, dao.OrderDao.BatchUpdateOrderProductByIds, dao.BookedDao.GetBookedByOrderNo, dao.BookedDao.UpdateBookedDataById]
+    service_calls: [Inventory.ApiLock]
+    post_process: "返回成功/失败的订单号列表"
+    notes: ""
+
+  - name: TallymanToolsWaitingSendAgain
+    line: 3352
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsWaitingSendAgainReq"}]
+    returns: [{type: "*proto.TallymanToolsWaitingSendAgainResp"}, {type: error}]
+    logic: "待取盒餐盒重新下发：从实时计算获取cookState<=1的商品，重新锁定未出库已解锁的商品，更新预约状态"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.CookDao.GetCookingOrderProduct, dao.OrderDao.GetOrderProductMapByIds, dao.OrderDao.GetOrderMapByOrderNos, dao.OrderDao.GetOrderByOrderNo, dao.AdminDao.SearchPointInfoById, dao.OrderDao.BatchUpdateOrderProductByIds, dao.BookedDao.GetBookedByOrderNo, dao.BookedDao.UpdateBookedDataById]
+    service_calls: [Inventory.ApiLock]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsProductRepeatAll
+    line: 3456
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsProductRepeatAllReq"}]
+    returns: [{type: "*proto.TallymanToolsProductRepeatAllResp"}, {type: error}]
+    logic: "全部商品补发：查询设备所有cookState在2~出餐前的滞留商品，对已废弃/回库的逐个调用补单，批量记录补单日志"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.CookDao.GetCookingOrderProduct, dao.OrderDao.GetOrderMapByOrderNos, dao.OrderDao.GetOrderProductByIds, dao.LogDao.GetRepeatLogByOrderProductId, dao.LogDao.BatchAddTallymanRepeatLog]
+    service_calls: [self.TallymanToolsOrderProductRepeat]
+    post_process: "防重复锁5分钟"
+    notes: ""
+
+  - name: TallymanToolsExceptionRecovery
+    line: 3538
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsExceptionRecoveryReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "异常恢复指令：根据异常知识库配置，发送MQTT恢复指令到设备"
+    dao_calls: [dao.FaultDao.GetDeviceExceptionWikiById]
+    service_calls: [NewService().SendDeviceOrScreenDataMsg]
+    post_process: "防重复锁1分钟"
+    notes: ""
+
+  - name: TallymanToolsExceptionList
+    line: 3565
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsExceptionListReq"}]
+    returns: [{type: "*proto.TallymanToolsExceptionListResp"}, {type: error}]
+    logic: "设备问题点列表：查询异常知识库wiki，返回异常描述、恢复动作、处理措施、设备地址列表"
+    dao_calls: [dao.FaultDao.GetDeviceExceptionWiki]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsSearchOrderList
+    line: 3595
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsSearchOrderListReq"}]
+    returns: [{type: "*proto.TallymanToolsSearchOrderListResp"}, {type: error}]
+    logic: "查询订单列表：按设备和状态过滤，关联外卖取餐号、预约信息、赔付记录、异常商品列表（含补单标记），分页返回"
+    dao_calls: [dao.OrderDao.GetOrderListByStatus, dao.TakeawayDao.GetTakeawayOrderMapByOrderNo, dao.BookedDao.GetBookedMapByOrderNos, dao.TicketDao.BatchGetTicketByFromOrderNos, dao.OrderDao.BatchSearchOrderExtMap, dao.OrderDao.GetOrderProductMapByOrderNos, dao.PointDao.SearchPointListByIds]
+    service_calls: []
+    post_process: "异常修复10分钟内的订单标记为ErrorWorkingRepair"
+    notes: "type=1只查异常订单"
+
+  - name: TallymanToolsOrderContinueCooker
+    line: 3721
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsOrderContinueCookerReq"}]
+    returns: [{type: "*proto.TallymanToolsOrderContinueCookerResp"}, {type: error}]
+    logic: "订单继续运行：查询异常订单中未炒制的已出库/已解锁商品，检查库存，支持跳过库存检查（SkipCheck=1），重置商品状态并重新锁定库存，更新预约状态，设备正常则直接下发"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.OrderDao.GetOrderByOrderNo, dao.AdminDao.SearchPointInfoById, dao.OrderDao.GetOrderProductList, dao.LogDao.GetRepeatLogMapByOrderNo, dao.Inventory.GetPointShelfStockListByPointId, dao.OrderDao.BatchUpdateOrderProductByIds, dao.BookedDao.GetBookedByOrderNo, dao.BookedDao.UpdateBookedDataById, dao.OrderDao.UpdateOneOrderByOrderNo, dao.LogDao.BatchAddTallymanRepeatLog]
+    service_calls: [Inventory.ApiLock, Order.SendOrderToDevice]
+    post_process: "库存不足时返回NotEnoughList供前端确认"
+    notes: ""
+
+  - name: TallymanToolsOrderSetError
+    line: 3866
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.AdminOrderSetErrorReq"}]
+    returns: [{type: "*proto.AdminSuccessResp"}, {type: error}]
+    logic: "订单设置为异常：如果订单已异常且在修复窗口内，更新errorTime续时；调用Admin.AdminOrderSetError执行设置异常"
+    dao_calls: [dao.OrderDao.GetOrderByOrderNo, dao.OrderDao.UpdateOneOrder]
+    service_calls: [Admin.AdminOrderSetError]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsPointCloseHistory
+    line: 3889
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsPointCloseHistoryReq"}]
+    returns: [{type: "*proto.TallymanToolsPointCloseHistoryResp"}, {type: error}]
+    logic: "点位停业历史记录：按设备查询关联点位的停业日志，分页返回"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.LogDao.BatchSearchPointCloseLog]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsPointOpenSwitch
+    line: 3919
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsPointOpenSwitchReq"}]
+    returns: [{type: "*proto.TallymanToolsPointOpenSwitchResp"}, {type: error}]
+    logic: "查询是否可以开启营业：检查打包袋初始化、冷柜温度预警配置，分类停业日志为可恢复/不可恢复，查询滞留餐盒和心跳状态"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.Inventory.GetDevicePackageInfo, dao.PointDao.GetPointTemperatureAlarm, dao.LogDao.GetBatchPointCloseLog]
+    service_calls: [self.TallymanToolsGetErrorOrder, cache.GetPointCurrentTemperature]
+    post_process: "超温停业时检查当前温度是否仍超限"
+    notes: ""
+
+  - name: TallymanToolsPointDeviceSetIng
+    line: 4017
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsPointDeviceSetIngReq"}]
+    returns: [{type: "*proto.TallymanToolsPointDeviceSetIngResp"}, {type: error}]
+    logic: "查询设备设置信息：主控板状态、冷柜货道详情（含商品绑定和库存）、设备音量、赤普调料柜温度、冷柜暂停状态、电池类型"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.GetAddDeviceExt, dao.DeviceDao.GetContainerByDeviceId, dao.Inventory.GetInventoryShelfByDeviceId, dao.Commodity.GetByIds, dao.DeviceDao.GetContainerShelfByContainerId]
+    service_calls: [cache.GetDeviceMcuList, cache.GetDeviceMcuStop, cache.GetStringByCacheKey]
+    post_process: "只返回冷柜类型容器"
+    notes: ""
+
+  - name: TallymanToolsGetStatusByKey
+    line: 4154
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsGetStatusByKeyReq"}]
+    returns: [{type: "*proto.TallymanToolsGetStatusByKeyResp"}, {type: error}]
+    logic: "根据key查询设备状态：支持device_mcu_stop1-4/cook_status0-3/microwave_status0/cache_box0-3/host_status"
+    dao_calls: []
+    service_calls: [cache.GetDeviceMcuStop, cache.GetDeviceMcuList]
+    post_process: "从Redis缓存读取MCU状态"
+    notes: ""
+
+  - name: TallymanDeviceStorageBoxDetail
+    line: 4222
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceStorageBoxDetailReq"}]
+    returns: [{type: "*proto.TallymanDeviceStorageBoxDetailResp"}, {type: error}]
+    logic: "丰巢柜数据查询：获取存餐柜格口列表，关联订单商品、包裹号，从MCU缓存获取格口状态和错误码，计算超时和过期秒数"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.GetDeviceStorageBoxDetail, dao.OrderDao.GetOrderProductListMapByStorage, dao.OrderDao.GetOrderMappingNumber, dao.OrderDao.GetOrderMapByOrderNos]
+    service_calls: [cache.GetDeviceFengchaoMcuList]
+    post_process: "按商品ID排序"
+    notes: "shelfId=99查全部"
+
+  - name: TallymanDeviceStorageBoxAction
+    line: 4326
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceStorageBoxActionReq"}]
+    returns: [{type: "*proto.TallymanDeviceStorageBoxActionResp"}, {type: error}]
+    logic: "丰巢柜清仓/履约：手动清空格口数据并发送MQTT出仓指令，或自动出仓指令。按履约状态更新商品cookState、clearanceStatus，创建操作日志和未履约记录"
+    dao_calls: [dao.DeviceDao.GetDeviceStorageBoxDetail, dao.OrderDao.GetOrderProductListMapByStorage, dao.DeviceDao.BatchUpdateDeviceStorageBox, dao.OrderDao.UpdateOneOrderProduct, dao.TallymanDao.SaveTallymanStorageLog, dao.TallymanDao.SearchTallymanStorageTakeout, dao.TallymanDao.SaveTallymanStorageTakeout, dao.DeviceDao.GetDeviceInfo, dao.OrderDao.CheckFinishOrder, dao.DeviceDao.InsertDevicexCookReportLogList, dao.TallymanDao.UpdateTallymanStorageTakeoutById]
+    service_calls: [NewService().SendDeviceOrScreenDataMsg]
+    post_process: "手动履约时检查订单完成状态并新增炒制日志"
+    notes: "actionType=1手动/2自动"
+
+  - name: TallymanDeviceStorageBoxNoAgreement
+    line: 4514
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceStorageBoxNoAgreementReq"}]
+    returns: [{type: "*proto.TallymanDeviceStorageBoxNoAgreementResp"}, {type: error}]
+    logic: "丰巢柜未履约已出餐列表：查询8小时内的未履约记录，关联订单商品详情和补单记录，分页返回"
+    dao_calls: [dao.TallymanDao.GetTallymanStorageTakeoutList, dao.OrderDao.GetOrderMappingNumber, dao.OrderDao.GetOrderMapByOrderNos, dao.OrderDao.GetOrderProductMapByIds, dao.LogDao.BatchGetTallymanRepeatLog]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanDeviceStorageBoxRepeat
+    line: 4592
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceStorageBoxRepeatReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "丰巢柜未履约的履约/补单：opType=3履约(更新cookState=16)，opType=5补单(调用TallymanToolsOrderProductRepeat并直接下发)"
+    dao_calls: [dao.TallymanDao.GetTallymanStorageTakeoutById, dao.OrderDao.GetOrderProductById, dao.OrderDao.UpdateOneOrderProduct, dao.DeviceDao.InsertDevicexCookReportLogList, dao.DeviceDao.GetDeviceInfo, dao.OrderDao.CheckFinishOrder, dao.LogDao.GetRepeatLogByOrderProductId, dao.LogDao.AddTallymanRepeatLog, dao.BookedDao.GetBookedByOrderNo, dao.TallymanDao.UpdateTallymanStorageTakeoutById]
+    service_calls: [self.TallymanToolsOrderProductRepeat, Order.SendOrderToDevice]
+    post_process: "更新storageTakeout状态（部分操作/全部操作）"
+    notes: ""
+
+  - name: TallymanDeviceXWorkInfo
+    line: 4679
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceXWorkInfoReq"}]
+    returns: [{type: "*proto.TallymanDeviceXWorkInfoResp"}, {type: error}]
+    logic: "获取设备运行信息：主控状态(xmini/x1.3不同映射)、丰巢柜主控、自研饮料柜主控、残留餐盒位置、WiFi/POS状态、暂停状态、实时工作信息(workInfo缓存)、停业时的订单/餐盒数和预计等待时间"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.OrderDao.GetOrderProductMapByIds, dao.AdminDao.SearchPointInfoById, dao.LogDao.GetLastPointCloseLog, dao.OrderDao.GetOrderListByStatusNoTotal, dao.OrderDao.GetOrderProductListByOrderNos, dao.PointDao.GetPointIsFengchao]
+    service_calls: [cache.GetDeviceMcuList, cache.GetDeviceFengchaoMcuList, cache.GetDeviceSelfDrinkMcuList, cache.GetDeviceCellState, cache.GetDeviceWorkInfo, cache.GetDevicePauseStatus, cache.GetDevicePayLastActiveTime, Book.OrderTakeTrialNewInMenu]
+    post_process: "停业时计算BoxNum(待炒制盒菜)/OrderNum/NeedWaitTime"
+    notes: "POS状态判断区分Adyen/HitPay设备"
+
+  - name: TallymanLatestCustomerAssistRecord
+    line: 4873
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanLatestCustomerAssistRecordReq"}]
+    returns: [{type: "*proto.TallymanLatestCustomerAssistRecordResp"}, {type: error}]
+    logic: "获取最新客户协助记录：查询记录，超时自动更新状态（5分钟未输入手机号→未留号，20分钟未完成→超时），返回操作日志列表"
+    dao_calls: [dao.TallymanDao.GetCustomerAssistRecord, dao.TallymanDao.CustomerAssistRecordSave, dao.TallymanDao.GetCustomerAssistLog]
+    service_calls: []
+    post_process: "自动超时状态更新"
+    notes: ""
+
+  - name: TallymanCustomerAssistRecordSave
+    line: 4921
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCustomerAssistRecordSaveReq"}]
+    returns: [{type: "*proto.TallymanCustomerAssistRecordSaveResp"}, {type: error}]
+    logic: "保存客户协助记录：新建(state=invite)或更新记录，状态只能递增，完成后才能输入手机号，接受协助时发送短信和语音通知"
+    dao_calls: [dao.PointDao.GetPointInfoById, dao.TallymanDao.GetCustomerAssistRecord, dao.TallymanDao.CustomerAssistRecordSave]
+    service_calls: [self.sendCustomerAssistNotice]
+    post_process: ""
+    notes: ""
+
+  - name: sendCustomerAssistNotice
+    line: 4983
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: pointInfo, type: "*model.Point"}]
+    returns: []
+    logic: "发送客户协助通知：Lark消息+短信+语音通知运维人员，语音失败时尝试第二个运维电话"
+    dao_calls: [dao.CompanyDao.GetCompanyInfo]
+    service_calls: [alert_notice.AlertNotice.SendNoticeAlert, send_message.Sms.SendCommonMessage, infobip.SendVoice, alert_notice.AlertNotice.CommonNoticeLarkDevelop]
+    post_process: ""
+    notes: "只支持新加坡(65)和美国(1)电话号码"
+
+  - name: TallymanCustomerAssistRecordList
+    line: 5023
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCustomerAssistRecordListReq"}]
+    returns: [{type: "*proto.TallymanCustomerAssistRecordListResp"}, {type: error}]
+    logic: "获取客户协助记录列表：分页查询所有记录，关联点位名称和理货员名称"
+    dao_calls: [dao.TallymanDao.GetCustomerAssistRecordList, dao.AdminDao.SearchPointInfoByIds, dao.TallymanDao.SearchTallymanMapByIds]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanMenuCommodityList
+    line: 5079
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanMenuCommodityListReq"}]
+    returns: [{type: "*proto.TallymanMenuCommodityListResp"}, {type: error}]
+    logic: "补发换菜菜单列表：获取点位菜单上架商品，按库存、调料柜状态、设备仓位可用性过滤，按商品类型分类返回（主菜/米饭/调料/餐具/饮料/甜品）"
+    dao_calls: [dao.PointDao.GetPointInfoById, dao.DeviceDao.GetDeviceInfo, dao.Commodity.QueryMenuCommodityByMenuId, dao.Commodity.GetByIds]
+    service_calls: [Inventory.GetCommodityStocks, cache.GetDeviceCellState]
+    post_process: "按sort降序排序，过滤下架商品和套餐商品"
+    notes: "电磁仓需要有磁感应工艺码"
+
+  - name: TallymanTasksList
+    line: 5223
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanTasksListReq"}]
+    returns: [{type: "*proto.TallymanTasksListResp"}, {type: error}]
+    logic: "获取任务列表：查询设备未完成任务，区分废弃餐盒任务（从workInfo缓存获取超时/异常餐盒）和货道解禁任务。废弃餐盒无则自动完成，超5分钟重置"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.TallymanDao.GetAllIncompleteTasksList, dao.TallymanDao.UpdateTask]
+    service_calls: [self.getDiscardBoxList]
+    post_process: "自动维护任务状态"
+    notes: ""
+
+  - name: getDiscardBoxList
+    line: 5322
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceInfo, type: "*model.AiDevice"}]
+    returns: [{type: "[]*proto.DeviceXReportAllProductItem"}, {type: error}]
+    logic: "从Redis workInfo缓存获取废弃餐盒列表：超时餐盒、餐盒类型异常(xmini)、餐盒异常(xmini)"
+    dao_calls: []
+    service_calls: [cache.GetDeviceWorkInfo]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanPushDiscardBox
+    line: 5340
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanPushDiscardBoxReq"}]
+    returns: [{type: "*proto.TallymanPushDiscardBoxResp"}, {type: error}]
+    logic: "推出废弃餐盒：校验任务状态，确认有废弃餐盒，发送MQTT推出指令，更新任务为进行中"
+    dao_calls: [dao.TallymanDao.GetTaskById, dao.DeviceDao.GetDeviceInfo, dao.TallymanDao.UpdateTask]
+    service_calls: [self.getDiscardBoxList, NewService().SendDeviceOrScreenDataMsg]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanHandlePointLog
+    line: 5373
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanHandlePointLogReq"}]
+    returns: [{type: "*proto.TallymanHandlePointLogResp"}, {type: error}]
+    logic: "点位上门处理：status=1开始处理（检查无处理中记录，停电类型校验时间范围），status=2完成处理（更新修复时间，清除告警故障原因，停电解锁），status=3取消处理"
+    dao_calls: [dao.DeviceDao.GetDeviceInfoByPointId, dao.PointDao.GetLastPointHandleLog, dao.PointDao.CreatePointHandleLog, dao.PointDao.UpdatePointHandleLog, dao.LogDao.UpdateAlertNoticeRecordFaultCause]
+    service_calls: [cache.DelNx]
+    post_process: ""
+    notes: "handleType=3为停电处理"
+
+  - name: TallymanUploadPointLocation
+    line: 5455
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanUploadPointLocationReq"}]
+    returns: [{type: "*proto.TallymanUploadPointLocationResp"}, {type: error}]
+    logic: "上报点位经纬度：更新点位坐标，发送Lark通知给指定人员（含更新前后坐标）"
+    dao_calls: [dao.PointDao.UpdatePointLocation, dao.AdminDao.SearchPointInfoById, dao.TallymanDao.SearchTallymanById]
+    service_calls: [alert_notice.AlertNotice.CommonNoticeLarkUser]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanDeviceIssueSubmit
+    line: 5485
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceIssueSubmitReq"}]
+    returns: [{type: "*proto.TallymanDeviceIssueSubmitResp"}, {type: error}]
+    logic: "提交设备问题反馈：查找点位关联设备，创建DeviceIssue记录（含问题类型、描述、图片）"
+    dao_calls: [dao.DeviceDao.GetDeviceInfoByPointId, dao.TallymanDao.CreateDeviceIssue]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanDeviceIssueList
+    line: 5518
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceIssueListReq"}]
+    returns: [{type: "*proto.TallymanDeviceIssueListResp"}, {type: error}]
+    logic: "设备问题反馈列表：按状态过滤，关联点位名称、创建人和处理人名称，分页返回"
+    dao_calls: [dao.PointDao.SearchPointListAll, dao.TallymanDao.GetAllTallymanMap, dao.TallymanDao.GetDeviceIssueList]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanDeviceIssueDetail
+    line: 5591
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceIssueDetailReq"}]
+    returns: [{type: "*proto.TallymanDeviceIssueDetailResp"}, {type: error}]
+    logic: "设备问题反馈详情：获取反馈记录，关联点位名称和理货员名称"
+    dao_calls: [dao.TallymanDao.GetDeviceIssueById, dao.AdminDao.SearchPointInfoById, dao.TallymanDao.SearchTallymanMapByIds]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanDeviceIssueComplete
+    line: 5651
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanDeviceIssueCompleteReq"}]
+    returns: [{type: "*proto.TallymanDeviceIssueCompleteResp"}, {type: error}]
+    logic: "设备问题反馈处理：校验未重复处理，更新状态为已处理（含处理人、描述、图片、时间）"
+    dao_calls: [dao.TallymanDao.GetDeviceIssueById, dao.TallymanDao.UpdateDeviceIssue]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanPointOptionList
+    line: 5682
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanPointOptionListReq"}]
+    returns: [{type: "*proto.TallymanPointOptionListResp"}, {type: error}]
+    logic: "获取点位下拉选项列表：按开业状态和监控状态过滤"
+    dao_calls: [dao.PointDao.GetPointListByOpenStatusAndMonitor]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanToolsFaultSubmitAll
+    line: 5708
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanToolsFaultSubmitAllReq"}]
+    returns: [{type: "*proto.TallymanGlobalResp"}, {type: error}]
+    logic: "一键处理故障：查询设备所有未处理故障（最多2000条），批量更新为已处理"
+    dao_calls: [dao.FaultDao.UpdateFaultLog]
+    service_calls: [self.TallymanToolsFaultRecords]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanErrorOptionSelect
+    line: 5743
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanErrorOptionSelectReq"}]
+    returns: [{type: "*proto.TallymanErrorOptionSelectResp"}, {type: error}]
+    logic: "异常排查：opType=1开始排查（更新check_time），opType=2上门处理（更新repair_time，发Lark通知，触发外卖停业），刷新设备首页"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.AdminDao.SearchPointInfoById, dao.LogDao.GetLastPointCloseLog, dao.LogDao.UpdatePointCloseLog, dao.PointDao.CreatePointCloseCancel, dao.DeviceDao.GetDeviceInfoByPointId]
+    service_calls: [alert_notice.AlertNotice.CommonNoticeLarkDevelop, Takeaway.UpdateTakeawayStoreStatus, NewService().SendHomePageChangeToDevice]
+    post_process: "限制3天内的停业记录才能排查"
+    notes: ""
+
+  - name: TallymanCondimentCabinetTempList
+    line: 5799
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCondimentCabinetTempListReq"}]
+    returns: [{type: "*proto.TallymanCondimentCabinetTempListResp"}, {type: error}]
+    logic: "获取调料柜模板列表：按公司和调料柜类型查询饮料柜模板，关联货道数量"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.TmpDao.GetTmpListBySpiceCabinetType, dao.TmpDao.GetTmpShelfNum]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: TallymanSelfCondimentCabinetTempChange
+    line: 5839
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCondimentCabinetTempChangeReq"}]
+    returns: [{type: "*proto.TallymanCondimentCabinetTempChangeResp"}, {type: error}]
+    logic: "更换内置调料柜模板：校验模板类型，比较新旧货道结构。匹配则原地更新货道规格，不匹配且有库存则拒绝（需先清空），不匹配无库存则删旧绑新。更换后刷新菜单"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.TmpDao.GetTmpById, dao.TmpDao.GetOpenShelfByTmpId, dao.DeviceDao.GetDeviceContainerByContainerType, dao.DeviceDao.GetContainerShelfByContainerId, dao.Inventory.FindCabinetInventoryShelfList, dao.DeviceDao.CondimentCabinetTempChange, dao.PointDao.GetPointInfoById, dao.DeviceDao.GetDeviceInfo]
+    service_calls: [Admin.AdminUpdateDeviceInfo, Admin.RefreshMenuCommodity]
+    post_process: "货道匹配时继承商品绑定和库存"
+    notes: "内置调料柜ContainerType=Self"
+
+  - name: TallymanCondimentCabinetTempChange
+    line: 5999
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanCondimentCabinetTempChangeReq"}]
+    returns: [{type: "*proto.TallymanCondimentCabinetTempChangeResp"}, {type: error}]
+    logic: "更换调料柜模板（入口方法）：如果SelfTmpId>0走内置调料柜逻辑，否则走外置饮料柜模板更换（同内置逻辑但ContainerType=Xiaoliao）"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.TmpDao.GetTmpById, dao.TmpDao.GetOpenShelfByTmpId, dao.DeviceDao.GetDeviceContainerByContainerType, dao.DeviceDao.GetContainerShelfByContainerId, dao.Inventory.FindCabinetInventoryShelfList, dao.DeviceDao.CondimentCabinetTempChange, dao.PointDao.GetPointInfoById]
+    service_calls: [self.TallymanSelfCondimentCabinetTempChange, Admin.AdminUpdateDeviceInfo, Admin.RefreshMenuCommodity]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanUpdatePointInfo
+    line: 6171
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.TallymanUpdatePointInfoReq"}]
+    returns: [{type: "*proto.TallymanUpdatePointInfoResp"}, {type: error}]
+    logic: "更新点位信息：保存点位图片（最多10张），发送Lark通知给指定人员"
+    dao_calls: [dao.TallymanDao.SearchTallymanById, dao.AdminDao.SearchPointInfoById, dao.PointDao.SavePointImage]
+    service_calls: [alert_notice.AlertNotice.CommonNoticeLarkUser]
+    post_process: ""
+    notes: ""
+
+  - name: TallymanCommon
+    line: 6209
+    receiver: TallymanService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.GlobalCommonReq"}]
+    returns: [{type: "*proto.GlobalCommonResp"}, {type: error}]
+    logic: "通用请求转发：调用common.TallymanCommon处理"
+    dao_calls: []
+    service_calls: [common.TallymanCommon]
+    post_process: ""
+    notes: ""

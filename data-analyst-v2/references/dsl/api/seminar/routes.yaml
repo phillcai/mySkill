@@ -1,0 +1,236 @@
+# Auto-generated from smart-cooker/app/api/seminar/route.go + service.go
+# Package: seminar
+# Total active routes: 13 (2 public + 11 admin)
+# Total interface methods: 13
+
+service:
+  struct: Service
+  delegates:
+    seminar: device_service.Seminar
+  imports:
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+
+routes:
+
+  # ===== Public API - 供 Hostinger 网站等外部系统调用 =====
+
+  - path: /api/v1/public/seminar/slots
+    method: POST
+    handler: GetAvailableSlots
+    summary: "获取可预订的时间槽"
+    tags: [Seminar_Public]
+    request: proto.GetAvailableSlotsReq
+    response: proto.GetAvailableSlotsResp
+    bind: Query
+    params:
+      - name: start_date
+        source: query
+        type: string
+        note: "开始日期 (YYYY-MM-DD)"
+      - name: end_date
+        source: query
+        type: string
+        note: "结束日期 (YYYY-MM-DD)"
+    service_delegate: device_service.Seminar.GetAvailableSlots
+    route_line: 57
+    handler_line: 98
+    service_line: 18
+
+  - path: /api/v1/public/seminar/book
+    method: POST
+    handler: BookSeminar
+    summary: "预订研讨会"
+    tags: [Seminar_Public]
+    request: proto.BookSeminarReq
+    response: proto.BookSeminarResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Seminar.BookSeminar
+    route_line: 58
+    handler_line: 114
+    service_line: 23
+
+  # ===== Admin API - Schedule 管理 =====
+
+  - path: /api/v1/admin/seminar/schedule
+    method: POST
+    handler: CreateSchedule
+    summary: "创建研讨会时间表"
+    tags: [Seminar_Admin]
+    request: proto.CreateScheduleReq
+    response: proto.CreateScheduleResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Seminar.CreateSchedule
+    route_line: 65
+    handler_line: 132
+    service_line: 30
+
+  - path: /api/v1/admin/seminar/schedule/list
+    method: GET
+    handler: GetScheduleList
+    summary: "获取时间表列表"
+    tags: [Seminar_Admin]
+    request: null
+    response: proto.GetScheduleListResp
+    bind: none
+    service_delegate: device_service.Seminar.GetScheduleList
+    route_line: 66
+    handler_line: 149
+    service_line: 35
+
+  - path: /api/v1/admin/seminar/schedule
+    method: PUT
+    handler: UpdateSchedule
+    summary: "更新时间表"
+    tags: [Seminar_Admin]
+    request: proto.UpdateScheduleReq
+    response: proto.SeminarCommonResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Seminar.UpdateSchedule
+    route_line: 67
+    handler_line: 162
+    service_line: 40
+
+  - path: /api/v1/admin/seminar/schedule
+    method: DELETE
+    handler: DeleteSchedule
+    summary: "删除时间表（软删除）"
+    tags: [Seminar_Admin]
+    request: proto.DeleteScheduleReq
+    response: proto.SeminarCommonResp
+    bind: Query
+    params:
+      - name: schedule_id
+        source: query
+        type: int64
+        note: "时间表ID"
+    service_delegate: device_service.Seminar.DeleteSchedule
+    route_line: 68
+    handler_line: 180
+    service_line: 45
+
+  # ===== Admin API - Slot 管理 =====
+
+  - path: /api/v1/admin/seminar/slots/generate
+    method: POST
+    handler: GenerateSlots
+    summary: "手动触发时间槽生成"
+    tags: [Seminar_Admin]
+    request: proto.GenerateSlotsReq
+    response: proto.GenerateSlotsResp
+    bind: Query
+    params:
+      - name: start_date
+        source: query
+        type: string
+        note: "开始日期 (YYYY-MM-DD)"
+      - name: end_date
+        source: query
+        type: string
+        note: "结束日期 (YYYY-MM-DD)"
+    service_delegate: device_service.Seminar.GenerateSlots
+    route_line: 71
+    handler_line: 197
+    service_line: 50
+
+  - path: /api/v1/admin/seminar/slots
+    method: GET
+    handler: GetSlots
+    summary: "获取时间槽列表"
+    tags: [Seminar_Admin]
+    request: proto.GetSlotsReq
+    response: proto.GetSlotsResp
+    bind: Query
+    params:
+      - name: start_date
+        source: query
+        type: string
+        note: "开始日期 (YYYY-MM-DD)"
+      - name: end_date
+        source: query
+        type: string
+        note: "结束日期 (YYYY-MM-DD)"
+    service_delegate: device_service.Seminar.GetSlots
+    route_line: 72
+    handler_line: 214
+    service_line: 55
+
+  # ===== Admin API - Booking 管理 =====
+
+  - path: /api/v1/admin/seminar/bookings
+    method: GET
+    handler: GetBookings
+    summary: "获取预订列表"
+    tags: [Seminar_Admin]
+    request: proto.GetBookingsReq
+    response: proto.GetBookingsResp
+    bind: Query
+    params:
+      - name: slot_id
+        source: query
+        type: int64
+        note: "时间槽ID"
+    service_delegate: device_service.Seminar.GetBookings
+    route_line: 75
+    handler_line: 230
+    service_line: 60
+
+  - path: /api/v1/admin/seminar/booking/cancel
+    method: POST
+    handler: CancelBooking
+    summary: "取消预订"
+    tags: [Seminar_Admin]
+    request: proto.CancelBookingReq
+    response: proto.SeminarCommonResp
+    bind: Query
+    params:
+      - name: leads_id
+        source: query
+        type: int32
+        note: "预订记录ID"
+    service_delegate: device_service.Seminar.CancelBooking
+    route_line: 76
+    handler_line: 246
+    service_line: 65
+
+  # ===== Admin API - 统计数据 =====
+
+  - path: /api/v1/admin/seminar/stats
+    method: GET
+    handler: GetSeminarStats
+    summary: "获取研讨会统计数据"
+    tags: [Seminar_Admin]
+    request: null
+    response: proto.GetSeminarStatsResp
+    bind: none
+    service_delegate: device_service.Seminar.GetSeminarStats
+    route_line: 79
+    handler_line: 261
+    service_line: 70
+
+  # ===== Admin API - Calendar 管理 =====
+
+  - path: /api/v1/admin/seminar/calendar/setup
+    method: POST
+    handler: SetupCalendar
+    summary: "设置日历共享权限"
+    tags: [Seminar_Admin]
+    request: null
+    response: proto.SetupCalendarResp
+    bind: none
+    service_delegate: device_service.Seminar.SetupCalendar
+    route_line: 82
+    handler_line: 273
+    service_line: 77
+
+  - path: /api/v1/admin/seminar/calendar/verify
+    method: GET
+    handler: VerifyCalendarSharing
+    summary: "验证日历共享状态"
+    tags: [Seminar_Admin]
+    request: null
+    response: proto.VerifyCalendarSharingResp
+    bind: none
+    service_delegate: device_service.Seminar.VerifyCalendarSharing
+    route_line: 83
+    handler_line: 285
+    service_line: 82

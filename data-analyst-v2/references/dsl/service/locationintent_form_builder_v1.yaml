@@ -1,0 +1,154 @@
+service_file: form_builder_v1.go
+package: locationintent
+receiver: FormBuilderV1
+struct_var: (无全局变量)
+description: Lark 审批表单构建器 V1，负责校验点位意向必填字段和构建 Lark 审批表单 JSON
+
+methods:
+
+  - name: NewFormBuilderV1
+    line: 19
+    receiver: (package-level)
+    params: []
+    returns: ["*FormBuilderV1"]
+    logic: >
+      创建 FormBuilderV1 实例。
+
+  - name: validateLocationIntentContentToSubmit
+    line: 23
+    receiver: "*FormBuilderV1"
+    params: [intent *model.LocationIntent]
+    returns: [error]
+    logic: >
+      校验提交审批前的必填字段。缺失字段同时记录英文名和中文名。
+      必填字段清单（共约30个）：
+        - Cobrand（联合品牌）
+        - LocationName（点位名称）
+        - OpenToFranchisee（是否对特许经营开放）
+        - MenuType（菜单类型）— 仅 Cobrand="Yes" 时必填
+        - PossibilityOfSeeBeverageSellingPlaces（能否看到附近卖可乐）
+        - PriceOfACanOfCola（罐装可乐价格）— 仅上字段="Yes" 时必填
+        - MachineType（机器类型）
+        - CondimentCabinet（调料柜）
+        - PowerSupply（电源）
+        - LocationSalesRestriction（点位销售限制）— 长度>0
+        - LocationSalesRestrictionCustomized（销售限制说明）— 仅限制含"Other"时必填
+        - MainPriceGroup（盒菜定价策略）
+        - DrinkPriceGroup（饮料定价策略）
+        - DessertPriceGroup（甜点定价策略）
+        - SnackPriceGroup（小吃定价策略）
+        - LocationCategory（点位类型）
+        - PopulationSize（人口规模）
+        - Address（地址）
+        - LocationSpecificDetails（地址详情）
+        - Description（描述）
+        - OperationHour（开业时间）— 非 nil
+        - FoodReplenishmentTiming（食品补货时间）— 非 nil
+        - LocationContactPerson（点位联系人）
+        - HpAreaNumber（国家代码）
+        - Hp（手机号码）
+        - Email（邮箱）
+        - Rental（租金）— 非 nil
+        - UtilityBillingMethod（水电费收费方式）
+        - Utility（水电费）— 仅 UtilityBillingMethod="Fixed Utility Fees" 时必填
+        - GtoComm（GTO/佣金）
+        - PriceManualChangeAllowed（允许手动改价）
+        - PermissionToAccess（访问权限）
+        - ForecastMonth（预计营业月份）— 非 0
+        - ForecastSales（预计营业额）— 非 nil
+        - HasNearbyCompetition（距离最近竞争餐饮场所）
+        - TotalPeakTraffic（午晚高峰总人流）— 非 0
+        - HasNearbySeating（设备旁边是否有就餐座位）
+      缺失任一字段 → 返回 ErrSubmitApprovalMissingFields + 英文名列表 + 中文名列表。
+
+  - name: getComponent
+    line: 189
+    receiver: "*FormBuilderV1"
+    params: [defs lark.LarkFormComponents, name string]
+    returns: ["*lark.LarkFormComponent", error]
+    logic: >
+      从 Lark 表单组件定义中按名称查找组件，未找到返回错误。
+
+  - name: buildLarkForm
+    line: 197
+    receiver: "*FormBuilderV1"
+    params: [ctx *qms.Context, cli *lark.LarkClient, defs lark.LarkFormComponents, intent *model.LocationIntent]
+    returns: [string, error]
+    logic: >
+      构建完整的 Lark 审批表单 JSON。
+      1. 顶层字段（Radio）：Co-Brand, Menu Type（仅 Cobrand=Yes）, Location Name（Input）,
+         Open to Franchisee, Machine Type, Condiment Cabinet, Power Supply。
+      2. buildLocationDetailsForm → Location Details 字段组。
+      3. buildLocationCostMonthlyForm → Location Cost monthly 字段组。
+      4. attachmentForm → Attachment 字段组。
+      5. Price Manual Change Allowed?（Radio）。
+      6. json.Marshal 序列化为字符串返回。
+    deps:
+      - getComponent
+      - buildLocationDetailsForm
+      - buildLocationCostMonthlyForm
+      - attachmentForm
+      - lark.NewFormRadio
+      - lark.NewFormStringInput
+
+  - name: buildLocationDetailsForm
+    line: 278
+    receiver: "*FormBuilderV1"
+    params: [ctx *qms.Context, defs lark.LarkFormComponents, intent *model.LocationIntent]
+    returns: ["*lark.FormFieldList", error]
+    logic: >
+      构建"Location Details"表单字段组。
+      包含子字段：
+        - Point Sales Restrictions（Checkbox，多选）
+        - Sales Restrictions Description（仅含"Other"时追加）
+        - Drink/Dessert/Snack Price Group（Radio）
+        - Permission to Access（Radio）
+        - Location Category（Radio，通过 MapLocationCategoryToUint32 转 ID）
+        - Population Size（Input）
+        - Are there other beverage vending machines...（Radio）
+        - What's the price of canned cola?（仅上字段=Yes，Input，金额/100.0 转 SGD 小数）
+        - Distance to Nearest Competing F&B（Radio）
+        - Total pedestrian traffic...（Number Input）
+        - Are there dining seats near the equipment?（Radio）
+        - Address（Textarea）
+        - Location Specific Details（Input）
+        - Description（Textarea）
+        - Operation Hour（Input，ToString()）
+        - Food Replenishment Timing（Input，ToString()）
+        - Location Contact Person（Input）
+        - HP（Input）
+        - Email（Input）
+      条件追加：Sales Restrictions Description、Price of a can of cola。
+    deps:
+      - getComponent
+      - LocationIntentServiceInstance.MapLocationCategoryToUint32
+      - lark.NewFormRadio / NewFormCheckbox / NewFormStringInput / NewFormStringTextarea / NewFormNumberInput / NewFormFieldList
+
+  - name: buildLocationCostMonthlyForm
+    line: 463
+    receiver: "*FormBuilderV1"
+    params: [defs lark.LarkFormComponents, intent *model.LocationIntent]
+    returns: ["*lark.FormFieldList", error]
+    logic: >
+      构建"Location Cost monthly"表单字段组。
+      1. Rental（AmountInput，*intent.Rental/100.0 SGD，nil 时报错）。
+      2. Utility Billing Method（Radio）。
+      3. 若 UtilityBillingMethod="Fixed Utility Fees" → Utility（AmountInput，/100.0 SGD）。
+      4. GTO/Comm（Input）。
+    deps:
+      - getComponent
+      - lark.NewFormAmountInput / NewFormRadio / NewFormStringInput / NewFormFieldList
+
+  - name: attachmentForm
+    line: 520
+    receiver: "*FormBuilderV1"
+    params: [defs lark.LarkFormComponents, intent *model.LocationIntent]
+    returns: ["*lark.FormFieldList", error]
+    logic: >
+      构建"Attachment"表单字段组。
+      1. Image — 从 intent.LocationImageUploadMap 提取 file code 列表。
+      2. Video — 从 intent.LocationVideoUploadMap 提取 file code 列表。
+      3. Remarks（Textarea）。
+    deps:
+      - getComponent
+      - lark.NewFormImage / NewFormAttachment / NewFormStringTextarea / NewFormFieldList

@@ -1,0 +1,28 @@
+dao_file: quota.go
+receiver: Quota
+struct_var: ~
+notes_global: 纯内存比较器，无数据库操作
+constants:
+  CmpEq: 1   # =
+  CmpGt: 2   # >
+  CmpGte: 3  # >=
+  CmpLt: 4   # <
+  CmpLte: 5  # <=
+methods:
+
+  - name: Check
+    line: 17
+    receiver: "*Quota"
+    params: [value int32]
+    returns: [bool]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: >
+      纯内存方法，无 SQL。根据 QuotaCmp 比较 QuotaVal 和 value：
+      CmpEq(1): QuotaVal == value,
+      CmpGt(2): QuotaVal < value (即 value > QuotaVal),
+      CmpGte(3): QuotaVal <= value,
+      CmpLt(4): QuotaVal > value,
+      CmpLte(5): QuotaVal >= value。

@@ -1,0 +1,82 @@
+service_file: org.go
+package: locationintent
+receiver: LocationIntentService
+description: 点位意向组织架构管理，处理 BD 层级关系和可见性映射
+
+structs:
+  - name: Org
+    fields:
+      - Supervisor: int32
+      - Subordinates: "[]int32"
+
+  - name: IDNameTuple
+    fields:
+      - ID: int32
+      - Name: string
+
+global_vars:
+  orgs: "[]Org"
+  ManagerVisibleMap: "map[int32][]IDNameTuple"
+
+methods:
+
+  - name: GetManagerListByUid
+    line: 26
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, uid int32]
+    returns: ["[]IDNameTuple", error]
+    logic: >
+      从 ManagerVisibleMap 中获取指定 UID 可见的管理员列表。
+      未找到返回 nil（无错误）。
+
+  - name: GetManagerIDListByUid
+    line: 34
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, uid int32]
+    returns: ["[]int32", error]
+    logic: >
+      GetManagerListByUid 的 ID-only 版本。
+      提取 IDNameTuple 列表中的 ID 字段。
+    deps:
+      - GetManagerListByUid
+
+  - name: RefeshManagerMap
+    line: 46
+    receiver: LocationIntentService
+    params: [ctx *qms.Context]
+    returns: [error]
+    logic: >
+      从 admin_config 刷新组织架构映射。
+      1. 读取 "LocationIntentOrganizations" 配置 → JSON 反序列化为 []Org。
+      2. 收集所有 supervisor + subordinate ID。
+      3. GetAllAccessUserIdsFromConfig 获取全局访问用户 ID。
+      4. dao.AdminDao.FindAdminUserByUserIds 批量查姓名。
+      5. 构建 ManagerVisibleMap：
+         - supervisor → 自身 + 所有 subordinates。
+         - subordinate → 仅自身（若未作为其他组的 supervisor）。
+      6. 全局访问用户 → 可见所有 ManagerVisibleMap 中的用户。
+    deps:
+      - dao.AdminDao.GetAdminConfigValue
+      - GetAllAccessUserIdsFromConfig
+      - dao.AdminDao.FindAdminUserByUserIds
+
+  - name: GetAllAccessUserIdsFromConfig
+    line: 119
+    receiver: LocationIntentService
+    params: [ctx *qms.Context]
+    returns: ["[]int32", error]
+    logic: >
+      从 admin_config 读取 "LocationIntentAllAccessUserIds" 配置，
+      JSON 反序列化为 []int32。
+    deps:
+      - dao.AdminDao.GetAdminConfigValue
+
+  - name: GetManagerListUnderManager
+    line: 132
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, managerID int32]
+    returns: ["[]IDNameTuple", error]
+    logic: >
+      获取指定管理者下属列表（封装 GetManagerListByUid）。
+    deps:
+      - GetManagerListByUid

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "lexiang": {
+      "enabled": true,
+      "url": "https://mcp.lexiang-app.com/mcp?company_from=a9308e84f6ed11f0a097c2c2e50db9ab",
+      "transportType": "streamable-http",
+      "headers": {
+        "Authorization": "Bearer lxmcp_0c0cf16d203bb51c9bf35ca94a0f1e94563706978fe0fc6f892fed5773eac46a"
+      }
+    }
+  }
+}

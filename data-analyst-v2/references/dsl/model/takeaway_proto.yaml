@@ -1,0 +1,268 @@
+source_file: app/internal/model/takeaway_proto.go
+line_count: 108
+imports: []
+
+structs:
+  - name: DoordashMenu
+    comment: "doordash 菜单"
+    fields:
+      - name: Reference
+        type: string
+        json: "reference,omitempty"
+      - name: Store
+        type: DoordashMenuStore
+        json: "store,omitempty"
+      - name: OpenHours
+        type: "[]struct"
+        json: "open_hours,omitempty"
+        inline_fields:
+          - name: DayIndex
+            type: string
+            json: "day_index,omitempty"
+          - name: StartTime
+            type: string
+            json: "start_time,omitempty"
+          - name: EndTime
+            type: string
+            json: "end_time,omitempty"
+      - name: SpecialHours
+        type: "[]struct"
+        json: "special_hours,omitempty"
+        inline_fields:
+          - name: Date
+            type: string
+            json: "date,omitempty"
+          - name: Closed
+            type: bool
+            json: "closed,omitempty"
+          - name: StartTime
+            type: string
+            json: "start_time,omitempty"
+          - name: EndTime
+            type: string
+            json: "end_time,omitempty"
+      - name: Menu
+        type: "[]DoordashMenuItem"
+        json: "menu,omitempty"
+
+  - name: DoordashMenuStore
+    fields:
+      - name: MerchantSuppliedID
+        type: string
+        json: "merchant_supplied_id,omitempty"
+      - name: ProviderType
+        type: string
+        json: "provider_type,omitempty"
+
+  - name: DoordashMenuItem
+    fields:
+      - name: Name
+        type: string
+        json: "name,omitempty"
+      - name: Subtitle
+        type: string
+        json: "subtitle,omitempty"
+      - name: MerchantSuppliedID
+        type: string
+        json: "merchant_supplied_id,omitempty"
+      - name: Active
+        type: bool
+        json: "active,omitempty"
+      - name: Categories
+        type: "[]DoordashMenuCategories"
+        json: "categories,omitempty"
+
+  - name: DoordashMenuCategories
+    fields:
+      - name: Name
+        type: string
+        json: "name,omitempty"
+      - name: Subtitle
+        type: string
+        json: "subtitle,omitempty"
+      - name: MerchantSuppliedID
+        type: string
+        json: "merchant_supplied_id,omitempty"
+      - name: Active
+        type: bool
+        json: "active,omitempty"
+      - name: SortID
+        type: int
+        json: "sort_id,omitempty"
+      - name: Items
+        type: "[]DoordashMenuCategoriesItem"
+        json: "items,omitempty"
+
+  - name: DoordashMenuCategoriesItem
+    fields:
+      - name: Name
+        type: string
+        json: "name,omitempty"
+      - name: Description
+        type: string
+        json: "description,omitempty"
+      - name: MerchantSuppliedID
+        type: string
+        json: "merchant_supplied_id,omitempty"
+      - name: Active
+        type: bool
+        json: "active,omitempty"
+      - name: IsAlcohol
+        type: bool
+        json: "is_alcohol,omitempty"
+      - name: IsBikeFriendly
+        type: bool
+        json: "is_bike_friendly,omitempty"
+      - name: SortID
+        type: int
+        json: "sort_id,omitempty"
+      - name: Price
+        type: int
+        json: "price,omitempty"
+      - name: BasePrice
+        type: int
+        json: "base_price,omitempty"
+      - name: ItemSpecialHours
+        type: "[]struct"
+        json: "item_special_hours,omitempty"
+        inline_fields:
+          - name: DayIndex
+            type: string
+            json: "day_index,omitempty"
+          - name: StartTime
+            type: string
+            json: "start_time,omitempty"
+          - name: EndTime
+            type: string
+            json: "end_time,omitempty"
+          - name: StartDate
+            type: string
+            json: "start_date,omitempty"
+          - name: EndDate
+            type: string
+            json: "end_date,omitempty"
+      - name: Extras
+        type: "[]struct"
+        json: "extras,omitempty"
+        inline_fields:
+          - name: Name
+            type: string
+            json: "name,omitempty"
+          - name: Description
+            type: string
+            json: "description,omitempty"
+          - name: MerchantSuppliedID
+            type: string
+            json: "merchant_supplied_id,omitempty"
+          - name: Active
+            type: bool
+            json: "active,omitempty"
+          - name: SortID
+            type: int
+            json: "sort_id,omitempty"
+          - name: MinNumOptions
+            type: int
+            json: "min_num_options,omitempty"
+          - name: MaxNumOptions
+            type: int
+            json: "max_num_options,omitempty"
+          - name: NumFreeOptions
+            type: int
+            json: "num_free_options,omitempty"
+          - name: MinOptionChoiceQuantity
+            type: int
+            json: "min_option_choice_quantity,omitempty"
+          - name: MaxOptionChoiceQuantity
+            type: int
+            json: "max_option_choice_quantity,omitempty"
+          - name: MinAggregateOptionsQuantity
+            type: int
+            json: "min_aggregate_options_quantity,omitempty"
+          - name: MaxAggregateOptionsQuantity
+            type: int
+            json: "max_aggregate_options_quantity,omitempty"
+          - name: Options
+            type: "[]struct"
+            json: "options,omitempty"
+            inline_fields:
+              - name: ItemExtraOptionSpecialHours
+                type: "[]interface{}"
+                json: "item_extra_option_special_hours,omitempty"
+              - name: OperationContext
+                type: "[]interface{}"
+                json: "operation_context,omitempty"
+              - name: QuantityInfo
+                type: "struct{}"
+                json: "quantity_info,omitempty"
+              - name: DishInfo
+                type: "struct{}"
+                json: "dish_info,omitempty"
+              - name: Extras
+                type: "[]interface{}"
+                json: "extras,omitempty"
+      - name: TaxRate
+        type: string
+        json: "tax_rate,omitempty"
+      - name: OriginalImageURL
+        type: string
+        json: "original_image_url,omitempty"
+      - name: OperationContext
+        type: "[]string"
+        json: "operation_context,omitempty"
+      - name: DishInfo
+        type: struct
+        json: "dish_info,omitempty"
+        inline_fields:
+          - name: NutritionalInfo
+            type: struct
+            json: "nutritional_info,omitempty"
+            inline_fields:
+              - name: CalorificInfo
+                type: struct
+                json: "calorific_info,omitempty"
+                inline_fields:
+                  - name: DisplayType
+                    type: string
+                    json: "display_type,omitempty"
+                  - name: LowerRange
+                    type: int
+                    json: "lower_range,omitempty"
+                  - name: HigherRange
+                    type: int
+                    json: "higher_range,omitempty"
+          - name: ClassificationInfo
+            type: struct
+            json: "classification_info,omitempty"
+            inline_fields:
+              - name: HasSide
+                type: bool
+                json: "has_side,omitempty"
+              - name: IsHot
+                type: bool
+                json: "is_hot,omitempty"
+              - name: IsEntree
+                type: bool
+                json: "is_entree,omitempty"
+              - name: HasAlcoholicItems
+                type: bool
+                json: "has_alcoholic_items,omitempty"
+              - name: ServiceTypes
+                type: "[]string"
+                json: "service_types,omitempty"
+              - name: ClassificationTags
+                type: "[]string"
+                json: "classification_tags,omitempty"
+
+  - name: DoordashGlobalResponse
+    comment: "空结构体"
+    fields: []
+
+  - name: DoordashStockUpdateItem
+    comment: "Doordash上下架结构体"
+    fields:
+      - name: MerchantSuppliedId
+        type: string
+        json: merchant_supplied_id
+      - name: IsActive
+        type: bool
+        json: is_active

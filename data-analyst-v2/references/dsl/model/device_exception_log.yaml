@@ -1,0 +1,77 @@
+source_file: app/internal/model/device_exception_log.go
+line_count: 27
+imports:
+  - time
+
+structs:
+  - name: DeviceExceptionLog
+    comment: "设备异常日志，一条记录对应一次设备某个位置出现异常/被禁用/需要维修的事件，用于运维追踪与后续修复闭环"
+    table_name: device_exception_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+      - name: DeviceType
+        type: int32
+        column: device_type
+        json: device_type
+      - name: PositionType
+        type: int32
+        column: position_type
+        json: position_type
+        comment: "0:货道,4:发热仓,5:微波仓,6:暂存柜,8:丰巢柜"
+      - name: CabinetId
+        type: int32
+        column: cabinet_id
+        json: cabinet_id
+      - name: CabinetType
+        type: int32
+        column: cabinet_type
+        json: cabinet_type
+        comment: "这里按 ai_device_container.container_type 原值写入"
+      - name: Adds
+        type: int32
+        column: adds
+        json: adds
+        comment: "根据 position_type 决定。货道场景写入 shelf_id"
+      - name: ReasonType
+        type: int32
+        column: reason_type
+        json: reason_type
+        comment: "0:其他问题 1:商品问题 2:机械问题"
+      - name: ReasonDetails
+        type: string
+        column: reason_details
+        json: reason_details
+      - name: CreateUser
+        type: int32
+        column: create_user
+        json: create_user
+        comment: "上报人。0:系统检测到故障并设置状态"
+      - name: CreateUserType
+        type: int32
+        column: create_user_type
+        json: create_user_type
+        comment: "上报人类型 1:admin 2:tallyman"
+      - name: RepairUser
+        type: int32
+        column: repair_user
+        json: repair_user
+      - name: RepairTime
+        type: time.Time
+        column: repair_time
+        json: repair_time
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time

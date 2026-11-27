@@ -1,0 +1,109 @@
+dao_file: order_shelf_lock.go
+receiver: Order
+struct_var: ~
+notes_global: 所有方法都在事务内执行（GormTx），挂在 Order receiver 上，处理订单商品货道锁定相关操作
+methods:
+
+  - name: CountLockedOrderProductsByShelf
+    line: 13
+    receiver: "*Order"
+    params: [ctx context.Context, deviceId int32, containerId int32, shelfId int32]
+    returns: [int64, error]
+    sql_type: select
+    table: order_product
+    sql: "SELECT COUNT(*) FROM order_product WHERE device_id = ? AND save_container_id = ? AND save_shelf_id = ? AND locked_state = 1 AND is_wms_out = 0"
+    conditions:
+      - device_id = ?
+      - save_container_id = ?
+      - save_shelf_id = ?
+      - locked_state = 1
+      - is_wms_out = 0
+    notes: 事务内，委托给 CountLockedOrderProductsByShelfTx
+
+  - name: CountLockedOrderProductsByShelfTx
+    line: 22
+    receiver: "*Order"
+    params: [tx *gorm.DB, deviceId int32, containerId int32, shelfId int32]
+    returns: [int64, error]
+    sql_type: select
+    table: order_product
+    sql: "SELECT COUNT(*) FROM order_product WHERE device_id = ? AND save_container_id = ? AND save_shelf_id = ? AND locked_state = 1 AND is_wms_out = 0"
+    conditions:
+      - device_id = ?
+      - save_container_id = ?
+      - save_shelf_id = ?
+      - locked_state = 1
+      - is_wms_out = 0
+    notes: 直接使用传入的 tx
+
+  - name: GetLockedOrderProductsByShelfTx
+    line: 33
+    receiver: "*Order"
+    params: [ctx context.Context, deviceId int32, containerId int32, shelfId int32]
+    returns: ["[]*model.OrderProduct", error]
+    sql_type: select
+    table: order_product
+    sql: >
+      SELECT * FROM order_product
+      WHERE device_id = ? AND save_container_id = ? AND save_shelf_id = ?
+        AND locked_state = 1 AND is_wms_out = 0 AND cook_state = 0
+        AND create_time > NOW() - 24h
+    conditions:
+      - device_id = ?
+      - save_container_id = ?
+      - save_shelf_id = ?
+      - locked_state = 1
+      - is_wms_out = 0
+      - cook_state = 0
+      - create_time > 24小时前
+    notes: 事务内，仅查未开始烹饪的（cook_state=0），需要重分配的商品
+
+  - name: UpdateOrderProductsShelfByIdsTx
+    line: 49
+    receiver: "*Order"
+    params: [ctx context.Context, orderProductIds "[]int32", saveContainerId int32, saveShelfId int32, now time.Time]
+    returns: [error]
+    sql_type: update
+    table: order_product
+    sql: "UPDATE order_product SET save_container_id = ?, save_shelf_id = ?, update_time = ? WHERE id IN (?)"
+    conditions:
+      - id IN (?)
+    notes: 事务内，批量更新订单商品的存放货道信息
+
+  - name: MarkOrderProductErrorCodeTx
+    line: 67
+    receiver: "*Order"
+    params: [ctx context.Context, orderNo string, orderProductIdList "[]int32", errorNum int32, now time.Time]
+    returns: [error]
+    sql_type: update
+    table: "`order`" + order_product + booked_info
+    sql: >
+      -- 1. 更新订单状态为异常
+      UPDATE `order` SET status = OrderStatusError, update_time = ?, error_time = ?, err_reason = ?
+      WHERE order_no = ? AND status IN (OrderStatusWaiting, OrderStatusCooking);
+      -- 2. 更新订单商品异常
+      UPDATE order_product SET error_num = ?, update_time = ?, error_time = ?
+      WHERE id IN (?);
+      -- 3. 更新预约信息状态为设备异常
+      UPDATE booked_info SET status = BookedInfoStatusDeviceError, update_time = ?
+      WHERE order_no = ? AND status IN (BookedInfoStatusDefault, BookedInfoStatusSending);
+    conditions:
+      - order_no = ?
+      - order status IN (Waiting, Cooking)
+      - order_product id IN (?)
+      - booked_info order_no + status IN (Default, Sending)
+    notes: >
+      事务内，三表联动：标记订单异常 + 标记商品异常 + 标记预约异常。
+      err_reason 通过 GetErrMsgByErrorNum 转换。
+
+  - name: MarkOrderProductsErrorCodeOnlyTx
+    line: 95
+    receiver: "*Order"
+    params: [ctx context.Context, orderProductIdList "[]int32", errorNum int32, now time.Time, lockedState int32]
+    returns: [error]
+    sql_type: update
+    table: order_product
+    sql: "UPDATE order_product SET error_num = ?, update_time = ?, error_time = ?, locked_state = ? WHERE id IN (?)"
+    conditions:
+      - id IN (?)
+    notes: 事务内，仅更新订单商品异常（不联动订单和预约表）

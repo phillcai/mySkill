@@ -1,0 +1,175 @@
+source_file: app/subcmd/scripts/fenjian_car.go
+line_count: 1421
+functions:
+  - name: CarPointXuNiCHe
+    line: 31
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      虚拟车点位分配(已废弃，直接return nil)。
+      原逻辑: 获取缺货点位 -> 创建虚拟车 -> 绑定点位 -> 创建分拣单。
+      全部代码已被注释。
+    dao_calls: []
+    service_calls: []
+    notes: "已废弃，方法体为空"
+
+  - name: CarPointAssignmentBi
+    line: 209
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      BI驱动的车辆点位动态分配(V1版本，已转发到V3)。
+      if true { return cmd.CarPointAssignmentBiV3() }
+      原逻辑: 从BI SQL获取需补货点位 -> 过滤已分配的routeType=3车 -> 检查补货时间窗口
+      -> AdvancedVehiclePointAssignmentAlgorithm分配 -> 分配未分配的点位 -> 写入数据库。
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.GetBiDb().Raw(sql)
+      - dao.FenJianCarDao.GetCentralKitchenCarList
+      - dao.FenJianCarDao.GetCentralKitchenCarPointList
+      - dao.FenJianCarDao.GetPointRestockTimeByBi
+      - dao.FenJianCarDao.AdvancedVehiclePointAssignmentAlgorithm
+      - dao.PointDao.GetPointExtList
+      - dao.GormDB("master_bi").Create
+      - dao.GormDB("master").Delete/Create
+    service_calls: []
+    notes: "已转发到V3版本"
+
+  - name: BigStockWarning
+    line: 431
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      大点位库存预警(已禁用，return nil)。
+      原逻辑: 获取大点位列表 -> 查可售SKU -> 盒菜库存<=40或SKU<=6触发预警
+      -> 结合预测销售明细计算未来2小时后剩余库存 -> 低于阈值发Lark告警。
+    dao_calls:
+      - dao.PointDao.GetAllPointListByMonitorBig
+      - dao.FenJianCarDao.GetLatestDeliveryDataLogByPointIds
+      - dao.ReportDao.GetPointCanSaleSkus
+    service_calls:
+      - alert_notice.AlertNotice.CommonNoticeLark
+    notes: "已禁用: return nil //暂时关闭 数据库被干爆了"
+
+  - name: PointAssignmentBiVirtualCar
+    line: 527
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      BI虚拟车点位分配。
+      从BI SQL获取虚拟车点位列表 -> 创建虚拟车(routeType=3) -> 绑定点位。
+      实际创建和绑定代码已注释，仅保留日志。
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.GetBiDb().Raw(sql)
+      - dao.FenJianCarDao.GetCentralKitchenCarList
+    service_calls: []
+    notes: "关键操作已注释"
+
+  - name: CarPointAssignmentBiV3
+    line: 627
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      V3版本车辆点位动态分配(当前主用)。
+      1. 仅prd-sg/qa环境; 时间戳限制(unix<1766052000则不执行)
+      2. 从admin_config获取: smart_delivery_car_list(可用车辆), smart_delivery_exclude_point(排除点位), smart_delivery_car_point(固定分配)
+      3. 过滤: routeType=3/晚班routeType=2跳过; 仅openStatus=4且isMonitor=1
+      4. 获取缺货点位列表(GetStockOutPointList)
+      5. 调用 vehicle_allocation.AdvancedVehiclePointAssignmentAlgorithmNew 分配
+      6. 写入 central_kitchen_car_point 和 central_kitchen_car_point_log
+      7. isTest=true 时写入 central_kitchen_car_point_new 表
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.FenJianCarDao.GetCentralKitchenCarList
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.FenJianCarDao.GetCentralKitchenCarPointList
+      - dao.FenJianCarDao.GetStockOutPointList
+      - dao.GormDB("master").Table().Delete/Create
+    service_calls:
+      - vehicle_allocation.AdvancedVehiclePointAssignmentAlgorithmNew
+    notes: "通过os.Args[5]='1'启用测试模式"
+
+  - name: CarPointAssignmentBiV2
+    line: 857
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      V2版本车辆点位动态分配。
+      1. 获取缺货点位 -> 按缺货小时排序
+      2. 检查补货时间窗口(班次区分: 早班9-21, 晚班21-09)
+      3. FilterCompatiblePoints 分离兼容/不兼容点位
+      4. 分别调用 AdvancedVehiclePointAssignmentAlgorithmNew 分配
+      5. 未分配点位做二次分配
+      6. 写入 central_kitchen_car_point + log
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+      - dao.FenJianCarDao.GetStockOutPointList
+      - dao.FenJianCarDao.GetCentralKitchenCarList
+      - dao.FenJianCarDao.GetCentralKitchenCarPointList
+      - dao.FenJianCarDao.GetPointRestockTimeByBi
+      - dao.FenJianCarDao.FilterCompatiblePoints
+      - dao.FenJianCarDao.AdvancedVehiclePointAssignmentAlgorithmNew
+      - dao.GormDB("master").Table().Delete/Create
+    service_calls: []
+    notes: "os.Args[5]='1'测试, '2'旧算法"
+
+  - name: VirtualCarClearPoint
+    line: 1178
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      每天早上8点清空昨天虚拟车。
+      遍历routeType=3的车辆，如果昨天有未完成的分拣单(state=1)，
+      则重命名车辆并清空数据和任务。
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarList
+      - dao.CentralKitchenDao.GetLatestCentralKitchenPickingTaskByCarId
+      - dao.FenJianCarDao.UpdateCentralKitchenCarById
+      - dao.FenJianCarDao.ClearCarDataAndTask
+    service_calls: []
+    notes: ""
+
+  - name: InitCharityTask
+    line: 1199
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      初始化慈善任务(每天0点01分执行)。
+      1. 获取今天星期几对应的慈善配送配置
+      2. 批量获取慈善活动信息
+      3. 检查是否已创建过同一活动的任务(避免重复)
+      4. 创建 CentralKitchenCarTask(taskType=Charity, state=1)
+      5. 扩展信息存储: charity_activity_id, contact, address, delivery_qty等
+    dao_calls:
+      - dao.FenJianCharitableDao.GetTodayCharityDeliveryList
+      - dao.FenJianCharitableDao.GetCharityActivityByIds
+      - dao.GormDB().Where().Find
+      - dao.GormDB().Create
+    service_calls: []
+    notes: "weekDay: 1=Monday, 7=Sunday"
+
+  - name: CheckCharityDeliveryQty
+    line: 1323
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      检查慈善活动回收数量预警(每天13:50执行)。
+      配送日期14:00前，回收数量不满足目标数量时发送Lark群聊预警。
+    dao_calls:
+      - dao.FenJianCharitableDao.GetTodayCharityTasks
+      - dao.FenJianCharitableDao.ParseCharityTaskExt
+      - dao.FenJianCharitableDao.GetCharityDeliveryCompletedQty
+      - dao.FenJianCarDao.GetCentralKitchenCarListMap
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: "chatId = constconfig.CharityActivityChatId"

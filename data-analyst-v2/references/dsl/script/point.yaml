@@ -1,0 +1,402 @@
+source_file: app/subcmd/scripts/point.go
+line_count: 1929
+functions:
+  - name: SyncPointTypeToLarkBitable
+    line: 32
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    logic: |
+      30分钟定时同步点位类型到Lark多维表格。
+      1. 仅在 prd-sg/qa 环境执行
+      2. 调用 SyncPointListToLarkBitable 同步点位列表
+      3. 调用 syncPointPowerOffRecord 同步停电记录
+      4. 调用 syncPointNoReplenishmentTime 同步禁止补货时间段
+      5. 调用 syncDriverSchedule 同步司机排班表
+      6. 调用 syncPointHolidayToBI 同步节假日
+      7. 调用 syncFullRestockOrderToBI 同步补货订单
+      8. 从 BI 获取点位类型(大/中/小)，根据 Day7AvgDishCnt 分类
+      9. 计算点位休假状态(1正常/2部分休假/3休假中)
+      10. 临时硬编码部分点位规模(unix时间戳判断)
+      11. 更新 point_ext 表的 point_size/holiday_status/day7_avg_dish_cnt
+      12. 点位规模变化时发送 Lark 预警通知
+      13. 清空并重新写入 Lark 多维表格记录
+    dao_calls:
+      - dao.FenJianCarDao.GetPointTypeByBi
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.PointDao.UpdatePointSize
+    service_calls:
+      - SyncPointListToLarkBitable
+      - syncPointPowerOffRecord
+      - syncPointNoReplenishmentTime
+      - syncDriverSchedule
+      - syncPointHolidayToBI
+      - syncFullRestockOrderToBI
+      - alert_notice.AlertNotice.CommonNoticeLark
+      - lark.Lark.GetCommonNoticeClient
+    notes: "qa环境跳过写入多维表格部分"
+
+  - name: DeleteReportPointDataLarkBitable
+    line: 218
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    logic: |
+      每日删除一次销售实时报表历史多维表格文件。
+      保留最近500个文件节点，超出部分按顺序删除。
+    dao_calls: []
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: "云空间文件夹单层节点上限1500个"
+
+  - name: syncFullRestockOrderToBI
+    line: 250
+    receiver: null
+    params: ["ctx *qms.Context"]
+    returns: [error]
+    logic: |
+      同步Lark多维表格中的补货订单到数据库。
+      1. 检查表格版本号是否有更新(Redis缓存比对)
+      2. 解析Lark记录：point_id, Start Date, End Date, reason, Estimated Number of People
+      3. 调用 dao.BIDao.CreateFullRestockOrder 写入数据库
+      4. 更新Redis版本号缓存(30天过期)
+    dao_calls:
+      - dao.BIDao.CreateFullRestockOrder
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: "缓存key格式: LarkBitableAppTokenKey"
+
+  - name: SyncPointListToLarkBitable
+    line: 342
+    receiver: null
+    params: ["ctx *qms.Context"]
+    returns: [error]
+    logic: |
+      同步全部点位列表到Lark多维表格。
+      1. 获取所有点位和点位扩展信息
+      2. 对比Lark已有数据，判断是否有修改
+      3. 有修改时：清空旧数据 -> 按point_id排序 -> 批量插入
+      4. 写入字段: point_id, point_name, 是否开启监控, point_type
+      5. 延迟10秒等待数据同步
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.PointDao.GetPointExtMapInfo
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: "公开函数，被其他模块调用"
+
+  - name: syncPointRestockSettingToBI
+    line: 444
+    receiver: null
+    params: ["ctx *qms.Context"]
+    returns: ["carTypeLimitMap map[int32]int32", "needPassportMap map[int32]int32", "error"]
+    logic: |
+      同步Lark多维表格中的点位补货设置到数据库。
+      1. 解析补货时间(星期/时段)、车辆限制、通行证需求
+      2. 解析陪同人员(Escort)信息
+      3. 将lark用户名映射为理货员ID
+      4. 更新点位通行证理货员
+      5. 批量更新补货限制详情
+    dao_calls:
+      - dao.AdminDao.GetAllLarkUserList
+      - dao.TallymanDao.GetAllTallymanList
+      - dao.PointDao.UpdatePointPassportTallyman
+      - dao.BIDao.UpdateDeliveryPointRestrictionsDetail
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: "已被注释掉不再调用，但代码保留"
+
+  - name: syncPointHolidayToBI
+    line: 634
+    receiver: null
+    params: ["ctx *qms.Context"]
+    returns: ["pointHolidayMap map[int32][]*model.TCalendar", "error"]
+    logic: |
+      同步Lark多维表格中的点位节假日到数据库。
+      1. 解析Lark记录：point_id, holiday_start, holiday_end, crowd_reduction
+      2. 未设置crowd_reduction时默认50%，并回写Lark
+      3. 计算ImpactWeight = crowdReduction/100
+      4. 调用 dao.BIDao.UpdatePointHoliday 写入
+      5. 返回 pointHolidayMap 供调用方使用
+    dao_calls:
+      - dao.BIDao.UpdatePointHoliday
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: ""
+
+  - name: syncDriverSchedule
+    line: 705
+    receiver: null
+    params: ["ctx *qms.Context"]
+    returns: [error]
+    logic: |
+      同步Lark多维表格中的司机排班表到数据库。
+      1. 获取所有车辆、lark用户、理货员
+      2. 解析12个班次字段(周日晚班~周六早班)
+      3. 将lark用户映射为理货员ID
+      4. 批量保存 DriverSchedule
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarList
+      - dao.AdminDao.GetAllLarkUserList
+      - dao.TallymanDao.GetAllTallymanList
+      - dao.CentralKitchenDao.BatchSaveDriverSchedule
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: ""
+
+  - name: syncPointPowerOffRecord
+    line: 823
+    receiver: null
+    params: ["ctx *qms.Context"]
+    returns: [error]
+    logic: |
+      同步Lark多维表格中的点位停电记录到数据库。
+      1. 解析Lark记录：point_id, Start/End time of outage
+      2. 过滤已结束的停电记录
+      3. 与数据库已有记录比对：新增/更新
+      4. 创建 PointHandleLog (HandleType=3 停电, Status=1 处理中)
+      5. 回写Lark标记"已录入"
+    dao_calls:
+      - dao.PointDao.GetPointHandleLogList
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.CreatePointHandleLog
+      - dao.PointDao.UpdatePointHandleLog
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: ""
+
+  - name: syncPointNoReplenishmentTime
+    line: 950
+    receiver: null
+    params: ["ctx *qms.Context"]
+    returns: [error]
+    logic: |
+      同步Lark多维表格中的禁止补货时间段到数据库。
+      结构与syncPointPowerOffRecord类似，HandleType=5（不可补货时间）。
+    dao_calls:
+      - dao.PointDao.GetPointHandleLogList
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.CreatePointHandleLog
+      - dao.PointDao.UpdatePointHandleLog
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: ""
+
+  - name: getTallymanIds
+    line: 1084
+    receiver: null
+    params: ["larkUsers []interface{}", "tallymanIdMap map[string]int32", "larkUidMap map[string]string"]
+    returns: ["[]string"]
+    logic: |
+      将Lark用户列表转换为理货员ID列表。
+      larkUser.name -> larkUidMap[name] -> tallymanIdMap[uid] -> tallymanId
+    dao_calls: []
+    service_calls: []
+    notes: "辅助函数"
+
+  - name: SyncPointAddr
+    line: 1099
+    receiver: null
+    params: ["ctx *qms.Context"]
+    returns: [error]
+    logic: |
+      从Lark多维表格同步点位地址信息。
+      解析字段：点位ID, Current address/当前地址, Detailed Location/详细位置, Address地址。
+      直接 dao.GormDB().Create 写入 PointAddr 表。
+    dao_calls:
+      - dao.GormDB().Create
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: "tableId硬编码 tblq01K6qmK5ifDH"
+
+  - name: checkPointClose
+    line: 1139
+    receiver: null
+    params: ["ctx *qms.Context", "point *model.Point"]
+    returns: [error]
+    logic: |
+      检查超过30分钟异常停业的点位，自动上门维修。
+      1. 获取最近的停业日志(opType 2,3,7为设备异常)
+      2. 10分钟内变为"排查中"
+      3. 30分钟后自动创建上门维修记录
+      4. 触发外卖停业
+      5. 发送Lark预警通知
+    dao_calls:
+      - dao.LogDao.GetLastPointCloseLog
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.LogDao.UpdatePointCloseLog
+      - dao.PointDao.CreatePointCloseCancel
+    service_calls:
+      - device_service.NewService().SendHomePageChangeToDevice
+      - device_service.Takeaway.UpdateTakeawayStoreStatus
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: ""
+
+  - name: handlePointCloseCancelRecord
+    line: 1203
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      定时处理上门维修的记录。
+      1. 获取待处理的上门维修列表
+      2. 5分钟内不处理
+      3. 查询12小时内支付完成未炒制的订单
+      4. 对X/XMini设备退款
+      5. 更新维修记录状态
+    dao_calls:
+      - dao.PointDao.GetPointCloseCancelList
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.OrderDao.GetOrderListByStatusNoTotal
+      - dao.PointDao.UpdatePointCloseCancel
+    service_calls:
+      - device_service.Pay.RefundByOrderNo
+    notes: ""
+
+  - name: CheckDeviceHeartbeat
+    line: 1233
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      定时脚本计算点位心跳。
+      1. 获取所有点位和设备心跳数据
+      2. 营业中但5分钟无心跳 -> 设备停业(opType=7)
+      3. 停业中但心跳恢复 -> 恢复营业
+      4. 调用 checkPointClose 处理停业超时
+      5. 调用 handlePointCloseCancelRecord 和 GetPointClosePeakMinutes
+    dao_calls:
+      - dao.PointDao.SearchPointListAll
+      - dao.DeviceDao.GetAllDeviceMapByPointId
+      - dao.LogDao.GetLastPointCloseLog
+    service_calls:
+      - device_service.Point.UpdatePointStatus
+    notes: "fatherId=-1 的点位跳过"
+
+  - name: GetPointClosePeakMinutes
+    line: 1287
+    receiver: "*SendOrder"
+    params: ["beginTime string"]
+    returns: [error]
+    logic: |
+      统计点位停业超时的时间和赔付金额。
+      1. 获取最近恢复的停业记录
+      2. 获取点位运营成本(默认120000分/月)
+      3. 扣除报表已赔付金额(R13F+R14F)和当日已赔付金额
+      4. 计算高峰/低峰分钟数
+      5. 赔付公式: costPerMinute = operatingCost/43200, price = peak*costPerMinute*10 + offPeak*costPerMinute
+      6. 赔付不超过剩余运营成本
+    dao_calls:
+      - dao.LogDao.GetLastRecoverPointCloseLog
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.ReportDao.GetReportPointDayV6ByPointIds
+      - dao.LogDao.GetTodayHasPayPointCloseLog
+      - dao.LogDao.UpdatePointCloseLog
+    service_calls: []
+    notes: "opType 2,5,3,7 触发赔付; 超过86400秒暂不处理"
+
+  - name: TempSyncPointRestockSetting
+    line: 1372
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      临时脚本：同步点位补货设置。
+      从BI获取补货设置 -> 解析 Owner/Escort -> 更新 point_ext 和 delivery_point_restrictions_detail。
+    dao_calls:
+      - dao.BIDao.GetAllDeliveryPointRestrictionsDetailMap
+      - dao.PointDao.SavePointExtInfo
+      - dao.BIDao.UpdateDeliveryPointRestrictionsDetailOwnerEscort
+    service_calls: []
+    notes: "临时脚本"
+
+  - name: TempSyncPointRestockTime
+    line: 1438
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      临时脚本：为没有补货时间设置的点位补充默认全天可补货。
+    dao_calls:
+      - dao.BIDao.GetAllDeliveryPointRestrictionsDetailMap
+      - dao.PointDao.GetAllPointExtMap
+      - dao.BIDao.BatchCreateDeliveryPointRestrictionsDetail
+    service_calls: []
+    notes: "临时脚本"
+
+  - name: DailyCutPointCloseLog
+    line: 1478
+    receiver: "*SendReport"
+    params: ["beginTime string", "needAll int32"]
+    returns: [error]
+    logic: |
+      每天凌晨将 point_close_log 按天切割到 point_close_log_day 表。
+      1. 获取3天内的停业记录
+      2. 按天拆分(splitPointCloseLogByDay)
+      3. 分摊免赔时长(distributeAbsolveSecond, 固定1800秒)
+      4. 计算赔付金额(LoopCalculatePointClosePeakMinutes)
+      5. 按点位按天统计赔付(StatisticPointClosePeakMinutes)
+      6. needAll=1插入所有数据，否则只插入昨天
+    dao_calls:
+      - dao.LogDao.GetThreePointCloseLogList
+      - dao.LogDao.DeletePointCloseLogDayByLogIds
+      - dao.LogDao.BatchInsertPointCloseLogDay
+      - dao.PointDao.GetPointExtInfo
+    service_calls: []
+    notes: ""
+
+  - name: splitPointCloseLogByDay
+    line: 1630
+    receiver: "*SendReport"
+    params: ["ctx context.Context", "log *model.PointCloseLog"]
+    returns: ["[]*model.PointCloseLogDay"]
+    logic: |
+      按天拆分停业记录。
+      同一天直接生成一条，跨天则循环拆分每天。
+      未恢复的记录使用当前时间，当天不生成记录。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: distributeAbsolveSecond
+    line: 1822
+    receiver: "*SendReport"
+    params: ["ctx context.Context", "dayLogs []*model.PointCloseLogDay"]
+    returns: []
+    logic: |
+      计算并分摊免赔时长到所有子记录。固定1800秒，按顺序递减分摊。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: LoopCalculatePointClosePeakMinutes
+    line: 1862
+    receiver: "*SendReport"
+    params: ["ctx context.Context", "pointExt *model.PointExt", "dayLogs []*model.PointCloseLogDay"]
+    returns: ["[]*model.PointCloseLogDay"]
+    logic: |
+      循环计算赔付金额。
+      opType 2,3,5,7 且扣除免赔后仍有剩余时间时计算。
+      costPerMinute = operatingCost/43200。
+      仅 investorType=1 且 companyId=1 的点位计算赔付。
+    dao_calls:
+      - dao.PointDao.GetPointInfoById
+      - dao.AdminDao.GetAdminUserInvestorById
+    service_calls: []
+    notes: "operatingCost默认120000(constconfig.OperatingCostDefault)"
+
+  - name: StatisticPointClosePeakMinutes
+    line: 1898
+    receiver: "*SendReport"
+    params: ["ctx context.Context", "pointId int32", "lastDate string", "dayLogs []*model.PointCloseLogDay"]
+    returns: ["[]*model.PointCloseLogDay"]
+    logic: |
+      按点位按天统计赔付金额。
+      缺货4小时以上或有必中赔偿标记时，计算延迟费用 r14F = operatingCost/30。
+      status: 0免赔, 1赔付, 2高赔付, -1低不赔。
+    dao_calls:
+      - dao.PointDao.GetPointExtInfo
+      - dao.ReportPointDao.GetPointShortageHours
+      - dao.ReportPointDao.IsPointMarked
+    service_calls: []
+    notes: ""

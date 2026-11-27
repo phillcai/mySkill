@@ -1,0 +1,154 @@
+file: app/subcmd/scripts/send_report_temperature.go
+package: scripts
+description: 温度监控相关脚本（车辆温度、央厨温度），大部分已废弃，由 MonitorTemperatures 统一替代
+receiver_struct: SendReport
+
+structs:
+  - name: TemperatureAPIResponse
+    deprecated: true
+    fields:
+      - name: TemperatureList
+        type: "[]TemperatureItem"
+
+  - name: TemperatureItem
+    deprecated: true
+    fields:
+      - { name: CarNo, type: string }
+      - { name: Imei, type: string }
+      - { name: Temperature, type: float64 }
+      - { name: Time, type: int64 }
+
+  - name: CloudPlatformTokenResponse
+    deprecated: true
+    fields:
+      - { name: Code, type: int }
+      - { name: Message, type: string }
+      - name: Data
+        type: struct
+        fields:
+          - { name: Token, type: string }
+          - { name: Expiration, type: int64 }
+
+  - name: CloudPlatformHistoryDataResponse
+    deprecated: true
+    fields:
+      - { name: Code, type: int }
+      - { name: Message, type: string }
+      - name: Data
+        type: "[]struct"
+        fields:
+          - { name: RecordId, type: string }
+          - { name: DeviceAddr, type: int32 }
+          - { name: NodeId, type: int32 }
+          - { name: RecordTime, type: int64, comment: UTC毫秒数 }
+          - { name: RecordTimeStr, type: string }
+          - { name: Lat, type: float64 }
+          - { name: Lng, type: float64 }
+          - name: Data
+            type: "[]struct"
+            fields:
+              - { name: RegisterId, type: int32 }
+              - { name: RegisterName, type: string }
+              - { name: Text, type: string }
+              - { name: Value, type: float64 }
+              - { name: AlarmLevel, type: int32 }
+
+  - name: CloudPlatformRealTimeDataResponse
+    deprecated: true
+    fields:
+      - { name: Code, type: int }
+      - { name: Message, type: string }
+      - name: Data
+        type: "[]struct"
+        fields:
+          - { name: SystemCode, type: string }
+          - { name: DeviceAddr, type: int32 }
+          - { name: DeviceName, type: string }
+          - { name: DeviceStatus, type: string, comment: "normal/alarming/preAlarming/offline" }
+          - { name: Lat, type: float64 }
+          - { name: Lng, type: float64 }
+          - { name: TimeStamp, type: int64 }
+
+functions:
+  - name: MonitorTemperatures
+    receiver: "*SendReport"
+    returns: error
+    comment: "统一温度监控函数，替代 FetchCarTemperature/FetchCentralKitchenTemperature"
+    logic:
+      - 调用 temperature_monitor.NewTemperatureMonitorService().MonitorAllSources(ctx)
+
+  - name: FetchCarTemperature
+    receiver: "*SendReport"
+    returns: error
+    deprecated: true
+    comment: "从 API 获取车辆温度数据并存储（仅昨日数据，无告警检测）"
+    env_guard: prd-sg
+    steps:
+      - 调用 cmd.fetchTemperatureFromAPI 获取昨日温度
+      - 转换为 model.CarTemperature 列表
+      - dao.CarTemperature.BatchInsertCarTemperature 批量插入
+
+  - name: fetchTemperatureFromAPI
+    receiver: "*SendReport"
+    params:
+      - name: ctx
+        type: "*qms.Context"
+    returns: "([]TemperatureItem, error)"
+    deprecated: true
+    comment: "从 API 获取昨日温度数据"
+    logic:
+      - 计算昨日 00:00:00 ~ 23:59:59 的 Unix 时间戳
+      - HTTP GET http://47.237.166.247:8000/api/temperature?startTime=&endTime=
+      - 解析 TemperatureAPIResponse
+
+  - name: CleanupOldCarTemperatureRecords
+    receiver: "*SendReport"
+    returns: error
+    comment: 清理旧的车辆温度记录（保留 90 天）
+    env_guard: prd-sg
+    logic: dao.CarTemperature.DeleteOldTemperatureRecords(ctx, 90)
+
+  - name: getCentralKitchenToken
+    receiver: "*SendReport"
+    params:
+      - name: ctx
+        type: context.Context
+    returns: "(string, error)"
+    deprecated: true
+    comment: "获取云平台访问 token（带 Redis 缓存 90 分钟）"
+    logic:
+      - 缓存 key = cloud_platform:token
+      - API = http://www.0531yun.com/api/getToken?loginName=h250915chef&password=h250915chef
+      - 解析 CloudPlatformTokenResponse，code=1000 为成功
+
+  - name: FetchCentralKitchenTemperature
+    receiver: "*SendReport"
+    returns: error
+    deprecated: true
+    comment: "从云平台 API 获取央厨温度数据并存储（仅昨日数据）"
+    env_guard: prd-sg
+    steps:
+      - 获取 token
+      - 计算昨日时间范围
+      - HTTP GET http://www.0531yun.com/api/data/historyList?deviceAddr=33024809&nodeId=-1&startTime=&endTime=
+      - Header authorization = token
+      - 解析 CloudPlatformHistoryDataResponse
+      - 若 code=1004 清除 token 缓存
+      - 若无数据 go cmd.CheckCentralKitchenDeviceStatus()
+      - 转换为 model.CentralKitchenTemperature 批量插入
+
+  - name: CheckCentralKitchenDeviceStatus
+    receiver: "*SendReport"
+    returns: void
+    deprecated: true
+    comment: "检查央厨设备状态，离线则发飞书告警"
+    logic:
+      - API = http://www.0531yun.com/api/data/getRealTimeDataByDeviceAddr?deviceAddrs=33024809
+      - 若 DeviceStatus=offline 发送 Lark 告警
+
+  - name: CleanupOldCentralKitchenTemperatureRecords
+    receiver: "*SendReport"
+    returns: error
+    comment: 清理旧的央厨温度记录（保留 90 天）
+    env_guard: prd-sg
+    logic: dao.CentralKitchenTemperature.DeleteOldTemperatureRecords(ctx, 90)

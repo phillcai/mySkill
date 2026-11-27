@@ -1,0 +1,253 @@
+dao: Version
+receiver: "*Version"
+var: "VersionDao = Version{}"
+source_file: app/internal/dao/version.go
+source_lines: 408
+
+methods:
+  - name: SetToAllMachinesVersion
+    line: 21
+    receiver: "*Version"
+    params: [ctx context.Context, versionId int32]
+    returns: [error]
+    sql_type: transaction
+    tables: [device_version_list]
+    sql: |
+      -- 事务内：
+      -- 1. 查目标版本
+      SELECT * FROM device_version_list WHERE id=? AND state=Open
+      -- 2. 查当前全量版本
+      SELECT * FROM device_version_list WHERE state=Open AND app_type=? AND device_type=? AND is_to_all_machines_version=true ORDER BY id DESC LIMIT 1
+      -- 3. 关闭旧全量
+      UPDATE device_version_list SET is_to_all_machines_version=false, update_time=NOW() WHERE id=?
+      -- 4. 设新全量
+      UPDATE device_version_list SET is_to_all_machines_version=true, update_time=NOW() WHERE id=?
+    conditions: ["id=?", "state=Open", "app_type=?", "device_type=?"]
+    notes: >
+      设置全量推送版本。versionId=0直接返回。事务内：
+      查目标版本(state=Open)，查当前同类型全量版本，
+      如果当前全量==目标则不操作，否则关闭旧全量+开启新全量。
+
+  - name: GetToAllMachinesVersion
+    line: 85
+    receiver: "*Version"
+    params: [ctx context.Context, appType int32, deviceType int32]
+    returns: ["*model.DeviceVersionList", error]
+    sql_type: select
+    table: device_version_list
+    sql: "SELECT * FROM device_version_list WHERE state=Open AND app_type=? AND device_type=? AND is_to_all_machines_version=true ORDER BY id DESC"
+    conditions: ["state=Open", "app_type=?", "device_type=?", "is_to_all_machines_version=true"]
+    notes: 获取全量推送版本。appType或deviceType为0返回nil
+
+  - name: GetDeviceVersionListById
+    line: 102
+    receiver: "*Version"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.DeviceVersionList", error]
+    sql_type: select
+    table: device_version_list
+    sql: "SELECT * FROM device_version_list WHERE id=?"
+    conditions: [id=?]
+    notes: 按ID查版本
+
+  - name: GetDeviceVersionList
+    line: 111
+    receiver: "*Version"
+    params: [ctx context.Context, req "*proto.AdminDeviceVersionListReq"]
+    returns: ["[]*model.DeviceVersionList", int64, error]
+    sql_type: select
+    tables: [device_version_list, ai_device_version_tag]
+    sql: >
+      SELECT * FROM device_version_list
+      [INNER JOIN ai_device_version_tag ON ai_device_version_tag.device_version_id = device_version_list.id]
+      WHERE device_version_list.state=Open
+      [AND device_version_list.app_type=?]
+      [AND device_version_list.version_code=?]
+      [AND device_version_list.device_type=?]
+      [AND device_version_list.is_to_all_machines_version=?]
+      [AND ai_device_version_tag.tag_id=?]
+      ORDER BY device_version_list.id DESC
+      LIMIT pageSize OFFSET offset;
+      SELECT COUNT(*) ...
+    conditions: ["state=Open(必填)", "app_type=?(可选,0不过滤)", "version_code=?(可选)", "device_type=?(可选,99不过滤)", "is_to_all_machines_version=?(可选)", "tag_id=?(可选,>0时JOIN)"]
+    notes: 分页查版本列表，tag_id>0时JOIN ai_device_version_tag
+
+  - name: FindDeviceVersionList
+    line: 144
+    receiver: "*Version"
+    params: [ctx context.Context, req "*model.DeviceVersionList"]
+    returns: ["*model.DeviceVersionList", error]
+    sql_type: select
+    table: device_version_list
+    sql: "SELECT * FROM device_version_list WHERE state=Open AND app_type=? AND version_code=? AND device_type=? ORDER BY id DESC"
+    conditions: ["state=Open", "app_type=?", "version_code=?", "device_type=?"]
+    notes: 查是否有相同版本
+
+  - name: AddDeviceVersion
+    line: 154
+    receiver: "*Version"
+    params: [ctx context.Context, param "*model.DeviceVersionList", tagIds "[]int32"]
+    returns: [error]
+    sql_type: transaction
+    tables: [device_version_list, ai_device_version_tag]
+    sql: |
+      INSERT INTO device_version_list (...)
+      INSERT INTO ai_device_version_tag (device_version_id, tag_id) -- 批量
+    conditions: []
+    notes: 新增版本。事务内创建版本+批量创建tag关联
+
+  - name: UpdateDeviceVersion
+    line: 181
+    receiver: "*Version"
+    params: [ctx context.Context, paramMap "map[string]interface{}", id int32, tagIds "[]int32"]
+    returns: [error]
+    sql_type: transaction
+    tables: [device_version_list, ai_device_version_tag]
+    sql: |
+      UPDATE device_version_list SET ? WHERE id=?
+      DELETE FROM ai_device_version_tag WHERE device_version_id=?
+      INSERT INTO ai_device_version_tag (device_version_id, tag_id) -- 批量
+    conditions: [id=?]
+    notes: 更新版本。事务内：更新版本字段 -> 删除旧tag关联 -> 批量创建新tag关联。id=0返回nil
+
+  - name: DeleteDeviceVersion
+    line: 215
+    receiver: "*Version"
+    params: [ctx context.Context, id int32]
+    returns: [error]
+    sql_type: transaction
+    tables: [device_version_list, device_upgrage]
+    sql: |
+      UPDATE device_version_list SET state=Close, update_time=NOW() WHERE id=?
+      UPDATE device_upgrage SET state=Close, update_time=NOW() WHERE version_id=? AND state=Open
+    conditions: ["id=?", "version_id=? AND state=Open"]
+    notes: 删除版本（软删）。事务内：版本state置Close + 关联升级任务state也置Close。id=0返回nil
+
+  - name: FindDeviceUpgradeByVersionId
+    line: 243
+    receiver: "*Version"
+    params: [ctx context.Context, versionId int32, state int32]
+    returns: ["map[string][]*model.DeviceUpgrage", error]
+    sql_type: select
+    table: device_upgrage
+    sql: "SELECT * FROM device_upgrage WHERE version_id=? AND state=? ORDER BY id DESC"
+    conditions: ["version_id=?", "state=?"]
+    notes: 按版本ID和状态查升级任务，返回map[deviceId]->列表
+
+  - name: GetDeviceUpgradeInfo
+    line: 256
+    receiver: "*Version"
+    params: [ctx context.Context, deviceId string, appType int32, address int32, state int32, versionCode string]
+    returns: ["*model.DeviceUpgrage", error]
+    sql_type: select
+    table: device_upgrage
+    sql: "SELECT * FROM device_upgrage WHERE device_id=? AND app_type=? AND address=? AND state=? [AND version_code=?] ORDER BY id DESC"
+    conditions: ["device_id=?", "app_type=?", "address=?", "state=?", "version_code=?(可选)"]
+    notes: 获取设备升级任务信息，按id降序取第一条
+
+  - name: GetDeviceUpgradeList
+    line: 269
+    receiver: "*Version"
+    params: [ctx context.Context, req "*proto.AdminDeviceVersionUpgradeLogsReq"]
+    returns: ["[]*model.DeviceUpgrage", int64, error]
+    sql_type: select
+    table: device_upgrage
+    sql: >
+      SELECT * FROM device_upgrage WHERE version_id=?
+      [AND device_id=?]
+      ORDER BY id DESC LIMIT pageSize OFFSET offset;
+      SELECT COUNT(*) ...
+    conditions: ["version_id=?(必填)", "device_id=?(可选)"]
+    notes: 分页查升级任务列表
+
+  - name: AddDeviceUpgrade
+    line: 287
+    receiver: "*Version"
+    params: [ctx context.Context, param "*model.DeviceUpgrage"]
+    returns: [error]
+    sql_type: insert
+    table: device_upgrage
+    sql: "INSERT INTO device_upgrage (...)"
+    conditions: []
+    notes: 新增升级任务
+
+  - name: UpdateDeviceUpgrade
+    line: 295
+    receiver: "*Version"
+    params: [ctx context.Context, paramMap "map[string]interface{}", id int32]
+    returns: [error]
+    sql_type: update
+    table: device_upgrage
+    sql: "UPDATE device_upgrage SET ? WHERE id=?"
+    conditions: [id=?]
+    notes: 修改升级任务。id=0返回nil
+
+  - name: UpdateDeviceUpgradeByDeviceIdNew
+    line: 306
+    receiver: "*Version"
+    params: [ctx context.Context, deviceId int32, appType int32, address int32, versionCode string, paramMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: device_upgrage
+    sql: "UPDATE device_upgrage SET ? WHERE device_id=? AND app_type=? AND version_code=? AND address=? AND state=1"
+    conditions: ["device_id=?", "app_type=?", "version_code=?", "address=?", "state=1"]
+    notes: 按设备+版本+地址更新升级任务。deviceId=0返回nil
+
+  - name: UpdateDeviceUpgradeByType
+    line: 317
+    receiver: "*Version"
+    params: [ctx context.Context, deviceType int32, appType int32, upgradeType int32]
+    returns: [error]
+    sql_type: update
+    table: device_upgrage
+    sql: "UPDATE device_upgrage SET state=Close, update_time=NOW() WHERE device_type=? AND app_type=? AND type=?"
+    conditions: ["device_type=?", "app_type=?", "type=?"]
+    notes: 下架同类型的全量升级任务
+
+  - name: UpdateDeviceUpgradeByDeviceId
+    line: 329
+    receiver: "*Version"
+    params: [ctx context.Context, ids "[]int64"]
+    returns: [error]
+    sql_type: update
+    table: device_upgrage
+    sql: "UPDATE device_upgrage SET state=Close, update_time=NOW() WHERE id IN (?)"
+    conditions: ["id IN (?)"]
+    notes: 批量下架升级任务
+
+  - name: UpdateDeviceUpgradeFinish
+    line: 341
+    receiver: "*Version"
+    params: [ctx context.Context, deviceId string, deviceType int32, appType int32, versionCode string]
+    returns: [error]
+    sql_type: select_then_update
+    table: device_upgrage
+    sql: |
+      SELECT * FROM device_upgrage WHERE `type`=1 AND device_id=? AND device_type=? AND app_type=? AND version_code=? ORDER BY id DESC
+      UPDATE device_upgrage SET state=Success, update_time=NOW() WHERE id=?
+    conditions: ["`type`=1", "device_id=?", "device_type=?", "app_type=?", "version_code=?"]
+    notes: 设备升级完成，先查后更新。type=1(单个设备)，state设为Success。ID=0不操作
+
+  - name: UpdateDeviceUpgradeSave
+    line: 360
+    receiver: "*Version"
+    params: [ctx context.Context, add "[]*model.DeviceUpgrage", updateIdMap "map[int64]map[string]interface{}"]
+    returns: [error]
+    sql_type: transaction
+    table: device_upgrage
+    sql: |
+      INSERT INTO device_upgrage (...) -- 批量add
+      UPDATE device_upgrage SET ?, update_time=NOW() WHERE id=? -- 逐条updateIdMap
+    conditions: [id=?]
+    notes: 批量修改升级任务。事务内：批量INSERT新任务 + 逐条UPDATE（自动追加update_time）
+
+  - name: FindDeviceUpgradeById
+    line: 402
+    receiver: "*Version"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.DeviceUpgrage", error]
+    sql_type: select
+    table: device_upgrage
+    sql: "SELECT * FROM device_upgrage WHERE id=?"
+    conditions: [id=?]
+    notes: 按ID查升级任务

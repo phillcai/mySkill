@@ -1,0 +1,375 @@
+source_file: app/internal/model/global_device.go
+line_count: 127
+
+structs:
+  - name: GlobalDeviceMotorConfig
+    comment: "设备电机配置"
+    table_name: global_device_motor_config
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "ID"
+      - name: CateId
+        type: int32
+        json: cate_id
+        gorm: "column:cate_id"
+        comment: "分类id"
+      - name: Title
+        type: string
+        json: title
+        gorm: "column:title"
+        comment: "分类名称"
+      - name: MotorType
+        type: int32
+        json: motor_type
+        gorm: "column:motor_type"
+        comment: "电机类型 0:步进电机 1:货道电机 2:单向直流电机 3:双向直流电机"
+      - name: ActionType
+        type: int32
+        json: action_type
+        gorm: "column:action_type"
+        comment: "动作类型 0:点动 1:回原 2:老化"
+      - name: DeviceAddr
+        type: int32
+        json: device_addr
+        gorm: "column:device_addr"
+        comment: "电机地址(序号) 0x00 - 0xFF"
+      - name: Display
+        type: string
+        json: display
+        gorm: "column:display"
+        comment: "电机地址(序号) 0x00 - 0xFF"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "备注"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "类型 1:Xmini 2:Xmini双微波 3:X1.3 4:X1.3丰巢柜"
+      - name: Sort
+        type: int32
+        json: sort
+        gorm: "column:sort"
+        comment: "排序"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: GlobalDeviceSignalVersion
+    comment: "设备信号版本"
+    table_name: global_device_signal_version
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "ID"
+      - name: DeviceVersion
+        type: string
+        json: device_version
+        gorm: "column:device_version"
+        comment: "设备版本"
+      - name: DeviceSignalId
+        type: int32
+        json: device_signal_id
+        gorm: "column:device_signal_id"
+        comment: "设备信号id"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: GlobalDeviceMotorVersion
+    comment: "设备电机版本"
+    table_name: global_device_motor_version
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "ID"
+      - name: DeviceVersion
+        type: string
+        json: device_version
+        gorm: "column:device_version"
+        comment: "设备版本"
+      - name: DeviceMotorId
+        type: int32
+        json: device_motor_id
+        gorm: "column:device_motor_id"
+        comment: "设备电机id"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: GlobalDeviceCate
+    comment: "设备电机分类"
+    table_name: global_device_cate
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "ID"
+      - name: CateTitle
+        type: string
+        json: cate_title
+        gorm: "column:cate_title"
+        comment: "分类名称"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "0: 其他 1: 冷柜 2:副柜 3:副柜门 4:丰巢柜"
+      - name: Sort
+        type: int32
+        json: sort
+        gorm: "column:sort"
+        comment: "排序"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "备注"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: GlobalDeviceSignalConfig
+    comment: "设备信号配置"
+    table_name: global_device_signal_config
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "ID"
+      - name: Title
+        type: string
+        json: title
+        gorm: "column:title"
+        comment: "信号名称"
+      - name: MotorId
+        type: int32
+        json: motor_id
+        gorm: "column:motor_id"
+        comment: "电机id"
+      - name: CateId
+        type: int32
+        json: cate_id
+        gorm: "column:cate_id"
+        comment: "分类id"
+      - name: Display
+        type: string
+        json: display
+        gorm: "column:display"
+        comment: "显示: [{code:1,text:ON},{code:0,text:OFF}]"
+      - name: Byte
+        type: int32
+        json: byte
+        gorm: "column:byte"
+        comment: "byte位"
+      - name: Bit
+        type: int32
+        json: bit
+        gorm: "column:bit"
+        comment: "bit位"
+      - name: Sort
+        type: int32
+        json: sort
+        gorm: "column:sort"
+        comment: "排序"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "备注"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "类型 1:Xmini 2:Xmini双微波 3:X1.3 4:X1.3丰巢柜 5:X1.5 6:自研冷食柜"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: GlobalDeviceVersion
+    comment: "设备版本配置"
+    table_name: global_device_version
+    fields:
+      - name: Id
+        type: int
+        json: id
+        gorm: "column:id;primary_key"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "是否开启 1:开启"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: DeviceType
+        type: int32
+        json: device_type
+        gorm: "column:device_type"
+        comment: "0默认  5:Xmini"
+      - name: Name
+        type: string
+        json: name
+        gorm: "column:name"
+        comment: "版本描述"
+      - name: DeviceVersion
+        type: string
+        json: device_version
+        gorm: "column:device_version"
+        comment: "硬件版本号"
+      - name: CookDeviceType
+        type: int32
+        json: cook_device_type
+        gorm: "column:cook_device_type"
+        comment: "炒制设备类型 1发热仓+微波仓 2电磁仓+微波仓 3电磁仓 4发热仓 5微波仓"
+      - name: TmpId
+        type: int32
+        json: tmp_id
+        gorm: "column:tmp_id"
+        comment: "模板id"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "备注"
+      - name: DrinkTmpId
+        type: int32
+        json: drink_tmp_id
+        gorm: "column:drink_tmp_id"
+        comment: "饮料机"
+
+  - name: GlobalDeviceList
+    comment: "设备列表"
+    table_name: global_device_list
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id;primary_key"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "是否开启 1:开启"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: DeviceNumber
+        type: string
+        json: device_number
+        gorm: "column:device_number"
+        comment: "分配设备唯一编码"
+      - name: Imei
+        type: string
+        json: imei
+        gorm: "column:imei"
+        comment: "安卓唯一号"
+      - name: DeviceVersion
+        type: string
+        json: device_version
+        gorm: "column:device_version"
+        comment: "硬件版本号"
+      - name: ServiceEnv
+        type: string
+        json: service_env
+        gorm: "column:service_env"
+        comment: "环境编码"
+      - name: DeviceId
+        type: int32
+        json: device_id
+        gorm: "column:device_id"
+        comment: "业务设备id"
+      - name: DrinkTmpId
+        type: int32
+        json: drink_tmp_id
+        gorm: "column:drink_tmp_id"
+        comment: "外置调料模板id"
+      - name: SelfTmpId
+        type: int32
+        json: self_tmp_id
+        gorm: "column:self_tmp_id"
+        comment: "内置调料模板id"
+
+constants: []
+type_aliases: []

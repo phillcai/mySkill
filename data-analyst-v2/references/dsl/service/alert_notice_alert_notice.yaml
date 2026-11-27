@@ -1,0 +1,128 @@
+source_file: app/service/alert_notice/alert_notice.go
+line_count: 739
+package: alert_notice
+struct: AlertNoticeService
+singleton: "AlertNotice = &AlertNoticeService{}"
+
+methods:
+  - name: AlertNoticeRead
+    line: 41
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, req *proto.AlertNoticeReadReq"
+    returns: "*proto.AlertNoticeReadResp, error"
+    logic: "获取缓存预警信息 → 设间隔60min → 更新缓存 → DAO标记已读"
+    dao_calls: [cache.GetAlertNoticeInfo, cache.SetAlertNoticeInfo, dao.AlertNoticeDao.AlertNoticeRead]
+
+  - name: DeviceXPingAlertNotice
+    line: 71
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, errorType int32, ext string, deviceInfo *model.AiDevice"
+    returns: ""
+    logic: "获取点位(非开启跳过) → 查找告警名称 → 构建args → 调用SendNotice"
+    dao_calls: [dao.PointDao.GetPointInfoById]
+    service_calls: [s.SendNotice]
+
+  - name: SendNotice
+    line: 100
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, name string, deviceId int32, pointInfo *model.Point, code int32, args []interface{}, argsEn []interface{}"
+    returns: "error"
+    logic: |
+      验证name → isMonitor=0跳过 → 获取设备/公司/告警配置 → 频率限制(非通用预警) →
+      计算新预警/累计 → 等级升级/间隔翻倍(max60) → 格式化模板 → 检查发送时段 →
+      P2不告警/P1累3次 → 记录+发Lark → 一级:并发email/sms/phone → 缓存
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AlertNoticeDao.GetAlertNoticeConfigByKey
+      - dao.AlertNoticeDao.GetLastAlertNoticeInfo
+      - dao.AlertNoticeDao.CreatAlertNoticeRecord
+      - dao.AlertNoticeDao.GetAlertNoticeGroup
+      - dao.AdminDao.GetAdminUserList
+    service_calls: [s.sendLark, s.sendEmail, s.sendSms, s.sendPhone]
+    notes: "核心发送方法;频率控制/等级升级/多渠道"
+
+  - name: isCommonNoticeAlert
+    line: 374
+    receiver: "*AlertNoticeService"
+    params: "name string, code int32"
+    returns: "bool"
+    logic: "检查CommonNoticeAlertConfig映射"
+
+  - name: getReadUrl
+    line: 381
+    receiver: "*AlertNoticeService"
+    params: "recordId, alertId, pointId, deviceId, errCode int32"
+    returns: "string"
+    logic: "构建预警已读URL"
+
+  - name: canSendNotice
+    line: 387
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, excludedDay string, excludedTime string, now time.Time"
+    returns: "bool"
+    logic: "校验星期/时间段是否可发送"
+
+  - name: getCompanyId
+    line: 427
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, config *model.AlertNoticeConfig, companyId int32"
+    returns: "alertCompanyId, reportCompanyId, operateCompanyId int32"
+    logic: "解析A类/报表/运营预警接收商户"
+
+  - name: sendPhone
+    line: 471
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, alertConfig *model.AlertNoticeConfig, user *model.AdminUser, pointId int32, record *model.AlertNoticeRecord"
+    returns: "error"
+    logic: "电话预警;仅65/1;1min防重;infobip.SendVoice"
+    dao_calls: [dao.AlertNoticeDao.UpdateAlertNoticeRecord]
+
+  - name: sendSms
+    line: 508
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, alertConfig *model.AlertNoticeConfig, phone string, pointId int32, templateParam string, record *model.AlertNoticeRecord"
+    returns: "error"
+    logic: "短信预警;1min防重;send_message.Sms.SendCommonSms"
+    dao_calls: [dao.AlertNoticeDao.UpdateAlertNoticeRecord]
+
+  - name: sendEmail
+    line: 540
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, alertConfig *model.AlertNoticeConfig, emails []string, pointId int32, now time.Time, record *model.AlertNoticeRecord"
+    returns: "error"
+    logic: "邮件预警;去重;aws_sdk.SendToMail"
+    dao_calls: [dao.AlertNoticeDao.UpdateAlertNoticeRecord, dao.GlobalTranslateDao.GetTranslation]
+
+  - name: sendQyWechat
+    line: 584
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, alertConfig *model.AlertNoticeConfig, pointInfo *model.Point, now time.Time, record *model.AlertNoticeRecord"
+    returns: "error"
+    logic: "企微预警;按公司robot分发"
+    dao_calls: [dao.AlertNoticeDao.UpdateAlertNoticeRecord, dao.CompanyDao.GetCompanyInfo]
+    service_calls: [go s.SendMarkDownMessageInner]
+
+  - name: sendLark
+    line: 651
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, code int32, alertConfig *model.AlertNoticeConfig, pointInfo *model.Point, now time.Time, record *model.AlertNoticeRecord"
+    returns: "error"
+    logic: "Lark预警;一级@用户;附运维链接;自定义码>0不展示"
+    dao_calls: [dao.AlertNoticeDao.UpdateAlertNoticeRecord, dao.GlobalTranslateDao.GetTranslation]
+    service_calls: [lark.Lark.GetClient, go larkClient.SendCardMsg]
+
+  - name: SendMarkDownMessageInner
+    line: 713
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, templateKey string, title string, message string, sendUsers []string, sendEmail string"
+    returns: ""
+    logic: "HTTP调用devices-manager发送企微markdown"
+
+  - name: getPointShortName
+    line: 734
+    receiver: ""
+    params: "point *model.Point"
+    returns: "string"
+    logic: "优先ShortName"

@@ -1,0 +1,158 @@
+service_file: collector.go
+package: feedback
+description: 反馈采集总控制器，统一调度各渠道（Google Reviews、App Store、Play Store、Zendesk、App 评价）的采集和批量 LLM 分类
+
+structs:
+  - name: FeedbackCollector
+    fields:
+      - name: googleReviewsClient
+        type: "*google_reviews.Client"
+      - name: appStoreClient
+        type: "*appstore_reviews.Client"
+      - name: playStoreClient
+        type: "*playstore_reviews.Client"
+      - name: zendeskClient
+        type: "*zendesk.Client"
+      - name: appReviewCollector
+        type: "*AppReviewCollector"
+      - name: feedbackService
+        type: "*FeedbackService"
+      - name: llmClassifier
+        type: "*feedbackComp.LLMClassifier"
+
+methods:
+
+  - name: NewFeedbackCollector
+    line: 28
+    receiver: "(constructor)"
+    params: [ctx context.Context]
+    returns: ["*FeedbackCollector", error]
+    logic: >
+      构造函数。初始化各客户端：PlayStore 和 AppStore 客户端创建失败仅告警不阻断（设为 nil 跳过）。
+      GoogleReviews、Zendesk、AppReviewCollector、FeedbackService、LLMClassifier 正常初始化。
+    deps:
+      - playstore_reviews.NewClient
+      - appstore_reviews.GetClient
+      - google_reviews.GetClient
+      - zendesk.NewClient
+      - NewAppReviewCollector
+      - feedbackComp.NewLLMClassifier
+
+  - name: CollectAll
+    line: 54
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context]
+    returns: [error]
+    logic: >
+      每日全量采集（两步流程）。
+      STEP 1 - 采集原始反馈（昨日 00:00~24:00）：
+        1) Google Reviews
+        2) Apple App Store
+        3) Google Play Store
+        4) Zendesk Tickets
+        5) App Reviews（取餐评分 + 食物评价）
+      任一源失败仅日志不中断。
+      STEP 2 - 批量 LLM 分类：
+        调用 FeedbackBatchClassifier.ClassifyUnprocessed(1000)。
+        分类失败不影响整体（可后续重试）。
+    deps:
+      - self.collectGoogleReviews
+      - self.collectAppStoreReviews
+      - self.collectPlayStoreReviews
+      - self.collectZendeskTickets
+      - self.collectAppReviews
+      - NewFeedbackBatchClassifier
+
+  - name: CollectGoogleReviews
+    line: 121
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context, since time.Time]
+    returns: [int, error]
+    logic: >
+      公开包装方法，调用 collectGoogleReviews。
+    deps:
+      - self.collectGoogleReviews
+
+  - name: collectGoogleReviews
+    line: 125
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context, since time.Time]
+    returns: [int, error]
+    logic: >
+      采集 Google My Business 评价。客户端为 nil→跳过。
+      ListReviews 获取评价→构建 DTO 批量(SourceChannel=GoogleMap, SourceType=GeneralReview)→
+      IngestFeedbackBatch 批量写入。统计新增数。
+    deps:
+      - self.googleReviewsClient.ListReviews
+      - self.feedbackService.IngestFeedbackBatch
+
+  - name: CollectAppStoreReviews
+    line: 181
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context, since time.Time]
+    returns: [int, error]
+    logic: >
+      公开包装方法，调用 collectAppStoreReviews。
+    deps:
+      - self.collectAppStoreReviews
+
+  - name: collectAppStoreReviews
+    line: 185
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context, since time.Time]
+    returns: [int, error]
+    logic: >
+      采集 Apple App Store 评价。客户端为 nil→跳过。
+      FetchReviews 获取评价→构建 DTO 批量(SourceChannel=AppleAppStore)→
+      包含 Title/Body/ReviewerNickname/Rating/CreatedDate→
+      IngestFeedbackBatch 批量写入。
+    deps:
+      - self.appStoreClient.FetchReviews
+      - self.feedbackService.IngestFeedbackBatch
+
+  - name: CollectPlayStoreReviews
+    line: 243
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context]
+    returns: [int, error]
+    logic: >
+      公开包装方法，调用 collectPlayStoreReviews。
+    deps:
+      - self.collectPlayStoreReviews
+
+  - name: collectPlayStoreReviews
+    line: 247
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context]
+    returns: [int, error]
+    logic: >
+      采集 Google Play Store 评价。客户端为 nil→跳过。
+      ListReviews(100) 获取最近100条→构建 DTO 批量(SourceChannel=GoogleAppStore)→
+      取第一条 Comment 的 Text 和 StarRating→IngestFeedbackBatch 批量写入。
+    deps:
+      - self.playStoreClient.ListReviews
+      - self.feedbackService.IngestFeedbackBatch
+
+  - name: collectZendeskTickets
+    line: 307
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context, startDate time.Time, endDate time.Time]
+    returns: [int, error]
+    logic: >
+      采集 Zendesk 工单。客户端为 nil→跳过。
+      SearchTicketsByDateRange 获取工单→通过 ZendeskWebhookHandler.ConvertTicketInfoToDTO 转换→
+      过滤系统生成的工单→IngestFeedbackBatch 批量写入。
+    deps:
+      - self.zendeskClient.SearchTicketsByDateRange
+      - feedbackComp.NewZendeskWebhookHandler
+      - self.feedbackService.IngestFeedbackBatch
+
+  - name: collectAppReviews
+    line: 361
+    receiver: "*FeedbackCollector"
+    params: [ctx context.Context, startDate time.Time, endDate time.Time]
+    returns: [int, error]
+    logic: >
+      采集 App 评价，委托给 appReviewCollector.CollectDailyReviews。
+    deps:
+      - self.appReviewCollector.CollectDailyReviews

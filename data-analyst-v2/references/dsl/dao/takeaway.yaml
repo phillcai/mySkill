@@ -1,0 +1,460 @@
+dao: Takeaway
+receiver: "*Takeaway"
+var: "TakeawayDao = Takeaway{}"
+source_file: app/internal/dao/takeaway.go
+source_lines: 631
+
+methods:
+  - name: GetTakeawayGrabAccount
+    line: 20
+    receiver: "*Takeaway"
+    params: [ctx context.Context]
+    returns: ["*model.TakeawayGrabAccount", error]
+    sql_type: select
+    table: takeaway_grab_account
+    sql: "SELECT * FROM takeaway_grab_account WHERE id=1"
+    conditions: [id=1]
+    notes: 获取Grab账号信息，固定id=1
+
+  - name: GetTakeawayGrabAccountByStoreSuppliedId
+    line: 28
+    receiver: "*Takeaway"
+    params: [ctx context.Context, StoreSuppliedId string]
+    returns: ["*model.TakeawayGrabAccount", error]
+    sql_type: select
+    table: takeaway_grab_account
+    sql: "SELECT * FROM takeaway_grab_account WHERE store_supplied_id=?"
+    conditions: [store_supplied_id=?]
+    notes: 按store_supplied_id查Grab账号
+
+  - name: GetTakeawayByPointId
+    line: 37
+    receiver: "*Takeaway"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.PointTakeaway", error]
+    sql_type: select
+    table: point_takeaway
+    sql: "SELECT * FROM point_takeaway WHERE point_id=?"
+    conditions: [point_id=?]
+    notes: 按点位ID查外卖配置列表
+
+  - name: GetTakeawayByPlatformPointId
+    line: 45
+    receiver: "*Takeaway"
+    params: [ctx context.Context, pointId int32, platformType int32]
+    returns: ["*model.PointTakeaway", error]
+    sql_type: select
+    table: point_takeaway
+    sql: "SELECT * FROM point_takeaway WHERE point_id=? AND platform_type=?"
+    conditions: ["point_id=?", "platform_type=?"]
+    notes: 按点位ID+平台类型查外卖配置
+
+  - name: GetTakeawayById
+    line: 53
+    receiver: "*Takeaway"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.PointTakeaway", error]
+    sql_type: select
+    table: point_takeaway
+    sql: "SELECT * FROM point_takeaway WHERE id=?"
+    conditions: [id=?]
+    notes: 按ID查外卖配置
+
+  - name: SaveTakeaway
+    line: 61
+    receiver: "*Takeaway"
+    params: [ctx context.Context, param "*model.PointTakeaway"]
+    returns: [error]
+    sql_type: insert_or_update
+    tables: [point_takeaway, menu, menu_commodity]
+    sql: |
+      -- 新增(id<=0)，事务：
+      INSERT INTO point_takeaway (...)
+      INSERT INTO menu (company_id, point_id, name, create_time, update_time, menu_type=Takeaway)
+      UPDATE point_takeaway SET menu_id=? WHERE id=?
+      INSERT INTO menu_commodity (...) -- 复制点位普通菜单商品到外卖菜单
+      -- 修改(id>0)：
+      UPDATE point_takeaway SET platform_type,store_name,store_id,store_key,update_time,developer_id,signing_secret,sync_time WHERE id=?
+    conditions: ["id=?(更新时)"]
+    notes: >
+      保存外卖门店。新增时事务内：插入point_takeaway -> 创建外卖菜单(menu) ->
+      更新point_takeaway.menu_id -> 复制点位普通菜单商品到外卖菜单(menu_commodity)。
+      修改时只更新point_takeaway字段。
+
+  - name: DeleteTakeawayById
+    line: 139
+    receiver: "*Takeaway"
+    params: [ctx context.Context, id int32]
+    returns: [error]
+    sql_type: delete
+    table: point_takeaway
+    sql: "DELETE FROM point_takeaway WHERE id=?"
+    conditions: [id=?]
+    notes: 物理删除外卖配置
+
+  - name: TakeawayBindMenuId
+    line: 145
+    receiver: "*Takeaway"
+    params: [ctx context.Context, param "*model.PointTakeaway"]
+    returns: [error]
+    sql_type: update
+    table: point_takeaway
+    sql: "UPDATE point_takeaway SET menu_id=?, update_time=NOW() WHERE id=?"
+    conditions: [id=?]
+    notes: 绑定外卖菜单ID
+
+  - name: GetTakeawayByStoreIdPlatform
+    line: 157
+    receiver: "*Takeaway"
+    params: [ctx context.Context, storeId string, platformType int32]
+    returns: ["*model.PointTakeaway", error]
+    sql_type: select
+    table: point_takeaway
+    sql: "SELECT * FROM point_takeaway WHERE store_id=? AND platform_type=?"
+    conditions: ["store_id=?", "platform_type=?"]
+    notes: 按Grab MerchantID+平台类型查外卖点位
+
+  - name: GetTakeawayByStoreId
+    line: 166
+    receiver: "*Takeaway"
+    params: [ctx context.Context, storeId string]
+    returns: ["*model.PointTakeaway", error]
+    sql_type: select
+    table: point_takeaway
+    sql: "SELECT * FROM point_takeaway WHERE store_id=?"
+    conditions: [store_id=?]
+    notes: 按Grab MerchantID查外卖点位
+
+  - name: GetTakeawayByMenuId
+    line: 183
+    receiver: "*Takeaway"
+    params: [ctx context.Context, menuId int32]
+    returns: ["[]*model.PointTakeaway", error]
+    sql_type: select
+    table: point_takeaway
+    sql: "SELECT * FROM point_takeaway WHERE menu_id=?"
+    conditions: [menu_id=?]
+    notes: 按菜单ID查外卖配置列表
+
+  - name: UpdateTakeawaySnapshotByPlatformPointId
+    line: 191
+    receiver: "*Takeaway"
+    params: [ctx context.Context, stockSnapshot string, pointId int32, platformType int32]
+    returns: [error]
+    sql_type: update
+    table: point_takeaway
+    sql: "UPDATE point_takeaway SET store_stock_snapshot=? WHERE point_id=? AND platform_type=?"
+    conditions: ["point_id=?", "platform_type=?"]
+    notes: 更新门店库存快照
+
+  - name: GetTakeawayOrderByOrderNo
+    line: 201
+    receiver: "*Takeaway"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.TakeawayOrder", error]
+    sql_type: select
+    table: takeaway_order
+    sql: "SELECT * FROM takeaway_order WHERE order_no=?"
+    conditions: [order_no=?]
+    notes: 按订单号查外卖订单，空orderNo返回nil
+
+  - name: GetTakeawayOrderByPointIdTake
+    line: 211
+    receiver: "*Takeaway"
+    params: [ctx context.Context, takeCode string, pointId int32]
+    returns: ["*model.TakeawayOrder", error]
+    sql_type: select
+    table: takeaway_order
+    sql: "SELECT * FROM takeaway_order WHERE point_id=? AND take_code=? AND create_time>? ORDER BY id DESC"
+    conditions: ["point_id=?", "take_code=?", "create_time > now-1day"]
+    notes: 按点位+取餐码查外卖订单，仅查最近24小时，按id降序取第一条
+
+  - name: GetTakeawayOrderByTakeOrderId
+    line: 224
+    receiver: "*Takeaway"
+    params: [ctx context.Context, takeOrderId string]
+    returns: ["*model.TakeawayOrder", error]
+    sql_type: select
+    table: takeaway_order
+    sql: "SELECT * FROM takeaway_order WHERE take_order_id=?"
+    conditions: [take_order_id=?]
+    notes: 检查外卖单是否存在，空takeOrderId返回nil
+
+  - name: GetTakeawayOrderByDasherPhone
+    line: 236
+    receiver: "*Takeaway"
+    params: [ctx context.Context, id int32, dasherPhone string, deviceType int32]
+    returns: ["*model.TakeawayOrder", error]
+    sql_type: select
+    tables: [takeaway_order, ai_device]
+    sql: >
+      SELECT * FROM takeaway_order
+      WHERE id!=? AND dasher_phone=?
+      AND point_id IN (SELECT point_id FROM ai_device WHERE device_type=? AND point_id>0)
+    conditions: ["id!=?", "dasher_phone=?", "point_id IN (子查询ai_device)"]
+    notes: 查找外卖员是否送过其他订单，含子查询关联ai_device
+
+  - name: CreateTakeawayOrder
+    line: 248
+    receiver: "*Takeaway"
+    params: [ctx context.Context, param "*model.TakeawayOrder"]
+    returns: [error]
+    sql_type: insert
+    table: takeaway_order
+    sql: "INSERT INTO takeaway_order (...)"
+    conditions: []
+    notes: 创建外卖订单
+
+  - name: UpdateTakeawayOrder
+    line: 256
+    receiver: "*Takeaway"
+    params: [ctx context.Context, id int32, paramMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: takeaway_order
+    sql: "UPDATE takeaway_order SET ? WHERE id=?"
+    conditions: [id=?]
+    notes: 修改外卖订单，动态字段
+
+  - name: GetTakeawayOrderMapByOrderNo
+    line: 264
+    receiver: "*Takeaway"
+    params: [ctx context.Context, orderNoList "[]string"]
+    returns: ["map[string]*model.TakeawayOrder", error]
+    sql_type: select
+    table: takeaway_order
+    sql: "SELECT * FROM takeaway_order WHERE order_no IN (?)"
+    conditions: ["order_no IN (?)"]
+    notes: 批量按订单号查外卖订单，返回map[orderNo]->order
+
+  - name: CreateTakeawayOrderExt
+    line: 279
+    receiver: "*Takeaway"
+    params: [ctx context.Context, param "*model.TakeawayOrderExt"]
+    returns: [error]
+    sql_type: insert
+    table: takeaway_order_ext
+    sql: "INSERT INTO takeaway_order_ext (...)"
+    conditions: []
+    notes: 创建外卖订单扩展信息
+
+  - name: UpdateTakeawayOrderExtByTakeOrderId
+    line: 286
+    receiver: "*Takeaway"
+    params: [ctx context.Context, takeOrderId string, paramMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: takeaway_order_ext
+    sql: "UPDATE takeaway_order_ext SET ? WHERE take_order_id=?"
+    conditions: [take_order_id=?]
+    notes: 按外卖订单ID更新扩展信息
+
+  - name: UpdateTakeawayOrderExt
+    line: 293
+    receiver: "*Takeaway"
+    params: [ctx context.Context, id int32, paramMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: takeaway_order_ext
+    sql: "UPDATE takeaway_order_ext SET ? WHERE id=?"
+    conditions: [id=?]
+    notes: 按ID更新外卖订单扩展信息
+
+  - name: GetTakeawayOrderExtByOrderNo
+    line: 300
+    receiver: "*Takeaway"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.TakeawayOrderExt", error]
+    sql_type: select
+    table: takeaway_order_ext
+    sql: "SELECT * FROM takeaway_order_ext WHERE order_no=?"
+    conditions: [order_no=?]
+    notes: 按订单号查外卖订单扩展信息，空orderNo返回nil
+
+  - name: QueryMenuCommodityDetail
+    line: 312
+    receiver: "*Takeaway"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.MenuCommodity", error]
+    sql_type: select
+    table: menu_commodity
+    sql: "SELECT * FROM menu_commodity WHERE id=?"
+    conditions: [id=?]
+    notes: 获取菜单商品详情
+
+  - name: GetMenuCommodityDetailByCommodityId
+    line: 321
+    receiver: "*Takeaway"
+    params: [ctx context.Context, commodityId int32, menuId int32]
+    returns: ["*model.MenuCommodity", error]
+    sql_type: select
+    table: menu_commodity
+    sql: "SELECT * FROM menu_commodity WHERE commodity_id=? AND menu_id=?"
+    conditions: ["commodity_id=?", "menu_id=?"]
+    notes: 按商品ID+菜单ID查菜单商品
+
+  - name: CreateGrabDeliveryLog
+    line: 329
+    receiver: "*Takeaway"
+    params: [ctx context.Context, param "*model.GrabDeliveryLog"]
+    returns: [error]
+    sql_type: insert
+    table: grab_delivery_log
+    sql: "INSERT INTO grab_delivery_log (...)"
+    conditions: []
+    notes: 创建Grab配送日志
+
+  - name: UpdateGrabDeliveryLog
+    line: 336
+    receiver: "*Takeaway"
+    params: [ctx context.Context, id int32, paramMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: grab_delivery_log
+    sql: "UPDATE grab_delivery_log SET ? WHERE id=?"
+    conditions: [id=?]
+    notes: 更新Grab配送日志
+
+  - name: GetGrabDeliveryLog
+    line: 343
+    receiver: "*Takeaway"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.GrabDeliveryLog", error]
+    sql_type: select
+    table: grab_delivery_log
+    sql: "SELECT * FROM grab_delivery_log WHERE id=?"
+    conditions: [id=?]
+    notes: 按ID查Grab配送日志
+
+  - name: GetGrabDeliveryLogByOrderNo
+    line: 351
+    receiver: "*Takeaway"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.GrabDeliveryLog", error]
+    sql_type: select
+    table: grab_delivery_log
+    sql: "SELECT * FROM grab_delivery_log WHERE order_no=?"
+    conditions: [order_no=?]
+    notes: 按订单号查Grab配送日志，空orderNo返回nil
+
+  - name: GetGrabDeliveryLogByTakeOrderId
+    line: 362
+    receiver: "*Takeaway"
+    params: [ctx context.Context, takeOrderId string]
+    returns: ["*model.GrabDeliveryLog", error]
+    sql_type: select
+    table: grab_delivery_log
+    sql: "SELECT * FROM grab_delivery_log WHERE take_order_id=?"
+    conditions: [take_order_id=?]
+    notes: 按外卖订单ID查Grab配送日志，空takeOrderId返回nil
+
+  - name: UpsertGrabMarketingDailyData
+    line: 451
+    receiver: "*Takeaway"
+    params: [ctx context.Context, data "*model.GrabMarketingDailyData"]
+    returns: [error]
+    sql_type: exec
+    table: grab_marketing_daily_data
+    sql: >
+      INSERT INTO grab_marketing_daily_data
+      (advertiser_id, store_id, point_id, date, ad_uq_impressions, ad_uq_clicks, ad_uq_add_to_cart, ad_uq_conversions, create_time, update_time)
+      VALUES (?,?,?,?,?,?,?,?,?,?)
+      ON DUPLICATE KEY UPDATE ad_uq_impressions=VALUES(...), ad_uq_clicks=VALUES(...), ...
+    conditions: []
+    notes: Upsert Grab广告数据，ON DUPLICATE KEY UPDATE
+
+  - name: BatchUpsertGrabMarketingDailyData
+    line: 481
+    receiver: "*Takeaway"
+    params: [ctx context.Context, dataList "[]*model.GrabMarketingDailyData"]
+    returns: [error]
+    sql_type: exec
+    table: grab_marketing_daily_data
+    sql: "逐条调用 UpsertGrabMarketingDailyData"
+    conditions: []
+    notes: 批量Upsert Grab广告数据，循环调用单条
+
+  - name: UpsertGrabFinanceDailyData
+    line: 495
+    receiver: "*Takeaway"
+    params: [ctx context.Context, data "*model.GrabFinanceDailyData"]
+    returns: [error]
+    sql_type: exec
+    table: grab_finance_daily_data
+    sql: >
+      INSERT INTO grab_finance_daily_data
+      (merchant_id, point_id, date, transaction_count, food_tx_id, long_order_id, short_order_number, net_total,
+       transaction_category_id, transaction_sub_category_id, transaction_id, transaction_status,
+       transaction_created_at, transaction_updated_at, create_time, update_time)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      ON DUPLICATE KEY UPDATE merchant_id=VALUES(...), ...
+    conditions: []
+    notes: Upsert Grab财务数据，ON DUPLICATE KEY UPDATE
+
+  - name: BatchUpsertGrabFinanceDailyData
+    line: 543
+    receiver: "*Takeaway"
+    params: [ctx context.Context, dataList "[]*model.GrabFinanceDailyData"]
+    returns: [error]
+    sql_type: exec
+    table: grab_finance_daily_data
+    sql: "逐条调用 UpsertGrabFinanceDailyData"
+    conditions: []
+    notes: 批量Upsert Grab财务数据
+
+  - name: GetTakeawayByFinStoreId
+    line: 557
+    receiver: "*Takeaway"
+    params: [ctx context.Context, finStoreId string]
+    returns: ["*model.PointTakeaway", error]
+    sql_type: select
+    table: point_takeaway
+    sql: "SELECT * FROM point_takeaway WHERE fin_store_id=?"
+    conditions: [fin_store_id=?]
+    notes: 按fin_store_id查外卖点位
+
+  - name: GetGrabFinanceDailyDataByDateAndCategory
+    line: 566
+    receiver: "*Takeaway"
+    params: [ctx context.Context, date string, categoryId int32]
+    returns: ["[]*model.GrabFinanceDailyData", error]
+    sql_type: select
+    table: grab_finance_daily_data
+    sql: "SELECT * FROM grab_finance_daily_data WHERE date=? AND transaction_category_id=?"
+    conditions: ["date=?", "transaction_category_id=?"]
+    notes: 获取指定日期和类别的Grab财务数据
+
+  - name: GetGrabFinanceDataGrouped
+    line: 575
+    receiver: "*Takeaway"
+    params: [ctx context.Context, startDate string, endDate string, pointId int32]
+    returns: ["[]*model.GrabFinanceDailyData", error]
+    sql_type: select
+    table: grab_finance_daily_data
+    sql: "SELECT * FROM grab_finance_daily_data WHERE date>=? AND date<=? [AND point_id=?]"
+    conditions: ["date>=?", "date<=?", "point_id=?(可选)"]
+    notes: 获取Grab财务数据用于Dashboard聚合，pointId>0时过滤
+
+  - name: GetGrabMarketingDataAggregated
+    line: 591
+    receiver: "*Takeaway"
+    params: [ctx context.Context, startDate string, endDate string, pointId int32]
+    returns: ["*model.GrabMarketingDailyData", error]
+    sql_type: select
+    table: grab_marketing_daily_data
+    sql: >
+      SELECT SUM(ad_uq_impressions), SUM(ad_uq_clicks), SUM(ad_uq_add_to_cart), SUM(ad_uq_conversions)
+      FROM grab_marketing_daily_data WHERE date>=? AND date<=? [AND point_id=?]
+    conditions: ["date>=?", "date<=?", "point_id=?(可选)"]
+    notes: 聚合Grab营销数据（SUM），用Scan非Find
+
+  - name: GetGrabStoreList
+    line: 621
+    receiver: "*Takeaway"
+    params: [ctx context.Context]
+    returns: ["[]*model.PointTakeaway", error]
+    sql_type: select
+    table: point_takeaway
+    sql: "SELECT * FROM point_takeaway WHERE platform_type=3"
+    conditions: [platform_type=3]
+    notes: 获取Grab门店列表（platform_type=3为Grab）

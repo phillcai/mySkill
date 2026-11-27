@@ -1,0 +1,84 @@
+service_file: lark.go
+package: locationintent
+receiver: LocationIntentService
+description: Lark 审批集成，处理审批定义获取、表单提交、表单哈希校验
+
+interfaces:
+  - name: FormBuilder
+    methods:
+      - validateLocationIntentContentToSubmit(intent *model.LocationIntent) error
+      - buildLarkForm(ctx *qms.Context, cli *lark.LarkClient, defs lark.LarkFormComponents, intent *model.LocationIntent) (string, error)
+
+constants:
+  submitters: >
+    map[string]FormBuilder，key 为 Lark 表单定义的 SHA256 哈希，value 为对应版本的 FormBuilder。
+    当前仅一个版本：355ec42a... → FormBuilderV1。
+
+structs:
+  - name: HashLarkForm
+    fields:
+      - Type: string
+      - Name: string
+      - Children: "[]HashLarkForm"
+
+methods:
+
+  - name: GetApprovalDefs
+    line: 30
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, code string]
+    returns: [lark.LarkFormComponents, error]
+    logic: >
+      获取 Lark 审批定义。
+      1. 通过 lark.Lark.GetCommonNoticeClient() 获取客户端。
+      2. 调用 Lark API Approval.Get 获取审批定义。
+      3. 解析 approval.Data.Form JSON 为 lark.LarkFormComponents。
+    deps:
+      - lark.Lark.GetCommonNoticeClient
+      - cli.Client.Approval.Approval.Get
+
+  - name: SubmitToLarkApprovalBySystem
+    line: 49
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, id int32]
+    returns: [error]
+    logic: >
+      系统自动提交 Lark 审批。
+      1. 获取点位意向记录。
+      2. 校验状态不在 [Submitted, Under Review, Pending Deployment, Deployed] 中（防重复提交）。
+      3. 从 admin_config 读取 LocationIntentLarkApprovalCode。
+      4. GetApprovalDefs 获取审批表单定义。
+      5. 使用 FormBuilderV1 校验必填字段 + 构建表单 JSON。
+      6. 查询创建人的 lark_uid。
+      7. 调用 Lark API Approval.Instance.Create 创建审批实例。
+    deps:
+      - dao.LocationIntentDao.GetByID
+      - dao.AdminDao.GetAdminConfigValue
+      - GetApprovalDefs
+      - NewFormBuilderV1().validateLocationIntentContentToSubmit
+      - NewFormBuilderV1().buildLarkForm
+      - dao.AdminDao.FindAdminUserByUserId
+      - lark.Lark.GetCommonNoticeClient
+      - cli.Client.Approval.Instance.Create
+
+  - name: hashLarkForm
+    line: 125
+    receiver: (package-level)
+    params: [defs lark.LarkFormComponents]
+    returns: [string, error]
+    logic: >
+      计算 Lark 表单定义的 SHA256 哈希。
+      1. json.Marshal defs → JSON 字符串。
+      2. 反序列化为 []HashLarkForm（只保留 type/name/children）。
+      3. HashLarkFormsToBytes 递归拼接为 bytes。
+      4. SHA256 哈希 → hex 字符串。
+
+  - name: HashLarkFormsToBytes
+    line: 143
+    receiver: (package-level)
+    params: [forms "[]HashLarkForm", depth int]
+    returns: ["[]byte", error]
+    logic: >
+      递归将表单结构拼接为字节流（用于哈希）。
+      格式："{type}:{name}:{children_bytes}"。
+      depth > 10 → panic 防无限递归。

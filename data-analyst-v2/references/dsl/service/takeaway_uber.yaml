@@ -1,0 +1,188 @@
+service_file: takeaway_uber.go
+package: device_service
+description: Uber Eats 外卖平台集成服务，包含认证、菜单上传、订单接收/创建/接受/取消、门店查询
+
+structs:
+  - name: TakeawayUberService
+    fields: []
+
+  - name: GetTokenResp
+    fields:
+      - {name: LastAuthenticated, type: int, json: last_authenticated}
+      - {name: AccessToken, type: string, json: access_token}
+      - {name: ExpiresIn, type: int, json: expires_in}
+      - {name: TokenType, type: string, json: token_type}
+      - {name: Scope, type: string, json: scope}
+      - {name: RefreshToken, type: string, json: refresh_token}
+
+variables:
+  - name: TakeawayUber
+    type: "*TakeawayUberService"
+
+methods:
+
+  - name: GetToken
+    line: 52
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, grantType string, scope string, takeawayConf *model.PointTakeaway]
+    returns: [string, error]
+    logic: >
+      获取 Uber API access token。
+      先查 Redis 缓存(GetTakeawayUberToken)，命中直接返回。
+      未命中则用 client_id(DeveloperId)/client_secret(SigningSecret) 调 OAuth2 获取 token。
+      grantType 默认 "client_credentials"。
+      成功后拼接 "{TokenType} {AccessToken}" 写入 Redis 缓存(TTL=ExpiresIn)。
+    deps:
+      - cache.GetTakeawayUberToken / SetTakeawayUberToken
+      - conf.Get().UberConf
+      - http.PostJsonForm
+
+  - name: UploadMenu
+    line: 85
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, pointId int32]
+    returns: [error]
+    logic: >
+      上传 Uber 菜单。注意：line 86 直接 return nil，后续逻辑不执行。
+      原逻辑: 查外卖配置和菜单信息，构建 UberMenuData 结构
+      (Menus/Categories/Items/ModifierGroups)。
+      菜单按分类组织，商品包含价格、图片、描述、库存信息。
+      套餐(MenuCommodityTypeMeal)取子商品最小库存。
+      有库存设置 min/max/default quantity，无库存设置 suspend_until(+3天)。
+      PUT /v2/eats/stores/{storeId}/menus 上传。
+    note: "当前 return nil 在 line 86，后续逻辑不执行"
+    deps:
+      - dao.TakeawayDao.GetTakeawayByPlatformPointId
+      - dao.Commodity.GetMenuInfo
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.Commodity.GetMenuCategoryByIds
+      - dao.Inventory.GetInventoryCommoditySaleStock
+      - dao.Commodity.GetCommodityMealInfo
+
+  - name: BatchUpdateMenuCommodity
+    line: 228
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, pointId int32, commodityIds []int32]
+    returns: [error]
+    logic: >
+      批量修改 Uber 菜单商品库存。注意：line 229 直接 return nil。
+      原逻辑: 点餐屏/小程序下单后刷新外卖平台库存。
+      查外卖配置和库存，遍历菜单商品，套餐类型的商品如果子商品 ID 在 commodityIds 中，
+      则调 UpdateMenuCommodity 更新该商品的库存。
+    note: "当前 return nil 在 line 229，后续逻辑不执行"
+
+  - name: UpdateMenuCommodity
+    line: 277
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, commodityId int32, token string, takeawayInfo *model.PointTakeaway, pointStock "map[int32]int32"]
+    returns: [error]
+    logic: >
+      修改单个 Uber 菜单商品价格和库存。注意：line 278 直接 return nil。
+      原逻辑: 查菜单商品详情，设置价格(CustomPrice)。
+      套餐取子商品最小库存。有库存则 suspend_until=0(可售)，
+      无库存则 suspend_until=now+3天(售罄)。
+      POST /v2/eats/stores/{storeId}/menus/items/{commodityId}。
+    note: "当前 return nil 在 line 278，后续逻辑不执行"
+
+  - name: getMinStock
+    line: 315
+    receiver: "*TakeawayUberService"
+    params: [stockMap "map[int32]int"]
+    returns: [int]
+    logic: >
+      在 map 中查找最小库存值。遍历 map，首个值初始化 minStock，
+      后续比较取较小值。
+
+  - name: UberOrderNotify
+    line: 328
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, req *proto.UberOrderNotifyReq]
+    returns: ["*proto.UberOrderNotifyResp", error]
+    logic: >
+      Uber 订单接收 Webhook。校验 EventType 和 Meta 非空。
+      EventType="orders.notification"(订单接收):
+        查订单是否已存在(防重复)。
+        调 GetOrderDetail 查询订单详情并创建智能柜订单。
+        takeOrderStatus=1 → 调 UberAcceptOrder 接受(pickup_time=now+30分钟);
+        其他 → 调 UberCancelOrder 取消。
+      EventType="orders.cancel": 外卖订单取消(当前空实现)。
+    deps:
+      - dao.TakeawayDao.GetTakeawayOrderByTakeOrderId
+      - s.GetOrderDetail
+      - s.UberAcceptOrder
+      - s.UberCancelOrder
+
+  - name: GetOrderDetail
+    line: 364
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, storeId string, orderNo string]
+    returns: [int32, string, error]
+    logic: >
+      查询 Uber 订单详情并创建智能柜订单。注意：line 365 直接 return 0,"",nil。
+      原逻辑: 查外卖配置，获取 token(scope=eats.order)，
+      GET /v2/eats/order/{orderNo} 获取订单详情。
+      创建 takeaway_order 记录(status=0, source=2=Uber)，paid=Payment.Charges.Total.Amount。
+      解析商品列表(Cart.Items)构建 productQtyMap，调 CreateUberOrder 创建智能柜订单。
+      更新外卖订单 status/order_no/error_msg。返回 (status, orderNo, nil)。
+    note: "当前 return 0,'',nil 在 line 365，后续逻辑不执行"
+    returns_note: "status: 0=接收 1=成功 2=失败 3=配送失败 4=完结"
+
+  - name: CreateUberOrder
+    line: 432
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, takeawayProductQty "map[int32]int32", takeawayConf *model.PointTakeaway, takeAwayOrder *model.TakeawayOrder]
+    returns: [error]
+    logic: >
+      创建智能柜订单。注意：line 433 直接 return nil。
+      原逻辑: 查点位和设备信息，将外卖商品映射为自有商品，
+      调 Order.DeviceOrderCreateTakeaway 创建订单(source=Uber)。
+      检查库存不足(NotEnoughList)，调 OrderPayCallBack 确认支付。
+      成功: status=1, orderNo=newOrder.OrderNo;
+      失败: status=2, errorMsg=错误原因。
+    note: "当前 return nil 在 line 433，后续逻辑不执行"
+
+  - name: UberAcceptOrder
+    line: 502
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, storeId string, takeawayOrderNo string, selfOrderNo string, pickupTime int64]
+    returns: [error]
+    logic: >
+      Uber 接受订单。注意：line 503 直接 return nil。
+      原逻辑: 查外卖配置，获取 token(scope=eats.order)，
+      POST /v1/eats/orders/{orderNo}/accept_pos_order
+      body: reason, pickup_time, external_reference_id。
+    note: "当前 return nil 在 line 503，后续逻辑不执行"
+
+  - name: UberCancelOrder
+    line: 528
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, storeId string, takeawayOrderNo string]
+    returns: [error]
+    logic: >
+      Uber 取消订单。注意：line 529 直接 return nil。
+      原逻辑: 查外卖配置，获取 token(scope=eats.order)，
+      POST /v1/eats/orders/{orderNo}/cancel
+      body: reason="RESTAURANT_TOO_BUSY"。
+    note: "当前 return nil 在 line 529，后续逻辑不执行"
+
+  - name: UberGetStoreDetails
+    line: 552
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, storeId string, takeawayConf *model.PointTakeaway]
+    returns: ["*dto.UberGetStoreDetailsResponse", error]
+    logic: >
+      获取 Uber 门店详情。注意：line 553 直接 return nil,nil。
+      原逻辑: 获取 token(scope=eats.store)，
+      GET {ApiUrl}/v1/eats/stores/{storeId}。
+    note: "当前 return nil,nil 在 line 553，后续逻辑不执行"
+
+  - name: UberGetStoreList
+    line: 569
+    receiver: "*TakeawayUberService"
+    params: [ctx *qms.Context, takeawayConf *model.PointTakeaway]
+    returns: ["*dto.UberGetStoreDetailsResponse", error]
+    logic: >
+      获取 Uber 门店列表。注意：line 570 直接 return nil,nil。
+      原逻辑: 获取 token(scope=eats.store)，
+      GET {ApiUrl}/v1/eats/stores?limit=10。
+    note: "当前 return nil,nil 在 line 570，后续逻辑不执行"

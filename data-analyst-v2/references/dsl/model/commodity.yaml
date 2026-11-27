@@ -1,0 +1,1418 @@
+source_file: model/commodity.go
+line_count: 550
+structs:
+  - name: Commodity
+    table: commodity
+    comment: ""
+    line: 11
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "商品ID"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户ID"
+      - name: Source
+        type: int32
+        column: source
+        json: source
+        comment: "来源"
+      - name: SkuId
+        type: int32
+        column: sku_id
+        json: sku_id
+        comment: "云商品ID"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "商品名称"
+      - name: SpicyLevel
+        type: int32
+        column: spicy_level
+        json: spicy_level
+        comment: "辣度"
+      - name: WithPeanutButter
+        type: int32
+        column: with_peanut_butter
+        json: with_peanut_butter
+        comment: "是否加花生酱"
+      - name: Sort
+        type: int32
+        column: sort
+        json: sort
+        comment: "排序数值"
+      - name: NeedCook
+        type: int32
+        column: need_cook
+        json: need_cook
+        comment: "是否在一体机内"
+      - name: CommodityType
+        type: int32
+        column: commodity_type
+        json: commodity_type
+        comment: "商品类型 1盒菜 2米饭 3调料 4餐具 5饮料 6甜品 7打包袋 8小吃 9果昔"
+      - name: BoxType
+        type: int32
+        column: box_type
+        json: box_type
+        comment: "餐盒类型 -1:无 0:铝箔盒/A1 Box 1:米饭盒(微波) 2:冷菜盒 3:多格盒/3-Tier Box 4:铝箔盒/A1 Box 5:单格盒/Single Tier Box 6:便当盒/Bento box 7:圆碗/Round bowl"
+      - name: ShelfType
+        type: int32
+        column: shelf_type
+        json: shelf_type
+        comment: "上架货道规格 1:大盒(Z) 2:小盒 4:餐具(A) 3:大料 5:中料 6:小料 7:饮料 8:花生，辣椒(B) 9:黑汁(C) 10:萝卜(D) 11:鸡胸肉(E) 12:莎莎酱(N) 13:水(F) 14:高瘦饮料(G) 15:高瘦碳酸饮料(H) 16:正常高饮料(I) 17:正常高碳酸饮料(J) 18:红牛(K) 19:甜品(L) 20:大福(M) 21:盒装高廋饮料(O)"
+      - name: CookPlace
+        type: int32
+        column: cook_place
+        json: cook_place
+        comment: "炒制方式 1发热仓2微波3无需炒制"
+      - name: CraftCode
+        type: string
+        column: craft_code
+        json: craft_code
+        comment: "发热仓工艺码"
+      - name: WaveCraftCode
+        type: int32
+        column: wave_craft_code
+        json: wave_craft_code
+        comment: "可变微波工艺码 xmini cook_place:2有效"
+      - name: CraftCodeMagnetic
+        type: int32
+        column: craft_code_magnetic
+        json: craft_code_magnetic
+        comment: "电磁仓工艺码"
+      - name: WavePower
+        type: int32
+        column: wave_power
+        json: wave_power
+        comment: "微波功率"
+      - name: WaveTime
+        type: int32
+        column: wave_time
+        json: wave_time
+        comment: "微波时长（s）"
+      - name: Price
+        type: int32
+        column: price
+        json: price
+        comment: "价格：分"
+      - name: SupplyPrice
+        type: int32
+        column: supply_price
+        json: supply_price
+        comment: "供货价格：分"
+      - name: Description
+        type: string
+        column: description
+        json: description
+        comment: "描述"
+      - name: IsSuggest
+        type: int32
+        column: is_suggest
+        json: is_suggest
+        comment: "是否是推荐商品"
+      - name: ThumbImage
+        type: string
+        column: thumb_image
+        json: thumb_image
+        comment: "头图URL"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态1:在售 2 下架"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "修改时间"
+      - name: WithSpices
+        type: int32
+        column: with_spices
+        json: with_spices
+        comment: "盒菜是否带料包"
+      - name: IsSale
+        type: int32
+        column: is_sale
+        json: is_sale
+        comment: "是否独立销售 1独立销售,2搭配销售,3既搭配又单独"
+      - name: MenuCommodityType
+        type: int32
+        column: menu_commodity_type
+        json: menu_commodity_type
+        comment: "菜单商品类型1：普通商品，2：套餐商品"
+      - name: TagId
+        type: int32
+        column: tag_id
+        json: tag_id
+        comment: "标签ID 0:none 1:top picks;2:most reordered 3:new arrival 4:customize"
+      - name: KitchenCosts
+        type: int32
+        column: kitchen_costs
+        json: kitchen_costs
+        comment: "厨房成本"
+      - name: CustomTagName
+        type: string
+        column: custom_tag_name
+        json: custom_tag_name
+        comment: "自定义标签名称"
+      - name: ExpireLimit
+        type: int32
+        column: expire_limit
+        json: expire_limit
+        comment: "保质期限"
+      - name: ExpireLimitConf
+        type: string
+        column: expire_limit_conf
+        json: expire_limit_conf
+        comment: "不同温度的商品有效期(天), 1:0-5度 2:0-10度 3:-18到0度"
+      - name: BrandId
+        type: int32
+        column: brand_id
+        json: brand_id
+        comment: "品牌ID"
+      - name: IsVirtual
+        type: int32
+        column: is_virtual
+        json: is_virtual
+        comment: "是否是虚拟商品 1正常商品, 2虚拟商品"
+      - name: VirtualType
+        type: int32
+        column: virtual_type
+        json: virtual_type
+        comment: "虚拟商品目标用户 1新用户（包含未登录）/2老用户/3不限用户进行投放---废弃"
+      - name: AutoActive
+        type: int32
+        column: auto_active
+        json: auto_active
+        comment: "自动激活 1激活全部点位 2不激活 3仅激活自营点位"
+      - name: MenuCategoryId
+        type: int32
+        column: menu_category_id
+        json: menu_category_id
+        comment: "菜单分类ID"
+      - name: IsExternalPurchase
+        type: int32
+        column: is_external_purchase
+        json: is_external_purchase
+        comment: "是否外采"
+      - name: FreezerLimit
+        type: int32
+        column: freezer_limit
+        json: freezer_limit
+        comment: "已弃用 是否限制冷柜 0不限制 1:0-5度 2:0-10度"
+      - name: IsHealthy
+        type: int32
+        column: is_healthy
+        json: is_healthy
+        comment: "是否健康商品 1是 2否"
+      - name: WaterAmount
+        type: int32
+        column: water_amount
+        json: water_amount
+        comment: "注水量(ml)"
+      - name: StirCount
+        type: int32
+        column: stir_count
+        json: stir_count
+        comment: "搅拌次数"
+      - name: StirStopTime
+        type: int32
+        column: stir_stop_time
+        json: stir_stop_time
+        comment: "搅拌停顿时长(s)"
+      - name: NutriGrade
+        type: int32
+        column: nutri_grade
+        json: nutri_grade
+        comment: "营养等级 0:无 1:A 2:B 3:C 4:D"
+    methods:
+      - name: GetExpireLimit
+        returns: int32
+        line: 69
+      - name: GetAdminOpertionKeys
+        returns: "[]string"
+        line: 100
+      - name: GetAdminOpertionKeysDesc
+        returns: "[]string"
+        line: 104
+      - name: TableName
+        returns: string
+        value: "commodity"
+        line: 147
+
+  - name: CommodityImage
+    table: commodity_image
+    comment: ""
+    line: 151
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品ID"
+      - name: FileId
+        type: string
+        column: file_id
+        json: file_id
+        comment: "文件ID"
+      - name: Url
+        type: string
+        column: url
+        json: url
+        comment: "文件地址"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_image"
+        line: 160
+
+  - name: MenuPoint
+    table: menu_point
+    comment: "废弃"
+    line: 165
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: MenuId
+        type: int32
+        column: menu_id
+        json: menu_id
+        comment: "对应菜单ID"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位ID"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "menu_point"
+        line: 179
+
+  - name: MenuPointJoin
+    table: ~
+    comment: "查询结构(非DB表)"
+    line: 173
+    fields:
+      - name: MenuId
+        type: int32
+        column: menu_id
+        json: menu_id
+        comment: "对应菜单ID"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位ID"
+      - name: PointName
+        type: string
+        column: point_name
+        json: point_name
+        comment: "点位名称"
+
+  - name: MenuCategory
+    table: menu_category
+    comment: ""
+    line: 183
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "Id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "分类名称"
+      - name: ImgUrl
+        type: string
+        column: img_url
+        json: img_url
+        comment: "图标"
+      - name: Sort
+        type: int32
+        column: sort
+        json: sort
+        comment: "排序数字"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "menu_category"
+        line: 195
+
+  - name: MenuCommodityNum
+    table: ~
+    comment: "查询结构(非DB表)"
+    line: 199
+    fields:
+      - name: MenuId
+        type: int32
+        column: menu_id
+        json: menu_id
+        comment: "对应菜单ID"
+      - name: Cnt
+        type: int64
+        column: cnt
+        json: cnt
+        comment: "商品数量"
+
+  - name: MenuCommodity
+    table: menu_commodity
+    comment: ""
+    line: 203
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: MenuId
+        type: int32
+        column: menu_id
+        json: menu_id
+        comment: "菜单id"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品ID"
+      - name: MenuCategoryId
+        type: int32
+        column: menu_category_id
+        json: menu_category_id
+        comment: "菜单分类id"
+      - name: EnableCustomPrice
+        type: int32
+        column: enable_custom_price
+        json: enable_custom_price
+        comment: "0原价 1自定义价格 2价格策略"
+      - name: CustomPrice
+        type: int32
+        column: custom_price
+        json: custom_price
+        comment: "自定义售价或价格策略"
+      - name: EnableCustomName
+        type: int32
+        column: enable_custom_name
+        json: enable_custom_name
+        comment: "是否自定义菜品名称"
+      - name: CustomName
+        type: string
+        column: custom_name
+        json: custom_name
+        comment: "自定义名称"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:在售 2下架"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: Description
+        type: string
+        column: description
+        json: description
+        comment: "描述"
+      - name: ThumbImage
+        type: string
+        column: thumb_image
+        json: thumb_image
+        comment: "头图URL"
+      - name: Sort
+        type: int32
+        column: sort
+        json: sort
+        comment: "排序数值"
+      - name: ScribePrice
+        type: int32
+        column: scribe_price
+        json: scribe_price
+        comment: "划线价-分"
+      - name: MenuCommodityType
+        type: int32
+        column: menu_commodity_type
+        json: menu_commodity_type
+        comment: "菜单商品类型1：普通商品，2：套餐商品"
+      - name: ShowSource
+        type: string
+        column: show_source
+        json: show_source
+        comment: "显示渠道 1:APP菜单 2:点餐屏菜单 3:详情推荐 全选 1,2,3"
+      - name: RawImage
+        type: string
+        column: raw_image
+        json: raw_image
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "menu_commodity"
+        line: 225
+      - name: GetAdminOpertionKeys
+        returns: "[]string"
+        line: 229
+      - name: GetAdminOpertionKeysDesc
+        returns: "[]string"
+        line: 233
+
+  - name: Menu
+    table: menu
+    comment: ""
+    line: 253
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户ID"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位ID"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "菜单名称"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: MenuType
+        type: int32
+        column: menu_type
+        json: menu_type
+        comment: "菜单类型 1：普通类型，2：外卖类型"
+      - name: HalalType
+        type: int32
+        column: halal_type
+        json: halal_type
+        comment: "清真类型 1:InstaChef Halal 2:ESG Halal 3:ESG Non-Halal 4:InstaChef Non-Halal"
+      - name: RestrictionDesc
+        type: string
+        column: restriction_desc
+        json: restriction_desc
+        comment: "限制说明"
+    methods:
+      - name: TableName
+        returns: string
+        value: "menu"
+        line: 266
+
+  - name: MenuRestriction
+    table: menu_restriction
+    comment: ""
+    line: 270
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: MenuId
+        type: int32
+        column: menu_id
+        json: menu_id
+        comment: "菜单id"
+      - name: RestrictionType
+        type: int32
+        column: restriction_type
+        json: restriction_type
+        comment: "限制类型: 1商品分类 2商品价格 3过敏源 4指定商品"
+      - name: RestrictionValue
+        type: string
+        column: restriction_value
+        json: restriction_value
+        comment: "限制值"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:正常 2删除"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "menu_restriction"
+        line: 280
+
+  - name: CommoditySpices
+    table: commodity_spices
+    comment: ""
+    line: 284
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: WithSpicesId
+        type: int32
+        column: with_spices_id
+        json: with_spices_id
+        comment: "搭配调料id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: Num
+        type: int32
+        column: num
+        json: num
+        comment: "调料数量"
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_spices"
+        line: 292
+
+  - name: ChefCraftDishes
+    table: chef_craft_dishes
+    comment: "X系列厨师工艺表"
+    line: 297
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: CraftDishesId
+        type: int32
+        column: craft_dishes_id
+        json: craft_dishes_id
+        comment: "工艺id"
+      - name: CompanyId
+        type: int64
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "工艺名称"
+      - name: CookType
+        type: int32
+        column: cook_type
+        json: cook_type
+        comment: "工艺类型（0-慢炒,1-快炒,2-焖烩,3-蒸炖,4-煎烤,5-炒焖）"
+      - name: DeviceType
+        type: int32
+        column: device_type
+        json: device_type
+        comment: "设备类型 （7|9|12 (F1|K1|F3))"
+      - name: CraftContent
+        type: string
+        column: craft_content
+        json: craft_content
+        comment: "工艺内容"
+      - name: TotalTime
+        type: int32
+        column: total_time
+        json: total_time
+        comment: "工序总耗时"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 -1 删除 0:正常"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: TemperatureType
+        type: int32
+        column: temperature_type
+        json: temperature_type
+        comment: "温度类型1:280/260,2:240/220"
+      - name: CraftType
+        type: int32
+        column: craft_type
+        json: craft_type
+        comment: "0:电热 1：电磁"
+      - name: CommodityCookType
+        type: int32
+        column: commodity_cook_type
+        json: commodity_cook_type
+        comment: "商品烹饪方式 1慢炒类,2快炒类,3焖煮类,4煎烤类,5炒焖类"
+    methods:
+      - name: TableName
+        returns: string
+        value: "chef_craft_dishes"
+        line: 315
+
+  - name: ChefCraftDishesInstance
+    table: ~
+    comment: "X系工序结构(非DB表，JSON结构)"
+    line: 320
+    fields:
+      - name: DownTemperature
+        type: int32
+        column: ~
+        json: downTemperature
+        comment: "下温"
+      - name: TotalTime
+        type: int32
+        column: ~
+        json: totalTime
+        comment: "时间"
+      - name: UpperTemperature
+        type: int32
+        column: ~
+        json: upperTemperature
+        comment: "上温"
+      - name: Rotation
+        type: int32
+        column: ~
+        json: rotation
+        comment: "0：不旋转，1：旋转,2半旋转"
+      - name: RotationSpeed
+        type: int32
+        column: ~
+        json: rotationSpeed
+        comment: "旋转速度 0高，1中，2低"
+      - name: FrySequence
+        type: int32
+        column: ~
+        json: frySequence
+        comment: "0：先转后庭，1先停后转 默认0"
+      - name: RotationCountEach
+        type: int32
+        column: ~
+        json: rotationCountEach
+        comment: "旋转圈数"
+      - name: RotationAngle
+        type: int32
+        column: ~
+        json: rotationAngle
+        comment: "角度 除5成二维码"
+      - name: StopTime
+        type: int32
+        column: ~
+        json: stopTime
+        comment: "停顿时间"
+      - name: UpPower
+        type: int32
+        column: ~
+        json: upPower
+        comment: "功率包（上仓）"
+      - name: DownPower
+        type: int32
+        column: ~
+        json: downPower
+        comment: "功率包（下仓）"
+
+  - name: CommodityRecommend
+    table: commodity_recommend
+    comment: "推荐商品"
+    line: 335
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品ID 根据原始推荐商品id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: RecommendCommodityId
+        type: string
+        column: recommend_commodity_id
+        json: recommend_commodity_id
+        comment: "原始下单商品id"
+      - name: IsMust
+        type: int32
+        column: is_must
+        json: is_must
+        comment: "是否必须 1:必须"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "修改时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_recommend"
+        line: 346
+
+  - name: CommodityRecommendNew
+    table: commodity_recommend_new
+    comment: "推荐商品"
+    line: 351
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "原始下单商品id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: RecommendId
+        type: int32
+        column: recommend_id
+        json: recommend_id
+        comment: "推荐商品id"
+      - name: IsMust
+        type: int32
+        column: is_must
+        json: is_must
+        comment: "是否必须 1:必须"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "修改时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_recommend_new"
+        line: 362
+
+  - name: CommodityExtend
+    table: commodity_extend
+    comment: ""
+    line: 366
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品ID"
+      - name: Component
+        type: string
+        column: component
+        json: component
+        comment: "成分"
+      - name: Nutrition
+        type: string
+        column: nutrition
+        json: nutrition
+        comment: "营养"
+      - name: Allergy
+        type: string
+        column: allergy
+        json: allergy
+        comment: "过敏"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "修改时间"
+      - name: AllergyList
+        type: string
+        column: allergy_list
+        json: allergy_list
+        comment: "过敏源 1:花生 2坚果 3乳制品 4鸡蛋 5鱼 6贝类 7小麦 8大豆 9芹菜 10芥末 11芝麻 12亚硫酸盐"
+      - name: ComponentList
+        type: string
+        column: component_list
+        json: component_list
+        comment: "成分"
+      - name: NutritionImage
+        type: string
+        column: nutrition_image
+        json: nutrition_image
+        comment: ""
+      - name: RawImage
+        type: string
+        column: raw_image
+        json: raw_image
+        comment: "头图URL源图"
+      - name: VirtualUv
+        type: int32
+        column: virtual_uv
+        json: virtual_uv
+        comment: "虚拟商品uv"
+      - name: VirtualNewCustomer
+        type: int32
+        column: virtual_new_customer
+        json: virtual_new_customer
+        comment: "新客比例 1-100"
+      - name: VirtualUserLast
+        type: int32
+        column: virtual_user_last
+        json: virtual_user_last
+        comment: "用户尾号 0不限 1:奇数 2偶数"
+      - name: CustomId
+        type: string
+        column: custom_id
+        json: custom_id
+        comment: "自定义ID"
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_extend"
+        line: 385
+
+  - name: CommodityRepurchaseAdjusted
+    table: commodity_repurchase_adjusted
+    comment: ""
+    line: 410
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: ""
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: ""
+      - name: BuyTimes
+        type: int32
+        column: buy_times
+        json: buy_times
+        comment: ""
+      - name: RepurchaseAdjustedConversionRate
+        type: int32
+        column: repurchase_adjusted_conversion_rate
+        json: repurchase_adjusted_conversion_rate
+        comment: ""
+      - name: ExposureQuantity
+        type: int32
+        column: exposure_quantity
+        json: exposure_quantity
+        comment: ""
+      - name: RepurchaseRate7
+        type: int32
+        column: repurchase_rate_7
+        json: repurchase_rate_7
+        comment: ""
+      - name: RepurchaseRate30
+        type: int32
+        column: repurchase_rate_30
+        json: repurchase_rate_30
+        comment: ""
+      - name: DaysOnShelf
+        type: int32
+        column: days_on_shelf
+        json: days_on_shelf
+        comment: ""
+      - name: RepurchasesNum
+        type: int32
+        column: repurchases_num
+        json: repurchases_num
+        comment: ""
+      - name: RepurchasesUsers
+        type: int32
+        column: repurchases_users
+        json: repurchases_users
+        comment: ""
+      - name: SupplyQuantity
+        type: int32
+        column: supply_quantity
+        json: supply_quantity
+        comment: ""
+      - name: ShelvesNum
+        type: int32
+        column: shelves_num
+        json: shelves_num
+        comment: ""
+      - name: Price
+        type: int32
+        column: price
+        json: price
+        comment: ""
+      - name: Desc
+        type: string
+        column: desc
+        json: desc
+        comment: ""
+      - name: TagId
+        type: int32
+        column: tag_id
+        json: tag_id
+        comment: "标签id 1 Top Picks;2:Most Reordered 3:New Arrival"
+      - name: CreateTime
+        type: time.Time
+        column: ~
+        json: ~
+        comment: "无gorm/json tag"
+      - name: UpdateTime
+        type: time.Time
+        column: ~
+        json: ~
+        comment: "无gorm/json tag"
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_repurchase_adjusted"
+        line: 431
+
+  - name: CommodityRepurchaseAdjustedList
+    table: commodity_repurchase_adjusted_list
+    comment: ""
+    line: 435
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: ""
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: ""
+      - name: BuyTimes
+        type: int32
+        column: buy_times
+        json: buy_times
+        comment: ""
+      - name: RepurchaseAdjustedConversionRate
+        type: int32
+        column: repurchase_adjusted_conversion_rate
+        json: repurchase_adjusted_conversion_rate
+        comment: ""
+      - name: ExposureQuantity
+        type: int32
+        column: exposure_quantity
+        json: exposure_quantity
+        comment: ""
+      - name: RepurchaseRate7
+        type: int32
+        column: repurchase_rate_7
+        json: repurchase_rate_7
+        comment: ""
+      - name: RepurchaseRate30
+        type: int32
+        column: repurchase_rate_30
+        json: repurchase_rate_30
+        comment: ""
+      - name: DaysOnShelf
+        type: int32
+        column: days_on_shelf
+        json: days_on_shelf
+        comment: ""
+      - name: RepurchasesNum
+        type: int32
+        column: repurchases_num
+        json: repurchases_num
+        comment: ""
+      - name: RepurchasesUsers
+        type: int32
+        column: repurchases_users
+        json: repurchases_users
+        comment: ""
+      - name: SupplyQuantity
+        type: int32
+        column: supply_quantity
+        json: supply_quantity
+        comment: ""
+      - name: ShelvesNum
+        type: int32
+        column: shelves_num
+        json: shelves_num
+        comment: ""
+      - name: Price
+        type: int32
+        column: price
+        json: price
+        comment: ""
+      - name: Desc
+        type: string
+        column: desc
+        json: desc
+        comment: ""
+      - name: TagId
+        type: int32
+        column: tag_id
+        json: tag_id
+        comment: "标签id 1 Top Picks;2:Most Reordered 3:New Arrival"
+      - name: CreateTime
+        type: time.Time
+        column: ~
+        json: ~
+        comment: "无gorm/json tag"
+      - name: UpdateTime
+        type: time.Time
+        column: ~
+        json: ~
+        comment: "无gorm/json tag"
+      - name: Day
+        type: time.Time
+        column: day
+        json: day
+        comment: ""
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_repurchase_adjusted_list"
+        line: 458
+
+  - name: CommodityUpdateLog
+    table: commodity_update_log
+    comment: "商品修改记录"
+    line: 491
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: FieldName
+        type: string
+        column: field_name
+        json: field_name
+        comment: "字段名"
+      - name: FieldValue
+        type: string
+        column: field_value
+        json: field_value
+        comment: "字段值"
+      - name: OpId
+        type: int64
+        column: op_id
+        json: op_id
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_update_log"
+        line: 500
+
+  - name: CommodityVirtualSoldoutUsers
+    table: commodity_virtual_soldout_users
+    comment: "虚拟商品售罄"
+    line: 505
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: ""
+      - name: Did
+        type: string
+        column: did
+        json: did
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_virtual_soldout_users"
+        line: 513
+
+  - name: CommodityVirtualEvents
+    table: commodity_virtual_events
+    comment: "虚拟商品事件"
+    line: 518
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "ID"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: ""
+      - name: EventId
+        type: int32
+        column: event_id
+        json: event_id
+        comment: "事件 1曝光、2点击、3加购、4提交失败"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: Did
+        type: string
+        column: did
+        json: did
+        comment: ""
+      - name: CustomerType
+        type: int32
+        column: customer_type
+        json: customer_type
+        comment: "用户类型 1:新客 2老客"
+    methods:
+      - name: TableName
+        returns: string
+        value: "commodity_virtual_events"
+        line: 529
+
+  - name: CommodityShelfTypeConf
+    table: ~
+    comment: "商品上架类型配置(非DB表，配置结构)"
+    line: 534
+    fields:
+      - name: CommodityType
+        type: int32
+        column: ~
+        json: commodity_type
+        comment: "商品类型 1 盒菜 2 米饭 3 调料 4餐具 5饮料 6甜品 7打包袋 8小吃"
+      - name: Name
+        type: string
+        column: ~
+        json: name
+        comment: "商品名称"
+      - name: NameEn
+        type: string
+        column: ~
+        json: name_en
+        comment: "商品英文名称"
+      - name: CommodityShelfTypeConfList
+        type: "[]*CommodityShelfTypeConfList"
+        column: ~
+        json: shelf_type_list
+        comment: "上架类型列表"
+
+  - name: CommodityShelfTypeConfList
+    table: ~
+    comment: "上架类型配置项(非DB表，配置结构)"
+    line: 541
+    fields:
+      - name: ShelfType
+        type: int32
+        column: ~
+        json: shelf_type
+        comment: "上架类型"
+      - name: Key
+        type: string
+        column: ~
+        json: key
+        comment: "上架代号"
+      - name: Name
+        type: string
+        column: ~
+        json: name
+        comment: "上架名称"
+      - name: NameEn
+        type: string
+        column: ~
+        json: name_en
+        comment: "上架英文名称"
+      - name: ContainerTypes
+        type: "[]int32"
+        column: ~
+        json: container_types
+        comment: "子柜类型 1冷柜,3:外置调料柜 4:内置调料柜"
+      - name: ShelfMax
+        type: int32
+        column: ~
+        json: shelf_max
+        comment: "货道最大数量 针对推板货道有效"
+      - name: BoxHeight
+        type: int32
+        column: ~
+        json: box_height
+        comment: "推盒平行货道长度 针对推板货道有效"
+      - name: BoxWaistHeight
+        type: int32
+        column: ~
+        json: box_waist_height
+        comment: "接盒相对深度 针对推板货道有效"

@@ -1,0 +1,316 @@
+dao_file: notification.go
+package: dao
+receiver_type: NotificationDao
+singleton: Notification = NotificationDao{}
+tables:
+  - wechat_feedback_submissions
+  - customer_notification (model.CustomerNotification)
+  - feedback_items_ext (JOIN only)
+
+methods:
+  # ==================== WechatFeedbackSubmission ====================
+
+  - name: InsertWechatFeedbackSubmission
+    line: 19
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, submission *model.WechatFeedbackSubmission]
+    returns: [err error]
+    sql_type: INSERT
+    table: wechat_feedback_submissions
+    sql: "INSERT INTO wechat_feedback_submissions (...) VALUES (...);"
+    conditions: []
+    notes: ~
+
+  - name: GetWechatFeedbackSubmissionById
+    line: 31
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, id int64]
+    returns: [submission *model.WechatFeedbackSubmission, err error]
+    sql_type: SELECT
+    table: wechat_feedback_submissions
+    sql: "SELECT * FROM wechat_feedback_submissions WHERE id = ? LIMIT 1;"
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: "用 First"
+
+  - name: GetWechatFeedbackSubmissionsByUserId
+    line: 41
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, userId int64, startDate time.Time, limit int]
+    returns: [submissions []*model.WechatFeedbackSubmission, err error]
+    sql_type: SELECT
+    table: wechat_feedback_submissions
+    sql: |
+      SELECT * FROM wechat_feedback_submissions
+       WHERE user_id = ? AND created_at >= ?
+       ORDER BY created_at DESC LIMIT ?;
+    conditions:
+      - { field: user_id,    op: "=",  param: userId }
+      - { field: created_at, op: ">=", param: startDate }
+    notes: "按创建时间降序, 带 limit"
+
+  - name: GetWechatFeedbackSubmissionByRefundApplyNo
+    line: 55
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, applyNo string]
+    returns: [submission *model.WechatFeedbackSubmission, err error]
+    sql_type: SELECT
+    table: wechat_feedback_submissions
+    sql: "SELECT * FROM wechat_feedback_submissions WHERE refund_apply_no = ? LIMIT 1;"
+    conditions:
+      - { field: refund_apply_no, op: "=", param: applyNo }
+    notes: "用 First"
+
+  - name: GetWechatFeedbackSubmissionByFeedbackId
+    line: 65
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, feedbackId int64]
+    returns: [submission *model.WechatFeedbackSubmission, err error]
+    sql_type: SELECT
+    table: wechat_feedback_submissions
+    sql: "SELECT * FROM wechat_feedback_submissions WHERE feedback_id = ? LIMIT 1;"
+    conditions:
+      - { field: feedback_id, op: "=", param: feedbackId }
+    notes: "用 First"
+
+  - name: GetWechatFeedbackSubmissionByTicketId
+    line: 76
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, ticketId string]
+    returns: [submission *model.WechatFeedbackSubmission, err error]
+    sql_type: SELECT (JOIN)
+    table: wechat_feedback_submissions
+    sql: |
+      SELECT wechat_feedback_submissions.*
+        FROM wechat_feedback_submissions
+        LEFT JOIN feedback_items_ext ON wechat_feedback_submissions.feedback_id = feedback_items_ext.id
+       WHERE feedback_items_ext.ticket_id = ?
+       LIMIT 1;
+    conditions:
+      - { field: feedback_items_ext.ticket_id, op: "=", param: ticketId }
+    notes: "通过 feedback_items_ext 关联查找 Zendesk ticket_id 对应的 submission"
+
+  - name: UpdateWechatFeedbackSubmissionStatus
+    line: 93
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, id int64, status int]
+    returns: [err error]
+    sql_type: UPDATE
+    table: wechat_feedback_submissions
+    sql: "UPDATE wechat_feedback_submissions SET status = ?, updated_at = NOW() WHERE id = ?;"
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: ~
+
+  - name: UpdateWechatFeedbackSubmissionReply
+    line: 112
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, id int64, csReply string]
+    returns: [err error]
+    sql_type: UPDATE
+    table: wechat_feedback_submissions
+    sql: |
+      UPDATE wechat_feedback_submissions
+         SET cs_reply = ?, cs_replied_at = NOW(), status = :WechatFeedbackStatusReplied, updated_at = NOW()
+       WHERE id = ?;
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: "更新客服回复内容, 同时设 status=WechatFeedbackStatusReplied"
+
+  - name: UpdateWechatFeedbackSubmission
+    line: 134
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, id int64, updates map[string]interface{}]
+    returns: [err error]
+    sql_type: UPDATE
+    table: wechat_feedback_submissions
+    sql: "UPDATE wechat_feedback_submissions SET <updates> WHERE id = ?;"
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: "通用字段更新"
+
+  # ==================== CustomerNotification ====================
+
+  - name: InsertCustomerNotification
+    line: 150
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, notification *model.CustomerNotification]
+    returns: [err error]
+    sql_type: INSERT
+    table: customer_notification
+    sql: "INSERT INTO customer_notification (...) VALUES (...);"
+    conditions: []
+    notes: ~
+
+  - name: GetCustomerNotificationsByUserId
+    line: 162
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, userId int64, startDate time.Time, limit int]
+    returns: [notifications []*model.CustomerNotification, err error]
+    sql_type: SELECT
+    table: customer_notification
+    sql: |
+      SELECT * FROM customer_notification
+       WHERE user_id = ? AND created_at >= ?
+       ORDER BY updated_at DESC LIMIT ?;
+    conditions:
+      - { field: user_id,    op: "=",  param: userId }
+      - { field: created_at, op: ">=", param: startDate }
+    notes: "按 updated_at 降序"
+
+  - name: GetUnreadNotificationCount
+    line: 176
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, userId int64]
+    returns: [count int64, err error]
+    sql_type: COUNT
+    table: customer_notification
+    sql: "SELECT COUNT(*) FROM customer_notification WHERE user_id = ? AND is_read = 0;"
+    conditions:
+      - { field: user_id, op: "=", param: userId }
+      - { field: is_read, op: "=", value: 0 }
+    notes: ~
+
+  - name: MarkNotificationAsRead
+    line: 189
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, notificationId int64, userId int64]
+    returns: [err error]
+    sql_type: UPDATE
+    table: customer_notification
+    sql: "UPDATE customer_notification SET is_read = 1, updated_at = NOW() WHERE id = ? AND user_id = ?;"
+    conditions:
+      - { field: id,      op: "=", param: notificationId }
+      - { field: user_id, op: "=", param: userId }
+    notes: ~
+
+  - name: MarkAllNotificationsAsRead
+    line: 208
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, userId int64]
+    returns: [err error]
+    sql_type: UPDATE
+    table: customer_notification
+    sql: "UPDATE customer_notification SET is_read = 1, updated_at = NOW() WHERE user_id = ? AND is_read = 0;"
+    conditions:
+      - { field: user_id, op: "=", param: userId }
+      - { field: is_read, op: "=", value: 0 }
+    notes: ~
+
+  - name: UpdateNotificationPushStatus
+    line: 227
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, notificationId int64]
+    returns: [err error]
+    sql_type: UPDATE
+    table: customer_notification
+    sql: "UPDATE customer_notification SET push_sent = 1, push_sent_at = NOW(), updated_at = NOW() WHERE id = ?;"
+    conditions:
+      - { field: id, op: "=", param: notificationId }
+    notes: ~
+
+  - name: GetNotificationByRelatedRefund
+    line: 248
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, userId int64, refundApplyNo string]
+    returns: [notification *model.CustomerNotification, err error]
+    sql_type: SELECT
+    table: customer_notification
+    sql: |
+      SELECT * FROM customer_notification
+       WHERE user_id = ? AND related_refund_apply_no = ?
+       ORDER BY created_at DESC LIMIT 1;
+    conditions:
+      - { field: user_id,                 op: "=", param: userId }
+      - { field: related_refund_apply_no, op: "=", param: refundApplyNo }
+    notes: "用 First"
+
+  - name: GetNotificationByRelatedFeedback
+    line: 260
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, userId int64, feedbackId int64]
+    returns: [notification *model.CustomerNotification, err error]
+    sql_type: SELECT
+    table: customer_notification
+    sql: |
+      SELECT * FROM customer_notification
+       WHERE user_id = ? AND related_feedback_id = ?
+       ORDER BY created_at DESC LIMIT 1;
+    conditions:
+      - { field: user_id,             op: "=", param: userId }
+      - { field: related_feedback_id, op: "=", param: feedbackId }
+    notes: "用 First"
+
+  - name: GetUnsentPushNotifications
+    line: 272
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, limit int]
+    returns: [notifications []*model.CustomerNotification, err error]
+    sql_type: SELECT
+    table: customer_notification
+    sql: |
+      SELECT * FROM customer_notification
+       WHERE push_sent = 0
+       ORDER BY created_at ASC LIMIT ?;
+    conditions:
+      - { field: push_sent, op: "=", value: 0 }
+    notes: ~
+
+  - name: UpsertNotificationByRefundApplyNo
+    line: 288
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, notification *model.CustomerNotification]
+    returns: [err error]
+    sql_type: SELECT + UPDATE / INSERT
+    table: customer_notification
+    sql: |
+      -- 先调用 GetNotificationByRelatedRefund 查找已有记录
+      -- 若存在: UPDATE customer_notification SET notification_type=?, extra_button_url=?, is_read=0, updated_at=NOW() WHERE id=?;
+      -- 若不存在: INSERT (调用 InsertCustomerNotification)
+    conditions: []
+    notes: "Upsert: 按 user_id + related_refund_apply_no 查找; 更新时标记 is_read=0; 回填 notification.Id"
+
+  - name: UpsertNotificationByFeedbackId
+    line: 321
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, notification *model.CustomerNotification]
+    returns: [err error]
+    sql_type: SELECT + UPDATE / INSERT
+    table: customer_notification
+    sql: |
+      -- 先调用 GetNotificationByRelatedFeedback 查找已有记录
+      -- 若存在: UPDATE customer_notification SET notification_type=?, extra_button_url=?, is_read=0, updated_at=NOW() WHERE id=?;
+      -- 若不存在: INSERT (调用 InsertCustomerNotification)
+    conditions: []
+    notes: "Upsert: 按 user_id + related_feedback_id 查找; 更新时标记 is_read=0; 回填 notification.Id"
+
+  - name: GetNotificationByRelatedOrderNo
+    line: 352
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, userId int64, orderNo string, notificationType int]
+    returns: [notification *model.CustomerNotification, err error]
+    sql_type: SELECT
+    table: customer_notification
+    sql: |
+      SELECT * FROM customer_notification
+       WHERE user_id = ? AND related_order_no = ? AND notification_type = ?
+       ORDER BY updated_at DESC LIMIT 1;
+    conditions:
+      - { field: user_id,           op: "=", param: userId }
+      - { field: related_order_no,  op: "=", param: orderNo }
+      - { field: notification_type, op: "=", param: notificationType }
+    notes: "用 First"
+
+  - name: UpsertNotificationByOrderNo
+    line: 366
+    receiver: "*NotificationDao"
+    params: [ctx context.Context, notification *model.CustomerNotification]
+    returns: [err error]
+    sql_type: SELECT + UPDATE / INSERT
+    table: customer_notification
+    sql: |
+      -- 先调用 GetNotificationByRelatedOrderNo 查找已有记录
+      -- 若存在: UPDATE customer_notification SET notification_type=?, extra_button_url=?, is_read=0, updated_at=NOW() WHERE id=?;
+      -- 若不存在: INSERT (调用 InsertCustomerNotification)
+    conditions: []
+    notes: "Upsert: 按 user_id + related_order_no + notification_type 查找; 更新时标记 is_read=0; 回填 notification.Id"

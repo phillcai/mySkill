@@ -1,0 +1,298 @@
+source_file: app/internal/model/point_data_log.go
+line_count: 82
+imports:
+  - time
+
+structs:
+  - name: PointSaleDataLog
+    comment: "点位销售数据记录"
+    table_name: point_sale_data_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "主键ID"
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: "日期"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: OrderNum
+        type: int32
+        column: order_num
+        json: order_num
+        comment: "订单数"
+      - name: LastOrderNum
+        type: int32
+        column: last_order_num
+        json: last_order_num
+        comment: "上周订单数"
+      - name: Revenue
+        type: int32
+        column: revenue
+        json: revenue
+        comment: "订单收入(分)"
+      - name: LastRevenue
+        type: int32
+        column: last_revenue
+        json: last_revenue
+        comment: "上周订单收入(分)"
+      - name: SaleProductNum
+        type: int32
+        column: sale_product_num
+        json: sale_product_num
+        comment: "销售出库商品数"
+      - name: SaleMainNum
+        type: int32
+        column: sale_main_num
+        json: sale_main_num
+        comment: "销售出库盒菜数"
+      - name: SaleCost
+        type: int32
+        column: sale_cost
+        json: sale_cost
+        comment: "销售出库商品成本(分)"
+      - name: AbnormalOrderNum
+        type: int32
+        column: abnormal_order_num
+        json: abnormal_order_num
+        comment: "异常订单数"
+      - name: OfflineShowUv
+        type: int32
+        column: offline_show_uv
+        json: offline_show_uv
+        comment: "点餐屏显示uv"
+      - name: OfflineAddCart
+        type: int32
+        column: offline_add_cart
+        json: offline_add_cart
+        comment: "点餐屏加购uv"
+      - name: OfflineConversionRate
+        type: int32
+        column: offline_conversion_rate
+        json: offline_conversion_rate
+        comment: "点餐屏转化率"
+      - name: AppShowUv
+        type: int32
+        column: app_show_uv
+        json: app_show_uv
+        comment: "app显示uv"
+      - name: AppAddCart
+        type: int32
+        column: app_add_cart
+        json: app_add_cart
+        comment: "app加购uv"
+      - name: AppConversionRate
+        type: int32
+        column: app_conversion_rate
+        json: app_conversion_rate
+        comment: "app转化率"
+      - name: AvgOrderMinute
+        type: int32
+        column: avg_order_minute
+        json: avg_order_minute
+        comment: "订单平均出餐时间(分钟)"
+      - name: MaxOrderMinute
+        type: int32
+        column: max_order_minute
+        json: max_order_minute
+        comment: "订单最大出餐时间(分钟)"
+      - name: MainSku
+        type: int32
+        column: main_sku
+        json: main_sku
+        comment: "盒菜sku"
+      - name: MainStock
+        type: int32
+        column: main_stock
+        json: main_stock
+        comment: "盒菜库存"
+      - name: DessertSku
+        type: int32
+        column: dessert_sku
+        json: dessert_sku
+        comment: "甜品sku"
+      - name: DessertStock
+        type: int32
+        column: dessert_stock
+        json: dessert_stock
+        comment: "甜品库存"
+      - name: DrinkSku
+        type: int32
+        column: drink_sku
+        json: drink_sku
+        comment: "饮料sku"
+      - name: DrinkStock
+        type: int32
+        column: drink_stock
+        json: drink_stock
+        comment: "饮料库存"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: PointShutdownDataLog
+    comment: "点位停业明细记录"
+    table_name: point_shutdown_data_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "主键ID"
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: "日期"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: Reason
+        type: string
+        column: reason
+        json: reason
+        comment: "停业原因"
+      - name: ShutdownTime
+        type: time.Time
+        column: shutdown_time
+        json: shutdown_time
+        comment: "停业时间"
+      - name: RepairTime
+        type: time.Time
+        column: repair_time
+        json: repair_time
+        comment: "修复时间"
+      - name: Duration
+        type: int32
+        column: duration
+        json: duration
+        comment: "停业时长(秒)"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: PointAbnormalOrderDataLog
+    comment: "点位异常订单记录"
+    table_name: point_abnormal_order_data_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "主键ID"
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: "日期"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号"
+      - name: Paid
+        type: int32
+        column: paid
+        json: paid
+        comment: "实付总金额(分)"
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        comment: "支付时间"
+      - name: AppReceiveTime
+        type: time.Time
+        column: app_receive_time
+        json: app_receive_time
+        comment: "app接收时间"
+      - name: ErrReason
+        type: string
+        column: err_reason
+        json: err_reason
+        comment: "异常原因"
+      - name: ErrTime
+        type: time.Time
+        column: err_time
+        json: err_time
+        comment: "异常上报时间"
+      - name: ErrOperatorId
+        type: int32
+        column: err_operator_id
+        json: err_operator_id
+        comment: "异常处理人id"
+      - name: ErrOperatorTime
+        type: time.Time
+        column: err_operator_time
+        json: err_operator_time
+        comment: "异常处理时间"
+      - name: RefundPrice
+        type: int32
+        column: refund_price
+        json: refund_price
+        comment: "已退金额(分)"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "订单状态: -1异常, -10异常已处理, -8取消订单"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

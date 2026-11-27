@@ -1,0 +1,57 @@
+service_file: push.go
+package: device_service
+receiver: PushService
+struct_var: Push
+description: 推送通知服务，含寿司上架Push和即将开业点位消息
+
+constants:
+  pageSize: {value: 5000, note: 分页大小}
+
+methods:
+
+  - name: SendSushiUpPush
+    line: 37
+    receiver: "*PushService"
+    params: [ctx *qms.Context, pointId int32, page int]
+    returns: [error]
+    logic: >
+      寿司上架发送Push。触发规则：
+      - 08:00-20:00 时间范围内直接发送。
+      - 08:00前 -> 写入定时任务表(UsersPushTask)，08:00补发。
+      - 20:01-23:59 -> 当日不发。
+      - 每个点位每天最多1条Push（Redis 计数，key 含 pointId+日期，TTL 86400）。
+      分页查询点位用户(BatchGetUserByPoint，pageSize=5000)，
+      批量获取 Firebase token(BatchGetUserFirebaseMap)，
+      逐用户 SendToToken 发送（每次 sleep 100ms）。
+      paramData.jumpUrl = "instachef://tabSy"。PushConfId=39。
+      记录 UsersPushRecord（status 1成功/-1失败）。
+      满页(5000条)时递归翻页，最多100页兜底。
+    deps:
+      - dao.PushDao.AddUsersPushTask
+      - cache.GetStringByCacheKey (SushiUpPushCountKey)
+      - cache.SetStringByCacheKey
+      - dao.UserDao.BatchGetUserByPoint
+      - dao.UserDao.BatchGetUserFirebaseMap
+      - firebaselib.FirebaseClient.SendToToken
+      - dao.PushDao.AddUsersPushRecord
+
+  - name: SendPreOpenPointMessageToFranchisee
+    line: 110
+    receiver: "*PushService"
+    params: [ctx *qms.Context, point *model.Point]
+    returns: [error]
+    logic: >
+      创建点位后发送即将开业消息给加盟商。
+      仅处理 OpenStatus=待开业(PointStatusPending) 的点位。
+      查 PointExt 获取开业日期(OpenDate)，计算距今天数(days)，<=0 不发。
+      查所有投资商列表，筛选条件：
+      - Status=Open 或 Waiting。
+      - SubscribeNewPoint=1（订阅新点位通知）。
+      - ExpoToken 非空。
+      Token 去重后通过 Expo 推送，模板="preOpenPoint"，
+      参数：days、pointName、pointId。
+    deps:
+      - dao.PointDao.GetPointExtInfo
+      - dao.AdminDao.GetAllInvestorList
+      - util.RemoveDuplicateElementString
+      - expo.SendMessageToMerchants

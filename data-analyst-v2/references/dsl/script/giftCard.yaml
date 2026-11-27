@@ -1,0 +1,14 @@
+file: app/subcmd/scripts/giftCard.go
+package: scripts
+description: 处理过期礼品卡
+receiver_struct: SendOrder
+
+functions:
+  - name: GiftCardExpired
+    receiver: "*SendOrder"
+    returns: error
+    comment: 处理过期的礼品卡，新增过期记录
+    steps:
+      - dao.ActivityDao.GetExpiredGiftCard 获取过期礼品卡
+      - 构建 GiftCardUseOrder 流水记录（UsePrice = -RemainPrice，Remark="expired"）
+      - dao.ActivityDao.BatchExpiredGiftCard 批量处理（更新卡状态 + 插入流水）

@@ -1,0 +1,473 @@
+service_file: order.go
+package: device_service
+receiver: OrderService
+struct_var: Order
+description: 订单核心服务，处理订单创建、支付回调、退款审核、订单履约下发、取餐码生成等
+
+constants:
+  OrderSourceWechat: 0  # 小程序
+  OrderSourceMeituan: 1  # 美团外卖
+  autoRefundResultManual: 0   # 转人工审核
+  autoRefundResultApprove: 1  # 自动通过
+  autoRefundResultReject: -1  # 自动驳回
+
+methods:
+
+  - name: CreateOrderNo
+    line: 47
+    receiver: "*OrderService"
+    params: []
+    returns: [string]
+    logic: >
+      生成订单号。基于 time.Now().UnixNano()/10 + rand(0~99) 拼接成字符串。
+
+  - name: OrderSaveCache
+    line: 53
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, req *proto.DeviceXCreateOrderReq]
+    returns: [string, string]
+    logic: >
+      缓存预提交订单。生成10位随机码 orderCode，将请求序列化存入 Redis，
+      调用 wechat.CreateOrderQrUrl 生成二维码 URL。返回 (qrUrl, orderCode)。
+    deps:
+      - util.RandAllString
+      - cache.SetPreCommitOrder
+      - wechat.WechatClient.CreateOrderQrUrl
+
+  - name: OrderPayCallBack
+    line: 73
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, orderNo string, totalFee string]
+    returns: ["*errors.AppError"]
+    logic: >
+      订单付款成功回调（内部调用）。
+      1. 加分布式锁（2秒）防重入。
+      2. 查订单，已有 PayTime 则幂等返回。
+      3. 查 order_product 列表，统计商品数量，检测是否含餐具调料。
+      4. 设置 order.Status=waiting，测试订单 Paid=0，正式订单 totalFee=0 且非微信来源报错。
+      5. 调用 PaySuccess 处理支付成功逻辑（事务更新订单+商品状态）。
+      6. 库存已释放(LockStatus=2)时重新锁定库存。
+      7. APP来源+有手机号 → 异步送积分。
+      8. 更新预约信息状态，调 SendOrderToDevice 下发订单到设备。
+      9. APP来源 → 异步发送下单成功消息。
+      10. 异步发邮件通知、活动状态更新、刷新抽奖次数、调度抽奖通知。
+    enums:
+      order_mode: "1:正式订单(PointOrderModeDefault), 2:测试订单(PointOrderModeTest), 3:测试过期(PointOrderModeTestExpire)"
+      source: "0:微信小程序(OrderSourceFromWechat), 5:点餐屏(OrderSourceFromScreen), 9:APP(OrderSourceFromApp)"
+    deps:
+      - cache.GetLockWithExpire
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - PaySuccess
+      - Inventory.CreateOrderLockCommodityStock
+      - dao.MemberDao.PaySuccessSendScores (async)
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.BookedDao.UpdateBookedDataById
+      - SendOrderToDevice
+      - send_message.SendMessage (async)
+      - PaySuccessSendEmail (async)
+      - dao.ActivityDao.UpdateActivityOrderLogStatus (async)
+      - cache.PaySuccessActivityPushList
+      - LuckyDraw.RefreshUserDrawRecords (async)
+      - LuckyDraw.ScheduleDrawNotification (async)
+
+  - name: PaySuccessSendEmail
+    line: 196
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, orderProductList []*model.OrderProduct, orderNo string, pointInfo *model.Point]
+    returns: [error]
+    logic: >
+      发送订单支付成功邮件。
+      点位未配置 OrderNotifyEmail 则跳过。
+      按 commodityId 聚合商品名+数量，查库存计算剩余量，调 send_message.NewOrderCommodity 发送邮件。
+    deps:
+      - Inventory.GetCommodityStocks
+      - send_message.NewOrderCommodity
+
+  - name: NewPickUpCode
+    line: 224
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, order *model.Order, pointInfo *model.Point]
+    returns: [int64]
+    logic: >
+      支付成功创建取餐码。
+      非APP来源或无手机号 → 按设备/父点位自动分配。
+      APP来源+有手机号 → 尝试手机号后4位，冲突则回退自动分配。
+      子母店(fatherId>0)按父点位维度分配。
+    deps:
+      - Point.GetPointFatherId
+      - dao.OrderDao.GetOrderPickUpCodeByPointId
+      - dao.OrderDao.GetOrderPickUpCodeByDeviceId
+      - dao.OrderDao.AddPickUpCodeLock
+
+  - name: GetFatherPointMaxTakeCode
+    line: 244
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: [int64]
+    logic: >
+      获取父点位最大取餐码。
+      子母店场景：取父点位缓存码，遍历子点位取最大码，防切换父点位后码冲突。
+      普通点位直接取缓存自增码。
+    deps:
+      - cache.GetNewOrderTakeCode
+      - dao.PointDao.SearchPointListByFatherId
+      - cache.GetChildOrderTakeCode
+      - cache.SetNewOrderTakeCode
+
+  - name: PaySuccess
+    line: 267
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, orderProductList []*model.OrderProduct, order *model.Order, pointInfo *model.Point]
+    returns: [error]
+    logic: >
+      支付成功核心处理。
+      1. 生成取餐码(NewPickUpCode) + 取餐号(GetFatherPointMaxTakeCode)。
+      2. 读 point_ext 获取订单前缀(OrderPre，默认"A")。
+      3. 全部是调料(isAllTable) → 直接标记完成(status=7)。
+      4. 事务更新 order(status, paid, pay_time, pickup_code, take_code) + order_product(status)。
+      5. 非智能柜(IsSmart!=1) → 异步走排产。
+      6. 有实付+微信/APP来源 → 异步更新 user_payment_info。
+      7. 微信/APP来源 → 异步更新首次支付信息。
+    deps:
+      - NewPickUpCode
+      - GetFatherPointMaxTakeCode
+      - dao.PointDao.GetPointExtInfo
+      - dao.GormDB().Transaction
+      - dao.ApsDao.DoCreateApsDelivery (async)
+      - UpdateUserPaymentInfo (async)
+      - UpdateUserFirstPay (async)
+
+  - name: UpdateUserFirstPay
+    line: 319
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, userId int64, pointId int32, paymentType int32]
+    returns: [error]
+    logic: >
+      记录用户首次支付点位和支付方式。
+      查 users 表，first_point_id=0 时写入 pointId，first_payment_type=0 时写入 paymentType。
+    deps:
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.UpdateUserDetail
+
+  - name: UpdateUserPaymentInfo
+    line: 336
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, userId int32, order *model.Order]
+    returns: [error]
+    logic: >
+      更新用户支付信息统计表(user_payment_info)。
+      不存在则创建（首单），存在则累加 total_amount, total_num。
+      Adyen支付额外查 order_pay_adyen_online 获取真实 paymentType。
+      首月内(31天)同时累加月度统计字段。金额=paid-tax_price。
+    deps:
+      - dao.UserDao.GetUserPaymentInfo
+      - dao.PayDao.FindOrderPayAdyenOnlineByOrder
+      - dao.UserDao.CreateUserPaymentInfo
+      - dao.UserDao.UpdateUserPaymentInfo
+
+  - name: getUid
+    line: 389
+    receiver: "*OrderService"
+    params: [ctx *qms.Context]
+    returns: [int64]
+    logic: 从中间件获取用户ID。
+    deps:
+      - middleware.GetUid
+
+  - name: MealProductGetDetail
+    line: 394
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, productQty map[int32]int32, menuList []*model.MenuCommodity]
+    returns: ["[]*model.OrderCreateProduct", "map[int32]int32", "map[int32][]model.MealProductInfo", "[]int32", error]
+    logic: >
+      通过套餐商品计算出原子商品。
+      遍历购买商品：套餐(MenuCommodityTypeMeal)展开为子商品+记录子商品价格；
+      普通商品直接计入；不在菜单但是打包袋类型也允许。
+      返回：订单商品列表、新商品数量map、套餐内价格map、全部commodityId列表。
+    deps:
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommodityMealInfo
+
+  - name: OrderCreateGetTotalPrice
+    line: 466
+    receiver: "*OrderService"
+    params: [productQtyOld map[int32]int32, menuCommodityMap map[int32]*model.MenuCommodity, commodityMap map[int32]*model.Commodity, orderMode int32, productFree bool, createCommodityList []*CreateOrderProductNew]
+    returns: [int32, int32, int32, int32, int32, "[]*CreateOrderProductNew", error]
+    logic: >
+      计算商品总价。
+      遍历商品：套餐用菜单价，普通商品用 commodity.Price 或菜单自定义价。
+      测试订单价格置0。记录最贵可免费商品(freeProductCommodityId)。
+      会员首单免费(productFree)时扣除最贵商品。
+      返回：(总价, 实付价, 免费商品价格, 免费商品ID, 新品价格, 商品列表, error)。
+    enums:
+      menuCommodityType: "1:普通商品(Default), 2:套餐(Meal)"
+      commodityType: "1:盒菜(Box), 5:打包袋(Bags)"
+
+  - name: CreateOrderWxScanPay
+    line: 546
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, orderNo string, payPrice int32, productNameStr string]
+    returns: [string, error]
+    logic: >
+      创建微信扫码支付单。payPrice<=0 则不创建。
+      调用 wechat_pay.Pay.CreateOrder 返回 Package 字段。
+    deps:
+      - wechat_pay.Pay.CreateOrder
+
+  - name: SendOrderToDevice
+    line: 568
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, v *model.BookedInfo]
+    returns: [bool]
+    logic: >
+      下发订单到设备。
+      1. 加分布式锁防并发。
+      2. 调 Inventory.ApiShelfDeviceAllot 分配货架。
+      3. 分配失败(ret=-1)更新预约为库存异常。
+      4. 预约订单(cid!=10000)做排单调度。
+      5. 预约订单未到时间(>61秒)不立即下发。
+      6. 查商品列表，按设备分组，有货架+待处理的商品状态更新为已下发(11)。
+      7. 根据是否异常重发选 SendQuickOrder 或 SendOrder 下发 MQTT。
+      8. 更新预约状态为发送中。
+    deps:
+      - Inventory.ApiShelfDeviceAllot
+      - dao.BookedDao.UpdateBookedStatus
+      - Book.DoScheduledBooking
+      - dao.OrderDao.GetOrderProductList
+      - NewService().SendQuickOrder
+      - NewService().SendOrder
+      - dao.BookedDao.UpdateBookedDataById
+
+  - name: ErrSendOrderToDevice
+    line: 670
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, order *model.Order, pointInfo *model.Point, productInfo *model.OrderProduct]
+    returns: [int32, error]
+    logic: >
+      单仓异常补发。
+      检查库存，不足返回-1/-2。
+      创建新的 order_product(source=1, price=0)，锁库存，分配货架，下发快速订单。
+    deps:
+      - Inventory.GetCommodityStocks
+      - dao.DeviceDao.GetDeviceInfo
+      - Inventory.ApiLock
+      - Inventory.ApiLockShelf
+      - NewService().SendQuickOrder
+
+  - name: AdminOrderProductUnlock
+    line: 740
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, req *proto.AdminOrderProductUnlockReq]
+    returns: ["*proto.AdminSuccessResp", error]
+    logic: >
+      订单商品解锁。
+      已解锁(LockedState!=1)且已出库(IsWmsOut=1)直接返回。
+      根据 CookState 选择解锁类型(7或6)调 Inventory.ApiUnLock。
+      异步 MQTT 通知取消生产。
+    deps:
+      - dao.OrderDao.GetOrderProductById
+      - dao.OrderDao.GetOrderByOrderNo
+      - Inventory.ApiUnLock
+      - NewService().SendDeviceOrScreenDataMsg (async)
+
+  - name: GetOrderStatusByOrderProductList
+    line: 785
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, orderInfo *model.Order, orderProductList []*model.OrderProduct, orderProductExtMap map[int32]*model.OrderProductExt]
+    returns: [int32]
+    logic: >
+      根据订单商品列表获取前台订单状态（APP用）。
+      0=待支付：全部商品status=0。
+      1=进行中/待取餐：任一商品在待处理状态集{1,2,3,4,5,6,7,-1,11,12,13}。
+      2=已完成：全部商品在完成状态集{8,-10,20}。
+      3=已取消：任一商品在取消状态集{-3,-4,-8}且无待取餐商品。
+      特殊处理：ErrorNum<0视为异常(-1)，ExpiredAutoOut=2视为废弃(20)，
+      OrderProductExt.IsRefund=1视为已处理(-10)。
+      兜底：已付款返回1。
+    enums:
+      pendingPickup: "{1:等待炒制, 2:炒制中, 3:炒制完成, 4:已放入存餐柜, 5:开始打包, 6:打包完成, 7:放入取餐口, -1:异常未处理, 11:已下发设备, 12:设备接收, 13:移到缓冲区}"
+      completed: "{8:已取走, -10:异常已处理, 20:超时废弃}"
+      cancelled: "{-3:用户取消, -4:系统取消, -8:管理员取消}"
+
+  - name: QueryOrderCanRefund
+    line: 905
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, order *model.Order, orderProduct []*model.OrderProduct]
+    returns: [bool]
+    logic: >
+      查询主订单是否还能退款（APP用）。
+      条件：已支付(status!=0)、非取消/异常已处理、支付时间有效(>2020-01-01)、
+      24小时内、有付费商品(PayPrice>0或GiftCardPrice>0或TicketPrice>0)、
+      未全部退完(RefundPrice<Paid 或 Paid=0但GiftCardPrice>0)、
+      存在未退款的商品。
+    deps:
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+
+  - name: CanRefundWhenPaidZeroAndGiftCard
+    line: 960
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, order *model.Order, refundPrice int32, refundGiftCardPrice int32]
+    returns: [bool]
+    logic: >
+      当订单paid=0且gift_card_price>0时，允许仅退礼品卡（不校验现金可退金额）。
+
+  - name: CheckOrderRefundApply
+    line: 975
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, apply *model.OrderRefundApply]
+    returns: [error]
+    logic: >
+      审核退款申请。
+      1. 获取订单信息。
+      2. checkAutoRefundConditions 判断自动审核结果。
+      3. 同步创建 Feedback 记录。
+      4. 通过→更新apply状态+processAutoRefund发起退款。
+      5. 驳回→更新apply状态+发送拒绝通知+同步Feedback。
+      6. 转人工→更新apply状态为审核中(2)。
+    deps:
+      - dao.OrderDao.GetOrderByOrderNo
+      - checkAutoRefundConditions
+      - self_cs.CreateFeedbackFromRefundApply
+      - processAutoRefund
+      - notification.Notification.CreateRefundDeclinedNotification
+      - self_cs.SyncRefundFeedbackStatus (async)
+      - dao.OrderDao.UpdateOrderRefundApply
+
+  - name: checkAutoRefundConditions
+    line: 1065
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, apply *model.OrderRefundApply, order *model.Order]
+    returns: [int, string]
+    logic: >
+      检查是否符合自动退款条件。优先级从高到低：
+      0. IsMoneyToTicket=1且ApplyPriceType=1(退款失败转优惠券) → 通过。
+      1. apply_reason=4,5,6,13 且任一商品status!=8 → 驳回。
+      2. 高风险用户(90天>=3次) → 转人工。
+      3. 商品已退款中/已退款 → 转人工。
+      4. 申请金额>=2000分(20元) → 转人工。
+      5. apply_reason=11 且任一商品status=1 → 通过。
+      6. 有异常商品(expired_auto_out=2 or error_num<0) → 通过。
+      7. 超时>15分钟(endTakeTime-preTakeTime) → 通过。
+      8. 以上都不满足 → 转人工。
+    deps:
+      - dao.OrderDao.GetOrderProductByIds
+      - isHighRiskUser
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+      - checkRefundTimeout
+
+  - name: checkRefundTimeout
+    line: 1178
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, apply *model.OrderRefundApply, orderProductIds []int32, orderProductMap map[int32]*model.OrderProduct]
+    returns: [bool]
+    logic: >
+      检查是否超时超过15分钟。
+      查 order_ext，有未取走商品(status!=8)且 end_take_time 无效时用当前时间替代。
+      endTakeTime - preTakeTime > 900秒 → 超时。
+    deps:
+      - dao.OrderDao.SearchOrderExt
+
+  - name: isHighRiskUser
+    line: 1217
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, userId int64]
+    returns: [bool]
+    logic: >
+      判断高风险用户：90天内退款申请>=3次。
+      统计 status in (待审核,审核中,已通过,退款中,已退款,已完结) 的申请数。
+    deps:
+      - dao.OrderDao.CountOrderRefundApplyByUserId
+
+  - name: cancelProduction
+    line: 1235
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, orderProductIds []int32, order *model.Order, orderProductList []*model.OrderProduct]
+    returns: [error]
+    logic: >
+      取消生产。
+      按商品ID找到对应订单商品，CookState<=3 的加入取消列表。
+      计算关联筷子+调料数量一并取消。
+      按设备分组异步发送 MQTT 取消生产消息。
+      未解锁商品(IsWmsOut=0, LockedState=1)调 Inventory.ApiUnLock 解锁。
+    deps:
+      - dao.Commodity.GetCommoditySpicesListBycommodityIds
+      - NewService().SendDeviceOrScreenDataMsg (async)
+      - Inventory.ApiUnLock
+
+  - name: processAutoRefund
+    line: 1313
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, apply *model.OrderRefundApply, order *model.Order]
+    returns: [error]
+    logic: >
+      处理自动退款。
+      1. 取消生产(cancelProduction)。
+      2. 检查是否应更新订单为取消状态。
+      3. ApplyPriceType=1(退现金)：调 Admin.AdminApplyRefund 发起退款。
+         退款成功→更新apply完结+通知+同步Feedback。
+         退款失败→handleRefundFail转优惠券。
+         退款中→更新apply为退款中。
+      4. ApplyPriceType=2 或 IsMoneyToTicket=1 → refundByTicket 退优惠券。
+    deps:
+      - cancelProduction
+      - dao.OrderDao.UpdateOrderStatusToCancel
+      - Admin.AdminApplyRefund
+      - handleRefundFail
+      - refundByTicket
+      - notification.Notification.CreateRefundApprovedNotification
+      - self_cs.SyncRefundFeedbackStatus (async)
+      - dao.OrderDao.UpdateOrderRefundApply
+
+  - name: refundByTicket
+    line: 1399
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, apply *model.OrderRefundApply, order *model.Order]
+    returns: [error]
+    logic: >
+      使用优惠券退款。
+      1. 调 Ticket.UserRefundTicket 创建退款优惠券。
+      2. 更新apply完结。
+      3. 更新order的refund_status+refund_price。
+      4. 总退款>=paid时退还关联优惠券(RefundUserTicketByOrderNo)。
+      5. ApplyGiftCardPrice>0且非转换来的 → 退礼品卡。
+      6. 创建 order_refund 记录。
+      7. 发送通知+同步Feedback。
+    deps:
+      - Ticket.UserRefundTicket
+      - dao.OrderDao.UpdateOrderRefundApply
+      - dao.TicketDao.RefundUserTicketByOrderNo
+      - Activity.RefundGiftCard
+      - dao.OrderDao.CreateOrderRefundHistory
+      - notification.Notification.CreateRefundApprovedNotification
+      - notification.Notification.CreateRefundUpdatedNotification
+      - self_cs.SyncRefundFeedbackStatus (async)
+
+  - name: handleRefundFail
+    line: 1469
+    receiver: "*OrderService"
+    params: [ctx *qms.Context, apply *model.OrderRefundApply, order *model.Order]
+    returns: [error]
+    logic: >
+      退款失败后转为优惠券退款。
+      H5来源不转优惠券，直接标记退款失败+通知。
+      非H5：标记 is_money_to_ticket=1，调 refundByTicket。
+      优惠券退款也失败 → 标记审核不通过+通知。
+    deps:
+      - refundByTicket
+      - notification.Notification.CreateRefundDeclinedNotification
+      - self_cs.SyncRefundFeedbackStatus (async)
+      - dao.OrderDao.UpdateOrderRefundApply
+
+  - name: GetApplyReasonMsgMap
+    line: 1529
+    receiver: "*OrderService"
+    params: [ctx *qms.Context]
+    returns: ["map[int32]string"]
+    logic: >
+      从 admin_config 获取退款原因消息映射(orderRefundReason)。
+      配置格式 [{"id":1,"label":"..."},...]，返回 map[id]label。
+    deps:
+      - dao.AdminDao.GetAdminConfigValue

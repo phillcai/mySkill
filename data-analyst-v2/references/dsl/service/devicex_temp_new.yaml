@@ -1,0 +1,776 @@
+source_file: app/service/device_service/devicex_temp_new.go
+line_count: 2014
+package: device_service
+imports:
+  - encoding/json
+  - fmt
+  - math
+  - time
+  - cache
+  - constconfig
+  - qlog
+  - constant
+  - dao
+  - model
+  - util
+  - alert_notice
+  - qms
+  - qenv
+  - cast
+
+structs:
+  - name: TempWindow
+    line: 78
+    fields: [Temps []float64, Times []int64, EventTypes []int32, EvaporatorTemps []float64, IsDefrosts []int32, NtcTemps []float64, MaxLength int]
+    notes: 温度滑动窗口,MaxLength=360(6小时数据)
+
+  - name: TempThreshold
+    line: 89
+    fields: [NormalMin, NormalMax, HighTempThresh, DefrostTemp float64, HasDefrost bool, MinStdDev, MaxStdDev float64, DefrostCycleMin, DefrostCycleMax, DoorRecoveryTime, DefrostRecoveryTime int64]
+    notes: 温度阈值配置,区分赤普/非赤普设备
+
+  - name: DefrostEvent
+    line: 104
+    fields: [StartTime, EndTime int64, MaxTemp float64, Duration int64]
+
+  - name: DoorEvent
+    line: 113
+    fields: [Time int64, EventType int32, TempBefore, TempPeak float64]
+
+  - name: FilteredData
+    line: 308
+    fields: [Temps []float64, Times []int64, EvaporatorTemps []float64, Indices []int]
+
+  - name: DefrostIntervalHistory
+    line: 715
+    fields: [Intervals []int64]
+
+  - name: tempAlarmContext
+    line: 1538
+    fields: [ctx, deviceInfo, point, pointTemp, deviceId string, now int64, firstStart int32, containerType int32, containerName string, strStatus string, armTemp float32, limitTemp float32, limitTempTime int64, subRepair float32, alertTempTimes int64, rawValue float32, curTemp float32, metricName string, updateMap, recoveryHotMessage, noReportTime int64]
+    notes: 温度告警处理上下文,封装所有处理参数
+
+constants:
+  line: 1477
+  alert_codes:
+    no_temp: [-107冷柜, -108调料柜, -812冷柜3h食安, -817调料柜3h食安]
+    high_temp: [-109冷柜1h, -110调料柜1h, -801冷柜2h, -818调料柜2h, -802冷柜3h停业, -815调料柜3h停业]
+    low_temp: [-813冷柜30min, -814调料柜30min, -804冷柜2h, -819调料柜2h, -805冷柜3h停业, -816调料柜3h停业]
+    evap_low: [-806冷柜运维, -820调料柜运维, -807冷柜2h, -821调料柜2h, -808冷柜3h停业, -822调料柜3h停业]
+    over_temp: [-105超温持续]
+    consistency: [-111冷柜, -121调料柜]
+    evaporator_high: [-150冷柜高温, -160调料柜高温, -152冷柜高温停业, -162调料柜高温停业]
+    evaporator_low: [-151冷柜低温, -161调料柜低温, -153冷柜低温停业, -163调料柜低温停业]
+  thresholds:
+    no_report: 1200s(20min)
+    no_report_2hour: 7200s
+    no_report_3hour: 10800s
+    high_temp_1hour: 3600s
+    high_temp_2hour: 7200s
+    high_temp_3hour: 10800s
+    low_temp_30min: 1800s
+    over_temp_alert: 600s(10min)
+  temp_defaults:
+    high: 10.0(默认), 12.0(赤普饮料柜)
+    low: -5.0(默认), 0.0(SpiceCabinetType=4)
+    hw_no_report: 0
+    hw_disconnect: -99
+    hw_default: -40
+
+methods:
+  - name: getTempThreshold
+    line: 120
+    receiver: 无(包级函数)
+    params:
+      - spiceCabinetType: int32
+      - containerType: int32
+    returns:
+      - "*TempThreshold"
+    logic:
+      - "spiceCabinetType==4(赤普饮料柜): NormalMax=10, HighTempThresh=12, HasDefrost=false, MinStdDev=0.5"
+      - "spiceCabinetType==2(赤普调料柜): NormalMax=5, HighTempThresh=8, HasDefrost=false, MinStdDev=0.5, MaxStdDev=4.0"
+      - "其他: NormalMax=5, HighTempThresh=7, HasDefrost=true, MinStdDev=0.3, MaxStdDev=5.0"
+    dao_calls: []
+    service_calls: []
+    notes: 赤普设备温度为整数无小数,阈值配置不同
+
+  - name: TempAlertV2
+    line: 174
+    receiver: "*DevicexService"
+    params:
+      - ctx: "*qms.Context"
+      - pointInfo: "*model.Point"
+      - deviceInfo: "*model.AiDevice"
+      - temp: float64
+      - containerType: int32
+      - eventType: int32
+      - isDefrost: int32
+      - evaporatorTemp: float64
+      - ntcTemp: float64
+    returns:
+      - error
+    logic:
+      - 跳过无调料柜设备(SpiceCabinetType<=0 && containerType==2)
+      - 跳过异常温度(>60或<-60)
+      - 跳过特定设备(deviceId==40333 && containerType==2)
+      - 更新温度滑动窗口
+      - 数据不足(<10)则返回
+      - 检查温度一致性告警(传感器卡死)
+      - "以下大部分检测被注释掉: 除霜检测/高温检测/波动检测/制冷效率"
+      - 蒸发器高温检测(压缩机异常)
+      - 蒸发器低温检测(风机堵死)
+      - 蒸发器低温食安告警(三级分级)
+    dao_calls: []
+    service_calls:
+      - updateTempWindow
+      - checkTempConsistencyAlarm
+      - checkEvaporatorHighTempAnomaly
+      - checkEvaporatorLowTempAnomaly
+      - checkEvaporatorLowTempFoodSafety
+    notes:
+      - V2.3版本,多数V2.0-V2.2的检测被注释掉
+      - 主入口函数,每次温度上报调用
+
+  - name: updateTempWindow
+    line: 252
+    receiver: 无(包级函数)
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: int32
+      - containerType: int32
+      - temp: float64
+      - timestamp: int64
+      - eventType: int32
+      - evaporatorTemp: float64
+      - isDefrost: int32
+      - ntcTemp: float64
+    returns:
+      - "*TempWindow"
+    logic:
+      - 从Redis读取/初始化TempWindow(MaxLength=360)
+      - 追加新数据到各数组
+      - 各数组独立限制长度(防旧缓存字段不一致越界)
+      - 保存到Redis(6小时过期)
+    dao_calls: []
+    service_calls:
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+    notes: cache key格式 temp_window_v2_{deviceId}_{containerType}
+
+  - name: filterWindowData
+    line: 316
+    receiver: 无(包级函数)
+    params:
+      - window: "*TempWindow"
+      - now: int64
+    returns:
+      - "*FilteredData"
+    logic:
+      - 找出所有开门事件时间点(eventType>1)
+      - 剔除除霜数据(isDefrost==1)
+      - 剔除开门前后10分钟(600秒)的数据
+      - 返回过滤后的数据(保留原始索引)
+    dao_calls: []
+    service_calls: []
+    notes: 蒸发器温度检测的预处理步骤
+
+  - name: detectDefrostEvent
+    line: 377
+    receiver: 无(包级函数)
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: int32
+      - containerType: int32
+      - window: "*TempWindow"
+      - threshold: "*TempThreshold"
+    returns:
+      - "*DefrostEvent"
+    logic:
+      - 从最近数据向前查找除霜事件
+      - 除霜特征:温度>DefrostTemp,持续60-1200秒
+      - 查找开始点(温度<=NormalMax)和结束点(温度<=NormalMax+2)
+      - 验证有效性:最高温>DefrostTemp且持续1-20分钟
+    dao_calls: []
+    service_calls: []
+    notes: 当前被注释未调用
+
+  - name: detectDoorEvents
+    line: 434
+    receiver: 无(包级函数)
+    params:
+      - ctx: "*qms.Context"
+      - window: "*TempWindow"
+      - threshold: "*TempThreshold"
+      - now: int64
+    returns:
+      - "[]*DoorEvent"
+    logic:
+      - 检查最近30分钟内的开门事件
+      - 显式开门事件:eventType>1
+      - 记录开门前温度和峰值温度
+    dao_calls: []
+    service_calls: []
+    notes: 当前被注释未调用
+
+  - name: isInDefrostRecovery
+    line: 478
+    receiver: 无(包级函数)
+    params:
+      - defrost: "*DefrostEvent"
+      - now: int64
+      - threshold: "*TempThreshold"
+    returns:
+      - bool
+    logic: 判断当前是否在除霜恢复期内(now-EndTime<=DefrostRecoveryTime)
+    dao_calls: []
+    service_calls: []
+    notes: 当前被注释未调用
+
+  - name: isInDoorRecovery
+    line: 486
+    receiver: 无(包级函数)
+    params:
+      - doorEvents: "[]*DoorEvent"
+      - now: int64
+      - threshold: "*TempThreshold"
+    returns:
+      - bool
+    logic: 判断是否在开门恢复期(前10分钟+后30分钟)
+    dao_calls: []
+    service_calls: []
+    notes: 当前被注释未调用
+
+  - name: checkHighTempAnomalyV2
+    line: 497
+    receiver: 无(包级函数)
+    params:
+      - ctx: "*qms.Context"
+      - pointInfo: "*model.Point"
+      - deviceInfo: "*model.AiDevice"
+      - containerType: int32
+      - window: "*TempWindow"
+      - threshold: "*TempThreshold"
+      - alertCode: int32
+      - now: int64
+    returns: void
+    logic:
+      - 检查最近30分钟温度
+      - 高温占比>80%且样本>=30 -> 记录开始时间
+      - 持续30分钟 -> 告警(DoPhoneWarning)
+      - 恢复正常 -> 清除告警+发恢复通知
+    dao_calls: []
+    service_calls:
+      - cache.GetPointHotTemperatureAlert
+      - cache.SetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+    notes: 当前被注释未调用
+
+  - name: checkTempFluctuationAnomalyV2
+    line: 543
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, window, threshold, alertCode, now]
+    returns: void
+    logic:
+      - 需要至少60个样本
+      - 分析最近1小时温度波动
+      - "非赤普设备: variance<0.3(传感器故障)或>4.0(异常波动)"
+      - "赤普设备: stdDev<MinStdDev或(stdDev>MaxStdDev且tempRange>5)"
+      - 异常持续1小时 -> 告警
+    dao_calls: []
+    service_calls:
+      - cache.GetPointHotTemperatureAlert
+      - cache.SetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+    notes: 当前被注释未调用
+
+  - name: checkCoolingEfficiencyV2
+    line: 638
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, window, lastDefrost, doorEvents, threshold, alertCode, now]
+    returns: void
+    logic:
+      - 检查除霜后恢复速度(超DefrostRecoveryTime且温度仍高)
+      - 检查开门后恢复速度(超DoorRecoveryTime且温度仍高)
+    dao_calls: []
+    service_calls:
+      - cache.GetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+    notes: 当前被注释未调用
+
+  - name: checkDefrostAnomaly
+    line: 677
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, defrost, threshold, alertCode]
+    returns: void
+    logic:
+      - 除霜温度不足(<DefrostTemp)
+      - 除霜时间过长(>1200s)
+      - 过短(<60s)忽略
+      - 1小时内不重复告警
+    dao_calls: []
+    service_calls:
+      - cache.GetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+    notes: 当前被注释未调用
+
+  - name: checkDefrostCycleAnomaly
+    line: 720
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, currentDefrost, threshold, alertCode]
+    returns: void
+    logic:
+      - 获取上次除霜时间
+      - 计算除霜间隔
+      - "间隔<3600s: 记录历史,连续3次都<1小时 -> 告警(2小时去重)"
+      - "间隔正常: 清空历史"
+      - "间隔<DefrostCycleMin或>DefrostCycleMax: 告警"
+      - 保存当前除霜事件
+    dao_calls: []
+    service_calls:
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+      - cache.GetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+    notes: 当前被注释未调用
+
+  - name: checkEvaporatorHighTempAnomaly
+    line: 822
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, window, alertCode, now]
+    returns: void
+    logic:
+      - 过滤窗口数据(剔除开门/除霜)
+      - 需至少40个样本
+      - 跳过赤普电动型调料柜
+      - 检查最近3小时蒸发器温度>7度的比例
+      - ">95%高温: 记录起始时间"
+      - "持续1小时: 通知运维(DoPhoneWarning)"
+      - "持续3小时: 停止营业(UpdatePointStatus),特例跳过deviceId==40443调料柜"
+      - 恢复 -> 清除告警
+    dao_calls: []
+    service_calls:
+      - filterWindowData
+      - cache.GetPointHotTemperatureAlert
+      - cache.SetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+      - Point.UpdatePointStatus
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+    notes:
+      - 告警码-150(冷柜)/-160(调料柜),停业码-152/-162
+      - 停业关闭原因区分冷柜/调料柜
+
+  - name: checkEvaporatorLowTempAnomaly
+    line: 941
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, window, alertCode, now]
+    returns: void
+    logic:
+      - 过滤窗口数据
+      - 需至少10个样本
+      - 获取自定义告警阈值(默认-25度)
+      - 检查最近5个蒸发器温度是否在-50~alertTemp之间
+      - ">=5个低温: 首次发现 -> 通知运维"
+      - "持续3小时: 停止营业"
+      - 恢复(lowCount==0) -> 清除告警
+    dao_calls:
+      - dao.PointDao.GetPointTemperatureAlarm
+    service_calls:
+      - filterWindowData
+      - cache.GetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+      - Point.UpdatePointStatus
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+    notes: 已部分被食安告警-806/-807/-808替代
+
+  - name: checkTempConsistencyAlarm
+    line: 1053
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, window, now]
+    returns: void
+    logic:
+      - 需至少10个样本
+      - "非赤普: 检查最近3次温度一致性(精确到0.1度)"
+      - "赤普: 检查最近30次"
+      - 同时检查最近5/30次温度极差<1
+      - "一致 -> 记录起始时间"
+      - "持续5分钟 -> 告警(1小时去重)"
+      - "持续3小时 -> 停止营业"
+      - 恢复 -> 清除告警+清除最后告警时间
+    dao_calls: []
+    service_calls:
+      - cache.GetPointHotTemperatureAlert
+      - cache.SetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+      - Point.UpdatePointStatus
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+    notes: 告警码冷柜-111,调料柜-121
+
+  - name: getFoodSafetyMinSamples
+    line: 1179
+    receiver: 无(包级函数)
+    params: []
+    returns: [int]
+    logic: "dev环境返回2,其他返回60"
+    dao_calls: []
+    service_calls: []
+
+  - name: getFoodSafetyValidSamples
+    line: 1186
+    receiver: 无(包级函数)
+    params: []
+    returns: [int]
+    logic: "dev环境返回2,其他返回60"
+    dao_calls: []
+    service_calls: []
+
+  - name: getFoodSafetyLevel1Duration
+    line: 1194
+    receiver: 无(包级函数)
+    params: []
+    returns: [int64]
+    logic: "dev返回10s,其他返回3600s(1小时)"
+    dao_calls: []
+    service_calls: []
+
+  - name: getFoodSafetyLevel2Duration
+    line: 1201
+    receiver: 无(包级函数)
+    params: []
+    returns: [int64]
+    logic: "dev返回20s,其他返回7200s(2小时)"
+    dao_calls: []
+    service_calls: []
+
+  - name: getFoodSafetyLevel3Duration
+    line: 1208
+    receiver: 无(包级函数)
+    params: []
+    returns: [int64]
+    logic: "dev返回30s,其他返回10800s(3小时)"
+    dao_calls: []
+    service_calls: []
+
+  - name: getFoodSafetyDurationWindow
+    line: 1216
+    receiver: 无(包级函数)
+    params: []
+    returns: [int64]
+    logic: 返回60s(告警窗口容差)
+    dao_calls: []
+    service_calls: []
+
+  - name: checkEvaporatorLowTempFoodSafety
+    line: 1222
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, window, now]
+    returns: void
+    logic:
+      - 跳过未监控点位和果昔机(DeviceTypeSmoothie)
+      - 过滤窗口数据,需至少5个样本
+      - 获取自定义告警阈值(默认-25度)
+      - 检查最近3小时蒸发器温度,需至少40个有效样本
+      - ">95%低于阈值: 记录起始时间"
+      - "第1级(5分钟): 运维通知(-806/-820),1小时锁"
+      - "第2级(2小时): 理货员通知(-807/-821),3小时锁"
+      - "第3级(3小时): 食安停业(-808/-822),当前注释了实际停业逻辑"
+      - 恢复(lowCount==0) -> 清除L1/L2通知,L3仅管理后台恢复
+    dao_calls:
+      - dao.PointDao.GetPointTemperatureAlarm
+    service_calls:
+      - filterWindowData
+      - cache.GetPointHotTemperatureAlert
+      - cache.SetPointHotTemperatureAlert
+      - cache.SetNxLockWithExpire
+      - Devicex.getAlertCodeByContainer
+      - Report.DoPhoneWarning
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+    notes:
+      - 三级分级食安告警
+      - 停业逻辑被注释(观察中)
+
+  - name: doFoodSafetyClose
+    line: 1342
+    receiver: 无(包级函数)
+    params: [ctx, pointInfo, deviceInfo, containerType, alertCode, reason]
+    returns: void
+    logic:
+      - 设置food_safety_tag=1和close_source
+      - "containerType==1(冷柜): 停冷柜(close_one_status=1)"
+      - "containerType==2(外部柜): 停外部柜; X1.3设备同时停冷柜"
+      - 更新point_temperature_alarm表
+      - 两柜都停时 -> UpdatePointStatus停业
+    dao_calls:
+      - dao.PointDao.GetPointTemperatureAlarm
+      - dao.PointDao.UpdatePointTemperatureAlarm
+    service_calls:
+      - Point.UpdatePointStatus
+    notes:
+      - X1.3(DeviceTypeX=1)外部柜超温时冷柜也停
+      - Xmini/X1.5/双微波独立停业
+
+  - name: CheckBothScreensOfflineFoodSafety
+    line: 1398
+    receiver: 无(包级函数)
+    params:
+      - ctx: "*qms.Context"
+      - pointInfo: "*model.Point"
+      - deviceInfo: "*model.AiDevice"
+    returns: void
+    logic:
+      - 获取点餐屏心跳
+      - 判断两屏是否同时离线(心跳超200秒)
+      - "同时离线: 记录起始时间"
+      - "第1级(1小时): 运维通知(-809)"
+      - "第2级(2小时): 理货员通知(-810)"
+      - "第3级(3小时): 食安停业(-811),当前注释了实际停业"
+      - 恢复(至少一屏在线) -> 清除L1(-809)/L2(-810)
+    dao_calls:
+      - dao.DeviceDao.GetOneScreenByPointId
+    service_calls:
+      - cache.GetPointHotTemperatureAlert
+      - cache.SetPointHotTemperatureAlert
+      - Report.DoPhoneWarning
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+    notes:
+      - 由定时脚本调用
+      - 停业逻辑被注释(先观察)
+
+  - name: handleContainerTempAlarm
+    line: 1576
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic:
+      - 未开启监控的点位不处理
+      - 调用handleNoTempReport(无温度上报检测)
+      - 调用handleHighTempAlert(NTC高温告警)
+      - 调用handleLowTempAlert(NTC低温告警)
+      - 调用handleOverTempAlarm(超温预警与状态机)
+    dao_calls: []
+    service_calls:
+      - handleNoTempReport
+      - handleHighTempAlert
+      - handleLowTempAlert
+      - handleOverTempAlarm
+    notes: NTC温度告警主入口,处理单个柜体
+
+  - name: newTempAlarmContext
+    line: 1596
+    receiver: 无(包级函数)
+    params: [ctx, deviceInfo, point, pointTemp, deviceId, now, containerType, rawValue, metricName, updateMap, recoveryMsg, noReportTime, firstStart]
+    returns:
+      - "*tempAlarmContext"
+    logic:
+      - "containerType=='1'(冷柜): armTemp/limitTemp/subRepair从pointTemp读取, alertTempTimes=180s(3分钟)"
+      - "containerType=='2'(调料柜): alertTempTimes=600s(10分钟)"
+      - curTemp = rawValue + subRepair(修正值)
+    dao_calls: []
+    service_calls: []
+
+  - name: handleNoTempReport
+    line: 1662
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic:
+      - "rawValue==0或-99且需要监控:"
+      - "首次: 记录时间(600秒过期)"
+      - "持续20分钟: 运维告警(-107/-108)"
+      - "持续2小时: 理货员告警(-810)"
+      - "持续3小时: 食安停业(-812/-817) + doFoodSafetyClose"
+      - "恢复正常: 清除缓存+发恢复通知"
+    dao_calls: []
+    service_calls:
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+      - cache.DelStringByCacheKey
+      - cache.GetLockWithExpire
+      - cache.SetNxLockWithExpire
+      - Report.DoPhoneWarning
+      - doFoodSafetyClose
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+    notes: 冷柜始终监控,调料柜仅SpiceCabinetType>0时监控
+
+  - name: handleHighTempAlert
+    line: 1723
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic:
+      - "高温阈值: 默认10度, 赤普饮料柜12度"
+      - "curTemp>=阈值: 首次记录/后续升级"
+      - "恢复(-2~10之间): 清除+发恢复通知"
+    dao_calls: []
+    service_calls:
+      - cache.GetPointHotTemperatureAlert
+      - cache.SetPointHotTemperatureAlert
+      - cache.DelPointHotTemperatureAlert
+      - doHighTempEscalation
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+
+  - name: doHighTempEscalation
+    line: 1752
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+      - startTime: int64
+      - highTempThreshold: float32
+    returns: void
+    logic:
+      - "1小时: 飞书通知+运维电话(-109/-110)"
+      - "2小时: 理货员电话(-801/-818)"
+      - "3小时: 运维电话+食安停业(-802/-815)"
+    dao_calls: []
+    service_calls:
+      - cache.SetNxLockWithExpire
+      - alert_notice.AlertNotice.CommonNoticeLarkReport
+      - Report.DoPhoneWarning
+      - doFoodSafetyClose
+
+  - name: handleLowTempAlert
+    line: 1800
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic:
+      - 跳过果昔机(DeviceTypeSmoothie)
+      - "低温阈值: 默认-5度, SpiceCabinetType=4时0度"
+      - 排除-40(硬件默认)和-99(断连)
+      - "低温: 首次记录/后续升级"
+      - "恢复: 清除+发恢复通知"
+    dao_calls: []
+    service_calls:
+      - cache.GetPointLowTemperatureAlert
+      - cache.SetPointLowTemperatureAlert
+      - cache.DelPointLowTemperatureAlert
+      - doLowTempEscalation
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+
+  - name: doLowTempEscalation
+    line: 1833
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+      - startTime: int64
+    returns: void
+    logic:
+      - "30分钟: 飞书通知+运维电话(-813/-814)"
+      - "2小时: 理货员电话(-804/-819)"
+      - "3小时: 运维电话+食安停业(-805/-816)"
+    dao_calls: []
+    service_calls:
+      - cache.SetNxLockWithExpire
+      - alert_notice.AlertNotice.CommonNoticeLarkReport
+      - Report.DoPhoneWarning
+      - doFoodSafetyClose
+
+  - name: handleOverTempAlarm
+    line: 1881
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic:
+      - "curTemp>=armTemp: handleOverTempActive"
+      - "curTemp<armTemp: handleOverTempRecovery"
+    dao_calls: []
+    service_calls:
+      - handleOverTempActive
+      - handleOverTempRecovery
+
+  - name: handleOverTempActive
+    line: 1890
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic:
+      - 记录超温最高温度
+      - 持续10分钟发送邮件预警
+      - "firstStart==1: handleFirstStartOverTemp"
+      - "默认: handleNormalOverTemp"
+    dao_calls: []
+    service_calls:
+      - cache.SetPointHotTemperatureMax
+      - cache.GetPointHotTemperatureMaxAlert
+      - cache.SetPointHotTemperatureMaxAlert
+      - cache.DelPointHotTemperatureMaxAlert
+      - SendDeviceMessage
+      - handleFirstStartOverTemp
+      - handleNormalOverTemp
+
+  - name: handleFirstStartOverTemp
+    line: 1917
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic: "首次开机且curTemp>=limitTemp: 直接status=3(严重)+发消息"
+    dao_calls: []
+    service_calls:
+      - SendDeviceMessage
+
+  - name: handleNormalOverTemp
+    line: 1931
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic:
+      - "curTemp>=limitTemp: status=2(警告),记录limitTempTime"
+      - "已status==2且持续超alertTempTimes: status=3(严重)+电话+消息"
+      - "curTemp<limitTemp但>=armTemp: status=1(关注),重置limitTempTime"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+    service_calls:
+      - setLimitTempTime
+      - SendDeviceMessage
+      - cache.GetLockWithExpire
+      - Report.DoPhoneWarning
+
+  - name: handleOverTempRecovery
+    line: 1968
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+    returns: void
+    logic:
+      - status=0
+      - 如有limitTempTime记录 -> 生成恢复消息(包含超温持续时长和最高温度)
+      - 清除超温最高温度和预警计时
+    dao_calls: []
+    service_calls:
+      - setLimitTempTime
+      - cache.GetPointHotTemperatureMax
+      - cache.DelPointHotTemperatureMax
+      - cache.DelPointHotTemperatureMaxAlert
+
+  - name: setLimitTempTime
+    line: 1997
+    receiver: "*DevicexService"
+    params:
+      - tc: "*tempAlarmContext"
+      - value: int64
+    returns: void
+    logic: "根据containerType更新updateMap和pointTemp中的temp_limit_one_time或temp_limit_two_time"
+    dao_calls: []
+    service_calls: []
+
+  - name: getAlertCodeByContainer
+    line: 2009
+    receiver: "*DevicexService"
+    params:
+      - containerType: int32
+      - chillerCode: int32
+      - condimentCode: int32
+    returns:
+      - int32
+    logic: "containerType==2返回condimentCode,否则返回chillerCode"
+    dao_calls: []
+    service_calls: []

@@ -1,0 +1,716 @@
+# Auto-generated from smart-cooker/app/internal/dao/luckydraw.go
+# Total methods: 28 (including helper functions and struct types)
+
+receiver: "*LuckyDraw"
+variable: "LuckyDrawDao = LuckyDraw{}"
+
+helper_types:
+  - name: LuckyDrawOverviewStats
+    line: 587
+    fields: "AppOrderCount int64, KioskOrderCount int64, KioskDrawnCount int64, UniqueUsers int64, TotalDrawnCount int64"
+  - name: ScoreStatsByDate
+    line: 660
+    fields: "DateKey string, TotalIssued int64, TotalRemain int64"
+  - name: TicketStatsByDate
+    line: 695
+    fields: "DateKey string, TotalIssued int64, TotalUsed int64, TotalAmount int64, UsedAmount int64"
+  - name: DrawPrizeCountByDate
+    line: 735
+    fields: "DateKey string, ResultPrizeId int32, Cnt int64"
+  - name: DrawnPrizeCountByDate
+    line: 764
+    fields: "DateKey string, ResultPrizeId int32, Cnt int64"
+  - name: ScoreRedemptionByDate
+    line: 792
+    fields: "DateKey string, ResultPrizeId int32, RedeemedCount int64"
+  - name: TicketRedemptionByWeek
+    line: 826
+    fields: "DateKey string, ResultPrizeId int32, IssuedCount int64, RedeemedCount int64"
+  - name: DrawPrizeCountByDateExcludeOverLimit
+    line: 863
+    fields: "DateKey string, ResultPrizeId int32, Cnt int64"
+  - name: LuckyDrawRecordRow
+    line: 892
+    fields: "Id int64, OrderNo string, Phone string, DrawDate string, DrawTime string, PrizeType int32, PrizePoints int32, PrizeTicketConfId int32, ResultPrizeId int32, Segment int8, Cost int32, OrderSource int32"
+  - name: LuckyDrawRecordRedemptionRow
+    line: 908
+    fields: "RecordId int64, IsRedeemed int32"
+  - name: LuckyDrawUserSummaryRow
+    line: 1061
+    fields: "Phone string, TotalDraws int64, TotalWins int64, TotalPoints int64, TotalCoupons int64"
+  - name: TicketUsedAmountByDate
+    line: 1128
+    fields: "DateKey string, UsedAmount int64"
+
+helper_functions:
+  - name: periodDateExpr
+    line: 645
+    notes: "Helper: returns SQL date grouping expression. periodType: 1=day, 2=week(Monday), 3=month"
+  - name: buildLuckyDrawRecordWhere
+    line: 914
+    notes: "Helper: builds WHERE clause for record queries with optional filters"
+
+methods:
+
+  - name: ExpireYesterdayUndrawnRecords
+    line: 23
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_lucky_draw_record
+    sql: "UPDATE member_lucky_draw_record SET expired = 1, expired_at = NOW(), update_time = NOW() WHERE draw_date = ? AND status = 0 AND expired = 0"
+    conditions:
+      - "draw_date = yesterday"
+      - "status = 0"
+      - "expired = 0"
+    notes: "Daily cron job. Expires yesterday's undrawn records"
+
+  - name: GetUserTodayDrawCount
+    line: 39
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, day string"
+    returns: "(int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT COUNT(*) FROM member_lucky_draw_record WHERE uid = ? AND draw_date = ? AND status = 0 AND expired = 0"
+    conditions:
+      - "uid = ?"
+      - "draw_date = ?"
+      - "status = 0"
+      - "expired = 0"
+    notes: "Available (undrawn, unexpired) draw count for a specific day"
+
+  - name: GetUserUndrawCount
+    line: 53
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64"
+    returns: "(int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT COUNT(*) FROM member_lucky_draw_record WHERE uid = ? AND status = 0 AND expired = 0 AND (expired_at IS NULL OR expired_at > NOW())"
+    conditions:
+      - "uid = ?"
+      - "status = 0"
+      - "expired = 0"
+      - "(expired_at IS NULL OR expired_at > NOW())"
+    notes: "All dates, not just today"
+
+  - name: GetUserTodayDrawnCount
+    line: 68
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, day string"
+    returns: "(int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT COUNT(*) FROM member_lucky_draw_record WHERE uid = ? AND draw_date = ? AND status = 1"
+    conditions:
+      - "uid = ?"
+      - "draw_date = ?"
+      - "status = 1"
+    notes: "Already drawn count for specific day"
+
+  - name: GetUserDrawnCount
+    line: 82
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64"
+    returns: "(int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT COUNT(*) FROM member_lucky_draw_record WHERE uid = ? AND status = 1"
+    conditions:
+      - "uid = ?"
+      - "status = 1"
+    notes: "All-time drawn count"
+
+  - name: GetTodayDrawnUserCount
+    line: 97
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, day string, orderSource int32"
+    returns: "(int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT COUNT(DISTINCT uid) FROM member_lucky_draw_record WHERE draw_date = ? AND status = 1 AND over_limit = 0 [AND order_source = ?]"
+    conditions:
+      - "draw_date = ?"
+      - "status = 1"
+      - "over_limit = 0"
+      - "order_source = ? (when orderSource > 0)"
+    notes: "Distinct users who drew today (excluding over-limit); orderSource: 0=不过滤, 5=Kiosk, 9=App"
+
+  - name: GetUserUndrawRecord
+    line: 109
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64"
+    returns: "(*model.MemberLuckyDrawRecord, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT * FROM member_lucky_draw_record WHERE uid = ? AND status = 0 AND expired = 0 AND (expired_at IS NULL OR expired_at > NOW()) ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "uid = ?"
+      - "status = 0"
+      - "expired = 0"
+      - "(expired_at IS NULL OR expired_at > NOW())"
+    notes: "Returns nil if not found (id==0)"
+
+  - name: GetUserUndrawRecordByOrderNo
+    line: 128
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, orderNo string"
+    returns: "(*model.MemberLuckyDrawRecord, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT * FROM member_lucky_draw_record WHERE uid = ? AND order_no = ? AND status = 0 AND expired = 0 AND (expired_at IS NULL OR expired_at > NOW()) ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "uid = ?"
+      - "order_no = ?"
+      - "status = 0"
+      - "expired = 0"
+      - "(expired_at IS NULL OR expired_at > NOW())"
+    notes: "Kiosk场景: 订单补手机号后立即抽奖，获取与该订单关联的未消费记录; uid或orderNo为空返回nil"
+
+  - name: HasUserDrawnSince
+    line: 149
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, sinceTime time.Time"
+    returns: "(bool, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT COUNT(*) FROM member_lucky_draw_record WHERE uid = ? AND status = 1 AND draw_time >= ?"
+    conditions:
+      - "uid = ?"
+      - "status = 1"
+      - "draw_time >= ?"
+    notes: "Check if user drew after a specific time"
+
+  - name: CreateLuckyDrawRecord
+    line: 143
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, rec *model.MemberLuckyDrawRecord"
+    returns: "error"
+    sql_type: INSERT
+    table: member_lucky_draw_record
+    sql: "INSERT INTO member_lucky_draw_record (...) VALUES (...)"
+    conditions: []
+    notes: "Auto-sets create_time/update_time if zero"
+
+  - name: ClaimLuckyDrawRecord
+    line: 159
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, id int64"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_lucky_draw_record
+    sql: "UPDATE member_lucky_draw_record SET status = 1, draw_time = NOW(), update_time = NOW() WHERE id = ? AND status = 0"
+    conditions:
+      - "id = ?"
+      - "status = 0"
+    notes: "Optimistic lock: fails if already claimed (RowsAffected==0)"
+
+  - name: UpdateLuckyDrawPrizeInfo
+    line: 182
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, id int64, updateMap map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_lucky_draw_record
+    sql: "UPDATE member_lucky_draw_record SET ..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: GetUserOrderDrawRecordMap
+    line: 193
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, orderNos []string"
+    returns: "(map[string]bool, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT * FROM member_lucky_draw_record WHERE uid = ? AND order_no IN (?)"
+    conditions:
+      - "uid = ?"
+      - "order_no IN (?)"
+    notes: "Returns map[order_no]true"
+
+  - name: GetUserDrawCountByDates
+    line: 212
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, dates []string"
+    returns: "(int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT COUNT(*) FROM member_lucky_draw_record WHERE uid = ? AND draw_date IN (?)"
+    conditions:
+      - "uid = ?"
+      - "draw_date IN (?)"
+    notes: "Total record count across specified dates"
+
+  - name: GetUserDrawCountByDateMap
+    line: 227
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, dates []string"
+    returns: "(map[string]int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT draw_date, COUNT(1) AS total FROM member_lucky_draw_record WHERE uid = ? AND draw_date IN (?) GROUP BY draw_date"
+    conditions:
+      - "uid = ?"
+      - "draw_date IN (?)"
+    notes: "Returns map[draw_date]count"
+
+  - name: GetUserLuckyDrawHistory
+    line: 254
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, page, pageSize int32"
+    returns: "([]*model.MemberLuckyDrawRecord, int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      SELECT COUNT(*) FROM member_lucky_draw_record WHERE uid = ? AND status = 1;
+      SELECT * FROM member_lucky_draw_record WHERE uid = ? AND status = 1 ORDER BY draw_time DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "uid = ?"
+      - "status = 1"
+    notes: "Paginated. Default page=1, pageSize=10"
+
+  - name: BuildState
+    line: 321
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, uid int64, orderSource int32"
+    returns: "(luckydraw.State, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_state_hourly, member_lucky_draw_record
+    sql: |
+      -- 1. 全局+分群: 从 hourly 聚合表读最新一行
+      SELECT * FROM member_lucky_draw_state_hourly WHERE order_source = ? ORDER BY stat_time DESC LIMIT 1;
+      -- 2. 补充本小时内新增记录(hourly只聚合到上一整点)
+      SELECT * FROM member_lucky_draw_record WHERE status = 1 AND over_limit = 0 AND draw_time >= ? [AND order_source = ?];
+      -- 3. 用户维度: 查原表(按uid索引)
+      SELECT * FROM member_lucky_draw_record WHERE uid = ? AND status = 1 AND over_limit = 0 AND draw_time >= ? [AND order_source = ?];
+      -- 4. 连续中/未中计算
+      SELECT * FROM member_lucky_draw_record WHERE uid = ? AND status = 1 AND over_limit = 0 AND draw_time >= ? [AND order_source = ?] ORDER BY draw_time DESC LIMIT 50;
+    conditions:
+      - "order_source = ? (hourly表)"
+      - "status = 1 AND over_limit = 0 AND draw_time >= lastHourEnd"
+      - "optional: order_source = ? (when orderSource > 0)"
+      - "optional: uid = ?"
+    notes: |
+      重构: 全局+分群维度改为从 hourly 聚合表读取(避免全表扫描)，只补查本小时新增记录
+      用户维度仍查原表(数据量小)
+      orderSource: 0=不过滤(兼容老格式), 5=Kiosk, 9=App
+      30天窗口(buildStateWindowDays=30)
+
+  - name: UpdateHourlyState
+    line: 375
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, statDate string, seg luckydraw.Segment, prizeID luckydraw.PrizeID"
+    returns: "error"
+    sql_type: INSERT_OR_UPDATE
+    table: member_lucky_draw_state_hourly
+    sql: |
+      -- Transaction with SELECT ... FOR UPDATE:
+      SELECT * FROM member_lucky_draw_state_hourly WHERE stat_time = ? FOR UPDATE;
+      -- If not found: INSERT INTO member_lucky_draw_state_hourly (stat_time, ...) VALUES (?);
+      -- Then: UPDATE member_lucky_draw_state_hourly SET global_total = global_total + 1, global_count=?, segment_total=?, segment_count=?, update_time=NOW() WHERE id=?;
+    conditions:
+      - "stat_time = ?"
+    notes: "Transaction with row-level lock (FOR UPDATE). JSON fields updated in-memory then serialized. Uses gorm2.Expr for atomic global_total increment"
+
+  - name: RebuildLastHourState
+    line: 467
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context"
+    returns: "error"
+    sql_type: SELECT_AND_INSERT
+    table: member_lucky_draw_record, member_lucky_draw_state_hourly
+    sql: |
+      -- Get records from last hour:
+      SELECT * FROM member_lucky_draw_record WHERE draw_time >= ? AND draw_time < ? AND status = 1 AND over_limit = 0;
+      -- Check if hourly state exists:
+      SELECT * FROM member_lucky_draw_state_hourly WHERE stat_time = ? LIMIT 1;
+      -- If exists: skip (idempotent)
+      -- Get previous hour's cumulative state:
+      SELECT * FROM member_lucky_draw_state_hourly WHERE stat_time < ? ORDER BY stat_time DESC LIMIT 1;
+      -- Insert new cumulative state:
+      INSERT INTO member_lucky_draw_state_hourly (stat_time, global_total, global_count, segment_total, segment_count, ...) VALUES (...);
+    conditions:
+      - "draw_time >= hourStart AND draw_time < hourEnd AND status = 1 AND over_limit = 0"
+      - "stat_time = statKey (idempotent check)"
+      - "stat_time < statKey ORDER BY stat_time DESC LIMIT 1"
+    notes: "Idempotent hourly rebuild. Cumulative: new state = previous state + this hour's records"
+
+  - name: GetOverviewStats
+    line: 598
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, startDate, endDate string"
+    returns: "(*LuckyDrawOverviewStats, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      SELECT
+        SUM(CASE WHEN order_source = 9 THEN 1 ELSE 0 END) AS app_order_count,
+        SUM(CASE WHEN order_source = 5 THEN 1 ELSE 0 END) AS kiosk_order_count,
+        SUM(CASE WHEN order_source = 5 AND status = 1 THEN 1 ELSE 0 END) AS kiosk_drawn_count,
+        COUNT(DISTINCT phone) AS unique_users,
+        SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS total_drawn_count
+      FROM member_lucky_draw_record
+      WHERE draw_date >= ? AND draw_date <= ?
+    conditions:
+      - "draw_date >= ? AND draw_date <= ?"
+    notes: "Raw SQL via Transaction+Raw. order_source: 9=App, 5=Kiosk"
+
+  - name: GetDrawnPrizeCountMap
+    line: 597
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, startDate, endDate string, orderSource int32"
+    returns: "(map[int32]int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT result_prize_id, COUNT(1) AS cnt FROM member_lucky_draw_record WHERE draw_date >= ? AND draw_date <= ? AND status = 1 [AND order_source = ?] GROUP BY result_prize_id"
+    conditions:
+      - "draw_date >= ? AND draw_date <= ?"
+      - "status = 1"
+      - "order_source = ? (when orderSource > 0)"
+    notes: "Returns map[result_prize_id]count; orderSource: 0=不过滤, 5=Kiosk, 9=App"
+
+  - name: GetLuckyDrawScoreStatsByPeriod
+    line: 670
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, periodType int32"
+    returns: "([]ScoreStatsByDate, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record, member_users_scores_record
+    sql: |
+      SELECT
+        {date_expr} AS date_key,
+        COALESCE(SUM(s.base_scores + s.member_scores), 0) AS total_issued,
+        COALESCE(SUM(s.remain_scores), 0) AS total_remain
+      FROM member_lucky_draw_record r
+      LEFT JOIN member_users_scores_record s ON s.user_id = r.uid
+        AND s.source = 13 AND s.record_type = 1 AND s.status = 1
+        AND s.create_time BETWEEN r.draw_time - INTERVAL 1 MINUTE AND r.draw_time + INTERVAL 1 MINUTE
+      WHERE r.status = 1 AND r.prize_type = 1
+        AND r.draw_date >= ? AND r.draw_date <= ?
+      GROUP BY date_key
+      ORDER BY date_key
+    conditions:
+      - "r.status = 1 AND r.prize_type = 1"
+      - "r.draw_date >= ? AND r.draw_date <= ?"
+      - "JOIN: s.source = 13, s.record_type = 1, s.status = 1, time within 1 minute"
+    notes: "Raw SQL via Transaction. JOIN to scores record for issued/remaining. periodType affects date grouping"
+
+  - name: GetLuckyDrawTicketStatsByPeriod
+    line: 707
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, periodType int32"
+    returns: "([]TicketStatsByDate, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record, ticket_user
+    sql: |
+      SELECT
+        {date_expr} AS date_key,
+        COUNT(1) AS total_issued,
+        SUM(CASE WHEN tu.status = 1 THEN 1 ELSE 0 END) AS total_used,
+        COALESCE(SUM(tu.ticket_price), 0) AS total_amount,
+        COALESCE(SUM(CASE WHEN tu.status = 1 THEN tu.ticket_price ELSE 0 END), 0) AS used_amount
+      FROM member_lucky_draw_record r
+      LEFT JOIN ticket_user tu ON tu.user_id = r.uid
+        AND tu.ticket_conf_id = r.prize_ticket_conf_id
+        AND tu.come_from = 'luckyDraw'
+        AND tu.create_time BETWEEN r.draw_time - INTERVAL 1 MINUTE AND r.draw_time + INTERVAL 1 MINUTE
+      WHERE r.status = 1 AND r.prize_type = 2
+        AND r.draw_date >= ? AND r.draw_date <= ?
+      GROUP BY date_key
+      ORDER BY date_key
+    conditions:
+      - "r.status = 1 AND r.prize_type = 2"
+      - "r.draw_date >= ? AND r.draw_date <= ?"
+      - "JOIN: tu.come_from = 'luckyDraw', ticket_conf_id match, time within 1 minute"
+    notes: "Raw SQL. JOIN to ticket_user for usage stats"
+
+  - name: GetDrawPrizeCountByPeriod
+    line: 743
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, periodType int32"
+    returns: "([]DrawPrizeCountByDate, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      SELECT
+        {date_expr} AS date_key,
+        result_prize_id,
+        COUNT(1) AS cnt
+      FROM member_lucky_draw_record
+      WHERE status = 1 AND draw_date >= ? AND draw_date <= ?
+      GROUP BY date_key, result_prize_id
+      ORDER BY date_key
+    conditions:
+      - "status = 1"
+      - "draw_date >= ? AND draw_date <= ?"
+    notes: "Raw SQL. Includes over_limit records (no filter)"
+
+  - name: GetDrawnPrizeCountByDateInRange
+    line: 772
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string"
+    returns: "([]DrawnPrizeCountByDate, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      SELECT
+        draw_date AS date_key,
+        result_prize_id,
+        COUNT(1) AS cnt
+      FROM member_lucky_draw_record
+      WHERE status = 1 AND over_limit = 0 AND draw_date >= ? AND draw_date <= ?
+      GROUP BY draw_date, result_prize_id
+      ORDER BY draw_date, result_prize_id
+    conditions:
+      - "status = 1"
+      - "over_limit = 0"
+      - "draw_date >= ? AND draw_date <= ?"
+    notes: "Raw SQL. Excludes over_limit"
+
+  - name: GetLuckyDrawScoreRedemptionByPeriod
+    line: 801
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, periodType int32"
+    returns: "([]ScoreRedemptionByDate, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record, member_users_scores_record
+    sql: |
+      SELECT
+        {date_expr} AS date_key,
+        r.result_prize_id,
+        COUNT(1) AS redeemed_count
+      FROM member_lucky_draw_record r
+      INNER JOIN member_users_scores_record s ON s.user_id = r.uid
+        AND s.source = 13 AND s.record_type = 1 AND s.status = 1 AND s.remain_scores = 0
+        AND s.create_time BETWEEN r.draw_time - INTERVAL 1 MINUTE AND r.draw_time + INTERVAL 1 MINUTE
+      WHERE r.status = 1 AND r.over_limit = 0 AND r.prize_type = 1
+        AND r.draw_date >= ? AND r.draw_date <= ?
+      GROUP BY date_key, r.result_prize_id
+      ORDER BY date_key, r.result_prize_id
+    conditions:
+      - "r.status = 1, r.over_limit = 0, r.prize_type = 1"
+      - "r.draw_date >= ? AND r.draw_date <= ?"
+      - "INNER JOIN: s.remain_scores = 0 (redeemed)"
+    notes: "Raw SQL. Redemption = remain_scores=0"
+
+  - name: GetLuckyDrawTicketRedemptionByWeekInRange
+    line: 836
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string"
+    returns: "([]TicketRedemptionByWeek, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record, ticket_user
+    sql: |
+      SELECT
+        DATE_FORMAT(DATE_SUB(r.draw_date, INTERVAL WEEKDAY(r.draw_date) DAY), '%Y-%m-%d') AS date_key,
+        r.result_prize_id,
+        COUNT(DISTINCT r.id) AS issued_count,
+        COALESCE(SUM(CASE WHEN tu.status = 1 THEN 1 ELSE 0 END), 0) AS redeemed_count
+      FROM member_lucky_draw_record r
+      LEFT JOIN ticket_user tu ON tu.user_id = r.uid
+        AND tu.ticket_conf_id = r.prize_ticket_conf_id
+        AND tu.come_from = 'luckyDraw'
+        AND tu.create_time BETWEEN r.draw_time - INTERVAL 1 MINUTE AND r.draw_time + INTERVAL 1 MINUTE
+      WHERE r.status = 1 AND r.over_limit = 0 AND r.prize_type = 2
+        AND r.draw_date >= ? AND r.draw_date <= ?
+      GROUP BY date_key, r.result_prize_id
+      ORDER BY date_key, r.result_prize_id
+    conditions:
+      - "r.status = 1, r.over_limit = 0, r.prize_type = 2"
+      - "r.draw_date >= ? AND r.draw_date <= ?"
+    notes: "Raw SQL. Always grouped by week (periodType=2 hardcoded)"
+
+  - name: GetDrawPrizeCountByPeriodExcludeOverLimit
+    line: 871
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, periodType int32"
+    returns: "([]DrawPrizeCountByDateExcludeOverLimit, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      SELECT
+        {date_expr} AS date_key,
+        result_prize_id,
+        COUNT(1) AS cnt
+      FROM member_lucky_draw_record
+      WHERE status = 1 AND over_limit = 0 AND draw_date >= ? AND draw_date <= ?
+      GROUP BY date_key, result_prize_id
+      ORDER BY date_key, result_prize_id
+    conditions:
+      - "status = 1"
+      - "over_limit = 0"
+      - "draw_date >= ? AND draw_date <= ?"
+    notes: "Raw SQL. Same as GetDrawPrizeCountByPeriod but excludes over_limit"
+
+  - name: GetLuckyDrawRecordsWithFilters
+    line: 943
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, phone, orderNo string, prizeType, channel, resultPrizeId int32, page, pageSize int32"
+    returns: "([]LuckyDrawRecordRow, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      SELECT
+        id, order_no, phone, draw_date,
+        DATE_FORMAT(draw_time, '%Y-%m-%d %H:%i:%s') AS draw_time,
+        prize_type, prize_points, prize_ticket_conf_id,
+        result_prize_id, segment, cost, order_source
+      FROM member_lucky_draw_record
+      WHERE status = 1 AND draw_date >= ? AND draw_date <= ?
+        [AND phone = ?] [AND order_no = ?] [AND prize_type = ?]
+        [AND order_source = ?] [AND result_prize_id = ?]
+      ORDER BY draw_time DESC, id DESC
+      LIMIT ? OFFSET ?
+    conditions:
+      - "status = 1"
+      - "draw_date >= ? AND draw_date <= ?"
+      - "optional: phone, order_no, prize_type, order_source(channel), result_prize_id"
+    notes: "Raw SQL. Paginated with multiple optional filters"
+
+  - name: GetLuckyDrawRecordsTotalCount
+    line: 975
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, phone, orderNo string, prizeType, channel, resultPrizeId int32"
+    returns: "(int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: "SELECT COUNT(1) AS cnt FROM member_lucky_draw_record WHERE status = 1 AND draw_date >= ? AND draw_date <= ? [AND phone = ?] [AND order_no = ?] [AND prize_type = ?] [AND order_source = ?] [AND result_prize_id = ?]"
+    conditions:
+      - "same as GetLuckyDrawRecordsWithFilters"
+    notes: "Raw SQL. Count companion for GetLuckyDrawRecordsWithFilters"
+
+  - name: GetLuckyDrawScoreRedemptionStatusByIds
+    line: 1002
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, recordIds []int64"
+    returns: "(map[int64]int32, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record, member_users_scores_record
+    sql: |
+      SELECT
+        r.id AS record_id,
+        CASE WHEN s.id IS NOT NULL AND s.remain_scores = 0 THEN 1 ELSE 0 END AS is_redeemed
+      FROM member_lucky_draw_record r
+      LEFT JOIN member_users_scores_record s ON s.user_id = r.uid
+        AND s.source = 13 AND s.record_type = 1 AND s.status = 1
+        AND s.create_time BETWEEN r.draw_time - INTERVAL 1 MINUTE AND r.draw_time + INTERVAL 1 MINUTE
+      WHERE r.id IN (?)
+    conditions:
+      - "r.id IN (?)"
+      - "JOIN: s.source = 13, s.record_type = 1, s.status = 1"
+    notes: "Raw SQL. Returns map[record_id]is_redeemed(0/1)"
+
+  - name: GetLuckyDrawTicketRedemptionStatusByIds
+    line: 1032
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, recordIds []int64"
+    returns: "(map[int64]int32, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record, ticket_user
+    sql: |
+      SELECT
+        r.id AS record_id,
+        CASE WHEN tu.id IS NOT NULL AND tu.status = 1 THEN 1 ELSE 0 END AS is_redeemed
+      FROM member_lucky_draw_record r
+      LEFT JOIN ticket_user tu ON tu.user_id = r.uid
+        AND tu.ticket_conf_id = r.prize_ticket_conf_id
+        AND tu.come_from = 'luckyDraw'
+        AND tu.create_time BETWEEN r.draw_time - INTERVAL 1 MINUTE AND r.draw_time + INTERVAL 1 MINUTE
+      WHERE r.id IN (?)
+    conditions:
+      - "r.id IN (?)"
+      - "JOIN: tu.come_from = 'luckyDraw', ticket_conf_id match"
+    notes: "Raw SQL. Returns map[record_id]is_redeemed(0/1)"
+
+  - name: GetLuckyDrawUserSummary
+    line: 1071
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, phone string, page, pageSize int32"
+    returns: "([]LuckyDrawUserSummaryRow, int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      -- Count:
+      SELECT COUNT(DISTINCT phone) AS cnt FROM member_lucky_draw_record WHERE status = 1 AND draw_date >= ? AND draw_date <= ? AND phone != '' [AND phone = ?];
+      -- Data:
+      SELECT
+        phone,
+        COUNT(1) AS total_draws,
+        SUM(CASE WHEN prize_type > 0 THEN 1 ELSE 0 END) AS total_wins,
+        COALESCE(SUM(CASE WHEN prize_type = 1 THEN prize_points ELSE 0 END), 0) AS total_points,
+        SUM(CASE WHEN prize_type = 2 THEN 1 ELSE 0 END) AS total_coupons
+      FROM member_lucky_draw_record
+      WHERE status = 1 AND draw_date >= ? AND draw_date <= ? AND phone != '' [AND phone = ?]
+      GROUP BY phone
+      ORDER BY total_draws DESC, phone ASC
+      LIMIT ? OFFSET ?
+    conditions:
+      - "status = 1"
+      - "draw_date >= ? AND draw_date <= ?"
+      - "phone != ''"
+      - "optional: phone = ?"
+    notes: "Raw SQL. Two queries: count distinct phones + paginated summary"
+
+  - name: GetLuckyDrawTicketUsedAmountByPeriodExcludeOverLimit
+    line: 1135
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, beginDate, endDate string, periodType int32"
+    returns: "([]TicketUsedAmountByDate, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record, ticket_user
+    sql: |
+      SELECT
+        {date_expr} AS date_key,
+        COALESCE(SUM(CASE WHEN tu.status = 1 THEN tu.ticket_price ELSE 0 END), 0) AS used_amount
+      FROM member_lucky_draw_record r
+      LEFT JOIN ticket_user tu ON tu.user_id = r.uid
+        AND tu.ticket_conf_id = r.prize_ticket_conf_id
+        AND tu.come_from = 'luckyDraw'
+        AND tu.create_time BETWEEN r.draw_time - INTERVAL 1 MINUTE AND r.draw_time + INTERVAL 1 MINUTE
+      WHERE r.status = 1 AND r.over_limit = 0 AND r.prize_type = 2
+        AND r.draw_date >= ? AND r.draw_date <= ?
+      GROUP BY date_key
+      ORDER BY date_key
+    conditions:
+      - "r.status = 1, r.over_limit = 0, r.prize_type = 2"
+      - "r.draw_date >= ? AND r.draw_date <= ?"
+    notes: "Raw SQL. Used coupon amount only (excludes over_limit)"
+
+  - name: GetUsersWithUndrawnRecordsToday
+    line: 1148
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, drawDate string, limit int, offset int"
+    returns: "([]UserDrawCountRow, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      SELECT uid, COUNT(1) AS draw_count FROM member_lucky_draw_record
+       WHERE draw_date = ? AND status = 0 AND expired = 0
+       GROUP BY uid HAVING draw_count > 0
+       ORDER BY uid ASC LIMIT ? OFFSET ?
+    conditions:
+      - "draw_date = ?"
+      - "status = 0"
+      - "expired = 0"
+    notes: "cron通知批量查询: 当日有未抽且未过期记录的用户及次数; 分页"
+
+  - name: GetYesterdayCouponWinnerUids
+    line: 1167
+    receiver: "*LuckyDraw"
+    params: "ctx context.Context, drawDate string, limit int, offset int"
+    returns: "([]int64, error)"
+    sql_type: SELECT
+    table: member_lucky_draw_record
+    sql: |
+      SELECT DISTINCT uid FROM member_lucky_draw_record
+       WHERE draw_date = ? AND status = 1 AND prize_type = 2
+       ORDER BY uid ASC LIMIT ? OFFSET ?
+    conditions:
+      - "draw_date = ?"
+      - "status = 1"
+      - "prize_type = 2"
+    notes: "优惠券次日提醒: 查询指定日期中奖优惠券的用户ID; 分页"

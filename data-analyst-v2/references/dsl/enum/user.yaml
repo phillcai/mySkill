@@ -1,0 +1,32 @@
+source_file: constant/user.go
+line_count: 16
+constants:
+  - group: "UserSource"
+    comment: "用户来源：1微信小程序,2:手机号注册,3:邮箱注册,4:设备id注册"
+    line: 4
+    values:
+      - name: USER_SOURCE_Wechat
+        value: 1
+        comment: "微信小程序"
+      - name: USER_SOURCE_PHONE
+        value: 2
+        comment: "手机号注册"
+      - name: USER_SOURCE_Email
+        value: 3
+        comment: "邮箱注册"
+      - name: USER_SOURCE_Did
+        value: 4
+        comment: "设备id注册"
+
+  - group: "AccountType"
+    comment: "账户类型：1普通账号 2管理员账号"
+    line: 12
+    values:
+      - name: ACCOUNT_TYPE_NORMAL
+        value: 1
+        comment: "普通账号"
+      - name: ACCOUNT_TYPE_ADMIN
+        value: 2
+        comment: "管理员账号"
+
+variables: []

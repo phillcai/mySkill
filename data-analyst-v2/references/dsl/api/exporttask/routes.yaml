@@ -1,0 +1,27 @@
+# Auto-generated from smart-cooker/app/api/exporttask/route.go + service.go
+# Source proto: export_task.proto
+# Package: exporttask
+# Total active routes: 1
+# Total interface methods: 1
+
+service:
+  struct: Service
+  delegates:
+    exporttask: exporttask.ExportTask
+  imports:
+    - exporttask: "git.geebento.com/go/smart-cooker/app/service/exporttask"
+
+routes:
+
+  # ===== 导出任务 =====
+
+  - path: /admin/exportTask/getUserExportTaskList
+    method: POST
+    handler: GetUserExportTaskList
+    summary: "获取用户自己的导出任务列表"
+    tags: [ExportTask]
+    request: proto.GetUserExportTaskListReq
+    response: proto.GetUserExportTaskListResp
+    bind: ShouldBindJSON
+    output_mode: JSONPB
+    service_delegate: exporttask.ExportTask.GetUserExportTaskList

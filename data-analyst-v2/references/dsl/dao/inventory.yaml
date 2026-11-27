@@ -1,0 +1,1318 @@
+# inventory.go DAO DSL — auto-generated from smart-cooker/app/internal/dao/inventory.go
+# receiver: *InventoryDao  |  var Inventory = InventoryDao{}
+
+methods:
+
+  - name: GetInventoryDevicePackageByTime
+    line: 36
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, beginTime string, hasNum int32]
+    returns: ["[]*model.InventoryDevicePackage", error]
+    sql: "SELECT * FROM inventory_device_package WHERE update_time > ? AND amount - lock_amount <= ?"
+    sql_type: SELECT
+    table: inventory_device_package
+    conditions: [update_time > beginTime, "amount - lock_amount <= hasNum"]
+    notes: "查询最近有效的打包袋"
+
+  - name: GetInventoryDevicePackageByDeviceIdList
+    line: 45
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceIds []int32]
+    returns: ["map[int32]*model.InventoryDevicePackage", error]
+    sql: "SELECT * FROM inventory_device_package WHERE device_id IN (?)"
+    sql_type: SELECT
+    table: inventory_device_package
+    conditions: ["device_id IN (deviceIds)"]
+    notes: "批量查询打包袋，返回 map[deviceId]*InventoryDevicePackage"
+
+  - name: AddFullInventoryDevicePackage
+    line: 61
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32]
+    returns: [error]
+    sql: |
+      -- 先查
+      SELECT * FROM inventory_device_package WHERE device_id = ?
+      -- 不存在则 INSERT
+      INSERT INTO inventory_device_package (amount, device_id, create_time) VALUES (?, ?, NOW())
+      -- 存在则 UPDATE
+      UPDATE inventory_device_package SET amount=?, lock_amount=0, update_time=NOW() WHERE id=?
+    sql_type: INSERT/UPDATE
+    table: inventory_device_package
+    conditions: [device_id = deviceId]
+    notes: "补满打包袋；先查再决定 insert 或 update"
+
+  - name: GetInventoryShelfByDeviceId
+    line: 83
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["map[int32][]*model.InventoryShelf", "[]int32", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id = ?"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [device_id = deviceId]
+    notes: "获取一体机的子柜库存，通过 FindInventoryShelfList 代理"
+
+  - name: GetInnerCondimentDisabledCommodities
+    line: 114
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["[]int32", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id = ? AND cabinet_id = ?"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [device_id = deviceId, "cabinet_id = container.Id (container_type=4)"]
+    notes: "查询内置调料柜(container_type=4)绑定的商品并加Redis缓存"
+
+  - name: BatchGetInventoryShelfByDeviceId
+    line: 175
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceIds []int32]
+    returns: ["map[int32]map[int32][]*model.InventoryShelf", "[]int32", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id IN (?)"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: ["device_id IN (deviceIds)"]
+    notes: "批量获取一体机的子柜库存，通过 BatchFindInventoryShelfList 代理"
+
+  - name: GetInventoryOfCommodityPointDeviceList
+    line: 207
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, commodityIds []int32, pointIds []int32]
+    returns: ["[]*dto.InventoryOfCommodityPointDeviceDto", error]
+    sql: |
+      SELECT ip.commodity_id, ip.point_id, ip.amount as count,
+             ip.add_amount_time as last_replenish_time,
+             ip.locked_amount as amount_of_point_locked,
+             ids.shelf_id, ids.amount as shelf_amount, ids.shelf_status,
+             ids.lock_amount as amount_of_shelf_locked, ids.tally_times
+      FROM inventory_point ip
+      LEFT JOIN inventory_device_shelf ids ON ids.point_id = ip.point_id AND ip.commodity_id = ids.commodity_id
+      JOIN point p ON p.id = ip.point_id AND p.open_status IN (3,4)
+      WHERE ip.point_id IN (?) AND ids.point_id IN (?)
+        AND ip.commodity_id IN (?) AND ids.commodity_id IN (?)
+    sql_type: SELECT
+    table: inventory_point, inventory_device_shelf, point
+    conditions: ["ip.point_id IN (pointIds)", "ip.commodity_id IN (commodityIds)", "p.open_status IN (3,4)"]
+    notes: "获取商品-点位-货道库存列表"
+
+  - name: GetDeviceLockCommodityList
+    line: 240
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, commodityId, page, pageSize int32"]
+    returns: ["[]*proto.AdminInventoryDeviceCommodityLockListData", int64, error]
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND create_time >= NOW()-2days AND is_wms_out = 0 AND locked_state = 1
+      [AND commodity_id = ?]
+      ORDER BY locked_time DESC LIMIT ?,?
+    sql_type: SELECT
+    table: order_product
+    conditions: [device_id = deviceId, "create_time >= NOW()-2天", is_wms_out=0, locked_state=1, "(可选) commodity_id"]
+    notes: "设备锁定商品列表，带分页"
+
+  - name: AdminInventoryCommodityFlowList
+    line: 285
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "req *proto.AdminInventoryCommodityFlowListReq", companyId int32, noLocked bool, addWhere string]
+    returns: ["[]*proto.InventoryCommodityFlow", int64, error]
+    sql: |
+      -- FlowType=1 时:
+      SELECT a.point_id, a.commodity_id, b.name as commodity_name, a.inventory_type, a.sub_type, a.amount, a.create_time,
+             CASE WHEN a.sub_type IN(1,2,3,4) THEN c.name WHEN sub_type=8 THEN '系统校正' ELSE a.op_order_no END as admin_name,
+             a.reason, a.before_amount, a.after_amount
+      FROM inventory_point_flow a LEFT JOIN commodity b ON a.commodity_id=b.id LEFT JOIN admin_user_tallyman c ON a.operator_id=c.id
+      WHERE a.company_id = ? [AND ...]
+      ORDER BY a.id DESC LIMIT ?,?
+
+      -- FlowType!=1 时:
+      SELECT a.point_id, a.device_id, a.commodity_id, a.shelf_id, b.name as commodity_name, a.inventory_type, a.sub_type, a.amount, a.create_time,
+             CASE WHEN a.sub_type IN(1,2,3,4) THEN c.name WHEN sub_type=8 THEN '系统校正' ELSE a.op_order_no END as admin_name,
+             a.reason, a.before_amount, a.after_amount, b.is_sale, a.reason_type
+      FROM inventory_flow a LEFT JOIN commodity b ON a.commodity_id=b.id LEFT JOIN admin_user_tallyman c ON a.operator_id=c.id
+      WHERE a.company_id = ? [AND ...]
+      ORDER BY a.id DESC LIMIT ?,?
+    sql_type: SELECT
+    table: inventory_point_flow / inventory_flow, commodity, admin_user_tallyman
+    conditions: ["a.company_id", "a.point_id (可选)", "a.commodity_id (可选)", "b.is_sale (可选)", "b.name LIKE (可选)", "a.create_time 范围", "a.inventory_type (可选)", "noLocked => a.inventory_type!=3"]
+    notes: "库存流水列表，FlowType=1 用 inventory_point_flow，否则用 inventory_flow"
+
+  - name: AdminInventoryCommodityFlowListNew
+    line: 350
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "req *proto.AdminInventoryCommodityFlowListReq", companyId int32]
+    returns: ["[]*model.InventoryCommodityFlowExport", error]
+    sql: |
+      SELECT a.id, a.commodity_id, a.point_id, a.device_id, a.shelf_id, a.inventory_type, a.sub_type,
+             a.reason_type, a.create_time, a.op_order_no, a.before_amount, a.after_amount, a.amount, a.operator_id, a.cabinet_id
+      FROM inventory_flow a
+      WHERE a.company_id = ? [AND a.point_id IN (?)] [AND a.commodity_id = ?]
+            [AND a.create_time >= ?] [AND a.create_time <= ?] [AND a.inventory_type = ?]
+      ORDER BY a.id DESC LIMIT ?,?
+    sql_type: SELECT
+    table: inventory_flow
+    conditions: ["a.company_id", "a.point_id / a.point_id IN", "a.commodity_id (可选, 默认>0)", "a.create_time范围", "a.inventory_type (可选)"]
+    notes: "新版库存流水导出，使用 master_cli 连接；Go 层再关联 point/commodity/order 等信息"
+
+  - name: GetInventoryPointDataList
+    line: 533
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, companyId int32, "req *proto.AdminInventoryPointListReq"]
+    returns: ["[]*proto.InventoryPointData", int64, error]
+    sql: |
+      SELECT a.point_id, b.point_name, SUM(a.amount) as all_amount,
+             SUM(a.locked_amount) as all_lock_amount,
+             SUM(a.amount - a.locked_amount) as all_sale_amount,
+             SUM(a.unshelf_amount) as to_device_amount,
+             MAX(add_amount_time) as tall_time
+      FROM inventory_point a LEFT JOIN point b ON a.point_id = b.id
+      WHERE a.company_id = ?
+        AND a.commodity_id NOT IN (SELECT id FROM commodity WHERE commodity_type IN (?))
+        [AND b.point_name LIKE ?]
+      GROUP BY a.point_id
+      ORDER BY tall_time DESC LIMIT ?,?
+    sql_type: SELECT
+    table: inventory_point, point, commodity
+    conditions: ["a.company_id", "排除餐具/调料类commodity_type", "b.point_name LIKE (可选)"]
+    notes: "获取点位总库存，排除餐具和调料"
+
+  - name: GetInventoryPointSkuNumByPointIds
+    line: 564
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32, groupBy string]
+    returns: ["[]*model.InventoryPointData", error]
+    sql: |
+      SELECT point_id, COUNT(DISTINCT commodity_id) as all_amount
+      FROM inventory_point
+      WHERE point_id IN (?) AND commodity_id > 0
+        AND commodity_id NOT IN (SELECT id FROM commodity WHERE commodity_type IN (?))
+      GROUP BY ?
+    sql_type: SELECT
+    table: inventory_point, commodity
+    conditions: ["point_id IN (pointIds)", "commodity_id > 0", "排除餐具/调料"]
+    notes: "获取点位总 SKU 数"
+
+  - name: GetInventoryPointToDeviceByPointIds
+    line: 582
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]*model.InventoryPoint", error]
+    sql: |
+      SELECT point_id, SUM(amount) as amount, SUM(locked_amount) as locked_amount,
+             SUM(unshelf_amount) as unshelf_amount
+      FROM inventory_point WHERE point_id IN (?) GROUP BY point_id
+    sql_type: SELECT
+    table: inventory_point
+    conditions: ["point_id IN (pointIds)"]
+    notes: "获取点位仓库库存汇总"
+
+  - name: GetInventoryPointToDeviceByPointIdsNew
+    line: 601
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[string]*model.InventoryDeviceCabinet", error]
+    sql: |
+      SELECT a.point_id, b.commodity_type, SUM(a.amount) as amount, SUM(a.lock_amount) as lock_amount
+      FROM inventory_device_shelf a LEFT JOIN commodity b ON a.commodity_id = b.id
+      WHERE point_id IN (?) GROUP BY a.point_id, b.commodity_type
+    sql_type: SELECT
+    table: inventory_device_shelf, commodity
+    conditions: ["point_id IN (pointIds)"]
+    notes: "新版点位仓库库存，按 commodity_type 分组，key=pointId-commodityType"
+
+  - name: GetInventoryDeviceExpireStock
+    line: 620
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]int32", "map[int32]int32"]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id IN (?) AND amount > 0 AND shelf_type = 1"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: ["point_id IN (pointIds)", "amount > 0", shelf_type=1]
+    notes: "获取点位仓库临期数和过期数，Go层按 tally_times 与当前日期比较"
+
+  - name: GetPointInventoryByPointId
+    line: 642
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["*model.InventoryPoint", error]
+    sql: |
+      SELECT point_id, SUM(amount) as amount, SUM(locked_amount) as locked_amount,
+             SUM(unshelf_amount) as unshelf_amount
+      FROM inventory_point WHERE point_id = ?
+    sql_type: SELECT
+    table: inventory_point
+    conditions: [point_id = pointId]
+    notes: "获取单点位总库存"
+
+  - name: BatchPointInventoryByPointIds
+    line: 657
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]map[int32]int32"]
+    sql: |
+      SELECT point_id, SUM(amount) as amount, commodity_id
+      FROM inventory_point
+      WHERE point_id IN (?) AND commodity_id IN (SELECT id FROM commodity WHERE commodity_type=1)
+      GROUP BY point_id, commodity_id
+    sql_type: SELECT
+    table: inventory_point, commodity
+    conditions: ["point_id IN (pointIds)", commodity_type=1]
+    notes: "批量获取点位库存，仅盒菜(commodity_type=1)"
+
+  - name: CreatePointInventory
+    line: 674
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "param []*model.InventoryPoint", "flow []*model.InventoryFlow"]
+    returns: [error]
+    sql: |
+      INSERT INTO inventory_point ...
+      INSERT INTO inventory_flow ...
+    sql_type: INSERT
+    table: inventory_point, inventory_flow
+    conditions: []
+    notes: "事务：新增点位库存+流水"
+
+  - name: UpdatePointInventory
+    line: 691
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "param *model.InventoryPoint", "flow *model.InventoryFlow"]
+    returns: [error]
+    sql: |
+      UPDATE inventory_point SET amount = amount + ?, locked_amount = locked_amount + ? WHERE id = ?
+      INSERT INTO inventory_flow ...
+    sql_type: UPDATE/INSERT
+    table: inventory_point, inventory_flow
+    conditions: [id = param.Id]
+    notes: "事务：修改点位库存+写流水"
+
+  - name: UpdatePointLockInventory
+    line: 715
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "param *model.InventoryPoint", "flow *model.InventoryPointFlow"]
+    returns: [error]
+    sql: |
+      UPDATE inventory_point SET locked_amount = locked_amount + ? WHERE id = ?
+      INSERT INTO inventory_point_flow ...
+    sql_type: UPDATE/INSERT
+    table: inventory_point, inventory_point_flow
+    conditions: [id = param.Id]
+    notes: "事务：修改点位锁定库存+写点位流水"
+
+  - name: GetPointInventoryListByPointId
+    line: 738
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32]*model.InventoryPoint", error]
+    sql: "SELECT * FROM inventory_point WHERE point_id = ?"
+    sql_type: SELECT
+    table: inventory_point
+    conditions: [point_id = pointId]
+    notes: "获取点位商品库存列表"
+
+  - name: GetInventoryCommodityIdStocksTx
+    line: 751
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, commodityIds []int32]
+    returns: ["map[int32]*model.InventoryPoint", error]
+    sql: "SELECT * FROM inventory_point WHERE point_id = ? AND commodity_id IN (?)"
+    sql_type: SELECT
+    table: inventory_point
+    conditions: [point_id = pointId, "commodity_id IN (commodityIds)"]
+    notes: "事务内获取点位商品库存列表"
+
+  - name: UpdatePointLockAmountTx
+    line: 769
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "pointId, commodityId, lockAmount int32", now time.Time]
+    returns: [int64, error]
+    sql: |
+      UPDATE inventory_point SET locked_amount = locked_amount + ?, update_time = ?
+      WHERE point_id = ? AND commodity_id = ? AND amount - locked_amount >= ?
+    sql_type: UPDATE
+    table: inventory_point
+    conditions: [point_id, commodity_id, "amount - locked_amount >= lockAmount"]
+    notes: "事务内更新点位库存锁定数量"
+
+  - name: UpdatePointUnlockAmountTx
+    line: 781
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "pointId, commodityId, unlockAmount int32", now time.Time]
+    returns: [int64, error]
+    sql: |
+      UPDATE inventory_point SET locked_amount = locked_amount - ?, update_time = ?
+      WHERE point_id = ? AND commodity_id = ? AND locked_amount >= ?
+    sql_type: UPDATE
+    table: inventory_point
+    conditions: [point_id, commodity_id, "locked_amount >= unlockAmount"]
+    notes: "事务内减少点位库存锁定数量"
+
+  - name: CreateInventoryPointFlowTx
+    line: 793
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "flow *model.InventoryPointFlow"]
+    returns: [error]
+    sql: "INSERT INTO inventory_point_flow ..."
+    sql_type: INSERT
+    table: inventory_point_flow
+    conditions: []
+    notes: "事务内写入点位库存流水"
+
+  - name: GetContainerTiaoLiaoShelfByDeviceId
+    line: 802
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: |
+      SELECT * FROM inventory_device_shelf
+      WHERE device_id = ? AND cabinet_id IN (SELECT id FROM ai_device_container WHERE device_id = ? AND container_type IN (3,4))
+        AND shelf_status = 0
+    sql_type: SELECT
+    table: inventory_device_shelf, ai_device_container
+    conditions: [device_id, "container_type IN (3,4)", shelf_status=0]
+    notes: "获取设备的调料柜货道"
+
+  - name: GetPointValidInventoryByPointId
+    line: 811
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32]int32", "map[int32]int32"]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id = ?"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id = pointId]
+    notes: "获取点位有效库存，Go层按tally_times与当日比较过滤"
+
+  - name: BatchGetPointValidInventoryByPointId
+    line: 851
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]*BatchGetPointValidInventoryByPointIdResult"]
+    sql: |
+      SELECT a.* FROM inventory_device_shelf a
+      INNER JOIN commodity b ON a.commodity_id = b.id
+      WHERE b.commodity_type IN (1,2) AND a.point_id IN (?)
+    sql_type: SELECT
+    table: inventory_device_shelf, commodity
+    conditions: ["b.commodity_type IN (1,2)", "a.point_id IN (pointIds)"]
+    notes: "批量获取点位库存和SKU，仅盒菜和热菜"
+
+  - name: GetInventoryShelfErrorList
+    line: 887
+    receiver: "*InventoryDao"
+    params: [ctx context.Context]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE company_id = 1 AND shelf_status > 0 AND amount != lock_amount"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [company_id=1, "shelf_status > 0", "amount != lock_amount"]
+    notes: "获取过期但未全锁定库存的货道列表"
+
+  - name: GetPointValidInventoryByPointIds
+    line: 897
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]*model.CentralKitchenTaskStockPoint"]
+    sql: |
+      -- 第一次查询
+      SELECT * FROM inventory_device_shelf WHERE point_id IN (?) AND shelf_type IN (1,2) AND commodity_id > 0
+      -- 第二次查询
+      SELECT * FROM inventory_point WHERE point_id IN (?)
+    sql_type: SELECT
+    table: inventory_device_shelf, inventory_point
+    conditions: ["point_id IN (pointIds)", "shelf_type IN (1,2)", "commodity_id > 0"]
+    notes: "获取点位库存（含有效/过期/锁定/可售分类），Go层合并两次查询"
+
+  - name: GetPointCabinetExpireInventoryByPointId
+    line: 952
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32]int32", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id = ?"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id = pointId]
+    notes: "获取点位货柜过期库存，Go层按tally_times判断，排除餐具和调料"
+
+  - name: GetPointShelfStockListByPointId
+    line: 996
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32]*model.InventoryShelf", error]
+    sql: |
+      SELECT commodity_id, shelf_type, SUM(amount) as amount, SUM(lock_amount) as lock_amount
+      FROM inventory_device_shelf WHERE point_id = ? GROUP BY commodity_id
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id = pointId]
+    notes: "获取点位货道库存按商品聚合"
+
+  - name: GetPointFlashDealStock
+    line: 1036
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32, commodityIds []int32]
+    returns: ["map[int32]int32"]
+    sql: |
+      -- 查货道
+      SELECT * FROM inventory_device_shelf WHERE point_id IN (?) AND commodity_id IN (?)
+      -- 查点位锁定
+      SELECT * FROM inventory_point WHERE point_id IN (?) AND commodity_id IN (?)
+    sql_type: SELECT
+    table: inventory_device_shelf, inventory_point
+    conditions: ["point_id IN (pointIds)", "commodity_id IN (commodityIds)"]
+    notes: "获取FlashDeal库存 = 临期数 - 锁定数"
+
+  - name: GetPointNearExpireStock
+    line: 1094
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32]int32"]
+    sql: |
+      -- 查活动点位
+      SELECT * FROM activity_point WHERE point_id = ?
+        AND activity_id IN (SELECT id FROM activity_config WHERE special_activity IN (1,4) AND status=1 AND send_day=0 AND valid_begin_time < ? AND valid_end_time > ?)
+      -- 查货道
+      SELECT * FROM inventory_device_shelf WHERE point_id = ? AND shelf_type = 1 AND amount > 0 AND commodity_id IN (?)
+      -- 查点位锁定
+      SELECT * FROM inventory_point WHERE point_id = ? AND commodity_id IN (?)
+    sql_type: SELECT
+    table: activity_point, activity_config, inventory_device_shelf, inventory_point
+    conditions: [point_id, "special_activity IN (1,4)", status=1, "shelf_type=1", "amount > 0"]
+    notes: "获取点位临期活动库存，带1秒Redis缓存"
+
+  - name: BatchGetDeviceDishesInventory
+    line: 1175
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceIds []int32]
+    returns: ["map[int32]int32", error]
+    sql: |
+      SELECT device_id, SUM(amount) as amount
+      FROM inventory_device_shelf WHERE shelf_type = ? AND device_id IN (?)
+      GROUP BY device_id
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: ["shelf_type = CommodityTypeTableware", "device_id IN (deviceIds)"]
+    notes: "获取设备餐具库存"
+
+  - name: GetShelfInventoryByPointId
+    line: 1202
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*proto.InventoryCommodityPointData", error]
+    sql: |
+      SELECT a.commodity_id, b.name as commodity_name, SUM(a.amount) as device_amount
+      FROM inventory_point a LEFT JOIN commodity b ON a.commodity_id = b.id
+      WHERE a.point_id = ? GROUP BY a.commodity_id
+    sql_type: SELECT
+    table: inventory_point, commodity
+    conditions: [a.point_id = pointId]
+    notes: "获取点位设备商品库存"
+
+  - name: GetInventoryShelfPointDataList
+    line: 1220
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, commodityId int32, companyId int32]
+    returns: ["[]*proto.InventoryCommodityPointData", error]
+    sql: |
+      SELECT a.point_id, b.point_name, SUM(a.amount - a.unshelf_amount) as device_amount,
+             a.unshelf_amount as to_device_amount
+      FROM inventory_point a LEFT JOIN point b ON a.point_id = b.id
+      WHERE a.company_id = ? [AND a.commodity_id = ?]
+      GROUP BY a.point_id
+    sql_type: SELECT
+    table: inventory_point, point
+    conditions: ["a.company_id", "a.commodity_id (可选)"]
+    notes: "获取商品分点位库存"
+
+  - name: GetInventoryShelfCommodityDataList
+    line: 1235
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*proto.InventoryCommodityPointData", error]
+    sql: |
+      SELECT a.commodity_id, b.name as commodity_name,
+             SUM(a.amount - a.unshelf_amount) as device_amount,
+             SUM(a.unshelf_amount) as to_device_amount
+      FROM inventory_point a LEFT JOIN commodity b ON a.commodity_id = b.id
+      WHERE a.point_id = ? GROUP BY a.commodity_id
+    sql_type: SELECT
+    table: inventory_point, commodity
+    conditions: [a.point_id = pointId]
+    notes: "获取点位商品库存明细"
+
+  - name: GetInventoryCommodityTypeStocksMapByPoint
+    line: 1257
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[string]int32", error]
+    sql: |
+      SELECT SUM(a.amount) as amount, a.point_id, b.commodity_type
+      FROM inventory_point a INNER JOIN commodity b ON a.commodity_id = b.id AND b.commodity_type IN (5,6)
+      WHERE a.point_id IN (?)
+      GROUP BY a.point_id, b.commodity_type
+    sql_type: SELECT
+    table: inventory_point, commodity
+    conditions: ["a.point_id IN (pointIds)", "b.commodity_type IN (5,6)"]
+    notes: "获取点位库存按类型(饮料5,6)，key=pointId-commodityType"
+
+  - name: GetInventoryCommodityStocksMapByPoint
+    line: 1272
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32]int32", error]
+    sql: "SELECT * FROM inventory_point WHERE point_id = ?"
+    sql_type: SELECT
+    table: inventory_point
+    conditions: [point_id = pointId]
+    notes: "商品点位仓库库存list"
+
+  - name: GetInventoryCommodityIdStocks
+    line: 1286
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, commodityIds []int32]
+    returns: ["map[int32]*model.InventoryPoint", error]
+    sql: "SELECT * FROM inventory_point WHERE point_id = ? AND commodity_id IN (?)"
+    sql_type: SELECT
+    table: inventory_point
+    conditions: [point_id = pointId, "commodity_id IN (commodityIds)"]
+    notes: "商品点位售卖库存"
+
+  - name: GetInventoryCommoditySaleStock
+    line: 1300
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32]int32", error]
+    sql: "SELECT * FROM inventory_point WHERE point_id = ?"
+    sql_type: SELECT
+    table: inventory_point
+    conditions: [point_id = pointId]
+    notes: "点位商品可售库存 = amount - locked_amount"
+
+  - name: UpdateInventoryShelfByDeviceId
+    line: 1313
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32, "param map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE inventory_device_shelf SET ... WHERE device_id = ?"
+    sql_type: UPDATE
+    table: inventory_device_shelf
+    conditions: [device_id = deviceId]
+    notes: "仓库货道绑定点位id"
+
+  - name: UpdateInventoryShelfByPointId
+    line: 1320
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, "param map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE inventory_device_shelf SET ..., update_time=NOW() WHERE point_id = ?"
+    sql_type: UPDATE
+    table: inventory_device_shelf
+    conditions: [point_id = pointId]
+    notes: ""
+
+  - name: UpdateInventoryPointByPointId
+    line: 1331
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, "param map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE inventory_point SET ..., update_time=NOW() WHERE point_id = ?"
+    sql_type: UPDATE
+    table: inventory_point
+    conditions: [point_id = pointId]
+    notes: ""
+
+  - name: UpdateInventoryShelfById
+    line: 1343
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, id int32, "param map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE inventory_device_shelf SET ... WHERE id = ?"
+    sql_type: UPDATE
+    table: inventory_device_shelf
+    conditions: [id]
+    notes: "仓库货道更新"
+
+  - name: GetBindShelfCommodityIds
+    line: 1351
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]int32"]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: ["point_id IN (pointIds)"]
+    notes: "获取货道绑定的商品，带Redis缓存(10s)"
+
+  - name: GetInventoryShelfByDeviceIds
+    line: 1377
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceIds []int32]
+    returns: ["*model.InventoryShelf", error]
+    sql: "SELECT SUM(amount) as amount, SUM(lock_amount) as lock_amount FROM inventory_device_shelf WHERE device_id IN (?)"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: ["device_id IN (deviceIds)"]
+    notes: "获取多个设备总库存"
+
+  - name: FindInventoryShelfInfo
+    line: 1389
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, cabinetId, shelfId int32"]
+    returns: ["*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id = ? AND cabinet_id = ? AND shelf_id = ?"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [device_id, cabinet_id, shelf_id]
+    notes: "获取货道详情"
+
+  - name: FindCabinetInventoryShelfList
+    line: 1398
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, cabinetId int32"]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id = ? AND cabinet_id = ? ORDER BY shelf_id ASC"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [device_id, cabinet_id]
+    notes: "获取子柜货道列表"
+
+  - name: GetCabinetInventoryShelfListMap
+    line: 1407
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, cabinetIds []int32]
+    returns: ["map[int32]map[int32]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE cabinet_id IN (?)"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: ["cabinet_id IN (cabinetIds)"]
+    notes: "获取子柜货道列表 map[deviceId][shelfId]"
+
+  - name: FindInventoryShelfListBYShelfIds
+    line: 1424
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, cabinetId int32", shelfIds []int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id = ? AND cabinet_id = ? AND shelf_id IN (?)"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [device_id, cabinet_id, "shelf_id IN (shelfIds)"]
+    notes: ""
+
+  - name: InventoryShelfBindCommodityId
+    line: 1433
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, cabinetId, commodityId int32", shelfIds []int32]
+    returns: [error]
+    sql: "UPDATE inventory_device_shelf SET commodity_id = ?, update_time = NOW() WHERE device_id = ? AND cabinet_id = ? AND shelf_id IN (?)"
+    sql_type: UPDATE
+    table: inventory_device_shelf
+    conditions: [device_id, cabinet_id, "shelf_id IN (shelfIds)"]
+    notes: "商品批量绑定货道"
+
+  - name: InventoryShelfUnbindCommodityId
+    line: 1441
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, cabinetId, shelfId int32"]
+    returns: [error]
+    sql: "UPDATE inventory_device_shelf SET commodity_id = 0, update_time = NOW() WHERE device_id = ? AND cabinet_id = ? AND shelf_id = ?"
+    sql_type: UPDATE
+    table: inventory_device_shelf
+    conditions: [device_id, cabinet_id, shelf_id]
+    notes: "货道解绑商品"
+
+  - name: InventoryShelfUnbindCommodityIdAll
+    line: 1453
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, cabinetId, commodityId int32"]
+    returns: [error]
+    sql: "UPDATE inventory_device_shelf SET commodity_id = 0, update_time = NOW() WHERE device_id = ? AND cabinet_id = ? AND commodity_id = ? AND amount = 0"
+    sql_type: UPDATE
+    table: inventory_device_shelf
+    conditions: [device_id, cabinet_id, commodity_id, amount=0]
+    notes: "商品批量解绑无货货道"
+
+  - name: FindInventoryShelfListByCommodityId
+    line: 1465
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, cabinetId, commodityId int32"]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id = ? AND cabinet_id = ? AND commodity_id = ?"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [device_id, cabinet_id, commodity_id]
+    notes: "事务内查询，使用 GormTx"
+
+  - name: FindInventoryShelfList
+    line: 1480
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id = ?"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [device_id = deviceId]
+    notes: "获取设备一体机货道列表"
+
+  - name: BatchFindInventoryShelfList
+    line: 1489
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceIds []int32]
+    returns: ["map[int32][]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id IN (?)"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: ["device_id IN (deviceIds)"]
+    notes: "批量获取设备货道列表"
+
+  - name: GetInventoryShelfByPointId
+    line: 1502
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id = ? ORDER BY cabinet_id ASC, shelf_id ASC"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id = pointId]
+    notes: ""
+
+  - name: UpdateInventoryShelfByShelfId
+    line: 1510
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "deviceId, cabinetId, shelfId int32", "param map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE inventory_device_shelf SET ... WHERE device_id = ? AND cabinet_id = ? AND shelf_id = ?"
+    sql_type: UPDATE
+    table: inventory_device_shelf
+    conditions: [device_id, cabinet_id, shelf_id]
+    notes: ""
+
+  - name: FindInventoryShelfListByPoint
+    line: 1519
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id = ? ORDER BY id ASC"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id = pointId]
+    notes: "获取点位货道列表"
+
+  - name: GetInventoryShelfByShelfId
+    line: 1528
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, containerId int32, shelfId int32]
+    returns: ["*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE cabinet_id = ? AND shelf_id = ? LIMIT 1"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [cabinet_id, shelf_id]
+    notes: "获取子柜货道，使用 First"
+
+  - name: GetDevicePackageInfo
+    line: 1536
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["*model.InventoryDevicePackage", error]
+    sql: "SELECT * FROM inventory_device_package WHERE device_id = ?"
+    sql_type: SELECT
+    table: inventory_device_package
+    conditions: [device_id = deviceId]
+    notes: ""
+
+  - name: CreateDevicePackageInfo
+    line: 1545
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "param *model.InventoryDevicePackage"]
+    returns: [error]
+    sql: "INSERT INTO inventory_device_package ..."
+    sql_type: INSERT
+    table: inventory_device_package
+    conditions: []
+    notes: "创建打包袋记录"
+
+  - name: UpdateInventoryDevicePacking
+    line: 1550
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32, "updateParam map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE inventory_device_package SET ..., update_time=NOW() WHERE device_id = ?"
+    sql_type: UPDATE
+    table: inventory_device_package
+    conditions: [device_id = deviceId]
+    notes: "更新设备打包袋信息"
+
+  - name: UpdateDevicePackageInfo
+    line: 1562
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, id int32, "updateParam map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE inventory_device_package SET ..., update_time=NOW() WHERE id = ?"
+    sql_type: UPDATE
+    table: inventory_device_package
+    conditions: [id]
+    notes: "更新打包袋"
+
+  - name: DevicePackageDesc
+    line: 1570
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "companyId, pointId, deviceId, takeNum int32", orderNo string]
+    returns: [error]
+    sql: |
+      -- 事务内多步操作
+      UPDATE inventory_device_package SET amount=amount-?, lock_amount=lock_amount-?, update_time=? WHERE device_id=? AND amount>=? AND lock_amount>=?
+      INSERT INTO inventory_point_flow ...
+      UPDATE `order` SET cook_num=cook_num-? WHERE order_no=? AND cook_num>=?
+    sql_type: UPDATE/INSERT
+    table: inventory_device_package, inventory_point_flow, "`order`"
+    conditions: [device_id, amount条件, lock_amount条件]
+    notes: "设备打包袋扣减，多个分支逻辑"
+
+  - name: DeviceWeiBoPackageUnlock
+    line: 1642
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "orderProduct *model.OrderProduct", takeNum int32]
+    returns: [error]
+    sql: |
+      UPDATE inventory_device_package SET lock_amount = lock_amount - ?, update_time = ? WHERE device_id = ?
+      UPDATE order_product SET locked_state = 2, update_time = ? WHERE id = ? AND locked_state = 1 AND is_wms_out = 0
+    sql_type: UPDATE
+    table: inventory_device_package, order_product
+    conditions: [device_id, locked_state=1, is_wms_out=0]
+    notes: "双微波打包袋解锁"
+
+  - name: DeviceWeiBoPackageSub
+    line: 1669
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "device *model.AiDevice", takeNum int32, orderNo string, commodityId int32]
+    returns: [error, int32]
+    sql: |
+      UPDATE inventory_device_package SET amount=amount-?, lock_amount=lock_amount-?, update_time=? WHERE device_id=?
+      INSERT INTO inventory_point_flow ...
+    sql_type: UPDATE/INSERT
+    table: inventory_device_package, inventory_point_flow
+    conditions: [device_id]
+    notes: "双微波扣库存"
+
+  - name: DevicePackageSub
+    line: 1723
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "device *model.AiDevice", takeNum int32, orderNo string]
+    returns: [error, int32]
+    sql: |
+      UPDATE inventory_device_package SET amount=amount-?, lock_amount=lock_amount-?, update_time=? WHERE device_id=?
+      INSERT INTO inventory_point_flow ...
+      UPDATE `order` SET cook_num=cook_num-?, update_time=? WHERE order_no=? AND cook_num>=?
+    sql_type: UPDATE/INSERT
+    table: inventory_device_package, inventory_point_flow, "`order`"
+    conditions: [device_id, order_no]
+    notes: "设备打包袋扣减（含预警逻辑）"
+
+  - name: GetPointPurchasePlanList
+    line: 1789
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, companyId int32, "req *proto.AdminPointPurchasePlanReq"]
+    returns: ["[]*proto.AdminPointPurchasePlanRespDataList", int64, error]
+    sql: |
+      SELECT a.id as point_id, a.point_name, a.status as point_status, b.purchase_goods_num, b.id as plan_id
+      FROM point a LEFT JOIN point_purchase_plan b ON a.id = b.point_id AND b.plan_day = ?
+      WHERE a.company_id = ? AND a.menu_id > 0
+        [AND a.point_name LIKE ?] [AND b.purchase_goods_num > 0 / b.purchase_goods_num = 0 OR b.id IS NULL]
+      ORDER BY a.status ASC, a.id ASC LIMIT ?,?
+    sql_type: SELECT
+    table: point, point_purchase_plan
+    conditions: ["a.company_id", "a.menu_id > 0", "a.point_name (可选)", "status 过滤"]
+    notes: "获取点位采购计划列表"
+
+  - name: GetPointPurchasePlanInfo
+    line: 1850
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, planId int32]
+    returns: ["*model.PointPurchasePlan", error]
+    sql: "SELECT * FROM point_purchase_plan WHERE id = ?"
+    sql_type: SELECT
+    table: point_purchase_plan
+    conditions: [id = planId]
+    notes: ""
+
+  - name: GetPointPurchasePlanListByCompanyId
+    line: 1857
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, companyId int32]
+    returns: ["[]*model.PointPurchasePlan", error]
+    sql: "SELECT * FROM point_purchase_plan WHERE company_id = ?"
+    sql_type: SELECT
+    table: point_purchase_plan
+    conditions: [company_id = companyId]
+    notes: ""
+
+  - name: GetPointPurchasePlanDetail
+    line: 1864
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, planId int32]
+    returns: ["[]*model.PointPurchasePlanDetail", error]
+    sql: "SELECT * FROM point_purchase_plan_detail WHERE plan_id = ?"
+    sql_type: SELECT
+    table: point_purchase_plan_detail
+    conditions: [plan_id = planId]
+    notes: ""
+
+  - name: GetPointPurchasePlanDetailByPlanIds
+    line: 1872
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, planIds []int32]
+    returns: ["[]*model.PointPurchasePlanDetail", error]
+    sql: "SELECT * FROM point_purchase_plan_detail WHERE plan_id IN (?)"
+    sql_type: SELECT
+    table: point_purchase_plan_detail
+    conditions: ["plan_id IN (planIds)"]
+    notes: ""
+
+  - name: GetPointCommodityWait
+    line: 1880
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.PointCommodityWait", error]
+    sql: "SELECT * FROM point_commodity_wait WHERE point_id = ?"
+    sql_type: SELECT
+    table: point_commodity_wait
+    conditions: [point_id = pointId]
+    notes: ""
+
+  - name: GetPointCommodityWaitMap
+    line: 1888
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]*model.PointCommodityWait", error]
+    sql: "SELECT point_id, SUM(quantity) as quantity FROM point_commodity_wait WHERE point_id IN (?) GROUP BY point_id"
+    sql_type: SELECT
+    table: point_commodity_wait
+    conditions: ["point_id IN (pointIds)"]
+    notes: ""
+
+  - name: GetPointPurchasePlanInfoByPointDate
+    line: 1900
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, planDay string]
+    returns: ["*model.PointPurchasePlan", error]
+    sql: "SELECT * FROM point_purchase_plan WHERE point_id = ? AND plan_day = ?"
+    sql_type: SELECT
+    table: point_purchase_plan
+    conditions: [point_id, plan_day]
+    notes: ""
+
+  - name: SearchPointGoodsSaleStock
+    line: 1909
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: |
+      SELECT commodity_id, SUM(amount - lock_amount) as amount
+      FROM inventory_device_shelf WHERE point_id = ? AND commodity_id > 0 AND shelf_status = 0
+      GROUP BY commodity_id
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id, "commodity_id > 0", shelf_status=0]
+    notes: "查询点位商品可售库存"
+
+  - name: GetPointCommodityStockList
+    line: 1918
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, commodityId int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id = ? AND commodity_id = ? AND shelf_status = 0 AND amount > 0"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id, commodity_id, shelf_status=0, "amount > 0"]
+    notes: ""
+
+  - name: GetDeviceCommodityStockList
+    line: 1927
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32, commodityId int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE device_id = ? AND commodity_id = ? AND shelf_status = 0 AND amount > 0"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [device_id, commodity_id, shelf_status=0, "amount > 0"]
+    notes: ""
+
+  - name: IsCommodityBindShelfWithAmount
+    line: 1936
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, commodityId int32]
+    returns: [bool, error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id = ? AND commodity_id = ?"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id, commodity_id]
+    notes: "查询商品是否绑定货道(有库存)，Go层判断 amount>0 || lock_amount>0"
+
+  - name: GetDeviceShelfCommodityStock
+    line: 1950
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32]int32", error]
+    sql: "SELECT * FROM inventory_device_shelf WHERE point_id = ? AND commodity_id > 0 AND amount > 0"
+    sql_type: SELECT
+    table: inventory_device_shelf
+    conditions: [point_id, "commodity_id > 0", "amount > 0"]
+    notes: "获取设备货道商品库存数量"
+
+  - name: SearchPointShelfCommodityRecord
+    line: 1963
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, "startTime, endTime string"]
+    returns: ["[]*model.InventoryPointFlow", error]
+    sql: |
+      SELECT commodity_id, SUM(amount) as amount, MAX(create_time) as create_time
+      FROM inventory_point_flow
+      WHERE point_id = ? AND create_time >= ? AND create_time <= ? AND commodity_id > 0 AND inventory_type = 2
+      GROUP BY commodity_id
+    sql_type: SELECT
+    table: inventory_point_flow
+    conditions: [point_id, create_time范围, "commodity_id > 0", inventory_type=2]
+    notes: "查询点位上架记录"
+
+  - name: SearchPointSaleCommodityRecord
+    line: 1972
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "pointId, commodityId int32", "startTime, endTime string"]
+    returns: ["*model.InventoryPointFlow", error]
+    sql: |
+      SELECT * FROM inventory_point_flow
+      WHERE point_id = ? AND commodity_id = ? AND create_time >= ? AND create_time <= ?
+        AND commodity_id > 0 AND inventory_type = 1 AND sub_type = 5
+      ORDER BY id DESC, create_time DESC
+    sql_type: SELECT
+    table: inventory_point_flow
+    conditions: [point_id, commodity_id, create_time范围, inventory_type=1, sub_type=5]
+    notes: "查询点位最后销售记录"
+
+  - name: GetInventoryPointFlowByOrderNo
+    line: 1981
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, orderNo string, subType int32]
+    returns: ["[]*model.InventoryPointFlow", error]
+    sql: "SELECT * FROM inventory_point_flow WHERE point_id = ? AND op_order_no = ? AND sub_type = ?"
+    sql_type: SELECT
+    table: inventory_point_flow
+    conditions: [point_id, op_order_no, sub_type]
+    notes: "获取订单的流水"
+
+  - name: DeleteInventoryPointBak
+    line: 1990
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, day string]
+    returns: [error]
+    sql: |
+      DELETE FROM inventory_point_bak WHERE day = ?
+      DELETE FROM inventory_shelf_bak WHERE day = ?
+    sql_type: DELETE
+    table: inventory_point_bak, inventory_shelf_bak
+    conditions: [day]
+    notes: "删除历史备份记录"
+
+  - name: CreateInventoryPointBak
+    line: 2001
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "inventoryPoint []*model.InventoryPointBak", "inventoryShelf []*model.InventoryShelfBak"]
+    returns: [error]
+    sql: |
+      INSERT INTO inventory_point_bak ...
+      INSERT INTO inventory_shelf_bak ...
+    sql_type: INSERT
+    table: inventory_point_bak, inventory_shelf_bak
+    conditions: []
+    notes: "创建备份"
+
+  - name: FindInventoryShelfBak
+    line: 2016
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "beginDay, endDay string", "pointId, commodityId, shelfId int32"]
+    returns: ["[]*model.InventoryShelfBak", error]
+    sql: |
+      SELECT * FROM inventory_shelf_bak WHERE amount > 0
+        [AND `day` >= ?] [AND `day` <= ?] [AND point_id = ?] [AND commodity_id = ?] [AND shelf_id = ?]
+    sql_type: SELECT
+    table: inventory_shelf_bak
+    conditions: ["amount > 0", "day范围 (可选)", "point_id (可选)", "commodity_id (可选)", "shelf_id (可选)"]
+    notes: "查找货道备份"
+
+  - name: SearchPointSellCommodityRecordNum
+    line: 2041
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, date string]
+    returns: ["map[int32]int32", error]
+    sql: |
+      SELECT * FROM inventory_point_flow
+      WHERE point_id = ? AND create_time >= ? AND create_time <= ?
+        AND commodity_id > 0 AND inventory_type = 1 AND sub_type = 4
+      ORDER BY id DESC, create_time DESC
+    sql_type: SELECT
+    table: inventory_point_flow
+    conditions: [point_id, "create_time 当日范围", "commodity_id > 0", inventory_type=1, sub_type=4]
+    notes: "查询点位销货数"
+
+  - name: SearchPointBakGoodsStock
+    line: 2063
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, date string]
+    returns: ["map[int32]int32", error]
+    sql: "SELECT commodity_id, amount FROM inventory_point_bak WHERE point_id = ? AND `day` = ?"
+    sql_type: SELECT
+    table: inventory_point_bak
+    conditions: [point_id, day]
+    notes: "查询前一天点位商品剩余库存"
+
+  - name: SearchPointBakGoodsStockCanSale
+    line: 2078
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32, date string]
+    returns: ["map[int32]int32", error]
+    sql: "SELECT * FROM inventory_point_bak WHERE point_id = ? AND `day` = ?"
+    sql_type: SELECT
+    table: inventory_point_bak
+    conditions: [point_id, day]
+    notes: "查询前一天点位商品剩余可售库存 = amount - locked_amount"
+
+  - name: BuOrderProductFlowAgreement
+    line: 2093
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "order *model.Order", "orderProduct *model.OrderProduct", adminId int32, adminType int32]
+    returns: [error]
+    sql: "INSERT INTO inventory_flow (company_id, point_id, inventory_type=5, sub_type=5, amount=-1, ..., reason_type=12)"
+    sql_type: INSERT
+    table: inventory_flow
+    conditions: []
+    notes: "未出库补履约修正数据"
+
+  - name: AdminInventoryCommodityFlowListV4
+    line: 2106
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "req *proto.AdminInventoryCommodityFlowListReq", companyId int32]
+    returns: ["[]*model.InventoryCommodityFlowV4", error]
+    sql: |
+      SELECT a.id, a.commodity_id, a.point_id, a.inventory_type, a.sub_type, a.reason_type, a.op_order_no, a.amount, a.operator_id
+      FROM inventory_flow a
+      WHERE a.company_id = ? [AND ...条件]
+      ORDER BY a.id DESC LIMIT ?,?
+    sql_type: SELECT
+    table: inventory_flow
+    conditions: ["a.company_id", "a.point_id (可选)", "a.commodity_id (可选)", "a.create_time范围", "a.inventory_type (可选)"]
+    notes: "V4版库存流水，使用master_cli连接，Go层关联 commodity/order 信息"
+
+  - name: GetPointSkuByPointIds
+    line: 2210
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]int32", error]
+    sql: |
+      SELECT COUNT(i.commodity_id) as sku_num, i.point_id
+      FROM inventory_point i INNER JOIN commodity c ON i.commodity_id = c.id
+      WHERE i.point_id IN (?) AND i.amount > i.locked_amount AND c.commodity_type IN (1,2)
+      GROUP BY i.point_id
+    sql_type: SELECT
+    table: inventory_point, commodity
+    conditions: ["i.point_id IN (pointIds)", "i.amount > i.locked_amount", "c.commodity_type IN (1,2)"]
+    notes: "获取点位在线SKU数"
+
+  - name: GetPointSkuCountByPointIds
+    line: 2226
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: [int32, error]
+    sql: |
+      SELECT SUM(i.amount) as sku_num, i.point_id
+      FROM inventory_point i INNER JOIN commodity c ON i.commodity_id = c.id
+      WHERE i.point_id = ? AND i.amount > 0 AND c.commodity_type IN (1,2)
+    sql_type: SELECT
+    table: inventory_point, commodity
+    conditions: [i.point_id, "i.amount > 0", "c.commodity_type IN (1,2)"]
+    notes: "获取点位在线SKU商品数量"
+
+  - name: BathUpdateShelfTime
+    line: 2237
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "uid, deviceId, cabinetId int32", "items []*proto.TallymanInventoryCommodityExpiredModeReqItem"]
+    returns: [error]
+    sql: |
+      -- 事务内批量操作
+      UPDATE inventory_device_shelf SET tally_times = ?, update_time = ? [, shelf_status = ?, lock_amount = ?]
+        WHERE device_id = ? AND cabinet_id = ? AND shelf_id = ?
+      UPDATE inventory_point SET locked_amount = locked_amount - ? WHERE point_id = ? AND commodity_id = ? AND locked_amount >= ?
+      INSERT INTO inventory_point_flow ...
+      INSERT INTO inventory_flow ...
+    sql_type: UPDATE/INSERT
+    table: inventory_device_shelf, inventory_point, inventory_point_flow, inventory_flow
+    conditions: [device_id, cabinet_id, shelf_id]
+    notes: "批量更新货道有效期，含过期解锁逻辑"
+
+  - name: GetPointInventoryFlowList
+    line: 2321
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "pointIds, commodityIds []int32", reasonType int32, "stratTime, endTime string"]
+    returns: ["map[int32][]*model.InventoryFlow", error]
+    sql: |
+      SELECT * FROM inventory_flow
+      WHERE point_id IN (?) AND commodity_id IN (?) AND reason_type = ? AND create_time >= ? AND create_time <= ?
+    sql_type: SELECT
+    table: inventory_flow
+    conditions: ["point_id IN", "commodity_id IN", reason_type, create_time范围]
+    notes: "获取点位库存流水"
+
+  - name: GetCommodityDisposeQty
+    line: 2334
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "stratTime, endTime string"]
+    returns: ["map[int32]int32", error]
+    sql: |
+      SELECT commodity_id, SUM(amount) as qty FROM inventory_flow
+      WHERE sub_type = 4 AND reason_type IN (6,7) AND create_time >= ? AND create_time < ?
+      GROUP BY commodity_id
+    sql_type: SELECT
+    table: inventory_flow
+    conditions: [sub_type=4, "reason_type IN (6,7)", create_time范围]
+    notes: "获取商品销货数量"
+
+  - name: GetAllPointStockTotal
+    line: 2351
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "point *model.Point"]
+    returns: ["[]int32"]
+    sql: |
+      SELECT * FROM menu_commodity
+      WHERE commodity_id IN (SELECT id FROM commodity WHERE commodity_type IN (1,2,3,5,6,8) AND is_sale != 2 AND is_virtual = 1 AND status = 1)
+        AND menu_id = ? AND status = 1
+    sql_type: SELECT
+    table: menu_commodity, commodity
+    conditions: ["commodity_type IN (1,2,3,5,6,8)", "is_sale != 2", is_virtual=1, status=1, menu_id]
+    notes: "获取所有商品的库存(菜单商品ID列表)"
+
+  - name: HasInventoryPointDrinkStock
+    line: 2365
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, pointId int32]
+    returns: [bool, error]
+    sql: |
+      SELECT * FROM inventory_point
+      WHERE point_id = ? AND commodity_id IN (SELECT id FROM commodity WHERE commodity_type IN (5,6) AND is_sale != 2 AND is_virtual = 1 AND status = 1)
+    sql_type: SELECT
+    table: inventory_point, commodity
+    conditions: [point_id, "commodity_type IN (5,6)", "is_sale != 2", is_virtual=1, status=1]
+    notes: "判断点位是否有饮料可售库存，带5秒Redis缓存"
+
+  - name: DeviceCopyStockAToB
+    line: 2389
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, "fromDeviceId, toDeviceId, containerType int32"]
+    returns: [error]
+    sql: |
+      -- 事务内
+      SELECT * FROM inventory_device_shelf WHERE device_id = ? AND cabinet_id = ?
+      -- 对每个货道：
+      SELECT * FROM inventory_device_shelf WHERE device_id = ? AND cabinet_id = ? AND shelf_id = ? LIMIT 1
+      -- 存在则 UPDATE，不存在则 INSERT
+    sql_type: SELECT/UPDATE/INSERT
+    table: inventory_device_shelf, ai_device_container
+    conditions: [device_id, cabinet_id, containerType]
+    notes: "将设备A的货道库存复制到设备B"

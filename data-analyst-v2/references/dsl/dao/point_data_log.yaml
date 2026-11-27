@@ -1,0 +1,103 @@
+dao_file: point_data_log.go
+receiver: PointDataLog
+struct_var: PointDataLogDao
+methods:
+
+  - name: CreatePointSaleDataLog
+    line: 14
+    receiver: "*PointDataLog"
+    params: [ctx context.Context, data "[]*model.PointSaleDataLog"]
+    returns: [error]
+    sql_type: insert
+    table: point_sale_data_log
+    sql: "INSERT INTO point_sale_data_log (...) VALUES (...)"
+    conditions: []
+    notes: 批量创建，空数组直接返回 nil
+
+  - name: CreatePointShutdownDataLog
+    line: 24
+    receiver: "*PointDataLog"
+    params: [ctx context.Context, data "[]*model.PointShutdownDataLog"]
+    returns: [error]
+    sql_type: insert
+    table: point_shutdown_data_log
+    sql: "INSERT INTO point_shutdown_data_log (...) VALUES (...)"
+    conditions: []
+    notes: 批量创建，空数组直接返回 nil
+
+  - name: CreatePointAbnormalOrderDataLog
+    line: 34
+    receiver: "*PointDataLog"
+    params: [ctx context.Context, data "[]*model.PointAbnormalOrderDataLog"]
+    returns: [error]
+    sql_type: insert
+    table: point_abnormal_order_data_log
+    sql: "INSERT INTO point_abnormal_order_data_log (...) VALUES (...)"
+    conditions: []
+    notes: 批量创建，空数组直接返回 nil
+
+  - name: GetPointSaleDataLogList
+    line: 44
+    receiver: "*PointDataLog"
+    params: [ctx context.Context, day string, pointId int32, companyId int32, page int32, pageSize int32]
+    returns: [list "[]*model.PointSaleDataLog", total int64, err error]
+    sql_type: select
+    table: point_sale_data_log
+    sql: >
+      -- 第一步：获取最新统计时间
+      SELECT create_time FROM point_sale_data_log
+      WHERE company_id = ? AND day = ? [AND point_id = ?]
+      ORDER BY id DESC LIMIT 1;
+      -- 第二步：查询该小时段的数据
+      SELECT * FROM point_sale_data_log
+      WHERE company_id = ? AND day = ? AND create_time >= latestTime取整到小时
+      [AND point_id = ?]
+      ORDER BY id DESC LIMIT ?, ?
+    conditions:
+      - company_id = ?
+      - day = ?
+      - create_time >= 最新统计时间(取整到小时)
+      - "[可选] point_id = ? (当 > 0)"
+    notes: >
+      两步查询：先取最新 create_time 并取整到小时（Format "2006-01-02 15:00:00"），
+      再用该时间过滤查询。带分页和 COUNT。
+
+  - name: GetPointShutdownDataLogList
+    line: 72
+    receiver: "*PointDataLog"
+    params: [ctx context.Context, day string, pointId int32, companyId int32, page int32, pageSize int32]
+    returns: [list "[]*model.PointShutdownDataLog", total int64, err error]
+    sql_type: select
+    table: point_shutdown_data_log
+    sql: >
+      -- 同 GetPointSaleDataLogList 逻辑
+      SELECT * FROM point_shutdown_data_log
+      WHERE company_id = ? AND day = ? AND create_time >= latestTime取整到小时
+      [AND point_id = ?]
+      ORDER BY id DESC LIMIT ?, ?
+    conditions:
+      - company_id = ?
+      - day = ?
+      - create_time >= 最新统计时间(取整到小时)
+      - "[可选] point_id = ? (当 > 0)"
+    notes: 逻辑与 GetPointSaleDataLogList 相同，表不同
+
+  - name: GetPointAbnormalOrderDataLogList
+    line: 99
+    receiver: "*PointDataLog"
+    params: [ctx context.Context, day string, orderNo string, pointId int32, companyId int32, page int32, pageSize int32]
+    returns: [list "[]*model.PointAbnormalOrderDataLog", total int64, err error]
+    sql_type: select
+    table: point_abnormal_order_data_log
+    sql: >
+      SELECT * FROM point_abnormal_order_data_log
+      WHERE company_id = ? AND day = ? AND create_time >= latestTime取整到小时
+      [AND point_id = ?] [AND order_no = ?]
+      ORDER BY id DESC LIMIT ?, ?
+    conditions:
+      - company_id = ?
+      - day = ?
+      - create_time >= 最新统计时间(取整到小时)
+      - "[可选] point_id = ? (当 > 0)"
+      - "[可选] order_no = ?"
+    notes: 逻辑同上，多一个 order_no 可选条件

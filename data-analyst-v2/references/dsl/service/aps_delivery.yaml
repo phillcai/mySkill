@@ -1,0 +1,143 @@
+source_file: app/service/aps_delivery/aps_delivery.go
+line_count: 914
+package: aps_delivery
+struct: ApsDeliveryService
+singleton: "ApsService = &ApsDeliveryService{}"
+
+methods:
+  - name: ApsMakingList
+    line: 34
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, pointId int64, cType int32"
+    returns: "*proto.ApsMakingListResponse, error"
+    logic: "cType=4时异步创建排产 → 获取排产列表 → 批量获取商品 → 组装响应"
+    dao_calls: [dao.ApsDao.DoCreateApsDelivery, dao.ApsDao.GetMakeList]
+    service_calls: [d.GetProductsByDeliveryIds]
+
+  - name: GetProductsByDeliveryIds
+    line: 100
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, deliveryIds []int64"
+    returns: "map[int64][]*model.ApsOrderDeliveryProducts, error"
+    logic: "批量获取排产商品并按deliveryId分组"
+    dao_calls: [dao.ApsDao.GetMakeProductList]
+
+  - name: ApsMake
+    line: 119
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, deliveryId int64, commodityId int64"
+    returns: "*proto.ApsMakeResponse, error"
+    logic: |
+      分布式锁 → 获取商品列表判断needFinish → 验证参数 →
+      事务:更新cooker_status=3 → 更新order_product.status=2 →
+      needFinish则更新delivery.type=2 → WMS出库扣库存
+    dao_calls: [dao.ApsDao.GetMakeProductList, dao.ApsDao.GetApsInfo]
+    service_calls: [devicex.DeviceX.WmsCombineOutWeiBo]
+    notes: "微波炒制;事务操作"
+
+  - name: ApsMakeFinish
+    line: 214
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, deliveryId int64"
+    returns: "*proto.ApsMakeFinishResponse, error"
+    logic: |
+      分布式锁 → DAO完成打包 → 兼容履约(更新booked状态) →
+      未出库商品强制扣库存 → 设备异常未出库强制出库 → 微信通知
+    dao_calls:
+      - dao.ApsDao.ApsMakeFinish
+      - dao.ApsDao.GetApsInfo
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.BookedDao.UpdateBookedStatus
+      - dao.OrderDao.GetOrderProductList
+    service_calls: [devicex.DeviceX.WmsCombineShelfAndShopOut, devicex.DeviceX.WmsCombineOut, wechat.WechatClient.SendByOrderNo]
+
+  - name: GetNoOutProduct
+    line: 268
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, orderNo string"
+    returns: "map[string]int, []*model.OrderProduct"
+    logic: "获取订单商品列表 → 筛选未出库盒菜(非默认/非盒菜/已出库/已分配跳过) → 筛选设备异常未出库"
+    dao_calls: [dao.OrderDao.GetOrderProductList]
+
+  - name: QuickOrder
+    line: 296
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, req *proto.QuickOrderRequest"
+    returns: "*proto.QuickOrderResponse, *errors.AppError"
+    logic: |
+      验证参数 → 分布式锁 → 获取设备/点位信息 → source=1/2时试算价格 →
+      生成orderNo/takeCode → 构建Order/OrderProduct → 获取商品详情 →
+      source=3发送快捷订单到设备 → 异步创建排产
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetAllList
+    service_calls:
+      - device_service.Wechat.WechatOrderTrial
+      - cos_commodity.Commodity.GetDetailByCommodityIds
+      - device_service.NewService().SendQuickOrder
+      - go dao.ApsDao.DoCreateApsDelivery
+    notes: "快捷下单;source: 1美团 2饿了么 3异常店员 4工作餐"
+
+  - name: OutTakeOrder
+    line: 461
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, req *proto.OutTakeOrderRequest"
+    returns: "*proto.OutTakeOrderResponse, error"
+    logic: "遍历外卖订单 → 防重(Redis) → 匹配商品 → QuickOrder下单 → 保存TakeOutOrder记录 → 企微通知"
+    dao_calls: [dao.ApsDao.GetOrderProductItemByTakeOutItems, dao.GormDB().Create]
+    service_calls: [d.QuickOrder, robotmessage.GlobalNotifyService.SendCommonMessage]
+
+  - name: OutTakeItems
+    line: 549
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, req *proto.OutTakeItemsRequest"
+    returns: "*proto.OutTakeItemsResponse, error"
+    logic: "获取外卖商品映射列表(按名称分组)"
+    dao_calls: [dao.ApsDao.GetTakeOutItemsMap]
+
+  - name: OutTakeItemsAdd
+    line: 574
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, req *proto.OutTakeItemsAddRequest"
+    returns: "*proto.OutTakeItemsAddResponse, error"
+    logic: "添加/修改外卖商品映射"
+    dao_calls: [dao.ApsDao.OutTakeItemsAdd]
+
+  - name: OrderStatus
+    line: 586
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, req *proto.OrderStatusRequest"
+    returns: "*proto.OrderStatusResponse, error"
+    logic: "查询订单监控列表 → 按日期/取餐号排序 → 批量获取商品 → 构建状态/异常信息/canMaking"
+    dao_calls: [dao.OrderDao.FindOrderMonitorList, dao.OrderDao.GetOrderProductListByOrderNos]
+
+  - name: PointSkipAutoOrder
+    line: 696
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, req *proto.PointSkipAutoOrderRequest"
+    returns: "*proto.PointSkipAutoOrderResponse, error"
+    logic: "skipAutoOrder=1且之前=0:获取未完成订单 → 更新订单商品状态"
+    dao_calls: [dao.OrderDao.GetUnFinishOrderByPointId, dao.OrderDao.UpdateOrderProductByOrderNos]
+    notes: "设备v1禁用启用k1"
+
+  - name: OrderProductOperation
+    line: 758
+    receiver: "*ApsDeliveryService"
+    params: "ctx *qms.Context, req *proto.OrderProductOperationRequest"
+    returns: "*proto.OrderProductOperationResponse, error"
+    logic: |
+      分布式锁 → opType=1继续运行:重发到上位机 →
+      opType=2重新炒制:检查库存→创建新商品→发送订单 →
+      opType=3完成炒制:更新status=7→更新排产状态
+    dao_calls:
+      - dao.OrderDao.GetOrderProductById
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.UpdateOrderAndProduct
+    service_calls:
+      - devicex.DeviceX.GetProductStockMap
+      - device_order.OrderService.SendOneOrderNew
+      - device_service.NewService().SendQuickOrder
+    notes: "订单异常商品处理;opType: 1继续 2重新炒制 3完成"

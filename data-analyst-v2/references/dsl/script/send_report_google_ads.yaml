@@ -1,0 +1,22 @@
+file: app/subcmd/scripts/send_report_google_ads.go
+package: scripts
+description: Google Ads 广告数据同步
+receiver_struct: SendReport
+
+functions:
+  - name: GoogleAdsSync
+    receiver: "*SendReport"
+    returns: error
+    comment: "Google 广告数据同步（每日定时任务，同步昨天的数据）"
+    logic: 调用 GoogleAdSyncRange(yesterday, yesterday)
+
+  - name: GoogleAdSyncRange
+    receiver: "*SendReport"
+    params:
+      - { name: startDate, type: string }
+      - { name: endDate, type: string }
+    returns: error
+    comment: Google 广告数据同步（指定日期范围）
+    logic:
+      - device_service.App.AppGoogleAdsSync(ctx, {StartDate, EndDate})
+      - 检查 resp.Code=200 和 resp.Data.RecordsSynced

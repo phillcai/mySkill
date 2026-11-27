@@ -1,0 +1,179 @@
+source_file: app/internal/model/fault.go
+line_count: 61
+imports:
+  - time
+
+structs:
+  - name: DeviceFaultWiki
+    comment: "设备故障手册"
+    table_name: device_fault_wiki
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "故障名"
+      - name: FaultCode
+        type: string
+        column: fault_code
+        json: fault_code
+        comment: "8位故障代码"
+      - name: FaultType
+        type: int32
+        column: fault_type
+        json: fault_type
+        comment: "故障类型 0：有故障位，1：没有故障位 2:Xmini故障(ff) 3:Xmini双微波故障(fe) 4:X1.3故障(fd) 5:X1.3丰巢柜故障(fc) 6:X1.5故障(fb) 7:自研冷食柜故障(fg) 8:果昔机故障(fm)"
+      - name: CheckMethod
+        type: string
+        column: check_method
+        json: check_method
+        comment: "排查方法"
+      - name: RepairMethod
+        type: string
+        column: repair_method
+        json: repair_method
+        comment: "处理措施"
+      - name: Level
+        type: int32
+        column: level
+        json: level
+        comment: "故障等级 0:P0 1:P1 2:P2"
+
+  - name: DeviceFaultLog
+    comment: "设备故障日志"
+    table_name: device_fault_log
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态0:待处理，1：已处理，-1：已删除"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: FaultCode
+        type: string
+        column: fault_code
+        json: fault_code
+        comment: "8位故障代码"
+      - name: FaultPosition
+        type: string
+        column: fault_position
+        json: fault_position
+        comment: "故障位置"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: OperationName
+        type: string
+        column: operation_name
+        json: operation_name
+        comment: "操作人"
+      - name: OperationTime
+        type: time.Time
+        column: operation_time
+        json: operation_time
+        comment: "操作时间"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: PositionList
+        type: string
+        column: position_list
+        json: position_list
+        comment: "设备位置商品快照"
+      - name: RunParam
+        type: string
+        column: run_param
+        json: run_param
+        comment: "运行参数"
+
+  - name: DeviceExceptionWiki
+    comment: "设备异常恢复手册"
+    table_name: device_exception_wiki
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态0:待处理，1：已处理，-1：已删除"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "异常名称"
+      - name: ExceptionDesc
+        type: string
+        column: exception_desc
+        json: exception_desc
+        comment: "异常描述"
+      - name: RecoveryDesc
+        type: string
+        column: recovery_desc
+        json: recovery_desc
+        comment: "恢复动作"
+      - name: RepairMethod
+        type: string
+        column: repair_method
+        json: repair_method
+        comment: "处理措施"
+      - name: PositionType
+        type: int32
+        column: position_type
+        json: position_type
+        comment: "类型 0主控，1发热仓"
+      - name: ActionModule
+        type: int32
+        column: action_module
+        json: action_module
+        comment: "动作模块 0x00全部恢复 Ox10冷柜天车全部 0x11冷柜天车取盒 Ox20副柜天车全部 0x21副柜天车送盒入仓 0x22副柜天车存盒 Ox30打包全部 0x31打包开盒 0x32打包放盒 0x33打包出餐"
+      - name: AddressList
+        type: string
+        column: address_list
+        json: address_list
+        comment: "位置下标"

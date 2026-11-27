@@ -1,0 +1,81 @@
+dao_file: central_kitchen_temperature.go
+receiver: centralKitchenTemperature
+struct_var: CentralKitchenTemperature
+methods:
+
+  - name: BatchInsertCentralKitchenTemperature
+    line: 19
+    receiver: "*centralKitchenTemperature"
+    params: [ctx context.Context, data "[]*model.CentralKitchenTemperature"]
+    returns: [error]
+    sql_type: insert
+    table: central_kitchen_temperature
+    sql: "INSERT IGNORE INTO central_kitchen_temperature (...) VALUES (...)"
+    conditions: []
+    notes: >
+      批量插入，每批100条。使用 INSERT IGNORE 跳过重复。
+      唯一索引 idx_record_register (record_time, device_addr, node_id, register_id)。
+      保留首次插入的数据。
+
+  - name: DeleteOldTemperatureRecords
+    line: 53
+    receiver: "*centralKitchenTemperature"
+    params: [ctx context.Context, days int]
+    returns: [error]
+    sql_type: delete
+    table: central_kitchen_temperature
+    sql: "DELETE FROM central_kitchen_temperature WHERE record_time < ?"
+    conditions:
+      - record_time < NOW() - days 天
+    notes: 清理过期记录，cutoffTime 用 time.Now().AddDate(0,0,-days)
+
+  - name: GetLatestRecordTime
+    line: 67
+    receiver: "*centralKitchenTemperature"
+    params: [ctx context.Context, deviceAddr int32]
+    returns: [time.Time, error]
+    sql_type: select
+    table: central_kitchen_temperature
+    sql: "SELECT * FROM central_kitchen_temperature WHERE device_addr = ? ORDER BY record_time DESC LIMIT 1"
+    conditions:
+      - device_addr = ?
+    notes: 返回 record.RecordTime
+
+  - name: CountCentralKitchenTemperature
+    line: 82
+    receiver: "*centralKitchenTemperature"
+    params: [ctx context.Context, deviceAddr int32, nodeId int32, registerId int32, startTime time.Time, endTime time.Time]
+    returns: [int32, error]
+    sql_type: select
+    table: central_kitchen_temperature
+    sql: >
+      SELECT COUNT(*) FROM central_kitchen_temperature
+      WHERE record_time >= ? AND record_time <= ?
+      [AND device_addr = ?] [AND node_id = ?] [AND register_id = ?]
+    conditions:
+      - record_time >= ?
+      - record_time <= ?
+      - "[可选] device_addr = ? (当 > 0)"
+      - "[可选] node_id = ? (当 > 0)"
+      - "[可选] register_id = ? (当 > 0)"
+    notes: ""
+
+  - name: QueryCentralKitchenTemperature
+    line: 111
+    receiver: "*centralKitchenTemperature"
+    params: [ctx context.Context, deviceAddr int32, nodeId int32, registerId int32, startTime time.Time, endTime time.Time, page int32, pageSize int32]
+    returns: ["[]*model.CentralKitchenTemperature", error]
+    sql_type: select
+    table: central_kitchen_temperature
+    sql: >
+      SELECT * FROM central_kitchen_temperature
+      WHERE record_time >= ? AND record_time <= ?
+      [AND device_addr = ?] [AND node_id = ?] [AND register_id = ?]
+      ORDER BY record_time DESC LIMIT ?, ?
+    conditions:
+      - record_time >= ?
+      - record_time <= ?
+      - "[可选] device_addr = ? (当 > 0)"
+      - "[可选] node_id = ? (当 > 0)"
+      - "[可选] register_id = ? (当 > 0)"
+    notes: 分页查询，按记录时间倒序

@@ -1,0 +1,69 @@
+file: app/subcmd/scripts/order.go
+package: scripts
+description: 订单相关脚本（取餐码清理、超时赔付、CCPP 退款、退款审核、取消订单退款队列）
+receiver_struct: SendOrder / SendReport
+
+functions:
+  - name: OrderTakeSuccessDeletePickUpCode
+    receiver: "*SendOrder"
+    returns: error
+    comment: "订单取餐完成 1 小时后删除取餐码锁"
+    logic:
+      - 查询 1~6 小时前取餐成功的订单
+      - 取餐码与订单号能对应上 + 无锁定未出库 + 非最后一单 → 删除取餐码锁
+
+  - name: OrderCookingTimeOut
+    receiver: "*SendOrder"
+    returns: error
+    comment: 超时赔付（对未制作完成的用户发券）
+    logic:
+      - 查询 6 小时内 status=1,2 的订单
+      - 批量获取 orderExt 和赔付信息
+      - 若 preTakeTime + reparation.Seconds + offset < now 且有未出库的盒菜/米饭
+      - 调用 device_service.Activity.CheckNeedReparation
+
+  - name: CCPPSendOrderRefund
+    receiver: "*SendOrder"
+    returns: error
+    comment: "每天定时跑 CCPP 退款订单"
+    logic:
+      - dao.OrderDao.SearchOrderRefundByYesterday
+      - 仅 CCPP 支付 + 3 天内创建
+      - ccpp.Pay.CreateRefund
+      - 成功 → 更新退款单状态 + 标记 order_product_ext.is_refund
+      - 失败 → 标记失败
+      - dao.OrderDao.CreateOrderRefundHistory
+
+  - name: OrderRefundApplyCheck
+    receiver: "*SendReport"
+    returns: error
+    comment: "每 30 秒审核一次用户退款申请"
+    logic:
+      - dao.OrderDao.GetOrderRefundApplyList
+      - status=Pending → device_service.Order.CheckOrderRefundApply
+
+  - name: ProcessCancelOrderProductQueue
+    receiver: "*SendOrder"
+    returns: error
+    comment: "处理取消订单商品队列（Redis RPOP，每次处理一条）"
+    logic:
+      - Redis RPop CancelOrderProductQueue
+      - 解析 CancelOrderProductMessage(OrderNo + OrderProductIdList)
+      - 调用 processCancelOrderProductRefund
+      - 失败发 Lark 告警
+
+  - name: processCancelOrderProductRefund
+    receiver: "*SendOrder"
+    params:
+      - { name: ctx, type: "*qms.Context" }
+      - { name: msg, type: "*dto.CancelOrderProductMessage" }
+    returns: error
+    comment: 处理订单商品退款（幂等）
+    steps:
+      - 分布式锁 cancel_order_product_refund:{orderNo}（30s）
+      - 检查订单状态（未支付/已取消不退款）
+      - 检查商品是否已退款（跳过）
+      - adminService.DoRefundOrderWithProduct 执行退款
+      - 通知设备取消制作 MQTT_MSG_TYPE_Cancel_And_Error
+      - CheckAndCancelOrderIfNoValidProduct 检查是否需要取消整个订单
+      - Lark 告警

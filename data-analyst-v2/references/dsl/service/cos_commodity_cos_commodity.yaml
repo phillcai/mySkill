@@ -1,0 +1,19 @@
+source_file: app/service/cos_commodity/cos_commodity.go
+line_count: 23
+package: cos_commodity
+
+methods:
+  - name: Post
+    line: 10
+    receiver: ""
+    params: "ctx *qms.Context, api string, input interface{}, output interface{}"
+    returns: "error"
+    logic: "获取商品服务地址 → http.PostJson"
+
+  - name: GetCosCommodityServiceName
+    line: 16
+    receiver: ""
+    params: ""
+    returns: "string"
+    logic: "从conf读取commodity_server,默认http://cookhere-backend-cos-commodity"
+    notes: "后面的代码(unreachable)是旧逻辑"

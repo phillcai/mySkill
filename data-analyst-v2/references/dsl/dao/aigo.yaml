@@ -1,0 +1,42 @@
+dao_file: aigo.go
+receiver: Aigo
+struct_var: AigoDao
+methods:
+
+  - name: GetCommodityInfo
+    line: 14
+    receiver: "*Aigo"
+    params: [ctx context.Context, ids "[]int64"]
+    returns: ["map[int64]*model.AigoProduct", error]
+    sql_type: select
+    table: aigo_product
+    db_name: aigo
+    sql: "SELECT * FROM aigo_product WHERE id IN (?)"
+    conditions:
+      - id IN (?)
+    notes: 使用 GormDB("aigo") 连接 aigo 库。返回 map，key=Id。
+
+  - name: GetDishesCraftList
+    line: 26
+    receiver: "*Aigo"
+    params: [ctx context.Context, tempType int32]
+    returns: ["map[int64]string", error]
+    sql_type: select
+    table: jbd_device_product_code / jbd_dishes_craft
+    db_name: iot
+    sql: >
+      -- tempType=0:
+      SELECT productId, cookcode FROM jbd_device_product_code WHERE cookBoxType = 0;
+      -- tempType!=0:
+      SELECT b.productId, a.craft_code AS cookcode
+      FROM jbd_dishes_craft AS a
+      LEFT JOIN jbd_device_product_code AS b ON a.sixCookcode = b.sixCookcode AND b.cookBoxType = 0
+      WHERE a.temp_limit = ?
+    conditions:
+      - "[tempType=0] cookBoxType = 0"
+      - "[tempType!=0] a.temp_limit = ? AND b.cookBoxType = 0"
+    notes: >
+      使用 GormDB("iot") 连接 IoT 库。
+      返回 map[productId]cookcode。
+      tempType=0 直接查 jbd_device_product_code；
+      tempType!=0 则 JOIN jbd_dishes_craft。

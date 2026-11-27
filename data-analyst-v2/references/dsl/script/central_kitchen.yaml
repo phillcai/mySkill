@@ -1,0 +1,222 @@
+source_file: app/subcmd/scripts/central_kitchen.go
+line_count: 1682
+functions:
+  - name: CreateCentralKitchenWeekProduction
+    line: 37
+    receiver: "*SendOrder"
+    params: ["day string"]
+    returns: [error]
+    logic: |
+      每周日生成两周后的央厨周生产单Lark多维表格。
+      1. 计算两周后的周日日期(可通过day参数覆盖)
+      2. 从Redis缓存获取或从Lark查找AppToken
+      3. 无AppToken时复制模板表格(重试1次，延迟5s)，等待20s
+      4. 遍历所有数据表，将日期偏移字段名(如"0-盒菜")重命名为实际日期(如"0712盒菜")
+      5. 处理表: 本周生产单, 本周动态增&减产单, 算法快照, ESG本周生产单, ESG算法快照
+    dao_calls: []
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: "prd-sg/qa环境执行"
+
+  - name: SyncCentralKitchenWeekProduction
+    line: 135
+    receiver: "*SendOrder"
+    params: ["isNextWeek int32"]
+    returns: [error]
+    logic: |
+      每10分钟同步Lark央厨生产单到数据库。
+      1. isNextWeek: 0=本周, 1=下周, 2=下下周
+      2. 检查Lark表格revision是否有更新
+      3. 处理"本周生产单"和"ESG本周生产单"
+      4. 解析商品ID、计划产量、盒菜工艺、是否新菜
+      5. 追加调料生产单(主菜数量*调料比例*spiceRate)
+      6. 追加鸡胸肉(ckPickingTaskSpicesConf配置, 盒菜数量的N%)
+      7. 保留已有ActualProd(已生产数量)
+      8. 下架商品发送Lark预警
+      9. 2秒并发锁避免覆盖手动入库
+    dao_calls:
+      - dao.Commodity.GetAllCommodity
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.CentralKitchenDao.GetCentralKitchenProductionByProductionDate
+      - dao.CentralKitchenDao.SyncCentralKitchenProduction
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+      - alert_notice.AlertNotice.CommonNoticeLark
+    notes: "spiceRate从ckProductionSpicesConf配置获取，默认1.05"
+
+  - name: getCentralKitchenWeekProductionAppToken
+    line: 482
+    receiver: "*SendOrder"
+    params: ["ctx context.Context", "fileName string"]
+    returns: [string]
+    logic: |
+      获取央厨周生产单的AppToken。从Lark文件夹中按文件名匹配。
+    dao_calls: []
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: ""
+
+  - name: CreateCentralKitchenWeekProductionByMenu
+    line: 511
+    receiver: "*SendOrder"
+    params: ["sundayStr string"]
+    returns: [error]
+    logic: |
+      每周五11:00根据菜单提前生成两周后的"本周生产单"。
+      1. 获取Lark多维表格所有数据表
+      2. 读取各表数据: 本周生产单, ESG本周生产单, 菜单, 动态增减产单, 算法快照
+      3. 清空各表旧记录
+      4. 调用 handleCentralKitchenWeekProductionByMenu 处理央厨
+      5. 调用 handleEsgCentralKitchenWeekProductionByMenu 处理ESG
+      6. 成功后发送Lark通知
+    dao_calls: []
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: ""
+
+  - name: handleCentralKitchenWeekProductionByMenu
+    line: 697
+    receiver: "*SendOrder"
+    params: ["ctx *qms.Context", "sunday time.Time", "cacheData *BitableAppToken", "productionTableToken string", "snapshotTableToken string", "dynamicProductionTableToken string", "kitchenMenus []*model.TKitchenMenu", "kitchenMenusMap map[int32]*model.TKitchenMenu"]
+    returns: [error]
+    logic: |
+      处理央厨周生产单-菜单。
+      1. 从BI获取央厨生产预测数据
+      2. 按商品/日期构建生产单
+      3. 追加调料(spiceRate)和鸡胸肉
+      4. 写入Lark: 本周生产单 + 算法快照 + 动态增减产单
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenWeekProductionByMenu
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+      - dao.AdminDao.GetAdminConfigValue
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - lark.AlertNoticeDevelop
+    notes: ""
+
+  - name: handleEsgCentralKitchenWeekProductionByMenu
+    line: 893
+    receiver: "*SendOrder"
+    params: ["ctx *qms.Context", "sunday time.Time", "cacheData *BitableAppToken", "productionTableToken string", "snapshotTableToken string", "kitchenMenus []*model.TKitchenMenuESG", "kitchenMenusMap map[int32]*model.TKitchenMenuESG"]
+    returns: [error]
+    logic: |
+      处理ESG央厨周生产单-菜单。逻辑与handleCentralKitchenWeekProductionByMenu类似，
+      但使用ESG菜单数据和GetEsgCentralKitchenWeekProductionByMenu。
+    dao_calls:
+      - dao.FenJianCarDao.GetEsgCentralKitchenWeekProductionByMenu
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+      - dao.AdminDao.GetAdminConfigValue
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - lark.AlertNoticeDevelop
+    notes: "动态增减产单部分已注释"
+
+  - name: UpdateCentralKitchenWeekDynamicProduction
+    line: 1089
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      每天08:00更新两天后的"本周动态增&减产单"。
+      1. 获取BI动态增减产数据
+      2. 更新动态减产量字段
+      3. 同步更新周生产单的计划产量(原值+动态值)
+      4. 重新计算调料和鸡胸肉数量
+      5. 周五时调整t+2的数据(而非t+1)
+      6. 发送Lark通知变更明细
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.FenJianCarDao.GetCentralKitchenWeekDynamicProductionByBi
+      - dao.Commodity.BatchGetCommoditySpices
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - lark.AlertNoticeDevelop
+    notes: "ignoreDynamicProductionConf配置可忽略特定日期"
+
+  - name: getCKProductionSpicesConf
+    line: 1375
+    receiver: null
+    params: ["ctx context.Context"]
+    returns: ["*CKProductionSpicesConf", "error"]
+    logic: |
+      获取央厨生产单调料配置。从admin_config读取ckProductionSpicesConf。
+      默认值: default=1.05, date={}
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+    service_calls: []
+    notes: ""
+
+  - name: CreateCentralKitchenInventorySnapshot
+    line: 1396
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      每日记录一次央厨库存快照。
+      1. 清空昨日快照
+      2. 获取央厨库存并按type/commodityId/productionDate聚合
+      3. 批量插入快照记录
+    dao_calls:
+      - dao.CentralKitchenDao.DeleteCentralKitchenInventorySnapshot
+      - dao.CentralKitchenDao.GetAllCentralKitchenInventoryList
+      - dao.Commodity.GetAllCommodity
+      - dao.CentralKitchenDao.BatchInsertCentralKitchenInventorySnapshot
+    service_calls: []
+    notes: ""
+
+  - name: SyncCentralKitchenProductionData
+    line: 1475
+    receiver: "*SendReport"
+    params: ["day string"]
+    returns: [error]
+    logic: |
+      每日记录一次实际生产库存(重跑前3天数据)。
+      循环调用 SyncCentralKitchenProductionDataByDay。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: SyncCentralKitchenProductionDataByDay
+    line: 1500
+    receiver: "*SendReport"
+    params: ["ctx *qms.Context", "day string"]
+    returns: [error]
+    logic: |
+      记录每日实际生产库存。
+      1. 统计生产库存数据(StatisticCentralKitchenProductionData)
+      2. 清空并重建当日数据
+      3. 获取商品销货数量(DisposeQty)
+      4. 获取生产单数据(PlanProd/ActualProd)
+      5. 从ERP获取实际生产数据
+      6. 计算生产类型: 1=CK自产, 2=OEM外采, 3=ESG采购
+      7. 盒菜价格计算: price*60/100(向下取整)
+    dao_calls:
+      - dao.CentralKitchenDao.StatisticCentralKitchenProductionData
+      - dao.CentralKitchenDao.DeleteCentralKitchenProductionData
+      - dao.Inventory.GetCommodityDisposeQty
+      - dao.CentralKitchenDao.GetCentralKitchenProductionByProductionDate
+      - dao.Commodity.GetByIds
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.CentralKitchenDao.CreateCentralKitchenProductionData
+    service_calls:
+      - erp.SearchCommodityInbound
+    notes: ""
+
+  - name: TempSyncCentralKitchenProductionData
+    line: 1661
+    receiver: "*SendReport"
+    params: ["startDay string", "endDay string"]
+    returns: [error]
+    logic: |
+      临时脚本: 批量补跑指定日期范围的实际生产库存数据。
+      逐天调用SyncCentralKitchenProductionDataByDay，每天间隔1秒。
+    dao_calls: []
+    service_calls: []
+    notes: "临时脚本"

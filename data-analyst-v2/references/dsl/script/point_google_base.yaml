@@ -1,0 +1,64 @@
+file: app/subcmd/scripts/point_google_base.go
+package: scripts
+description: 点位间距离计算脚本（调用 Google Maps Distance Matrix API）
+receiver_struct: PointGoogleBaseScript
+
+structs:
+  - name: PointGoogleBaseScript
+    fields: []
+
+functions:
+  - name: Run
+    receiver: "*PointGoogleBaseScript"
+    returns: error
+    comment: 执行点位距离计算脚本
+    steps:
+      - getMonitoredPoints 获取所有监控点位(is_monitor=1 且有坐标)
+      - 生成版本号(时间戳)
+      - calculatePointDistances 计算所有点位间距离
+
+  - name: getMonitoredPoints
+    receiver: "*PointGoogleBaseScript"
+    returns: "([]*model.Point, error)"
+    logic: "查询 is_monitor=1 AND longitude!=0 AND latitude!=0 AND is_delete=0"
+
+  - name: calculatePointDistances
+    receiver: "*PointGoogleBaseScript"
+    params:
+      - { name: ctx, type: "*qms.Context" }
+      - { name: points, type: "[]*model.Point" }
+      - { name: version, type: int32 }
+    returns: error
+    logic:
+      - 额外添加三个虚拟点位：
+        - "央厨(id=-1, 1.31317, 103.752)"
+        - "交班点(id=-2, 1.31666, 103.765)"
+        - "交班点2(id=-3, 1.35, 103.94)"
+      - 遍历每个点位调用 calculateDistancesForPoint
+
+  - name: calculateDistancesForPoint
+    receiver: "*PointGoogleBaseScript"
+    params:
+      - { name: ctx, type: "*qms.Context" }
+      - { name: fromPoint, type: "*model.Point" }
+      - { name: allPoints, type: "[]*model.Point" }
+      - { name: version, type: int32 }
+    returns: error
+    logic:
+      - 排除自己和已有记录(point_google_base)
+      - 每批 25 个目的地调用 google_map.GetDistanceMatrixByTime
+      - 出发时间 = 后天 10:00
+      - saveDistanceResults 批量保存
+      - 批次间隔 100ms
+
+  - name: saveDistanceResults
+    receiver: "*PointGoogleBaseScript"
+    comment: 批量保存距离结果到 point_google_base 表
+
+  - name: saveDistancePoint
+    receiver: "*PointGoogleBaseScript"
+    comment: 保存单条距离记录
+
+  - name: ExecutePointGoogleBaseScript
+    returns: error
+    comment: 执行入口

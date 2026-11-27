@@ -1,0 +1,167 @@
+dao_file: cs_dashboard_cache.go
+package: dao
+receiver_type: CsDashboardCacheDAO
+singleton: CsDashboardCacheDao = CsDashboardCacheDAO{}
+tables:
+  - cs_dashboard_daily (model.CsDashboardDaily)
+  - "`order` (仅 getActivePointIds)"
+
+structs:
+  - name: activePointIdRow
+    line: 299
+    fields:
+      - { name: PointId, type: int32, column: point_id }
+    table_name: order
+
+methods:
+  - name: GetCachedDailyMetrics
+    line: 21
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, startDate string, endDate string, pointId int32, excludeReviews bool]
+    returns: [results []*model.CsDashboardDaily, err error]
+    sql_type: SELECT
+    table: cs_dashboard_daily
+    sql: |
+      SELECT * FROM cs_dashboard_daily
+       WHERE report_date >= ? AND report_date <= ?
+         AND point_id = ? AND exclude_reviews = ?
+       ORDER BY report_date ASC;
+    conditions:
+      - { field: report_date,      op: ">=", param: startDate }
+      - { field: report_date,      op: "<=", param: endDate }
+      - { field: point_id,         op: "=",  param: pointId }
+      - { field: exclude_reviews,  op: "=",  param: "exFlag (0 or 1)" }
+    notes: "excludeReviews=true → exFlag=1, false → exFlag=0"
+
+  - name: ComputeAndSaveDailyMetrics
+    line: 39
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, date string, pointId int32, excludeReviews bool]
+    returns: [err error]
+    sql_type: ~
+    table: cs_dashboard_daily
+    sql: ~
+    conditions: []
+    notes: |
+      编排方法(无直接 SQL): 构造 CsDashboardFilter 后依次调用:
+      1. computeFeedbackMetrics → CsDashboardDao.GetFeedbackKpi, GetChannelShare, GetIssueTypeDistribution
+      2. computeOrderMetrics → CsDashboardDao.GetOrderKpi
+      3. computeFulfillmentMetrics → CsDashboardFulfillmentDao.GetDailyFulfillmentOverview
+      4. computeRefundMetrics → CsDashboardDao.GetRefundTrend, GetReplaceCountByBucket, GetRefundReasonDistribution, GetAutoManualReviewTrend
+      5. computeChannelProcessTime → CsDashboardDao.GetChannelProcessTime
+      最后调用 upsertDailyRecord UPSERT 到缓存
+
+  - name: computeFeedbackMetrics
+    line: 85
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, record *model.CsDashboardDaily]
+    returns: ~
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: |
+      调用 CsDashboardDao 的3个方法:
+      - GetFeedbackKpi → 填充 FeedbackTotal, FeedbackAutoClose, FeedbackPhone
+      - GetChannelShare → JSON 序列化到 FeedbackByChannel
+      - GetIssueTypeDistribution → 按 constconfig 映射 MainIssueType, 序列化到 FeedbackByMainIssue 和 FeedbackBySecondary
+
+  - name: computeOrderMetrics
+    line: 136
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, record *model.CsDashboardDaily]
+    returns: ~
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "调用 CsDashboardDao.GetOrderKpi → 填充 OrderCount, OrderAnomaly"
+
+  - name: computeFulfillmentMetrics
+    line: 148
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, record *model.CsDashboardDaily]
+    returns: ~
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "调用 CsDashboardFulfillmentDao.GetDailyFulfillmentOverview → 累加 FulfillmentTotal, FulfillmentCompleted, FulfillmentAnomaly"
+
+  - name: computeRefundMetrics
+    line: 161
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, record *model.CsDashboardDaily]
+    returns: ~
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: |
+      调用 CsDashboardDao 的4个方法:
+      - GetRefundTrend → 累加 RefundCount, RefundAmount
+      - GetReplaceCountByBucket → 累加 ReplaceCount
+      - GetRefundReasonDistribution → 按 apply_reason 分组 JSON 序列化到 RefundByReason; 累加 RefundApplyCount, RefundAutoCount, RefundTotalApply
+      - GetAutoManualReviewTrend → JSON 序列化到 RefundReview (auto_pass/manual_pass/rejected/pending)
+
+  - name: computeChannelProcessTime
+    line: 224
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, filter CsDashboardFilter, record *model.CsDashboardDaily]
+    returns: ~
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: |
+      调用 CsDashboardDao.GetChannelProcessTime → 按 source_channel 分组, 存储 {count, total_sec} JSON 到 ChannelProcessTime
+      total_sec = AvgSeconds * TicketCount (便于跨天加权平均)
+
+  - name: upsertDailyRecord
+    line: 244
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, record *model.CsDashboardDaily]
+    returns: [err error]
+    sql_type: SELECT + UPDATE / INSERT
+    table: cs_dashboard_daily
+    sql: |
+      -- 查找: SELECT * FROM cs_dashboard_daily WHERE report_date=? AND point_id=? AND exclude_reviews=? LIMIT 1;
+      -- 存在(id>0): UPDATE cs_dashboard_daily SET ... WHERE id=?;
+      -- 不存在: INSERT INTO cs_dashboard_daily (...) VALUES (...);
+    conditions:
+      - { field: report_date,     op: "=", param: record.ReportDate }
+      - { field: point_id,        op: "=", param: record.PointId }
+      - { field: exclude_reviews, op: "=", param: record.ExcludeReviews }
+    notes: "UPSERT: 唯一键 = report_date + point_id + exclude_reviews; 插入时设 created_at"
+
+  - name: ComputeDailyForAllPoints
+    line: 263
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, date string]
+    returns: [err error]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: |
+      编排方法:
+      1. 调用 getActivePointIds 获取当天有订单的活跃点位
+      2. 两轮计算(excludeReviews=false/true):
+         - 全局数据(pointId=0)
+         - 逐点位调用 ComputeAndSaveDailyMetrics
+
+  - name: getActivePointIds
+    line: 306
+    receiver: "*CsDashboardCacheDAO"
+    params: [ctx context.Context, date string]
+    returns: [ids []int32, err error]
+    sql_type: SELECT (DISTINCT)
+    table: "`order`"
+    sql: |
+      SELECT DISTINCT point_id FROM `order`
+       WHERE DATE(create_time) = ? AND status NOT IN (0, -4) AND pay_time > '2020-01-01';
+    conditions:
+      - { field: "DATE(create_time)", op: "=", param: date }
+      - { field: status, op: "NOT IN", value: "[0, -4]" }
+      - { field: pay_time, op: ">", value: "'2020-01-01'" }
+    notes: "Go 后处理: 过滤 point_id > 0"

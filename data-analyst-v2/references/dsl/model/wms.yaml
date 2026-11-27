@@ -1,0 +1,560 @@
+source_file: app/internal/model/wms.go
+line_count: 231
+
+structs:
+  - name: Inventory
+    table_name: ims_inventory
+    fields:
+      - name: ID
+        type: int64
+        json: "id,ommitempty"
+        gorm: "column:id"
+      - name: AppID
+        type: int64
+        json: "app_id,ommitempty"
+        gorm: "column:app_id"
+      - name: SkuID
+        type: string
+        json: "sku_id,ommitempty"
+        gorm: "column:sku_id"
+      - name: BizID
+        type: string
+        json: "biz_id,ommitempty"
+        gorm: "column:biz_id"
+      - name: Amount
+        type: int64
+        json: "amount,ommitempty"
+        gorm: "column:amount"
+      - name: SellableAmount
+        type: int64
+        json: "sellable_amount,ommitempty"
+        gorm: "column:sellable_amount"
+      - name: LockedAmount
+        type: int64
+        json: "locked_amount,ommitempty"
+        gorm: "column:locked_amount"
+      - name: Version
+        type: int64
+        json: "version,ommitempty"
+        gorm: "column:version"
+      - name: UpdateTime
+        type: time.Time
+        json: "update_time,ommitempty"
+        gorm: "column:update_time"
+      - name: CreateTime
+        type: time.Time
+        json: "create_time,ommitempty"
+        gorm: "column:create_time"
+
+  - name: Journal
+    table_name: ims_journal
+    fields:
+      - name: ID
+        type: int64
+        json: "id,ommitempty"
+        gorm: "column:id"
+      - name: AppID
+        type: int64
+        json: "app_id,ommitempty"
+        gorm: "column:app_id"
+      - name: SkuID
+        type: string
+        json: "sku_id,ommitempty"
+        gorm: "column:sku_id"
+      - name: BizID
+        type: string
+        json: "biz_id,ommitempty"
+        gorm: "column:biz_id"
+      - name: UUID
+        type: string
+        json: "uuid,ommitempty"
+        gorm: "column:uuid"
+      - name: BizSource
+        type: int32
+        json: "biz_source,ommitempty"
+        gorm: "column:biz_source"
+        comment: "操作来源：1. 正向（订单）2. 履约 3. 货柜（COS后台）"
+      - name: BizSourceNo
+        type: string
+        json: "biz_source_no,ommitempty"
+        gorm: "column:biz_source_no"
+        comment: "业务来源编号，如订单号、货柜事件ID、调拨单号等"
+      - name: OperatorId
+        type: int64
+        json: "operator_id,ommitempty"
+        gorm: "column:operator_id"
+        comment: "操作人"
+      - name: OpType
+        type: int32
+        json: "op_type,ommitempty"
+        gorm: "column:op_type"
+        comment: "操作类型：1. 订单占用 2. 取消占用 3. 销售出库 4. 多取出库 5. 手工入库 6. 手工出库 7. 绑定货柜入库 8. 解绑货柜出库"
+      - name: OpReason
+        type: string
+        json: "op_reason,ommitempty"
+        gorm: "column:op_reason"
+        comment: "操作原因"
+      - name: Amount
+        type: int64
+        json: "amount,ommitempty"
+        gorm: "column:amount"
+      - name: SellableAmount
+        type: int64
+        json: "sellable_amount,ommitempty"
+        gorm: "column:sellable_amount"
+      - name: LockedAmount
+        type: int64
+        json: "locked_amount,ommitempty"
+        gorm: "column:locked_amount"
+      - name: BeforeAmount
+        type: int64
+        json: "before_amount,ommitempty"
+        gorm: "column:before_amount"
+      - name: BeforeSellableAmount
+        type: int64
+        json: "before_sellable_amount,ommitempty"
+        gorm: "column:before_sellable_amount"
+      - name: BeforeLockedAmount
+        type: int64
+        json: "before_locked_amount,ommitempty"
+        gorm: "column:before_locked_amount"
+      - name: AfterAmount
+        type: int64
+        json: "after_amount,ommitempty"
+        gorm: "column:after_amount"
+      - name: AfterSellableAmount
+        type: int64
+        json: "after_sellable_amount,ommitempty"
+        gorm: "column:after_sellable_amount"
+      - name: AfterLockedAmount
+        type: int64
+        json: "after_locked_amount,ommitempty"
+        gorm: "column:after_locked_amount"
+      - name: UpdateTime
+        type: time.Time
+        json: "update_time,ommitempty"
+        gorm: "column:update_time"
+      - name: CreateTime
+        type: time.Time
+        json: "create_time,ommitempty"
+        gorm: "column:create_time"
+
+  - name: Warehouse
+    comment: "仓库表"
+    table_name: wms_warehouse
+    fields:
+      - name: ID
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: AppID
+        type: int64
+        json: app_id
+        gorm: "column:app_id"
+      - name: WarehouseExtID
+        type: int64
+        json: warehouse_ext_id
+        gorm: "column:warehouse_ext_id"
+      - name: WarehouseType
+        type: int32
+        json: warehouse_type
+        gorm: "column:warehouse_type"
+      - name: Deleted
+        type: int32
+        json: deleted
+        gorm: "column:deleted"
+      - name: OldExtID
+        type: int64
+        json: old_ext_id
+        gorm: "column:old_ext_id"
+      - name: Update
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: Create
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+
+  - name: UpdateWarehouseModel
+    comment: "仓库更新模型（非DB表）"
+    table_name: ~
+    fields:
+      - name: IndexID
+        type: int64
+      - name: IndexType
+        type: int32
+      - name: Data
+        type: "*Warehouse"
+
+  - name: ProductBatchNo
+    comment: "商品-批次表"
+    table_name: wms_product_batchno
+    fields:
+      - name: ID
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: AppID
+        type: int64
+        json: app_id
+        gorm: "column:app_id"
+      - name: WMSWareHouseID
+        type: int64
+        json: wms_warehouse_id
+        gorm: "column:wms_warehouse_id"
+      - name: SkuID
+        type: string
+        json: sku_id
+        gorm: "column:sku_id"
+      - name: BathNo
+        type: string
+        json: batch_no
+        gorm: "column:batch_no"
+      - name: Amount
+        type: int64
+        json: amount
+        gorm: "column:amount"
+      - name: PeriodAmount
+        type: int64
+        json: period_amount
+        gorm: "column:period_amount"
+      - name: ExpireTime
+        type: time.Time
+        json: expire_time
+        gorm: "column:expire_time"
+      - name: Update
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: Create
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+
+  - name: FlowRecord
+    comment: "流水记录表"
+    table_name: wms_flow_record
+    fields:
+      - name: ID
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: AppID
+        type: int64
+        json: app_id
+        gorm: "column:app_id"
+      - name: WMSWareHouseID
+        type: int64
+        json: wms_warehouse_id
+        gorm: "column:wms_warehouse_id"
+      - name: CabinetID
+        type: int64
+        json: cabinet_id
+        gorm: "cabinet_id"
+      - name: CabinetType
+        type: int32
+        json: cabinet_type
+        gorm: "cabinet_type"
+      - name: ShelfID
+        type: int32
+        json: shelf_id
+        gorm: "shelf_id"
+      - name: Type
+        type: int
+        json: type
+        gorm: "column:type"
+      - name: SkuID
+        type: string
+        json: sku_id
+        gorm: "column:sku_id"
+      - name: BathNo
+        type: string
+        json: batch_no
+        gorm: "column:batch_no"
+      - name: Reason
+        type: string
+        json: reason
+        gorm: "column:reason"
+      - name: Amount
+        type: int64
+        json: amount
+        gorm: "column:amount"
+      - name: PeriodAmount
+        type: int64
+        json: period_amount
+        gorm: "column:period_amount"
+      - name: BeforeAmount
+        type: int64
+        json: before_amount
+        gorm: "column:before_amount"
+      - name: BeforePeriodAmount
+        type: int64
+        json: before_period_amount
+        gorm: "column:before_period_amount"
+      - name: AfterAmount
+        type: int64
+        json: after_amount
+        gorm: "column:after_amount"
+      - name: AfterPeriodAmount
+        type: int64
+        json: after_period_amount
+        gorm: "column:after_period_amount"
+      - name: OperatorID
+        type: int64
+        json: operator_id
+        gorm: "column:operator_id"
+      - name: UUID
+        type: string
+        json: uuid
+        gorm: "column:uuid"
+      - name: Direction
+        type: int
+        json: direction
+        gorm: "column:direction"
+      - name: ExpireTime
+        type: time.Time
+        json: expire_time
+        gorm: "column:expire_time"
+      - name: Update
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: Create
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+
+  - name: InOutModel
+    comment: "出入库操作模型（非DB表）"
+    table_name: ~
+    fields:
+      - name: AppID
+        type: int64
+      - name: OPType
+        type: int32
+      - name: OpreatorID
+        type: int64
+      - name: Data
+        type: "[]*MultiWarehouseBatchSku"
+      - name: UUID
+        type: string
+      - name: Reason
+        type: string
+      - name: WithoutShelf
+        type: int32
+      - name: BizSource
+        type: int32
+      - name: BizSourceNo
+        type: string
+
+  - name: MultiWarehouseBatchSku
+    table_name: ~
+    fields:
+      - name: ID
+        type: int64
+        comment: "仓库内部ID"
+      - name: BatchSkus
+        type: "[]*BatchSku"
+
+  - name: BatchSku
+    table_name: ~
+    fields:
+      - name: SkuId
+        type: string
+        comment: "sku_id"
+      - name: BatchNo
+        type: string
+        comment: "批次号"
+      - name: Amount
+        type: int64
+        comment: "操作数量"
+      - name: ExpireTime
+        type: int64
+        comment: "过期时间 选填"
+      - name: Version
+        type: string
+        comment: "Sku版本号"
+      - name: CabinetID
+        type: int64
+        comment: "货柜ID"
+      - name: CabinetType
+        type: int32
+        comment: "货柜Type"
+      - name: ShelfID
+        type: int32
+        comment: "货道ID"
+      - name: ExtendId
+        type: int64
+        comment: "外部id，不做任何逻辑、原路返回"
+
+  - name: PageRequest
+    table_name: ~
+    fields:
+      - name: Page
+        type: int32
+      - name: PageSize
+        type: int32
+
+  - name: PageReply
+    table_name: ~
+    fields:
+      - name: CurrentPage
+        type: int32
+      - name: PageSize
+        type: int32
+      - name: Total
+        type: int32
+
+  - name: WmsShelf
+    comment: "WMS货道信息表 用于无人餐厅类仓库"
+    table_name: wms_shelf
+    fields:
+      - name: ID
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: AppID
+        type: int64
+        json: app_id
+        gorm: "column:app_id"
+      - name: WMSWareHouseID
+        type: int64
+        json: wms_warehouse_id
+        gorm: "column:wms_warehouse_id"
+      - name: CabinetId
+        type: int64
+        json: cabinet_id
+        gorm: "column:cabinet_id"
+      - name: CabinetType
+        type: int32
+        json: cabinet_type
+        gorm: "column:cabinet_type"
+      - name: ShelfId
+        type: int32
+        json: shelf_id
+        gorm: "column:shelf_id"
+      - name: ShelfMax
+        type: int32
+        json: shelf_max
+        gorm: "column:shelf_max"
+      - name: SkuId
+        type: string
+        json: sku_id
+        gorm: "column:sku_id"
+      - name: Amount
+        type: int32
+        json: amount
+        gorm: "column:amount"
+      - name: Version
+        type: int64
+        json: version
+        gorm: "column:version"
+      - name: ShelfStatus
+        type: int32
+        json: shelf_status
+        gorm: "column:shelf_status"
+      - name: Update
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: Create
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+      - name: LockAmount
+        type: int64
+        json: lock_amount
+        gorm: "column:lock_amount"
+      - name: TallyTime
+        type: time.Time
+        json: tally_time
+        gorm: "column:tally_time"
+
+  - name: WmsShelfBatchNo
+    comment: "WMS货道批次信息表 用于无人餐厅类仓库"
+    table_name: wms_shelf_batchno
+    fields:
+      - name: ID
+        type: int64
+        json: id
+        gorm: "column:id"
+      - name: AppID
+        type: int64
+        json: app_id
+        gorm: "column:app_id"
+      - name: WMSWareHouseID
+        type: int64
+        json: wms_warehouse_id
+        gorm: "column:wms_warehouse_id"
+      - name: CabinetId
+        type: int64
+        json: cabinet_id
+        gorm: "column:cabinet_id"
+      - name: ShelfType
+        type: int32
+        json: shelf_type
+        gorm: "column:shelf_type"
+      - name: ShelfId
+        type: int32
+        json: shelf_id
+        gorm: "column:shelf_id"
+        comment: "货道id(连续) 基于固定规则生成, 与restaurant.container.num 对应, 人工识别用"
+      - name: SkuId
+        type: string
+        json: sku_id
+        gorm: "column:sku_id"
+      - name: BathNo
+        type: string
+        json: batch_no
+        gorm: "column:batch_no"
+      - name: Amount
+        type: int64
+        json: amount
+        gorm: "column:amount"
+      - name: ExpireTime
+        type: time.Time
+        json: expire_time
+        gorm: "column:expire_time"
+      - name: Update
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+      - name: Create
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+
+  - name: ChangeBatchSku
+    table_name: ~
+    fields:
+      - name: SkuId
+        type: string
+      - name: Amount
+        type: int64
+      - name: BathNo
+        type: string
+
+constants:
+  - name: DbNameWms
+    type: string
+    value: '"wms"'
+  - name: RestaurantNeedShelf
+    type: int
+    value: 0
+    comment: "餐厅需要shelf"
+  - name: RestaurantWithoutShelf
+    type: int
+    value: 1
+    comment: "餐厅不需要shelf"
+  - name: Direction_Lock
+    type: int
+    value: 0
+  - name: Direction_IN
+    type: int
+    value: 1
+  - name: Direction_OUT
+    type: int
+    value: -1
+
+type_aliases: []

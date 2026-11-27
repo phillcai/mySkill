@@ -1,0 +1,287 @@
+dao: Tmp
+receiver: "*Tmp"
+var: "TmpDao = Tmp{}"
+source_file: app/internal/dao/tmp.go
+source_lines: 661
+
+methods:
+  - name: CreateTmp
+    line: 23
+    receiver: "*Tmp"
+    params: [ctx context.Context, req *proto.AdminTmpCreateReq, companyId int32]
+    returns: ["*proto.AdminTmpCreateData", error]
+    sql_type: transaction
+    tables: [ai_template, ai_template_container, ai_template_container_shelf]
+    notes: >
+      事务操作。req.TmpId==0时INSERT ai_template，否则UPDATE ai_template SET name,device_type,...
+      WHERE id=req.TmpId。遍历ContainerList：ContainerId==0时INSERT ai_template_container +
+      批量INSERT ai_template_container_shelf；否则UPDATE ai_template_container SET container_type,container_name
+      WHERE id=ContainerId，再逐条UPDATE ai_template_container_shelf SET shelf_type,shelf_types,status,shelf_max,lane_type
+      WHERE container_id=ContainerId AND channel_num=shelf.ChannelNum。
+      ShelfTypes="4"且ShelfType==0时自动设ShelfType=4。StorageNum>0时才更新storage_num（防前端覆盖）。
+
+  - name: CreateTmpSync
+    line: 162
+    receiver: "*Tmp"
+    params: [ctx context.Context, req *proto.AdminTmpCreateReq]
+    returns: ["*proto.AdminTmpCreateData", error]
+    sql_type: transaction
+    tables: [ai_template, ai_template_container, ai_template_container_shelf]
+    notes: >
+      同步创建模板。事务内先SELECT ai_template WHERE id=req.TmpId判断存在性。
+      不存在时INSERT（含指定Id），存在时UPDATE（含storage_num无条件更新）。
+      遍历ContainerList：先SELECT ai_template_container WHERE tmp_id AND id判断，
+      不存在INSERT（含指定Id），存在UPDATE SET container_type,container_name,update_time。
+      然后DELETE ai_template_container_shelf WHERE container_id AND tmp_id，
+      再批量INSERT新货道（含指定Id）。
+
+  - name: SyncTmpToDevice
+    line: 289
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpId int32, tmpContainerShelfList "[]*model.AiTemplateContainerShelf", deviceContainerShelfList "[]*model.AiDeviceContainerShelf", inventoryDeviceShelfList "[]*model.InventoryShelf"]
+    returns: [error]
+    sql_type: transaction
+    tables: [ai_template_container_shelf, ai_device_container_shelf, inventory_shelf]
+    notes: >
+      同步模板信息至设备。事务内三轮循环UPDATE：
+      1) UPDATE ai_template_container_shelf SET shelf_types,shelf_max,update_time WHERE id=v.Id
+      2) UPDATE ai_device_container_shelf SET shelf_types,update_time WHERE id=v.Id
+      3) UPDATE inventory_shelf SET shelf_types,shelf_max,update_time WHERE id=v.Id
+
+  - name: GetTmpBindList
+    line: 335
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpId int32]
+    returns: ["[]*model.AiDevice", error]
+    sql_type: select
+    table: ai_device
+    sql: "SELECT * FROM ai_device WHERE tmp_id=? LIMIT 10"
+    conditions: [tmp_id=?]
+    notes: 查看设备绑定模板，限10条
+
+  - name: CreateTmpContainer
+    line: 344
+    receiver: "*Tmp"
+    params: [ctx context.Context, req *proto.AdminTmpOperateReq]
+    returns: ["*proto.AdminTmpOperateData", error]
+    sql_type: transaction
+    tables: [ai_template_container, ai_template_container_shelf]
+    notes: >
+      新增模板子柜。事务内INSERT ai_template_container，
+      然后批量INSERT ai_template_container_shelf。
+
+  - name: UpdateTmpContainer
+    line: 381
+    receiver: "*Tmp"
+    params: [ctx context.Context, req *proto.AdminTmpOperateReq]
+    returns: [error]
+    sql_type: transaction
+    tables: [ai_template_container, ai_template_container_shelf]
+    notes: >
+      修改模板子柜。事务内UPDATE ai_template_container SET container_type WHERE id=req.ContainerId，
+      再逐条UPDATE ai_template_container_shelf SET shelf_type,status,shelf_max,lane_type
+      WHERE container_id=req.ContainerId AND channel_num=shelf.ChannelNum。
+
+  - name: DeleteTmpContainer
+    line: 406
+    receiver: "*Tmp"
+    params: [ctx context.Context, req *proto.AdminTmpOperateReq]
+    returns: [error]
+    sql_type: transaction
+    tables: [ai_template_container, ai_template_container_shelf]
+    notes: >
+      删除模板子柜。事务内DELETE ai_template_container WHERE id=req.ContainerId，
+      再DELETE ai_template_container_shelf WHERE container_id=req.ContainerId。
+
+  - name: GetTmpSearch
+    line: 423
+    receiver: "*Tmp"
+    params: [ctx context.Context, req *proto.AdminTmpListReq, companyId int32]
+    returns: ["[]*model.AiTemplate", int64, error]
+    sql_type: select
+    table: ai_template
+    sql: >
+      SELECT * FROM ai_template WHERE company_id={companyId}
+      [AND id=?] [AND device_type=?] [AND name LIKE '%?%']
+      ORDER BY id DESC LIMIT pageSize OFFSET offset;
+      SELECT COUNT(*) FROM ai_template WHERE <same conditions>
+    conditions: ["company_id=companyId(必填)", "id=req.TmpId(可选)", "device_type=req.DeviceType(可选)", "name LIKE(可选)"]
+    notes: 分页搜索模板列表，默认pageSize=10,page=1
+
+  - name: GetTmpById
+    line: 456
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpId int32]
+    returns: ["*model.AiTemplate", error]
+    sql_type: select
+    table: ai_template
+    sql: "SELECT * FROM ai_template WHERE id=? LIMIT 1"
+    conditions: [id=?]
+    notes: 按ID查模板，用First
+
+  - name: GetAllTmp
+    line: 465
+    receiver: "*Tmp"
+    params: [ctx context.Context]
+    returns: ["[]*model.AiTemplate", error]
+    sql_type: select
+    table: ai_template
+    sql: "SELECT * FROM ai_template"
+    conditions: []
+    notes: 查询全部模板，无条件
+
+  - name: GetContainerByTmpId
+    line: 474
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpId int32]
+    returns: ["[]*model.AiTemplateContainer", error]
+    sql_type: select
+    table: ai_template_container
+    sql: "SELECT * FROM ai_template_container WHERE tmp_id=? LIMIT 100"
+    conditions: [tmp_id=?]
+    notes: 按模板ID查子柜，限100条
+
+  - name: GetContainerByTmpIds
+    line: 483
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpIds "[]int32"]
+    returns: ["map[int32][]*model.AiTemplateContainer", error]
+    sql_type: select
+    table: ai_template_container
+    sql: "SELECT * FROM ai_template_container WHERE tmp_id IN (?) LIMIT 100"
+    conditions: ["tmp_id IN (?)"]
+    notes: 批量按模板ID查子柜，返回map[tmpId]->列表，限100条
+
+  - name: GetAllContainerMap
+    line: 500
+    receiver: "*Tmp"
+    params: [ctx context.Context]
+    returns: ["map[int32]map[int32]*model.AiTemplateContainer", error]
+    sql_type: select
+    table: ai_template_container
+    sql: "SELECT * FROM ai_template_container"
+    conditions: []
+    notes: 查全部子柜，返回map[tmpId][containerType]->container
+
+  - name: GetOpenShelfByContainerId
+    line: 516
+    receiver: "*Tmp"
+    params: [ctx context.Context, containerId int32]
+    returns: ["[]*model.AiTemplateContainerShelf", error]
+    sql_type: select
+    table: ai_template_container_shelf
+    sql: "SELECT * FROM ai_template_container_shelf WHERE container_id=? AND status=? ORDER BY channel_num ASC LIMIT 200"
+    conditions: ["container_id=?", "status=constconfig.ShelfStatusFree"]
+    notes: 按子柜ID查可用货道（status=ShelfStatusFree），按channel_num升序，限200条
+
+  - name: GetAllShelfByContainerId
+    line: 525
+    receiver: "*Tmp"
+    params: [ctx context.Context, containerId int32]
+    returns: ["[]*model.AiTemplateContainerShelf", error]
+    sql_type: select
+    table: ai_template_container_shelf
+    sql: "SELECT * FROM ai_template_container_shelf WHERE container_id=? LIMIT 200"
+    conditions: [container_id=?]
+    notes: 按子柜ID查全部货道，限200条
+
+  - name: GetOpenShelfByTmpId
+    line: 534
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpId int32]
+    returns: ["map[int32][]*model.AiTemplateContainerShelf", error]
+    sql_type: select
+    table: ai_template_container_shelf
+    sql: "SELECT * FROM ai_template_container_shelf WHERE tmp_id=? AND status=?"
+    conditions: ["tmp_id=?", "status=constconfig.ShelfStatusFree"]
+    notes: 按模板ID查可用货道，返回map[containerId]->列表
+
+  - name: UpdateShelfById
+    line: 550
+    receiver: "*Tmp"
+    params: [ctx context.Context, id int32, param "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: ai_template_container_shelf
+    sql: "UPDATE ai_template_container_shelf SET ? WHERE id=?"
+    conditions: [id=?]
+    notes: 按ID更新货道，param为动态字段
+
+  - name: InsertCookMenu
+    line: 558
+    receiver: "*Tmp"
+    params: [ctx context.Context, param "*model.CookMenu"]
+    returns: [error]
+    sql_type: insert
+    table: cook_menu
+    sql: "INSERT INTO cook_menu (...)"
+    conditions: []
+    notes: 新增炒菜工艺，自动设create_time=now
+
+  - name: CountTmpShelfNum
+    line: 572
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpIdList "[]int32"]
+    returns: ["map[int32]int32", error]
+    sql_type: select
+    table: ai_template_container_shelf
+    sql: "SELECT tmp_id, COUNT(id) AS total FROM ai_template_container_shelf WHERE tmp_id IN (?) GROUP BY tmp_id"
+    conditions: ["tmp_id IN (?)"]
+    notes: 统计模板货道数（含全部status），返回map[tmpId]->count
+
+  - name: GetTmpShelfNum
+    line: 585
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpIds "[]int32"]
+    returns: ["map[int32]int32", error]
+    sql_type: select
+    table: ai_template_container_shelf
+    sql: "SELECT tmp_id, COUNT(id) AS total FROM ai_template_container_shelf WHERE tmp_id IN (?) AND status=0 GROUP BY tmp_id"
+    conditions: ["tmp_id IN (?)", "status=0"]
+    notes: 统计模板可用货道数（status=0），返回map[tmpId]->count
+
+  - name: CountTmpShelfTypeNum
+    line: 605
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpIdList "[]int32"]
+    returns: ["map[int32]map[int32]int32", error]
+    sql_type: select
+    table: ai_template_container_shelf
+    sql: "SELECT tmp_id, shelf_type, shelf_types, COUNT(id) AS total FROM ai_template_container_shelf WHERE tmp_id IN (?) AND status=0 GROUP BY tmp_id, shelf_types"
+    conditions: ["tmp_id IN (?)", "status=0"]
+    notes: >
+      统计模板按货道类型的数量。Go后处理：shelf_types=="1"时shelfType=1，
+      shelf_types=="4"时shelfType=4，累加到result[tmpId][shelfType]。
+
+  - name: GetTmpListByTmpIds
+    line: 626
+    receiver: "*Tmp"
+    params: [ctx context.Context, tmpIdList "[]int32"]
+    returns: ["map[int32]*model.AiTemplate", error]
+    sql_type: select
+    table: ai_template
+    sql: "SELECT * FROM ai_template WHERE id IN (?)"
+    conditions: ["id IN (?)"]
+    notes: 批量查模板，空列表返回nil。返回map[id]->template
+
+  - name: GetTmpListBySpiceCabinetType
+    line: 642
+    receiver: "*Tmp"
+    params: [ctx context.Context, companyId int32, deviceType int32, spiceCabinetType int32]
+    returns: ["[]*model.AiTemplate", error]
+    sql_type: select
+    table: ai_template
+    sql: "SELECT * FROM ai_template WHERE company_id=? AND device_type=? AND spice_cabinet_type=?"
+    conditions: ["company_id=?", "device_type=?", "spice_cabinet_type=?"]
+    notes: 按调料柜类型查模板
+
+  - name: GetTmpListByDeviceTypeAndSpiceCabinetTypes
+    line: 651
+    receiver: "*Tmp"
+    params: [ctx context.Context, deviceType int32, spiceCabinetTypes "[]int32"]
+    returns: ["[]*model.AiTemplate", error]
+    sql_type: select
+    table: ai_template
+    sql: "SELECT * FROM ai_template WHERE device_type=? AND spice_cabinet_type IN (?)"
+    conditions: ["device_type=?", "spice_cabinet_type IN (?)"]
+    notes: 按设备类型和调料柜类型范围查模板（外置调料柜列表），空列表直接返回

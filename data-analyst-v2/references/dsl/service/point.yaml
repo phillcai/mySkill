@@ -1,0 +1,204 @@
+service_file: point.go
+package: device_service
+receiver: PointService
+struct_var: Point
+description: 点位状态管理服务，处理点位营业/停业状态、子母店逻辑、菜单ID获取、设备信息聚合
+
+methods:
+
+  - name: UpdatePointStatus
+    line: 26
+    receiver: "*PointService"
+    params: [ctx *qms.Context, status int32, opType int32, closeLog *model.PointCloseLog, point *model.Point]
+    returns: [error]
+    logic: >
+      更新点位营业状态。
+      1. 已关店(OpenStatus=5)的点位不能设为营业中。
+      2. 更新 point 表 status + update_time。
+      3. status!=3 时清除温度告警（status=0）。
+      4. status=1(营业中)：恢复停业记录、删除设备心跳错误缓存、记录恢复时间到缓存、异步恢复外卖门店营业。
+      5. status=2(停业)：新增 PointCloseLog 记录。
+      6. 发送首页变更+刷新菜单到设备，删除点位缓存。
+    enums:
+      op_type: "1:后台手动暂停,2:设备异常,3:超温停业,4:点餐屏暂停,5:打包袋不足,6:运维工具暂停,7:心跳占位,8:滞留餐盒占位,9:补货"
+      status: "1:营业中,2:停业,3:冷柜超温停业"
+    deps:
+      - dao.PointDao.UpdatePointInfoById
+      - dao.PointDao.UpdatePointTemperatureAlarmByPid
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.LogDao.RecoveryPointCloseLog
+      - dao.AdminDao.CreateNewPointCloseLog
+      - cache.DeleteDevicePingErrorData
+      - cache.SetPointOpenTimes
+      - cache.DelStringByCacheKey
+      - Takeaway.UpdateTakeawayStoreStatus (async)
+      - NewService().SendHomePageChangeToDevice
+      - NewService().SendDeviceRefreshMenu
+
+  - name: GetPointStatus
+    line: 64
+    receiver: "*PointService"
+    params: [ctx *qms.Context, deviceId int32, pointInfo *model.Point, checkHasDrink bool]
+    returns: ["*proto.DeviceXMenuPointItem"]
+    logic: >
+      获取点位状态（含停业步骤链）。
+      1. 读取最后一条 PointCloseLog，组装 CloseStepList（创建→检查→维修→恢复 四步）。
+      2. 营业中(status=1)：检查设备状态，设备异常(status<0)且错误码非{-1,-2,-3,-9,-100}或超60秒，则标记为停业(status=2,opType=2)。1分钟内恢复显示步骤。
+      3. 超温停业(status=3)：opType=3，对外展示 status=2。
+      4. 停业状态：从 closeLog 取 opType，已关店(OpenStatus=5)不显示步骤。
+         冷柜超温停业(opType=3)检查关闭原因：冷库温度异常→checkHasDrink=true；调料柜温度异常→checkHasDrink=false，
+         X15/XMini设备无错误码时恢复 status=1。
+      5. checkHasDrink=true 时调 HasInventoryPointDrinkStock 检查饮料库存。
+    deps:
+      - dao.LogDao.GetLastPointCloseLog
+      - dao.DeviceDao.GetDeviceInfo
+      - HasInventoryPointDrinkStock
+
+  - name: HasInventoryPointDrinkStock
+    line: 148
+    receiver: "*PointService"
+    params: [ctx *qms.Context, deviceId int32, pointInfo *model.Point]
+    returns: [int32]
+    logic: >
+      查询是否能卖饮料。返回 1=能卖,0=不能卖。
+      1. SpiceCabinetStatus=1(调料柜下架) → 0。
+      2. 设备仓位缓存 SelfDrinkErr=1(调料柜异常) → 0。
+      3. 调用 dao.Inventory.HasInventoryPointDrinkStock 查库存。
+    deps:
+      - cache.GetDeviceCellState
+      - dao.Inventory.HasInventoryPointDrinkStock
+
+  - name: GetPointMenuId
+    line: 168
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point, isHalal int32]
+    returns: ["[]int32", "[]int32"]
+    logic: >
+      获取点位的菜单ID列表和子点位ID列表。
+      FatherId=0（默认点位）：直接返回自身 MenuId 和 Id。
+      FatherId=-1（聚合点位/APP用）：查子点位列表，isHalal=1 时只返回清真子点位。
+      FatherId>0（子点位/点餐屏用）：查同父所有子点位，当前子点位是清真时只返回清真。
+    deps:
+      - dao.PointDao.SearchPointListByFatherId
+
+  - name: GetPointCanOpenStatus
+    line: 200
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: [int32, bool]
+    logic: >
+      获取点位是否可营业。返回：status(1=可营业,2=停业), canBox(是否可卖盒菜)。
+      FatherId=0（默认点位）：查设备→GetPointStatus，停业但饮料柜有饮料→可营业但不可卖盒菜。饮料机设备停业→强制无饮料。
+      FatherId=-1（聚合点位）：父点位停业直接返回2。遍历子点位，任一子点位营业则可营业，任一有饮料则可营业。
+      FatherId>0（子点位）：同聚合逻辑，查同父所有子点位。
+    deps:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.SearchPointListByFatherId
+      - GetPointStatus
+
+  - name: GetOnlyOnePointCanOpenStatus
+    line: 275
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: [int32, bool]
+    logic: >
+      获取单个点位是否能营业。复制 pointInfo 并设 FatherId=0，调用 GetPointCanOpenStatus。
+    deps:
+      - GetPointCanOpenStatus
+
+  - name: GetPointIdByPoint
+    line: 283
+    receiver: "*PointService"
+    params: [ctx *qms.Context, point *model.Point]
+    returns: ["[]int32"]
+    logic: >
+      获取点位对应的点位ID列表。
+      nil → [0]。FatherId=-1 → 所有子点位ID。FatherId>0 → 同父所有子点位ID。其他 → [point.Id]。
+    deps:
+      - dao.PointDao.SearchPointListByFatherId
+
+  - name: GetDeviceInfoByPointIds
+    line: 306
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: ["*model.AiDevice"]
+    logic: >
+      获取设备信息（含聚合发热仓数）。获取所有子点位的设备 map，
+      累加 MagneticNum、CookNum、WeiboNum，取最大 SpiceCabinetType（当原值=0时）。
+    deps:
+      - GetPointIdByPoint
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+
+  - name: GetDeviceInfoByChildPointIds
+    line: 332
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: ["[]*model.AiDevice"]
+    logic: >
+      获取子设备列表。FatherId=-1 → 获取所有子点位的设备列表。
+      其他 → 获取当前点位绑定的设备列表。
+    deps:
+      - GetPointIdByPoint
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDeviceListByPointId
+
+  - name: GetDevicePointMapByChildPointIds
+    line: 347
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: ["map[int32]*model.Point"]
+    logic: >
+      获取 deviceId → Point 的映射。FatherId=-1 → 查子点位和设备，构建 deviceId→Point map。
+      其他 → 查当前点位的设备，返回单条映射。
+    deps:
+      - dao.PointDao.SearchPointListByFatherId
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+
+  - name: GetDeviceListByPointInfo
+    line: 374
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: ["[]*proto.AdminSearchOrderDetailDeviceItem"]
+    logic: >
+      查询点位对应的设备列表（含设备型号、点位名、状态等）。
+      FatherId=-1 → 遍历子点位和设备构建列表。其他 → 查单个设备。
+      每个设备项包含 DeviceId、DeviceModel、PointId、PointName、DeviceStatus、DeviceName。
+    deps:
+      - dao.PointDao.SearchPointListByFatherId
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+
+  - name: GetPointTakeoutNumber
+    line: 417
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: [int64]
+    logic: >
+      获取点位取餐号。FatherId>0 → 用父点位ID查缓存。否则用自身ID。
+    deps:
+      - cache.GetOrderTakeCode
+
+  - name: GetPointFatherId
+    line: 426
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: [int32]
+    logic: >
+      获取点位的 fatherId。nil→0。FatherId=-1→返回自身Id。其他→返回FatherId。
+
+  - name: GetPointLocationImage
+    line: 437
+    receiver: "*PointService"
+    params: [ctx *qms.Context, pointInfo *model.Point]
+    returns: ["map[string]string"]
+    logic: >
+      查询父点位对应的点位地图图片。FatherId=0 → nil。
+      获取父点位默认图片(key="father")和子点位图片(key=orderPre)。
+    deps:
+      - GetPointIdByPoint
+      - dao.PointDao.GetPointImageByImageType
+      - dao.PointDao.BatchGetPointImageMap
+      - dao.PointDao.GetPointExtMapInfo

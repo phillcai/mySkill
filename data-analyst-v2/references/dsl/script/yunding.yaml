@@ -1,0 +1,35 @@
+file: app/subcmd/scripts/yunding.go
+package: scripts
+description: 云盯（Yunding）客流和顾客画像数据每日同步
+receiver_struct: SendReport
+
+functions:
+  - name: SyncYundingCustomerDetail
+    receiver: "*SendReport"
+    params:
+      - { name: startDay, type: string }
+      - { name: endDay, type: string }
+    returns: error
+    comment: "每日 1 点同步云盯顾客画像数据"
+    env_guard: prd-sg
+    steps:
+      - yunding.GetStoreList 获取门店列表（暂取第一个）
+      - 默认时间：昨日 0:00 ~ 今日 0:00（可指定 startDay/endDay）
+      - yunding.GetCustomerDetail 获取画像数据
+      - 转换为 model.YundingCustomerDetail（PointId 暂写死 31=SIM）
+      - dao.SaveCustomerDetail 保存
+
+  - name: SyncYundingCustomerFlow
+    receiver: "*SendReport"
+    params:
+      - { name: startDay, type: string }
+      - { name: endDay, type: string }
+    returns: error
+    comment: "每日 1 点同步云盯客流数据"
+    env_guard: prd-sg
+    steps:
+      - yunding.GetStoreList 获取门店列表（暂取第一个）
+      - 默认时间：昨日 0:00 ~ 今日 0:00
+      - yunding.GetFlowData 获取客流数据
+      - 转换为 model.YundingCustomerFlow（PointId 暂写死 31=SIM）
+      - dao.SaveCustomerFlow 保存

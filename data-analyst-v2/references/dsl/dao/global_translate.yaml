@@ -1,0 +1,32 @@
+dao_file: global_translate.go
+receiver: GlobalTranslate
+struct_var: GlobalTranslateDao
+methods:
+
+  - name: GetTranslateList
+    line: 19
+    receiver: "*GlobalTranslate"
+    params: [ctx context.Context]
+    returns: [resp "map[string]*model.GlobalTranslate", err error]
+    sql_type: select
+    table: global_translate
+    sql: "SELECT * FROM global_translate"
+    conditions: []
+    notes: >
+      先查本地内存缓存（LocalCache，key=CacheGlobalTranslate，TTL 10分钟），
+      未命中查 DB 全表，结果写回 LocalCache。
+      返回 map，key=Name。
+
+  - name: GetTranslation
+    line: 40
+    receiver: "*GlobalTranslate"
+    params: [ctx context.Context, name string, lang string]
+    returns: [string]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: >
+      非直接 SQL 方法。调用 GetTranslateList 获取全量翻译 map，
+      按 lang 返回对应文本：zh→TextZh, en→TextEn，默认 TextZh。
+      name 未找到返回空字符串，获取列表出错返回 name 本身。

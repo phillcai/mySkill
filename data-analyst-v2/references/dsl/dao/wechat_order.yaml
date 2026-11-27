@@ -1,0 +1,151 @@
+dao_file: wechat_order.go
+receiver: Order
+struct_var: ~
+notes_global: >
+  该文件方法挂在 Order receiver 上，但处理微信小程序端订单查询逻辑。
+  定义了常量 Limit=10 和辅助结构 OrderProductInfo。
+methods:
+
+  - name: GetOrderByTwoOrder
+    line: 15
+    receiver: "*Order"
+    params: [ctx context.Context, uid int64]
+    returns: ["[]*model.Order", error]
+    sql_type: select
+    table: "`order`"
+    sql: >
+      SELECT * FROM `order`
+      WHERE user_id = ? AND status NOT IN (OrderStatusDefault, OrderStatusUserCancel, OrderStatusSystemCancel)
+      ORDER BY id DESC LIMIT 2
+    conditions:
+      - user_id = ?
+      - status NOT IN (OrderStatusDefault, OrderStatusUserCancel, OrderStatusSystemCancel)
+    notes: 查询用户前2单（排除默认/用户取消/系统取消状态）
+
+  - name: GetOrderListByUid
+    line: 26
+    receiver: "*Order"
+    params: [ctx context.Context, uid int64, page int32, pageSize int32, pageFrom int32, pointId int32, canRefund bool]
+    returns: ["[]*model.Order", error]
+    sql_type: select
+    table: "`order`"
+    sql: >
+      SELECT * FROM `order` WHERE user_id = ?
+      [AND point_id = ?]
+      [AND pay_time > NOW()-24h]
+      [AND status NOT IN (UserCancel, SystemCancel)]
+      ORDER BY id DESC LIMIT ?, ?
+    conditions:
+      - user_id = ?
+      - "[可选] point_id = ? (当 pointId > 0)"
+      - "[可选] pay_time > 24小时前 (当 canRefund=true)"
+      - "[可选] status NOT IN (UserCancel, SystemCancel) (当 pageFrom=1)"
+    notes: >
+      分页查询用户订单。pageFrom=1 时强制 pageSize=10 并排除取消状态。
+      canRefund=true 时只查24小时内已付款订单。
+
+  - name: GetNoPayOrderListByUid
+    line: 53
+    receiver: "*Order"
+    params: [ctx context.Context, uid int64]
+    returns: ["[]*model.Order", error]
+    sql_type: select
+    table: "`order` as o"
+    sql: >
+      SELECT o.* FROM `order` AS o
+      LEFT JOIN order_ext AS ox ON o.order_no = ox.order_no
+      WHERE o.user_id = ? AND o.status = OrderStatusDefault
+        AND o.create_time > NOW()-10min AND ox.merge_member = 1
+      ORDER BY o.id DESC
+    conditions:
+      - o.user_id = ?
+      - o.status = OrderStatusDefault
+      - o.create_time > 10分钟前
+      - ox.merge_member = 1
+    notes: 获取用户10分钟内的未支付且 merge_member=1 的订单（JOIN order_ext）
+
+  - name: GetOrderTotal
+    line: 63
+    receiver: "*Order"
+    params: [ctx context.Context, uid int64]
+    returns: [int64]
+    sql_type: select
+    table: "`order`"
+    sql: "SELECT COUNT(*) FROM `order` WHERE user_id = ?"
+    conditions:
+      - user_id = ?
+    notes: 统计用户订单总数，出错返回0
+
+  - name: GetOrderProductLocked
+    line: 80
+    receiver: "*Order"
+    params: [ctx context.Context, orderNo string]
+    returns: [int32]
+    sql_type: select
+    table: order_product
+    sql: "SELECT * FROM order_product WHERE order_no = ?"
+    conditions:
+      - order_no = ?
+    notes: >
+      查询全部后在 Go 中过滤 locked_state=Locking AND is_wms_out=No 的数量。
+      非 SQL 层过滤。
+
+  - name: GetNoFinishOrderByTwoHours
+    line: 95
+    receiver: "*Order"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["[]string"]
+    sql_type: select
+    table: "`order` as a"
+    sql: >
+      SELECT a.* FROM `order` AS a
+      LEFT JOIN order_product AS b ON a.order_no = b.order_no
+      WHERE a.phone = '' AND a.create_time > NOW()-2h
+        AND a.device_id = ? AND a.source = 5 AND b.cook_state < 16
+    conditions:
+      - a.phone = ''
+      - a.create_time > 2小时前
+      - a.device_id = ?
+      - a.source = 5 (点餐屏)
+      - b.cook_state < 16
+    notes: 查询未完成的点餐屏订单（2小时内），返回 order_no 列表
+
+  - name: GetOrderCommodityMap
+    line: 109
+    receiver: "*Order"
+    params: [ctx context.Context, orderNo "[]string"]
+    returns: ["map[int32]int32"]
+    sql_type: select
+    table: order_create_product
+    sql: "SELECT * FROM order_create_product WHERE order_no IN (?) ORDER BY id ASC"
+    conditions:
+      - order_no IN (?)
+    notes: 返回 map[commodity_id]1，仅标记存在性
+
+  - name: GetOrderProductInfo
+    line: 125
+    receiver: "*Order"
+    params: [ctx context.Context, orderNo "[]string"]
+    returns: ["map[string]*OrderProductInfo", error]
+    sql_type: select
+    table: order_create_product
+    sql: "SELECT * FROM order_create_product WHERE order_no IN (?) ORDER BY product_price DESC"
+    conditions:
+      - order_no IN (?)
+    notes: >
+      按 product_price DESC 排序取每个订单首个商品信息。
+      同一订单合并 Qty。若缺图片则额外查 Commodity.GetByIds 补全。
+
+  - name: GetOrderProductListMap
+    line: 165
+    receiver: "*Order"
+    params: [ctx context.Context, orderNos "[]string"]
+    returns: ["map[string][]*model.OrderProduct", error]
+    sql_type: select
+    table: order_product
+    sql: "SELECT * FROM order_product WHERE order_no IN (?)"
+    conditions:
+      - order_no IN (?)
+    notes: >
+      返回按 order_no 分组的商品列表 map。
+      Go 中过滤掉 DealPid > 0（重新炒制的不算）。

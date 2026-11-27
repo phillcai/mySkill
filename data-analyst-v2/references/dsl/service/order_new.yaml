@@ -1,0 +1,220 @@
+source_file: service/device_service/order_new.go
+line_count: 2028
+methods:
+  - name: DeviceOrderCreateV2
+    line: 73
+    receiver: OrderService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: pointInfo, type: "*model.Point"}
+      - {name: deviceId, type: int32}
+      - {name: screenId, type: int32}
+      - {name: source, type: int32}
+      - {name: productQtyOld, type: "map[int32]int32"}
+      - {name: skipCheckTableware, type: int32}
+      - {name: ticketId, type: int64}
+      - {name: cardKeys, type: "[]string"}
+      - {name: orderReq, type: "*CreateOrderReq"}
+    returns:
+      - {type: "*proto.DeviceXCreateOrderData"}
+      - {type: error}
+    logic: "创建订单V2(APP/小程序/点餐屏)。完整下单流程：生成订单号→获取取餐码→查菜单商品→解析套餐→查库存→检查缺货→计算价格→处理活动折扣→处理优惠券→处理礼品卡和积分→计算税费→锁定库存→写入订单和扩展信息→记录活动赔付→更新会员免费权益。优先级：首菜权益>活动折扣>优惠券>礼品卡>积分"
+    dao_calls:
+      - dao.PointDao.GetPointExtInfo
+      - dao.AdminDao.GetCompanyPriceUnit
+      - dao.Commodity.SearchMenuCommodityByMenuIds
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetInvestorCommodityByInvestorId
+      - dao.PayDao.GetPayWayById
+      - dao.ActivityDao.GetUserTrialActivityMap
+      - dao.TicketDao.GetUserTicketById
+      - dao.TicketDao.CheckUserTicketPoint
+      - dao.ActivityDao.BatchGetGiftCardUserByKeys
+      - dao.CompanyDao.GetCompanyFeeByPaymentType
+      - dao.BookedDao.GetAllList
+      - dao.OrderDao.InsertOrder
+      - dao.OrderDao.InsertOrderExt
+      - dao.ActivityDao.CreateActivityReparationOrder
+      - dao.UserDao.CreateUsersOrderPoint
+      - dao.MemberDao.UpdateUserMemberCardUseFree
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Commodity.GetCraftDishesDetailById
+    service_calls:
+      - self.CreateOrderNo
+      - Point.GetPointTakeoutNumber
+      - Point.GetPointMenuId
+      - self.MealProductGetDetail
+      - Inventory.GetCommodityStocksByPoint
+      - self.GetOrderCreateNotEnoughList
+      - self.OrderCreateGetTotalPrice
+      - Wechat.GetBestActivityV2
+      - Ticket.GetTicketMinPriceCanUse
+      - Ticket.GetTicketCanDiscountPrice
+      - Ticket.GetTicketPrice
+      - Activity.SendActivityPriceToProduct
+      - Activity.OrderGiftCardUse
+      - Ticket.GetCardAndTicketPrice
+      - self.GetTaxPrice
+      - Inventory.CheckPackingAmount
+      - Inventory.CreateOrderLockCommodityStock
+      - Activity.SendActivityIdToProductExt
+    post_process: "异步发送设备刷新菜单、记录活动赔付、记录下单点位"
+    notes: "pointInfo只能是正常点位不能是子点位。source: 0小程序/5点餐屏/9APP"
+
+  - name: GetOrderCreateNotEnoughList
+    line: 785
+    receiver: OrderService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: point, type: "*model.Point"}
+      - {name: productQty, type: "map[int32]int32"}
+      - {name: stores, type: "map[int32]*proto.InventoryStocks"}
+      - {name: menuList, type: "[]*model.MenuCommodity"}
+      - {name: orderReq, type: "*CreateOrderReq"}
+      - {name: deviceId, type: int32}
+    returns:
+      - {type: "map[int32]int32"}
+      - {type: "[]*proto.DeviceXShortageProduct"}
+    logic: "计算订单中买得起和买不起的商品数量。按菜单价格降序处理：套餐商品取各原子商品可购买的最小值，普通商品直接比较库存。处理虚拟商品、flashDeal库存变化(价格变化ShowType=2)、打包袋库存。清除缺货商品的库存缓存"
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.Commodity.GetCommodityMealInfo
+      - dao.ActivityDao.GetBuyOneGetOneActivity
+      - dao.Inventory.GetPointNearExpireStock
+      - dao.Commodity.AddCommodityVirtualEvent
+    service_calls: [Inventory.BatchDelCommodityStockCache]
+    post_process: "按价格高的优先分配库存，flashDeal版本兼容处理"
+    notes: "⚠️ 会修改传入的productQty参数(副作用)"
+
+  - name: DeviceOrderCreateTakeaway
+    line: 1100
+    receiver: OrderService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: pointInfo, type: "*model.Point"}
+      - {name: deviceId, type: int32}
+      - {name: screenId, type: int32}
+      - {name: source, type: int32}
+      - {name: productQtyOld, type: "map[int32]int32"}
+      - {name: skipCheckTableware, type: int32}
+      - {name: ticketId, type: int64}
+      - {name: cardKeys, type: "[]string"}
+      - {name: menuId, type: int32}
+      - {name: payPrice, type: int32}
+      - {name: cutlery, type: bool}
+      - {name: replaceMap, type: "map[int32][]int32"}
+      - {name: cmsRate, type: float64}
+    returns:
+      - {type: "*proto.DeviceXCreateOrderData"}
+      - {type: error}
+    logic: "外卖创建订单。与V2类似但增加：外卖佣金扣除(cmsRate)、自动换菜逻辑(replaceMap：移除/换菜/客服介入)、Xmini塑料打包袋检查、反推税费、外卖平台锁单。缺货时按replaceMap指令处理：移除商品/替换为其他商品/标记需客服介入"
+    dao_calls:
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.Inventory.GetPointShelfStockListByPointId
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.Commodity.GetInvestorCommodityByInvestorId
+      - dao.BookedDao.GetAllList
+      - dao.OrderDao.TakeawayInsertOrder
+      - dao.OrderDao.InsertOrderExt
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Commodity.GetCraftDishesDetailById
+    service_calls:
+      - self.CreateOrderNo
+      - self.MealProductGetDetail
+      - Inventory.GetCommodityStocks
+      - self.GetOrderCreateNotEnoughList
+      - self.OrderCreateGetTotalPrice
+      - self.GetTaxPriceByTotalPrice
+      - Activity.OrderGiftCardUse
+      - Activity.GetCardAndTicketPrice
+      - Inventory.ApiLock
+      - Inventory.BatchDelCommodityStockCache
+      - self.BuildAutoReplaceMessage
+      - TakeawayGrab.CheckXminiPlasticBag
+    post_process: "生成自动换菜/客服介入消息，返回缺货列表和换菜结果"
+    notes: "source只能是外卖来源。cmsRate默认0.28(Grab28%佣金)"
+
+  - name: GetTaxPrice
+    line: 1839
+    receiver: OrderService
+    params:
+      - {name: taxRate, type: float64}
+      - {name: payPrice, type: int32}
+    returns:
+      - {type: int32}
+    logic: "计算税费 = taxRate * payPrice，四舍五入"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: GetTaxPriceByTotalPrice
+    line: 1848
+    receiver: OrderService
+    params:
+      - {name: taxRate, type: float64}
+      - {name: totalPrice, type: int32}
+    returns:
+      - {type: int32}
+      - {type: int32}
+    logic: "反推税费。从含税总价反推商品价格(向上取整)和税费"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "payPrice = ceil(totalPrice / (1+taxRate)), taxPrice = totalPrice - payPrice"
+
+  - name: BuildAutoReplaceMessage
+    line: 1859
+    receiver: OrderService
+    params:
+      - {name: notEnoughList, type: "[]*proto.DeviceXShortageProduct"}
+      - {name: removedMap, type: "map[int32]int32"}
+      - {name: addedProductMap, type: "map[int32]int32"}
+      - {name: productQtyOld, type: "map[int32]int32"}
+      - {name: newCommodityMap, type: "map[int32]*model.Commodity"}
+      - {name: commodityMap, type: "map[int32]*model.Commodity"}
+      - {name: customerSrvReq, type: bool}
+    returns:
+      - {type: string}
+    logic: "构建自动换菜消息。包含：原始缺货列表、自动移除商品、自动替换商品、修改后订单、客服介入提示"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "用于Lark通知"
+
+  - name: BuildManualReplaceMessage
+    line: 1925
+    receiver: OrderService
+    params:
+      - {name: notEnoughList, type: "[]*proto.DeviceXShortageProduct"}
+      - {name: manualReplaceList, type: "[]*proto.DeviceXShortageProduct"}
+    returns:
+      - {type: string}
+    logic: "构建人工换菜消息。包含：原始缺货列表、客服待处理缺货商品列表"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "用于Lark通知"
+
+  - name: CheckAndCancelOrderIfNoValidProduct
+    line: 1963
+    receiver: OrderService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: orderNo, type: string}
+    returns:
+      - {type: error}
+    logic: "检查订单是否所有商品都已退款。如果没有有效商品，将订单状态改为无货取消(OrderStatusNoStock)，通过MQTT通知设备取消未炒制的商品生产"
+    dao_calls:
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.GormDB().Model().Where().Updates
+    service_calls: [NewService().SendDeviceOrScreenDataMsg]
+    post_process: "异步通知设备取消生产"
+    notes: ""

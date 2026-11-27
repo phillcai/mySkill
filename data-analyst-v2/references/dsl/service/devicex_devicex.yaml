@@ -1,0 +1,62 @@
+source_file: app/service/devicex/devicex.go
+line_count: 224
+package: devicex
+struct: DevicexService
+singleton: "DeviceX = &DevicexService{}"
+
+methods:
+  - name: DeviceShelfGetErr
+    line: 19
+    receiver: "*DevicexService"
+    params: "ctx *qms.Context, req *proto.DeviceXErrorReq, name string, value string, deviceName string"
+    returns: "error"
+    logic: "当前return nil(WMS相关代码已注释)"
+    notes: "处理货道取餐错误(已禁用)"
+
+  - name: CookManyErr
+    line: 37
+    receiver: "*DevicexService"
+    params: "ctx *qms.Context, req *proto.DeviceXErrorReq, name string, deviceName string"
+    returns: "error"
+    logic: "orderNo非空→SendOneOrderErr / 否则→WriteDownErrNew"
+    service_calls: [device_err.DeviceService.SendOneOrderErr, device_err.DeviceService.WriteDownErrNew]
+    notes: "部分炒菜机错误"
+
+  - name: WmsCombineOut
+    line: 47
+    receiver: "*DevicexService"
+    params: "ctx *qms.Context, list []*model.OrderProduct, pointId int32"
+    returns: "error"
+    logic: "return nil(WMS出库已禁用)"
+    notes: "扣货道锁定库存(已禁用)"
+
+  - name: GetProductStockMap
+    line: 87
+    receiver: "*DevicexService"
+    params: "ctx *qms.Context, deviceId int32"
+    returns: "map[string]int32, error"
+    logic: "return nil, nil(WMS已禁用)"
+
+  - name: CheckOrderProductStock
+    line: 111
+    receiver: "*DevicexService"
+    params: "ctx *qms.Context, deviceId int32, list []*model.OrderProduct"
+    returns: "bool"
+    logic: "构建productMap(仅盒菜) → return true(WMS检查已禁用)"
+    notes: "查询一体机可用库存(已禁用)"
+
+  - name: WmsCombineOutWeiBo
+    line: 150
+    receiver: "*DevicexService"
+    params: "ctx *qms.Context, productQty map[string]int, pointId int32, orderNo string, deviceId int32"
+    returns: "error"
+    logic: "return nil(WMS出库已禁用)"
+    notes: "微波炒制扣库存(已禁用)"
+
+  - name: WmsCombineShelfAndShopOut
+    line: 190
+    receiver: "*DevicexService"
+    params: "ctx *qms.Context, productQty map[string]int, orderNo string, deviceId int32, pointId int32"
+    returns: "error"
+    logic: "return nil(WMS出库已禁用)"
+    notes: "特殊出库(已禁用)"

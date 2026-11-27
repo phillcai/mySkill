@@ -1,0 +1,55 @@
+dao_file: wms.go
+receiver: Wms
+struct_var: WmsDao
+db_name: wms
+constants:
+  ImsLockOpType: 1
+  ImsUnlockOpType: 2
+  ImsInOpType: 3
+  ImsOutOpType: 4
+  ImsForceOutOpType: 5
+  ImsCosInOpType: 6
+methods:
+
+  - name: Get
+    line: 41
+    receiver: "*Wms"
+    params: [ctx context.Context, appID int64, bizID string, skuIDs "[]string"]
+    returns: ["[]*model.Inventory", error]
+    sql_type: select
+    table: inventory
+    db_name: wms
+    sql: "SELECT * FROM inventory WHERE app_id = ? AND biz_id = ? AND sku_id IN (?)"
+    conditions:
+      - app_id = ?
+      - biz_id = ?
+      - sku_id IN (?)
+    notes: 使用 GormDB(model.DbNameWms) 连接 wms 库
+
+  - name: Update
+    line: 48
+    receiver: "*Wms"
+    params: [ctx context.Context, appID int64, bizID string, uuid string, bizSource int32, bizSourceNo string, operatorID int64, opType int32, opReason string, ops ImsInOutInfoSlice]
+    returns: [error]
+    sql_type: transaction
+    table: inventory + journal
+    db_name: wms
+    sql: >
+      BEGIN;
+      -- 对每个 op（按 sku_id 排序防死锁）:
+      1. SELECT * FROM inventory WHERE app_id=? AND biz_id=? AND sku_id=? FOR UPDATE;
+      2. INSERT IGNORE INTO journal (...) VALUES (...);
+      3. UPDATE inventory SET amount=amount+?, sellable_amount=sellable_amount+?,
+         locked_amount=locked_amount+?, version=version+1, update_time=NOW()
+         WHERE id=? [AND version=?];
+      COMMIT;
+    conditions:
+      - app_id + biz_id + sku_id 定位库存行
+      - "[可选] version = ? (CAS 乐观锁)"
+    notes: >
+      事务内操作。先排序 ops 防死锁。
+      校验：after_locked_amount >= 0；
+      锁定场景 after_sellable_amount >= 0；
+      amount = sellable + locked；after_amount >= 0。
+      journal 使用 INSERT IGNORE 幂等（uuid 去重）。
+      version 非空时使用 CAS 更新。

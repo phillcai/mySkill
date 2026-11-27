@@ -1,0 +1,519 @@
+source_file: app/service/device_service/service.go
+line_count: 1045
+package: device_service
+imports:
+  - context
+  - encoding/json
+  - fmt
+  - path/filepath
+  - sort
+  - strconv
+  - strings
+  - time
+  - proto
+  - cache
+  - constconfig
+  - device_order
+  - qlog
+  - robotmessage
+  - conf
+  - dao
+  - model
+  - mqtt
+  - util
+  - utils
+  - qms
+  - cast
+
+structs:
+  - name: Service
+    line: 30
+    fields:
+      - Client: "*mqtt.MqttClient"
+    notes: MQTT服务封装
+
+constants:
+  - QOS: 1 (至少一次)
+  - QOS0: 0
+
+methods:
+  - name: NewService
+    line: 34
+    receiver: 无(包级函数)
+    params: []
+    returns:
+      - "*Service"
+    logic: 创建Service实例,获取MQTT客户端
+    dao_calls: []
+    service_calls:
+      - mqtt.GetMqttClient
+
+  - name: DeviceSyncShelfStock
+    line: 47
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: int32
+      - needAck: bool
+    returns: void
+    logic:
+      - 获取设备信息,ControlStock==0则跳过
+      - 调用DeviceXSyncShelfStock获取库存数据
+      - 构建MQTT消息(type=SYNC_SHELF_STOCK)
+      - 记录同步时间到Redis(3天过期)
+      - 通过QOS0发送MQTT
+      - 创建OrderMqttLog记录
+      - needAck时加入SyncStockDevice集合
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.CreateOrderMqttLog
+    service_calls:
+      - Devicex.DeviceXSyncShelfStock
+      - cache.SetStringByCacheKey
+      - cache.RedisCli().SAdd
+
+  - name: SendDeviceInit
+    line: 95
+    receiver: "*Service"
+    params:
+      - deviceId: int32
+    returns:
+      - error
+    logic: 发送设备重置init MQTT消息(QOS1)
+    dao_calls: []
+    service_calls:
+      - mqtt.GetMqttClient().PublishToClient
+
+  - name: SendDeviceRefreshOrderTakeTime
+    line: 117
+    receiver: "*Service"
+    params:
+      - deviceId: int32
+      - mapTake: "map[int32]int64"
+    returns:
+      - error
+    logic:
+      - 遍历mapTake,将TakeTime向上取整到分钟(v+60-v%60)
+      - 构建RefreshOrderTakeTime消息
+      - QOS1发送MQTT
+    dao_calls: []
+    service_calls:
+      - mqtt.GetMqttClient().PublishToClient
+
+  - name: ResetSendReferOrderToDevice
+    line: 149
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: int32
+    returns:
+      - error
+    logic:
+      - 获取待烹饪订单列表
+      - 过滤异常已处理订单(Status<OrderStatusError)
+      - 逐个发送SendOrder,更新booked状态和时间
+      - 获取待补烹饪订单列表
+      - 逐个发送SendQuickOrder
+      - 每次发送间隔100ms
+    dao_calls:
+      - dao.OrderDao.GetWaitCookOrderProductList
+      - dao.OrderDao.GetWaitBuCookOrderProductList
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.BookedDao.UpdateBookedDataByOrderNo
+    service_calls:
+      - SendOrder
+      - SendQuickOrder
+
+  - name: SendOrder
+    line: 187
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*SendOrderReq"
+    returns:
+      - error
+    logic:
+      - "InCook==1: type=SEND_QUICK_WARE_ORDER"
+      - 默认type=SEND_ORDER
+      - QOS0发送MQTT
+    dao_calls: []
+    service_calls:
+      - mqtt.GetMqttClient().PublishToClient
+
+  - name: SendQuickOrder
+    line: 211
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*SendQuickOrderReq"
+    returns:
+      - error
+    logic:
+      - "InCook==1(全调料餐具不需走一体机): type=SEND_QUICK_WARE_ORDER"
+      - 默认type=SEND_QUICK_ORDER
+      - QOS0发送MQTT
+    dao_calls: []
+    service_calls:
+      - mqtt.GetMqttClient().PublishToClient
+
+  - name: OpenDoor
+    line: 236
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*OpenDoorReq"
+    returns:
+      - error
+    logic: 发送开门MQTT消息(QOS1)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendCookMenu
+    line: 255
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*DeviceCookMenuReq"
+    returns:
+      - error
+    logic: 发送炒菜工艺MQTT消息(QOS1)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendDevicePreheatPlan
+    line: 274
+    receiver: "*Service"
+    params:
+      - req: "*DevicePreheatPlanReq"
+    returns:
+      - error
+    logic: 发送预热计划MQTT消息(QOS1)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendDeviceLightPlan
+    line: 293
+    receiver: "*Service"
+    params:
+      - req: "*DeviceLightPlanReq"
+      - oneId: int64
+    returns:
+      - error
+    logic: 发送灯光计划MQTT消息(QOS1)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendDeviceRefreshMenu
+    line: 312
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - pointId: int32
+    returns:
+      - error
+    logic:
+      - 获取点位信息和子点位列表
+      - 获取子点位设备映射
+      - "饮料机(DeviceTypeDrink): 直接向设备发刷新消息"
+      - "其他: 获取点餐屏列表,过滤离线超24小时的屏"
+      - 向每个点餐屏发送刷新菜单消息
+    dao_calls:
+      - dao.PointDao.GetPointInfoById
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.SearchDeviceScreenByPointId
+    service_calls:
+      - Point.GetPointIdByPoint
+
+  - name: SendDeviceReferErrorOrder
+    line: 364
+    receiver: "*Service"
+    params:
+      - deviceId: int32
+    returns:
+      - error
+    logic: 发送刷新异常订单列表MQTT消息(QOS1)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendDeviceRefreshAd
+    line: 385
+    receiver: "*Service"
+    params:
+      - screenId: int32
+    returns:
+      - error
+    logic: 发送刷新广告列表MQTT消息(QOS1)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendDeviceOrScreenMsg
+    line: 406
+    receiver: "*Service"
+    params:
+      - clientId: int32
+      - mqttType: string
+      - reqData: "map[string]string"
+    returns:
+      - error
+    logic:
+      - 构建MQTT消息
+      - "reqData中status字段+device_pause类型: 转int"
+      - "reqData中mqtt_list: 直接反序列化为data"
+      - "Restart_App/Restart_Android_System: 设置Redis标记(300秒过期)"
+      - QOS1发送
+    dao_calls: []
+    service_calls:
+      - cache.SetStringByCacheKey
+
+  - name: SendDeviceOrScreenDataMsg
+    line: 460
+    receiver: "*Service"
+    params:
+      - clientId: int32
+      - mqttType: string
+      - dataParam: interface{}
+    returns:
+      - error
+    logic: dataParam为nil时用空map,QOS1发送MQTT
+    dao_calls: []
+    service_calls: []
+
+  - name: SendReferHomePageToDeviceNew
+    line: 483
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - device: "*model.AiDevice"
+    returns:
+      - error
+    logic:
+      - 向设备发送homepage刷新
+      - "非饮料机: 向所有点餐屏发送(过滤离线超5分钟的)"
+    dao_calls:
+      - dao.DeviceDao.SearchDeviceScreenByPointId
+    service_calls:
+      - SendReferHomePageToDevice
+
+  - name: SendReferHomePageToDevice
+    line: 502
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: int32
+      - deviceType: int32
+      - screen: "*model.AiDeviceScreen"
+    returns:
+      - error
+    logic:
+      - "点餐屏且离线超7天: 不推送"
+      - 发送SEND_REFERHOMEPAGE消息(含DeviceType/DeviceId/CurrentTime)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendAlonePackToDevice
+    line: 529
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: int32
+      - list: "[]ErrorProductCookItem"
+    returns:
+      - error
+    logic:
+      - 统计每个TakeCode的商品数
+      - 过滤只保留TakeCode内只有1个商品的(需要单独打包)
+      - 空列表则返回
+      - 发送SendAlonePack消息
+    dao_calls: []
+    service_calls: []
+
+  - name: SendFinishCookToDevice
+    line: 561
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: int32
+      - list: "[]ErrorProductCookItem"
+    returns:
+      - error
+    logic: 发送异常商品完成炒制通知(SendFinishCook)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendTokenToDevice
+    line: 583
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: int32
+      - deviceType: int32
+      - deviceKey: string
+    returns:
+      - error
+    logic:
+      - 生成JWT token(过期1天)
+      - 发送Authorization消息(含token/deviceKey/expireTime)
+    dao_calls: []
+    service_calls:
+      - util.GenerateTokenByDevice
+
+  - name: doOneBookSend
+    line: 612
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - v: "*model.BookedInfo"
+    returns:
+      - bool
+    logic:
+      - 获取设备和点位信息
+      - 获取点位下所有设备,检查能否烹饪(CheckDeviceCanCook)
+      - 按使用时间排序设备(Redis缓存)
+      - 获取订单商品列表
+      - "无微波炉且全是微波菜品: 直接标记已发送"
+      - 库存分配(遍历设备+商品对比库存)
+      - 调用SendOneOrderNew分配库存
+      - 获取已分配货道的商品,按设备分组
+      - 向每个设备SendOrder(10秒锁防重)
+      - 更新booked状态为Sending
+      - 记录设备最近使用时间
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceListByPointId
+      - dao.OrderDao.GetOrderProductList
+      - dao.BookedDao.UpdateBookedStatus
+    service_calls:
+      - Devicex.CheckDeviceCanCook
+      - cache.RedisCli().Get
+      - cache.GetLockWithExpire
+      - device_order.OrderService.SendOneOrderNew
+      - SendOrder
+      - robotmessage.SendError
+    notes:
+      - 库存判断部分的storeMap查询被注释掉
+      - 复杂的多设备库存分配逻辑
+
+  - name: SendDeviceUpgrade
+    line: 833
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - deviceId: string
+      - param: DeviceXNewAppUpgradeData
+    returns:
+      - error
+    logic: URL非空时发送强制升级MQTT消息
+    dao_calls: []
+    service_calls: []
+
+  - name: BatchSendDeviceUpgrade
+    line: 855
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - params: "map[string]DeviceXNewAppUpgradeData"
+    returns:
+      - error
+    logic: 遍历params逐个SendDeviceUpgrade,间隔100ms
+    dao_calls: []
+    service_calls:
+      - SendDeviceUpgrade
+
+  - name: SendSeasoningTableware
+    line: 869
+    receiver: "*Service"
+    params:
+      - deviceId: string
+      - param: DeviceXSendOrderProduct
+    returns:
+      - error
+    logic: 下发调料餐具MQTT消息(QOS1)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendSignaling
+    line: 890
+    receiver: "*Service"
+    params:
+      - deviceId: int32
+      - param: DeviceXSendSignaling
+    returns:
+      - error
+    logic: 发送信令MQTT消息(QOS0,含Header)
+    dao_calls: []
+    service_calls: []
+
+  - name: SendDeviceScreenAudioList
+    line: 913
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - pointIds: "[]int32"
+    returns:
+      - error
+    logic:
+      - 遍历点位获取音频广告列表(AdTypeAudio)
+      - 解析PlayTime多时间段(逗号分隔)
+      - 拆分begin/end时间,构建参数
+      - 获取点餐屏列表,向每个屏发送Audio_File_List消息
+    dao_calls:
+      - dao.AdminDao.GetAdPointListByPointId
+      - dao.DeviceDao.SearchDeviceScreenByPointId
+    service_calls:
+      - NewService().SendDeviceOrScreenDataMsg
+
+  - name: RepairPointSendMessage
+    line: 956
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - pointInfo: "*model.Point"
+    returns:
+      - error
+    logic:
+      - 获取最后停业记录
+      - "有未恢复的停业(status==0, OpType 2/3/5):"
+      - "发送恢复营业通知(区分设备异常/冷柜超温/打包袋不足)"
+    dao_calls:
+      - dao.LogDao.GetLastPointCloseLog
+      - dao.CompanyDao.GetCompanyInfo
+    service_calls:
+      - robotmessage.GlobalNotifyService.SendCommonReportMessage
+
+  - name: ReferAdLed
+    line: 979
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - device: "*model.AiDevice"
+    returns:
+      - error
+    logic:
+      - 获取LED广告列表(ShowScreen=9, 视频和图片类型)
+      - 按设备类型设置宽度(X1.3.2=624, Xmini双微波=416, Xmini单微波=520)
+      - 高度固定104
+      - 按文件后缀判断ad_type(图片/视频)
+      - 发送Refresh_Ad_LED消息
+    dao_calls:
+      - dao.AdminDao.GetAdPointListByPointId
+    service_calls:
+      - SendDeviceOrScreenDataMsg
+
+  - name: SendHomePageChangeToDevice
+    line: 1014
+    receiver: "*Service"
+    params:
+      - ctx: "*qms.Context"
+      - device: "*model.AiDevice"
+      - point: "*model.Point"
+    returns:
+      - error
+    logic:
+      - 向设备发送SEND_REFERHOMEPAGE消息
+      - "非DeviceType==8: 获取点餐屏列表,过滤离线超5分钟的"
+      - 向每个在线点餐屏发送消息
+    dao_calls:
+      - dao.DeviceDao.SearchDeviceScreenByPointId
+    service_calls:
+      - SendDeviceOrScreenDataMsg

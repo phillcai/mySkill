@@ -1,0 +1,291 @@
+source_file: subcmd/scripts/reportUserPay.go
+line_count: 508
+receiver_type: "(standalone functions)"
+
+types:
+  - name: orderPayLog
+    line: 24
+    fields:
+      - {name: OrderNo, type: string, column: order_no}
+      - {name: CreateTime, type: string, column: create_time}
+      - {name: Source, type: int32, column: source}
+      - {name: UserId, type: string, column: user_id}
+      - {name: PointId, type: int32, column: point_id}
+      - {name: VersionCode, type: string, column: version_code}
+      - {name: Paid, type: int32, column: paid}
+      - {name: TotalPrice, type: int32, column: total_price}
+      - {name: Platform, type: int32, column: platform}
+      - {name: Cards, type: string, column: cards}
+      - {name: Num, type: int32, column: num}
+      - {name: PaymentType, type: int32, column: payment_type}
+
+  - name: orderCommodityPayLog
+    line: 209
+    fields:
+      - {name: OrderNo, type: string, column: order_no}
+      - {name: CreateTime, type: string, column: create_time}
+      - {name: Source, type: int32, column: source}
+      - {name: UserId, type: string, column: user_id}
+      - {name: PointId, type: int32, column: point_id}
+      - {name: PaymentType, type: int32, column: payment_type}
+      - {name: CommodityId, type: int32, column: commodity_id}
+      - {name: SaleNum, type: int32, column: sale_num}
+
+  - name: exportReportNewUserPayLog
+    line: 454
+    fields:
+      - {name: Date, type: string}
+      - {name: PointId, type: int32}
+      - {name: Tag, type: string}
+      - {name: FirstPayAmount, type: int32}
+      - {name: FirstDiscountPrice, type: int32}
+      - {name: TotalAmount3/7/15/30/60/90, type: int32}
+      - {name: TotalNum3/7/15/30/60/90, type: int32}
+      - {name: UserNum3/7/15/30/60/90, type: int32}
+      - {name: NewUsers, type: int32}
+
+functions:
+
+  - name: getTimeDiffDay
+    line: 39
+    params: [{name: newDate, type: string}, {name: date, type: string}]
+    returns: [{type: int}, {type: error}]
+    logic: "计算两个日期之间的天数差（newDate - date）"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "截取前10字符，按86400秒计算天数"
+    env_branches: []
+    cron_schedule: ""
+    notes: "工具函数"
+
+  - name: getIsNewType
+    line: 54
+    params: [{name: payDate, type: string}, {name: firstDate, type: string}]
+    returns: [{type: int32}]
+    logic: |
+      判断用户新老类型：
+      - subDays <= 0 → 1(新客)
+      - subDays <= 30 → 2(30天内支付用户)
+      - subDays <= 60 → 3(上月支付用户)
+      - else → 4(历史用户)
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: doInUserPayLog
+    line: 71
+    params:
+      - {name: ctx, type: context.Context}
+      - {name: orderPayLogMap, type: "map[string]*orderPayLog"}
+      - {name: date, type: string}
+    returns: [{type: error}]
+    logic: |
+      用户支付日志核心处理：
+      1. 遍历每个用户的支付汇总
+      2. 查询 report_user_pay_log（当日记录）和 report_new_user_pay_log（首付记录）
+      3. 平台映射：source=5→platform=3(点餐屏), source=0且paymentType=1→platform=4
+      4. 如果已有当日记录且金额/数量一致：跳过
+      5. 已有但不同：更新 report_user_pay_log
+      6. 不存在：创建 report_user_pay_log
+      7. 更新 report_new_user_pay_log 的累计金额/数量（分3/7/15/30/60/90天区间）
+      8. 新用户：
+         - source=0或9 时查询 users 表获取注册日期作为 activeDate
+         - 创建 report_new_user_pay_log
+    dao_calls:
+      - dao.ReportDao.GetReportPayInfo
+      - dao.ReportDao.GetReportNewPayInfo
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    sql_direct: ""
+    post_process: |
+      ⚠️ 累计金额分区间更新：
+      - 3天内：TotalAmount3, TotalNum3
+      - 4-7天：TotalAmount7, TotalNum7
+      - 8-15天：TotalAmount15, TotalNum15
+      - 16-30天：TotalAmount30, TotalNum30
+      - 31-60天：TotalAmount60, TotalNum60
+      - 61-90天：TotalAmount90, TotalNum90
+
+      ⚠️ 增量更新：已有记录时，Paid 和 Num 减去已记录值再累加
+    env_branches: []
+    cron_schedule: ""
+    notes: "核心函数，被 ReportUserPayAppLog 和 ReportUserPayScreenLog 调用"
+
+  - name: ReportUserPayAll
+    line: 193
+    params: [{name: date, type: string}]
+    returns: []
+    logic: "入口函数。默认昨日，依次调用 ReportUserPayAppLog 和 ReportUserPayScreenLog"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: ReportLastDayUserPayAll
+    line: 201
+    params: []
+    returns: [{type: error}]
+    logic: "昨日用户支付数据入口。调用 App/Screen/CommoditySale 三个函数"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: ReportCommoditySaleLog
+    line: 220
+    params: [{name: date, type: string}]
+    returns: [{type: error}]
+    logic: |
+      商品维度用户购买日志：
+      1. 查询 order_product JOIN order，条件：order_mode=1, pay_time>='2020-01-01', source=0(非WMS出库), product_price>0
+      2. 点餐屏用户识别：
+         - paymentType=0：查 nayax_pay_log 用 Cards 的 MD5 作为 userId
+         - paymentType=9：查 order_pay_adyen 用 payment_account 作为 userId
+      3. 无法识别的用户设为 "99999999"
+      4. 按 userId_pointId_commodityId 聚合
+      5. 判断是否新用户、是否首次购买该商品
+      6. 写入 report_user_commodity_pay_log 和 report_new_user_commodity_pay_log
+    dao_calls:
+      - dao.LogDao.BatchNayaxPayLogByOrderNo
+      - dao.LogDao.BatchAdyenPayLogByOrderNo
+      - dao.ReportDao.GetReportNewPayInfo
+      - dao.ReportDao.GetReportNewUserCommodityInfo
+    service_calls: []
+    sql_direct: |
+      -- 查询订单商品 (line 229)
+      SELECT b.order_no, b.create_time, b.source, b.payment_type, b.user_id, b.point_id,
+             a.commodity_id, 1 AS sale_num
+      FROM `order_product` AS a
+        LEFT JOIN `order` AS b ON a.order_no = b.order_no
+      WHERE b.create_time >= ? AND b.create_time <= ?
+        AND b.order_mode = 1 AND b.pay_time >= '2020-01-01'
+        AND a.source = 0 AND a.product_price > 0
+    post_process: |
+      isNewUser 判定：
+      - 首次在该日期出现 → 1(新用户)
+      - 已有记录且首次日期在该日期之前 → 2(老用户)
+      - userId=99999999 → 3(匿名)
+
+      isNew 判定（商品维度）：
+      - 首次购买该商品 → 1(新)
+      - 已购买过 → 2(老)
+      - 匿名 → 3
+    env_branches: []
+    cron_schedule: ""
+    notes: "a.source=0 是 order_product 的 source 字段（非WMS出库），非 order.source"
+
+  - name: ReportUserPayAppLog
+    line: 337
+    params: [{name: date, type: string}]
+    returns: [{type: error}]
+    logic: |
+      APP/小程序用户支付日志：
+      1. 查询 order JOIN order_ext，条件：order_mode=1, pay_time>='2020-01-01', source IN (0,9)
+      2. 金额计算：paid = paid - tax_price, totalPrice = total_price - tax_price - discount_price
+      3. 按 userId 聚合（累加 Paid 和 Num）
+      4. 调用 doInUserPayLog 处理
+    dao_calls: []
+    service_calls: []
+    sql_direct: |
+      SELECT a.order_no, a.create_time, a.source, a.user_id, a.point_id,
+             (a.paid - a.tax_price) AS paid,
+             (a.total_price - a.tax_price - a.discount_price) AS total_price,
+             b.platform, b.version_code, 1 AS num
+      FROM `order` AS a
+        LEFT JOIN order_ext AS b ON a.order_no = b.order_no
+      WHERE a.create_time >= ? AND a.create_time <= ?
+        AND a.order_mode = 1 AND a.pay_time >= '2020-01-01'
+        AND a.source IN (0, 9)
+    post_process: |
+      ⚠️ paid 已扣税：paid = paid - tax_price
+      ⚠️ totalPrice 已扣税扣折扣：total_price - tax_price - discount_price
+    env_branches: []
+    cron_schedule: ""
+    notes: "source=0 小程序, source=9 APP"
+
+  - name: ReportUserPayScreenLog
+    line: 367
+    params: [{name: date, type: string}]
+    returns: [{type: error}]
+    logic: |
+      点餐屏用户支付日志：
+      1. 查询 order JOIN order_ext JOIN nayax_pay_log JOIN order_pay_adyen
+         条件：order_mode=1, pay_time>='2020-01-01', source=5
+      2. 用户识别：
+         - paymentType=0 且有 Cards → MD5(Cards) 作为 userId
+         - paymentType=9 且有 payment_account → 直接作为 userId
+         - 无法识别 → 归入 otherPaid 按点位聚合
+      3. 可识别用户：调用 doInUserPayLog
+      4. 不可识别用户：userId="99999999", isNew=5, source=3
+         先删除旧数据再批量插入（事务）
+    dao_calls: []
+    service_calls: []
+    sql_direct: |
+      SELECT a.order_no, a.payment_type, a.create_time, a.source, a.point_id,
+             (a.paid - a.tax_price) AS paid,
+             (a.total_price - a.tax_price - a.discount_price) AS total_price,
+             c.cards, b.platform, b.version_code, 1 AS num,
+             d.payment_account AS user_id
+      FROM `order` AS a
+        LEFT JOIN order_ext AS b ON a.order_no = b.order_no
+        LEFT JOIN nayax_pay_log AS c ON a.payment_type = 0 AND a.order_no = c.order_no
+        LEFT JOIN order_pay_adyen AS d ON a.payment_type = 9 AND a.order_no = d.order_no
+      WHERE a.create_time >= ? AND a.create_time <= ?
+        AND a.order_mode = 1 AND a.pay_time >= '2020-01-01'
+        AND a.source = 5
+    post_process: |
+      ⚠️ 匿名用户处理：无法识别的点餐屏用户按点位聚合，
+      userId="99999999", isNew=5, source=3。
+      使用事务：先删除旧的匿名记录再插入。
+
+      ⚠️ nayax_pay_log JOIN 条件含 payment_type=0
+      ⚠️ order_pay_adyen JOIN 条件含 payment_type=9
+    env_branches: []
+    cron_schedule: ""
+    notes: "点餐屏用户通过银行卡号MD5或Adyen账号识别"
+
+  - name: ExportReportUserPayLog
+    line: 481
+    params: []
+    returns: [{type: string}, {type: error}]
+    logic: |
+      导出用户支付报告Excel：
+      1. 查询 report_new_user_pay_log 近61天数据
+      2. 按 date/point_id/tag(screen/app) 聚合
+      3. 统计各时间区间的复购数据
+      4. 生成 Excel 文件上传 OSS
+    dao_calls: []
+    service_calls: []
+    sql_direct: |
+      SELECT date, point_id,
+             CASE WHEN source=3 THEN 'screen' ELSE 'app' END AS tag,
+             COUNT(*) AS new_users,
+             SUM(first_pay_amount) AS first_pay_amount,
+             SUM(first_discount_price) AS first_discount_price,
+             SUM(total_amount3) AS total_amount3,
+             ...
+             SUM(CASE WHEN total_num3-2>0 THEN 1 ELSE 0 END) AS user_num3,
+             SUM(CASE WHEN total_num7-1>0 THEN 1 ELSE 0 END) AS user_num7,
+             ...
+      FROM report_new_user_pay_log
+      WHERE date >= ? AND date <= ?
+      GROUP BY date, point_id, tag
+      ORDER BY point_id ASC, date ASC
+    post_process: |
+      复购判定标准：
+      - 3天内复购：total_num3 >= 3（即首日+后续>=2次）
+      - 7/15/30/60天内复购：total_numN >= 2
+    env_branches: []
+    cron_schedule: ""
+    notes: "金额单位分，导出时未转换"

@@ -1,0 +1,32 @@
+file: app/subcmd/scripts/firmware.go
+package: scripts
+description: 炒制工艺谱（Firmware）每日拉取和推送
+receiver_struct: SendOrder
+
+functions:
+  - name: GetNewCookFirmware
+    receiver: "*SendOrder"
+    params:
+      - { name: day, type: string }
+      - { name: needAgain, type: int32 }
+    returns: error
+    comment: 每天拉取最新的炒制工艺谱
+    env_guard: "非 QA 环境"
+    steps:
+      - day 为空则用今天
+      - OSS URL = {host}/firmwareJson/firmware{day}.txt
+      - QA 用 oss-cn-shenzhen（qa），PRD 用正式
+      - HTTP GET 获取内容，按逗号分割为 [version, url]
+      - 若当天 404 且 needAgain=0 → 自动重试前一天
+      - dao.DeviceDao.GetCookFirmware 检查是否已存在
+      - 不存在 → dao.DeviceDao.SaveCookFirmware（deviceType=7）
+
+  - name: SendDeviceNewCookFirmware
+    receiver: "*SendOrder"
+    returns: error
+    comment: 每天通知低版本设备更新新的炒菜工艺谱
+    steps:
+      - dao.DeviceDao.SelectCookFirmware(ctx, 7) 获取最新固件
+      - dao.DeviceDao.GetDeviceListByVersion 获取低版本设备
+      - 遍历发送 MQTT SendCookMenu 指令
+      - 每条间隔 100ms

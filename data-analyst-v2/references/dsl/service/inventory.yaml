@@ -1,0 +1,1358 @@
+source_file: app/service/device_service/inventory.go
+line_count: 9082
+package: device_service
+method_count: 79
+methods:
+
+  - name: ApiGetPointMenuStocks
+    line: 47
+    end_line: 458
+    receiver: "*InventoryService"
+    comment: "获取点位菜单详情 show_source 显示渠道 1:APP菜单 2:点餐屏菜单 3:详情推荐"
+    params: "ctx *qms.Context, pointId int32, deviceId int32, menuId int32, historyStore int32, showSource string"
+    returns: "*proto.DeviceXMenuData, *appErrors.AppError"
+    logic:
+      - "校验错误: ErrMysqlError"
+      - "使用事务"
+    dao_calls:
+      - dao.ActivityDao.CheckActivityDiscountPrice
+      - dao.ActivityDao.GetMemberActivityToday
+      - dao.AdminDao.GetCompanyPriceUnit
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.BatchGetCommodityMealInfoMap
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetAllMenuCategoryList
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.Commodity.GetMenuInfo
+      - dao.Commodity.GetSourceCommodityIdRecommendNew
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.ReportDao.GetStockToday
+    service_calls:
+      - Order.GetTaxPrice
+    cache_calls:
+      - GetDeviceCellState
+    notes:
+      - "含事务操作"
+
+  - name: GetMealStore
+    line: 459
+    end_line: 482
+    receiver: "*InventoryService"
+    comment: "计算套餐的库存"
+    params: "menuCommodity *model.MenuCommodity, stockMap map[int32]*proto.InventoryStocks, mealMap map[int32][]*proto.MenuCommodityMealDetail"
+    returns: "int32"
+
+  - name: GetMealInfo
+    line: 483
+    end_line: 497
+    receiver: "*InventoryService"
+    comment: "获取套餐详情"
+    params: "mealId int32, mealMap map[int32][]*proto.MenuCommodityMealDetail"
+    returns: "[]*proto.CommodityMealDetail"
+
+  - name: ApiShelfDeviceAllot
+    line: 498
+    end_line: 689
+    receiver: "*InventoryService"
+    comment: "按库存分配设备并分包锁定库存 ret 1:设备异常或者繁忙中 -1:未上架 -2: 点位上未绑定设备"
+    params: "ctx *qms.Context, bookInfo *model.BookedInfo"
+    returns: "ret, CommodityId int32, err error"
+    logic:
+      - "仓位分配"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.UpdateBookedStatus
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.DeviceDao.GetDeviceListByPointId
+      - dao.Inventory.FindInventoryShelfList
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+    service_calls:
+      - Devicex.CheckDeviceCanCook
+      - Inventory.FindInventoryShelfList
+      - Point.GetDeviceInfoByChildPointIds
+    cache_calls:
+      - RedisCli
+    external_calls:
+      - robotmessage.SendError
+
+  - name: PackageOrderProductList
+    line: 690
+    end_line: 972
+    receiver: "*InventoryService"
+    comment: "packageType 0:不分包 1:2个商品一包不能两菜 2:2个商品一包任意 packageStyle 打包风格 0:菜菜，1:菜饭"
+    params: "ctx *qms.Context, orderProductList []*model.OrderProduct, deviceId, packageType, packageStyle int32, takeCode string, beginCodeNum int"
+    returns: "error"
+    logic:
+      - "switch packageStyle -> cases: constconfig.PackageStyleDishRice"
+      - "打包订单商品"
+
+  - name: ApiPackageAndLockShelfByDevice
+    line: 973
+    end_line: 978
+    receiver: "*InventoryService"
+    comment: "分包并且锁定库存"
+    params: "ctx *qms.Context, device *model.AiDevice, orderProductList []*model.OrderProduct, order *model.Order, point *model.Point, beginCodeNum int"
+    returns: "ret, CommodityId int32, err error"
+    logic:
+      - "库存锁定"
+      - "打包订单商品"
+
+  - name: genMappingCode
+    line: 980
+    end_line: 1013
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, orderProduct *model.OrderProduct"
+    returns: "int32"
+    cache_calls:
+      - RedisCli
+
+  - name: ApiLockShelf
+    line: 1014
+    end_line: 1239
+    receiver: "*InventoryService"
+    comment: "锁定设备库存 ret:0 err:nil 成功锁定 ret -1 设备库存不足"
+    params: "ctx *qms.Context, device *model.AiDevice, list []*model.OrderProduct, order *model.Order"
+    returns: "ret, CommodityId int32, err error"
+    logic:
+      - "库存锁定"
+      - "使用事务"
+    dao_calls:
+      - dao.FenJianCarDao.GetTestCentralKitchenCarPoint
+      - dao.Inventory.FindInventoryShelfList
+      - dao.Inventory.UpdateInventoryShelfById
+    service_calls:
+      - Inventory.FindInventoryShelfList
+      - Inventory.UpdateInventoryShelfById
+    post_process:
+      - "async: dao.Inventory.UpdateInventoryShelfById"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: CheckPackingAmount
+    line: 1240
+    end_line: 1269
+    receiver: "*InventoryService"
+    comment: "下单判断打包袋是否充足"
+    params: "ctx *qms.Context, deviceInfo *model.AiDevice, orderProductList []*model.OrderProduct"
+    returns: "bool"
+    dao_calls:
+      - dao.Inventory.GetDevicePackageInfo
+    service_calls:
+      - Inventory.GetDevicePackageInfo
+
+  - name: ApiLock
+    line: 1270
+    end_line: 1408
+    receiver: "*InventoryService"
+    comment: "下单锁定库存 source:1 下单锁定 2 支付成功时库存未锁定 3：重新炒制锁定"
+    params: "ctx *qms.Context, order *model.Order, pointInfo *model.Point, orderProductList []*model.OrderProduct, source int32"
+    returns: "error"
+    logic:
+      - "库存锁定"
+      - "使用事务"
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Inventory.GetDevicePackageInfo
+    service_calls:
+      - Inventory.GetDevicePackageInfo
+    post_process:
+      - "async: NewService"
+      - "async: Takeaway.TakeawayUpdateStock"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: ApiLockV2
+    line: 1409
+    end_line: 1527
+    receiver: "*InventoryService"
+    comment: "ApiLockV2 下单锁定库存 v2版本 多点位一起锁定 orderProductList key:点位id value:订单商品列表 下单锁定库存 source:1 下单锁定 2 支付成功时库存未锁定 3：重新炒制锁定"
+    params: "ctx *qms.Context, order *model.Order, productListMap map[int32][]*model.OrderProduct, source int32"
+    returns: "error"
+    logic:
+      - "库存锁定"
+      - "使用事务"
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.CreateDevicePackageInfo
+      - dao.Inventory.GetDevicePackageInfo
+    service_calls:
+      - Inventory.CreateDevicePackageInfo
+      - Inventory.GetDevicePackageInfo
+    post_process:
+      - "async: NewService"
+      - "async: Takeaway.TakeawayUpdateStock"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: delCommodityCache
+    line: 1529
+    end_line: 1536
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, productQty map[int32]int32, pointId int32"
+    returns: "error"
+    cache_calls:
+      - RedisCli
+
+  - name: ResetUnlockPointOrder
+    line: 1538
+    end_line: 1558
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, pointId, deviceId int32"
+    returns: "error"
+    logic:
+      - "库存解锁"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.OrderDao.GetOrderListByErrorToUnlock
+      - dao.OrderDao.GetOrderProductList
+
+  - name: OrderNoCreateUnLock
+    line: 1559
+    end_line: 1630
+    receiver: "*InventoryService"
+    comment: "创建订单异常 根据point流水来回滚锁定"
+    params: "ctx *qms.Context, deviceId int32, pointId int32, orderNo string, source int32"
+    returns: "error"
+    logic:
+      - "库存解锁"
+      - "使用事务"
+    dao_calls:
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.Inventory.GetInventoryPointFlowByOrderNo
+    service_calls:
+      - Inventory.GetDevicePackageInfo
+      - Inventory.GetInventoryPointFlowByOrderNo
+    cache_calls:
+      - GetLockWithExpire
+      - ReleaseLock
+    post_process:
+      - "async: NewService"
+      - "async: Takeaway.TakeawayUpdateStock"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: ApiUnLock
+    line: 1631
+    end_line: 1655
+    receiver: "*InventoryService"
+    comment: "对聚合点位进行解锁"
+    params: "ctx *qms.Context, order *model.Order, pointInfo *model.Point, productList []*model.OrderProduct, source int32"
+    returns: "error"
+    logic:
+      - "库存解锁"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+
+  - name: ApiUnLockOld
+    line: 1656
+    end_line: 1801
+    receiver: "*InventoryService"
+    comment: "释放下单库存 source:1 取消支付释放 2 超时未支付释放 3 超时未取盒未出库的释放 4 异常订单锁定未出库的释放 5 未领取的释放 6:手动释放 7:管理员取消释放 8:兜底超时释放 15:用户申请退款释放"
+    params: "ctx *qms.Context, order *model.Order, pointInfo *model.Point, productList []*model.OrderProduct, source int32"
+    returns: "error"
+    logic:
+      - "库存解锁"
+      - "使用事务"
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Inventory.DeviceWeiBoPackageUnlock
+      - dao.Inventory.GetDevicePackageInfo
+    service_calls:
+      - Inventory.DeviceWeiBoPackageUnlock
+      - Inventory.GetDevicePackageInfo
+    cache_calls:
+      - GetLockWithExpire
+      - ReleaseLock
+    post_process:
+      - "async: NewService"
+      - "async: Takeaway.TakeawayUpdateStock"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: XiaoliaoBackupShelfDeal
+    line: 1802
+    end_line: 1889
+    receiver: "*InventoryService"
+    comment: "外置调料柜 备用货道扣库存 备用货道 库存减1 isWmsOut:1"
+    params: "ctx *qms.Context, device *model.AiDevice, orderInfo *model.Order, orderProduct *model.OrderProduct, shelfId int32, isBak bool"
+    returns: "error"
+    logic:
+      - "分布式锁防并发"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.Inventory.FindInventoryShelfInfo
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+      - Inventory.GetInventoryCommodityIdStocks
+    cache_calls:
+      - SetNxLockWithExpire
+    post_process:
+      - "async: robotmessage.GlobalNotifyService.SendCommonMessage"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: XminiEmptyShelfDeal
+    line: 1890
+    end_line: 2004
+    receiver: "*InventoryService"
+    comment: "xmini 内置调料柜空取处理 state3,4,5 或者 备用货道cook_status14调用 主货道 库存减1 lock减1 备用货道 库存减1 isWmsOut:1"
+    params: "ctx *qms.Context, device *model.AiDevice, orderInfo *model.Order, orderProduct *model.OrderProduct, shelfId int32, isBak bool, status int32"
+    returns: "error"
+    logic:
+      - "分布式锁防并发"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.Inventory.FindInventoryShelfInfo
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+      - Inventory.GetInventoryCommodityIdStocks
+    cache_calls:
+      - SetNxLockWithExpire
+      - SetStringByCacheKey
+    post_process:
+      - "async: robotmessage.GlobalNotifyService.SendCommonMessage"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: EmptyShelfDeal
+    line: 2006
+    end_line: 2126
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, deviceId int32, orderInfo *model.Order, orderProduct *model.OrderProduct, emptyGetShelfId, bakShelfId int32"
+    returns: "error"
+    logic:
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Inventory.FindInventoryShelfInfo
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+      - Inventory.GetInventoryCommodityIdStocks
+    post_process:
+      - "async: robotmessage.GlobalNotifyService.SendCommonMessage"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: DrinkEmptyShelfClear
+    line: 2127
+    end_line: 2193
+    receiver: "*InventoryService"
+    comment: "DrinkEmptyShelfClear 冷食柜空取已出库时清空货道可用库存 将货道 amount 减去可用量（amount - lock_amount），记录库存流水"
+    params: "ctx *qms.Context, deviceId int32, orderInfo *model.Order, orderProduct *model.OrderProduct, shelfId int32"
+    returns: "error"
+    logic:
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Inventory.FindInventoryShelfInfo
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+      - Inventory.GetInventoryCommodityIdStocks
+    notes:
+      - "含事务操作"
+
+  - name: ApiOutByOrder
+    line: 2194
+    end_line: 2253
+    receiver: "*InventoryService"
+    comment: "订单销售出库 source 1：订单出库，2:订单锁定超时出库 3 补单订单出库 4 取盒异常出库 ret -1:设备锁定库存不足 -2 设备库存不足 -3 总库存不足 -4 锁定库存不足 -5 更新设备库存失败 -6 更新总库存失败 -7 商品已出库"
+    params: "ctx *qms.Context, orderNo string, deviceId int32, pointInfo *model.Point, list []*model.OrderProduct, source int32"
+    returns: "ret int32, commodityId int32, err error"
+    logic:
+      - "出库"
+    dao_calls:
+      - dao.Inventory.DevicePackageDesc
+      - dao.OrderDao.GetOrderByOrderNo
+    service_calls:
+      - Inventory.DevicePackageDesc
+
+  - name: doOutByOrder
+    line: 2255
+    end_line: 2441
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, pointInfo *model.Point, list []*model.OrderProduct, orderNo string, deviceId, source int32, lockedState int32"
+    returns: "ret int32, commodityId int32, err error"
+    logic:
+      - "使用事务"
+    dao_calls:
+      - dao.Inventory.FindInventoryShelfInfo
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+      - Inventory.GetInventoryCommodityIdStocks
+    notes:
+      - "含事务操作"
+
+  - name: ApiShelfPreInByUser
+    line: 2442
+    end_line: 2683
+    receiver: "*InventoryService"
+    comment: "设备库存根据分拣入库 imgUrl： ,分割 操作记录图片  ret:-1:入库数大于货道容量 -2 出库数大于货道 -3 货道有其他商品库存 -4货道类型有误 -5:货道被禁用 -6:数据操作异常，-7:数据操作异常 -8:上架商品库存不能小于0 -9:货道库存不能少于锁定库存 -10 可上架库存不足 100:无上架 ret:0 err=nil 出入库正常"
+    params: "ctx *qms.Context, pointId, deviceId, containerId, adminId int32, tallyManRecord *model.TallymanOperationRecord, detailList []*proto.TallymanCommodityPutInPreNewShelf"
+    returns: "ret int32, shelfId int32, err error"
+    logic:
+      - "入库"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetById
+      - dao.DeviceDao.GetContainerShelf
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.Inventory.GetInventoryCommodityIdStocks
+      - dao.Inventory.GetPointCommodityWait
+    service_calls:
+      - Inventory.FindCabinetInventoryShelfList
+      - Inventory.GetInventoryCommodityIdStocks
+      - Inventory.GetPointCommodityWait
+    post_process:
+      - "async: NewService"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: ApiShelfInByCarFenjian
+    line: 2685
+    end_line: 2929
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, deviceInfo *model.AiDevice, pointInfo *model.Point, adminId int32, updateShelfByShelfIns []*UpdateShelfByShelfIn, tallyManRecord *model.TallymanOperationRecord, detailList []*proto.TallymanCommodityPutInPreShelf, containerTyp int32"
+    returns: "ret int32, shelfId int32, err error"
+    logic:
+      - "使用事务"
+    dao_calls:
+      - dao.DeviceDao.GetContainerShelf
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.GetInventoryCommodityIdStocks
+    post_process:
+      - "async: NewService"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: ApiShelfOutByUser
+    line: 2930
+    end_line: 3256
+    receiver: "*InventoryService"
+    comment: "设备库存操作出入库 cType 1:调平出库 2：调平入库 3：销货出库 4 新增入库   imgUrl： ,分割 操作记录图片  ret:-1:入库数大于货道容量 -2 出库数大于货道 -3 货道有其他商品库存 -4货道类型有误 -5:货道被禁用 -6:数据操作异常，-7:数据操作异常 ret:0 err=nil 出入库正常"
+    params: "ctx *qms.Context, pointId, deviceId, containerId, adminId, cType int32, shelfList []*ShelfUpdateInventoryDetail, tallyManRecord *model.TallymanOperationRecord, detailList []*proto.TallymanCommodityPutInPreShelf, reasonType int32"
+    returns: "ret int32, shelfId int32, err error"
+    logic:
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetByIds
+      - dao.Inventory.FindInventoryShelfInfo
+      - dao.Inventory.GetInventoryCommodityIdStocks
+      - dao.Inventory.UpdateInventoryShelfById
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+      - Inventory.GetInventoryCommodityIdStocks
+      - Inventory.UpdateInventoryShelfById
+    post_process:
+      - "async: NewService"
+    notes:
+      - "TODO: if shelfInfo.IsDisable() {"
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: ApiInShelfPre
+    line: 3257
+    end_line: 3437
+    receiver: "*InventoryService"
+    comment: "新增商品入库设备预分配货道 resProductQty 无法分配商品及数量"
+    params: "ctx *qms.Context, deviceId, containerId int32, commodityInList []*ShelfInInventoryDetail"
+    returns: "ret []*ShelfUpdateInventoryDetail, resProductQty map[int32]int32, err error"
+    dao_calls:
+      - dao.Inventory.FindInventoryShelfList
+      - dao.Inventory.UpdateInventoryShelfById
+    service_calls:
+      - Inventory.FindInventoryShelfList
+      - Inventory.UpdateInventoryShelfById
+    post_process:
+      - "async: dao.Inventory.UpdateInventoryShelfById"
+    notes:
+      - "含异步goroutine调用"
+
+  - name: ApiCheckOrderCommodity
+    line: 3438
+    end_line: 3457
+    receiver: "*InventoryService"
+    comment: "判断库存是否可售"
+    params: "ctx *qms.Context, pointId int32, productQty map[int32]int32"
+    returns: "ret int32, err error"
+
+  - name: getCommodityStocksCacheKey
+    line: 3459
+    end_line: 3463
+    receiver: "*InventoryService"
+    params: "pointId, commodityId int32"
+    returns: "string"
+
+  - name: BatchDelCommodityStockCache
+    line: 3464
+    end_line: 3475
+    receiver: "*InventoryService"
+    comment: "批量删除点位库存缓存"
+    params: "ctx *qms.Context, pointId int32, commodityIds []int32"
+    returns: "error"
+    cache_calls:
+      - RedisCli
+
+  - name: GetCommodityStocks
+    line: 3476
+    end_line: 3539
+    receiver: "*InventoryService"
+    comment: "获取商品门店可售库存"
+    params: "ctx *qms.Context, pointId int32, commodityIds []int32"
+    returns: "map[int32]*proto.InventoryStocks, error"
+    dao_calls:
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.GetInventoryCommodityIdStocks
+    cache_calls:
+      - RedisCli
+
+  - name: ParseTallyTimes
+    line: 3540
+    end_line: 3568
+    receiver: "*InventoryService"
+    comment: "ParseTallyTimes 解析货道上架时间 兼容 YYYY-MM-DD 和 YYYYMMDD 格式"
+    params: "count int32, tallyTimes string"
+    returns: "[]time.Time, error"
+
+  - name: GetCommodityInventoryList
+    line: 3569
+    end_line: 3732
+    receiver: "*InventoryService"
+    comment: "GetCommodityInventoryList 获取商品库存列表（核心逻辑，返回 count, list, error）"
+    params: "ctx *qms.Context, 	commodityId int32, 	commodityType int32, 	commodityName string, 	pointId int32, 	expiredDateStr string, 	page int32, 	pageSize int32,"
+    returns: "int64, []*dto.CommodityInventoryListDto, error"
+    dao_calls:
+      - dao.Commodity.GetCommodityByPageForPointInInventory
+      - dao.Inventory.GetInventoryOfCommodityPointDeviceList
+    service_calls:
+      - Inventory.GetInventoryOfCommodityPointDeviceList
+
+  - name: GetPointInventoryList
+    line: 3733
+    end_line: 3895
+    receiver: "*InventoryService"
+    comment: "GetPointInventoryList 获取点位库存列表（核心逻辑，返回 count, list, error）"
+    params: "ctx *qms.Context, 	commodityId int32, 	pointId int32, 	pointName string, 	expiredDateStr string, 	page int32, 	pageSize int32,"
+    returns: "int64, []*dto.PointInventoryListDto, error"
+    dao_calls:
+      - dao.Inventory.GetInventoryOfCommodityPointDeviceList
+      - dao.PointDao.GetPointByPageForTheCommodityInInventory
+      - dao.TallymanDao.GetLastReplenishmentOperationTimeByPointIds
+    service_calls:
+      - Inventory.GetInventoryOfCommodityPointDeviceList
+
+  - name: AdminInventoryCommodityFlowList
+    line: 3896
+    end_line: 3937
+    receiver: "*InventoryService"
+    comment: "AdminInventoryCommodityFlowList 商品库存流水"
+    params: "ctx *qms.Context, req *proto.AdminInventoryCommodityFlowListReq"
+    returns: "*proto.AdminInventoryCommodityFlowListResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.Inventory.AdminInventoryCommodityFlowList
+    service_calls:
+      - Inventory.AdminInventoryCommodityFlowList
+    notes:
+      - "含事务操作"
+
+  - name: GetReasonTypeStr
+    line: 3938
+    end_line: 4157
+    receiver: "*InventoryService"
+    comment: "获取出入库类型"
+    params: "useLanguage string, v *model.InventoryCommodityFlowExport"
+    returns: "string"
+    logic:
+      - "switch v.InventoryType -> cases: 1, 2, 3, 5"
+
+  - name: InSubStringMap
+    line: 4159
+    end_line: 4168
+    receiver: "*InventoryService"
+    params: "reasonTypeStr string, selectTypeMap map[string]int"
+    returns: "bool"
+
+  - name: AdminInventoryCommodityFlowListExport
+    line: 4169
+    end_line: 4520
+    receiver: "*InventoryService"
+    comment: "AdminInventoryCommodityFlowListExport 商品库存流水导出"
+    params: "ctx *qms.Context, req *proto.AdminInventoryCommodityFlowListExportReq"
+    returns: "*proto.AdminInventoryCommodityFlowListResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.Inventory.AdminInventoryCommodityFlowList
+      - dao.Inventory.AdminInventoryCommodityFlowListNew
+      - dao.OrderDao.BatchGetOrderProductExtById
+      - dao.TicketDao.GetOrderProductPayPrice
+    service_calls:
+      - Inventory.AdminInventoryCommodityFlowList
+      - Inventory.AdminInventoryCommodityFlowListNew
+    external_calls:
+      - copier.Copy
+    notes:
+      - "含事务操作"
+
+  - name: doExportCommodityFlowList
+    line: 4522
+    end_line: 4569
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, commodityFlow []*proto.InventoryCommodityFlow, flowType int32"
+    logic:
+      - "使用事务"
+    notes:
+      - "含事务操作"
+
+  - name: AdminContainerShelfList
+    line: 4570
+    end_line: 4644
+    receiver: "*InventoryService"
+    comment: "AdminContainerShelfList 货柜货道详情"
+    params: "ctx *qms.Context, req *proto.AdminContainerShelfListReq"
+    returns: "*proto.AdminContainerShelfListResp, error"
+    logic:
+      - "校验错误: ErrMysqlError, ErrNotFound"
+    dao_calls:
+      - dao.Commodity.BatchGetCommodityExtendMapByIds
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.GetContainerByDeviceId
+      - dao.DeviceDao.GetContainerShelfByContainerId
+      - dao.Inventory.GetInventoryShelfByDeviceId
+    service_calls:
+      - Inventory.GetInventoryShelfByDeviceId
+
+  - name: getCommodityShelfMaxForPushShelf
+    line: 4645
+    end_line: 4666
+    receiver: "*InventoryService"
+    comment: "getCommodityShelfMaxForPushShelf 获取推板货道的商品shelfMax配置 如果未配置或值为0，返回默认值5"
+    params: "ctx context.Context, shelfType int32"
+    returns: "int32"
+    dao_calls:
+      - dao.Commodity.GetCommodityShelfTypeConf
+
+  - name: AdminContainerShelfBind
+    line: 4667
+    end_line: 4739
+    receiver: "*InventoryService"
+    comment: "AdminContainerShelfBind 货柜货道商品绑定"
+    params: "ctx *qms.Context, req *proto.AdminContainerShelfBindReq"
+    returns: "*proto.AdminContainerShelfBindResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrMysqlError, ErrShelfHasBindProduct, ErrShelfTypeNotSameWithProduct"
+    dao_calls:
+      - dao.Commodity.GetById
+      - dao.DeviceDao.GetContainerShelf
+      - dao.Inventory.FindInventoryShelfListBYShelfIds
+      - dao.Inventory.InventoryShelfBindCommodityId
+      - dao.Inventory.UpdateInventoryShelfById
+    service_calls:
+      - Inventory.FindInventoryShelfListBYShelfIds
+      - Inventory.InventoryShelfBindCommodityId
+      - Inventory.UpdateInventoryShelfById
+
+  - name: AdminContainerShelfUnbind
+    line: 4740
+    end_line: 4787
+    receiver: "*InventoryService"
+    comment: "AdminContainerShelfUnbind 货柜货道商品解绑 操作类型 1:只解绑当前货道 2:解绑商品对应所有货道"
+    params: "ctx *qms.Context, req *proto.AdminContainerShelfUnbindReq"
+    returns: "*proto.AdminContainerShelfUnbindResp, error"
+    logic:
+      - "校验错误: ErrMysqlError, ErrShelfHasProduct, ErrShelfNotBindProduct"
+    dao_calls:
+      - dao.Inventory.FindInventoryShelfInfo
+      - dao.Inventory.FindInventoryShelfListByCommodityId
+      - dao.Inventory.InventoryShelfUnbindCommodityId
+      - dao.Inventory.InventoryShelfUnbindCommodityIdAll
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+      - Inventory.FindInventoryShelfListByCommodityId
+      - Inventory.InventoryShelfUnbindCommodityId
+      - Inventory.InventoryShelfUnbindCommodityIdAll
+
+  - name: resetOrderProductShelfTx
+    line: 4788
+    end_line: 4873
+    receiver: "*InventoryService"
+    comment: "resetOrderProductShelfTx 将订单商品重置到新货道（事务内）：服务端控制时在新货道加锁并更新订单货道；APP 控制时仅锁点位并更新订单货道，不锁新货道 原货道已 lock_amount=amount 保持不变"
+    params: "ctx context.Context, deviceInfo *model.AiDevice, pointInfo *model.Point, orderNo string, productIDs []int32, commodityId int32, toShelf *model.InventoryShelf, now time.Time"
+    returns: "error"
+    dao_calls:
+      - dao.Inventory.AddInventoryShelfLockAmountByIdTx
+      - dao.Inventory.CreateInventoryFlowTx
+      - dao.Inventory.CreateInventoryPointFlowTx
+      - dao.Inventory.GetInventoryCommodityIdStocksTx
+      - dao.Inventory.UpdatePointLockAmountTx
+      - dao.OrderDao.UpdateOrderProductsShelfByIdsTx
+    service_calls:
+      - Inventory.AddInventoryShelfLockAmountByIdTx
+      - Inventory.CreateInventoryFlowTx
+      - Inventory.CreateInventoryPointFlowTx
+      - Inventory.GetInventoryCommodityIdStocksTx
+      - Inventory.UpdatePointLockAmountTx
+
+  - name: markOrderErrorAndUnlockTx
+    line: 4874
+    end_line: 4900
+    receiver: "*InventoryService"
+    comment: "markOrderErrorAndUnlockTx 标记订单异常并解锁原货道锁定（事务内）"
+    params: "ctx context.Context, deviceInfo *model.AiDevice, pointInfo *model.Point, orderNo string, productIDs []int32, commodityId int32, deviceId, cabinetId, shelfId int32, now time.Time"
+    returns: "error"
+    dao_calls:
+      - dao.Inventory.CreateInventoryFlowTx
+      - dao.Inventory.SubInventoryShelfLockAmountTx
+      - dao.OrderDao.MarkOrderProductErrorCodeTx
+    service_calls:
+      - Inventory.CreateInventoryFlowTx
+      - Inventory.SubInventoryShelfLockAmountTx
+
+  - name: markOrderProductsErrorAndUnlockTx
+    line: 4901
+    end_line: 4916
+    receiver: "*InventoryService"
+    comment: "markOrderProductsErrorAndUnlockTx 标记“部分订单商品”异常（事务内）。服务端控制时不释放货道/点位锁；APP 控制时释放点位锁以便禁用后点位锁为正确值。"
+    params: "ctx context.Context, orderNo string, productIDs []int32, commodityId int32, now time.Time"
+    returns: "error"
+    dao_calls:
+      - dao.OrderDao.MarkOrderProductsErrorCodeOnlyTx
+
+  - name: markOrderProductsErrorAndUnlockPointTx
+    line: 4917
+    end_line: 4960
+    receiver: "*InventoryService"
+    comment: "markOrderProductsErrorAndUnlockPointTx 标记订单商品异常；若为 APP 控制库存则同时释放点位锁定并记流水（事务内） 用于禁用货道后无替代货道/退款场景：APP 控制时订单只锁了点位未锁货道，需释放点位锁使禁用后点位锁=货道 amount；服务端控制时不释放"
+    params: "ctx context.Context, orderNo string, productIDs []int32, commodityId int32, deviceInfo *model.AiDevice, pointInfo *model.Point, needAmount int, now time.Time"
+    returns: "error"
+    dao_calls:
+      - dao.Inventory.CreateInventoryPointFlowTx
+      - dao.Inventory.GetInventoryCommodityIdStocksTx
+      - dao.Inventory.UpdatePointUnlockAmountTx
+    service_calls:
+      - Inventory.CreateInventoryPointFlowTx
+      - Inventory.GetInventoryCommodityIdStocksTx
+      - Inventory.UpdatePointUnlockAmountTx
+
+  - name: lockShelfInventoryOnDisableTx
+    line: 4961
+    end_line: 5044
+    receiver: "*InventoryService"
+    comment: "lockShelfInventoryOnDisableTx 禁用货道时将货道 lock_amount 设为 amount，并同步点位锁定（事务内）"
+    params: "ctx context.Context, shelfInfo *model.InventoryShelf, deviceInfo *model.AiDevice, pointInfo *model.Point, pointInventory *model.InventoryPoint, operatorId int32"
+    returns: "error"
+    dao_calls:
+      - dao.Inventory.CreateInventoryFlowTx
+      - dao.Inventory.CreateInventoryPointFlowTx
+      - dao.Inventory.SetInventoryShelfLockAmountToAmountTx
+      - dao.Inventory.UpdatePointLockAmountTx
+    service_calls:
+      - Inventory.CreateInventoryFlowTx
+      - Inventory.CreateInventoryPointFlowTx
+      - Inventory.SetInventoryShelfLockAmountToAmountTx
+      - Inventory.UpdatePointLockAmountTx
+
+  - name: unlockShelfInventoryOnEnableTx
+    line: 5045
+    end_line: 5160
+    receiver: "*InventoryService"
+    comment: "unlockShelfInventoryOnEnableTx 启用货道时解锁 shelf 库存和点位库存（事务内） 为什么这么做：禁用时锁定的库存需要在启用时解锁，但过期锁定的库存不应解锁"
+    params: "ctx context.Context, shelfInfo *model.InventoryShelf, deviceInfo *model.AiDevice, pointInfo *model.Point, operatorId int32"
+    returns: "error"
+    dao_calls:
+      - dao.Inventory.CreateInventoryFlowTx
+      - dao.Inventory.CreateInventoryPointFlowTx
+      - dao.Inventory.GetInventoryCommodityIdStocksTx
+      - dao.Inventory.SubInventoryShelfLockAmountByIdTx
+      - dao.Inventory.UpdatePointUnlockAmountTx
+      - dao.OrderDao.CountLockedOrderProductsByShelf
+    service_calls:
+      - Inventory.CreateInventoryFlowTx
+      - Inventory.CreateInventoryPointFlowTx
+      - Inventory.GetInventoryCommodityIdStocksTx
+      - Inventory.SubInventoryShelfLockAmountByIdTx
+      - Inventory.UpdatePointUnlockAmountTx
+
+  - name: selectAlternativeShelvesForTransfer
+    line: 5161
+    end_line: 5314
+    receiver: "*InventoryService"
+    comment: "selectAlternativeShelvesForTransfer 选择替代货道并生成转移计划 按过期时间最早的优先（先进先出），支持分散到多个货道 会按每个过期日期统计各货道的可用数量，然后按过期时间从早到晚依次分配"
+    params: "candidates []*model.InventoryShelf, needAmount int"
+    returns: "[]*ShelfTransferPlan"
+
+  - name: processShelfDisableOrderConflictsTx
+    line: 5315
+    end_line: 5419
+    receiver: "*InventoryService"
+    comment: "processShelfDisableOrderConflictsTx 处理禁用货道后的订单冲突（事务内）：不论 control_stock 均尝试分配新货道或退款并调整点位库存 ctx 必须已携带事务（DaoContextKeyTx）；服务端控制时在新货道加锁+点位加锁，APP 控制时仅点位加锁并更新订单货道；无替代时标记异常，APP 控制需释放点位锁使禁用后点位锁=货道 amount 返回：退款订单商品 map；成功更换货道的记录列表（用于事务完成后发 mqtt_change_order_shelf）"
+    params: "ctx context.Context, deviceId, containerId, shelfId int32, affectedOrderProducts []*model.OrderProduct"
+    returns: "map[string][]int32, []changeOrderShelfRecord, error"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIdTx
+      - dao.DeviceDao.GetDeviceInfoTx
+      - dao.Inventory.FindCandidateShelvesForReplacementTx
+    service_calls:
+      - Inventory.FindCandidateShelvesForReplacementTx
+
+  - name: createShelfDisableExceptionTx
+    line: 5420
+    end_line: 5503
+    receiver: "*InventoryService"
+    comment: "createShelfDisableExceptionTx 创建\"禁用货道\"相关的异常记录（事务内） 为什么这么做：禁用货道属于设备异常的一种，需要与货道状态更新保持同一事务，保证一致性（要么都成功，要么都回滚）。"
+    params: "ctx context.Context, req *proto.AdminContainerShelfStatusReq, deviceInfo *model.AiDevice, pointId int32, cabinetType int32, createUser, createUserType int32"
+    returns: "error"
+    logic:
+      - "创建用户"
+    dao_calls:
+      - dao.PointDao.GetPointInfoById
+      - dao.SysDictDao.GetSysDictByCodeTx
+      - dao.TallymanDao.CreateDeviceIssueTx
+
+  - name: AdminContainerShelfStatus
+    line: 5504
+    end_line: 5777
+    receiver: "*InventoryService"
+    comment: "AdminContainerShelfStatus 货柜货道状态修改 op_type 1:禁用 2:启用"
+    params: "ctx *qms.Context, req *proto.AdminContainerShelfStatusReq"
+    returns: "*proto.AdminContainerShelfStatusResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrMysqlError"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIdTx
+      - dao.DeviceDao.BatchGetDeviceContainerByIds
+      - dao.DeviceDao.GetContainerShelfMap
+      - dao.DeviceDao.GetDeviceContainerByIdTx
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDeviceInfoTx
+      - dao.Inventory.FindInventoryShelfInfoTx
+      - dao.Inventory.GetInventoryCommodityIdStocksTx
+      - dao.Inventory.UpdateInventoryShelfStatusByIdTx
+      - dao.OrderDao.GetLockedOrderProductsByShelfTx
+    service_calls:
+      - Inventory.FindInventoryShelfInfoTx
+      - Inventory.GetInventoryCommodityIdStocksTx
+      - Inventory.UpdateInventoryShelfStatusByIdTx
+      - Order.CheckAndCancelOrderIfNoValidProduct
+    post_process:
+      - "async: NewService"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AdminPointPurchasePlan
+    line: 5778
+    end_line: 5791
+    receiver: "*InventoryService"
+    comment: "AdminPointPurchasePlan 商户点位分拣计划获取"
+    params: "ctx *qms.Context, req *proto.AdminPointPurchasePlanReq"
+    returns: "*proto.AdminPointPurchasePlanResp, error"
+    dao_calls:
+      - dao.Inventory.GetPointPurchasePlanList
+    service_calls:
+      - Inventory.GetPointPurchasePlanList
+
+  - name: AdminPointPurchasePlanDetail
+    line: 5792
+    end_line: 5941
+    receiver: "*InventoryService"
+    comment: "AdminPointPurchasePlanDetail 商户点位分拣计划详情"
+    params: "ctx *qms.Context, req *proto.AdminPointPurchasePlanDetailReq"
+    returns: "*proto.AdminPointPurchasePlanDetailResp, error"
+    logic:
+      - "校验错误: ErrCommodityNotFound, ErrMysqlError, ErrPointPurchasePlanDetailNotFound, PointNoMenu"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetMenuCommodityListByMenuIds
+      - dao.DeviceDao.BatchGetDeviceContainerByIds
+      - dao.Inventory.GetInventoryShelfByPointId
+      - dao.Inventory.GetPointPurchasePlanDetail
+      - dao.Inventory.GetPointPurchasePlanDetailByPlanIds
+      - dao.Inventory.GetPointPurchasePlanInfo
+      - dao.Inventory.GetPointPurchasePlanListByCompanyId
+    service_calls:
+      - Inventory.GetInventoryShelfByPointId
+      - Inventory.GetPointPurchasePlanDetail
+      - Inventory.GetPointPurchasePlanDetailByPlanIds
+      - Inventory.GetPointPurchasePlanInfo
+      - Inventory.GetPointPurchasePlanListByCompanyId
+
+  - name: AdminPointPurchasePlanDetailExport
+    line: 5942
+    end_line: 6050
+    receiver: "*InventoryService"
+    comment: "AdminPointPurchasePlanDetailExport 商户点位分拣计划详情导出"
+    params: "ctx *qms.Context, req *proto.AdminPointPurchasePlanDetailExportReq"
+    returns: "*proto.AdminPointPurchasePlanDetailResp, error"
+    logic:
+      - "校验错误: ErrMysqlError, ErrPointPurchasePlanDetailNotFound"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.BatchGetDeviceContainerByIds
+      - dao.Inventory.GetInventoryShelfByPointId
+      - dao.Inventory.GetPointPurchasePlanDetail
+      - dao.Inventory.GetPointPurchasePlanInfo
+    service_calls:
+      - Inventory.GetInventoryShelfByPointId
+      - Inventory.GetPointPurchasePlanDetail
+      - Inventory.GetPointPurchasePlanInfo
+
+  - name: doExportPurchasePlanExcele
+    line: 6052
+    end_line: 6111
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, adminPointPurchasePlanDetailExportData []*AdminPointPurchasePlanDetailExportData, pointInfo *model.Point, planDay string"
+    logic:
+      - "使用事务"
+    notes:
+      - "含事务操作"
+
+  - name: AdminPointPurchasePlanDetailSave
+    line: 6112
+    end_line: 6375
+    receiver: "*InventoryService"
+    comment: "AdminPointPurchasePlanDetailSave 商户点位分拣计划详情保存"
+    params: "ctx *qms.Context, req *proto.AdminPointPurchasePlanDetailSaveReq"
+    returns: "*proto.AdminPointPurchasePlanDetailSaveResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, ErrMysqlError, ErrOperationFailure, ErrPointPurchasePlanDateError"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetById
+      - dao.Inventory.GetPointCommodityWait
+      - dao.Inventory.GetPointPurchasePlanDetail
+      - dao.Inventory.GetPointPurchasePlanInfo
+    service_calls:
+      - Inventory.GetPointCommodityWait
+      - Inventory.GetPointPurchasePlanDetail
+      - Inventory.GetPointPurchasePlanInfo
+    notes:
+      - "含事务操作"
+
+  - name: AdminCommoditySaleReportExport
+    line: 6376
+    end_line: 6511
+    receiver: "*InventoryService"
+    comment: "AdminCommoditySaleReportExport 商品销售报表导出"
+    params: "ctx *qms.Context, req *proto.AdminCommoditySaleReportExportReq"
+    returns: "*proto.AdminCommoditySaleReportExportResp, error"
+    logic:
+      - "校验错误: ErrMysqlError, ErrParamsError"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Inventory.GetInventoryShelfByPointId
+      - dao.ReportDao.GetCommoditySaleReport
+      - dao.ReportDao.GetCommoditySaleReportFinish
+      - dao.ReportDao.GetCommoditySaleReportFirstNum
+    service_calls:
+      - Inventory.GetInventoryShelfByPointId
+
+  - name: doExportCommoditySaleReportExcel
+    line: 6513
+    end_line: 6746
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, pointInfo *model.Point, excelData [][]interface{}, startTime, endTime time.Time"
+    logic:
+      - "使用事务"
+    notes:
+      - "含事务操作"
+
+  - name: AdminPointCommodityInventoryAlarmList
+    line: 6747
+    end_line: 6763
+    receiver: "*InventoryService"
+    comment: "AdminPointCommodityInventoryAlarmList 点位商品库存预警设置列表"
+    params: "ctx *qms.Context, req *proto.AdminCommodityInventoryAlarmListReq"
+    returns: "*proto.AdminCommodityInventoryAlarmListResp, error"
+    dao_calls:
+      - dao.PointDao.SearchPointCommodityInventoryAlarm
+
+  - name: AdminSavePointCommodityInventoryAlarm
+    line: 6764
+    end_line: 6806
+    receiver: "*InventoryService"
+    comment: "AdminSavePointCommodityInventoryAlarm 点位商品库存预警设置保存"
+    params: "ctx *qms.Context, req *proto.AdminSavePointCommodityInventoryAlarmReq"
+    returns: "*proto.AdminSavePointCommodityInventoryAlarmResp, error"
+    logic:
+      - "校验错误: ErrBadRequest"
+      - "使用事务"
+    dao_calls:
+      - dao.PointDao.SearchPointCommodityInventoryAlarm
+    notes:
+      - "含事务操作"
+
+  - name: CalculateOneDayPointReport
+    line: 6807
+    end_line: 6901
+    receiver: "*InventoryService"
+    comment: "计算某一天某个点位的统计数据"
+    params: "ctx *qms.Context, pointIds []int32, companyId int32, day string"
+    returns: "*model.ReportPointDayV2, []*proto.AdminInvestorReportManageItem, error"
+    dao_calls:
+      - dao.Inventory.AdminInventoryCommodityFlowListNew
+      - dao.OrderDao.BatchGetOrderProductExtById
+    service_calls:
+      - Inventory.AdminInventoryCommodityFlowListNew
+
+  - name: CalculateOneDayPointReportV3
+    line: 6902
+    end_line: 6976
+    receiver: "*InventoryService"
+    comment: "计算某一天某个点位的统计数据"
+    params: "ctx *qms.Context, pointId int32, companyId int32, day string"
+    returns: "*model.ReportPointDayV3, error"
+    dao_calls:
+      - dao.Inventory.AdminInventoryCommodityFlowListNew
+      - dao.OrderDao.BatchGetOrderProductExtById
+    service_calls:
+      - Inventory.AdminInventoryCommodityFlowListNew
+
+  - name: AdminInventoryDeviceCommodityLockList
+    line: 6977
+    end_line: 7005
+    receiver: "*InventoryService"
+    comment: "AdminInventoryDeviceCommodityLockList 设备商品库存锁定详情"
+    params: "ctx *qms.Context, req *proto.AdminInventoryDeviceCommodityLockListReq"
+    returns: "*proto.AdminInventoryDeviceCommodityLockListResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrMysqlError"
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.GetDeviceLockCommodityList
+    service_calls:
+      - Inventory.GetDeviceLockCommodityList
+
+  - name: ApiGetPointMenuStocksNew
+    line: 7006
+    end_line: 7823
+    receiver: "*InventoryService"
+    comment: "获取点位菜单详情 show_source 显示渠道 1:APP菜单 2:点餐屏菜单 3:详情推荐"
+    params: "ctx *qms.Context, pointId int32, req *proto.DeviceXMenuReq, menuId int32, historyStore int32, showSource string, user *model.Users"
+    returns: "*proto.DeviceXMenuData, *appErrors.AppError"
+    logic:
+      - "校验错误: ErrDeviceError, ErrMysqlError"
+      - "使用事务"
+    dao_calls:
+      - dao.ActivityDao.GetUserCanJoinActivityNew
+      - dao.AdminDao.GetCompanyPriceUnit
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.Commodity.AddCommodityVirtualEvent
+      - dao.Commodity.BatchGetCommodityExtendMapByIds
+      - dao.Commodity.BatchGetCommodityMealInfoMap
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.CommodityVirtualSoldoutUsers
+      - dao.Commodity.GetAllMenuCategoryList
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.Commodity.GetCraftDishesDetailByIds
+      - dao.Commodity.GetMenuInfo
+      - dao.Commodity.GetSourceCommodityIdRecommendNew
+      - dao.Commodity.SearchCommodityVirtualSoldoutByDid
+      - dao.Commodity.SearchMenuCommodityByMenuIds
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Inventory.GetBindShelfCommodityIds
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.Inventory.GetPointNearExpireStock
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.PointDao.GetPointExtList
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportDao.GetStockToday
+    service_calls:
+      - Activity.batchGetActivityTierMap
+      - Book.CalculateTrialOrderProductList
+      - Book.OrderTakeTrialNewInMenu
+      - Inventory.GetBindShelfCommodityIds
+      - Inventory.GetDevicePackageInfo
+      - Inventory.GetPointNearExpireStock
+      - Order.GetTaxPrice
+      - Point.GetDeviceInfoByPointIds
+      - Point.GetPointMenuId
+      - Point.GetPointStatus
+    cache_calls:
+      - GetDeviceCellState
+    post_process:
+      - "async: dao.Commodity.AddCommodityVirtualEvent"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: HasSushi
+    line: 7824
+    end_line: 7887
+    receiver: "*InventoryService"
+    comment: "判断点位是否有新鲜寿司 返回值 新鲜寿司排前面"
+    params: "ctx *qms.Context, pointId int32, retData []*proto.MenuCategory"
+    returns: "[]*proto.MenuCategory"
+    dao_calls:
+      - dao.Inventory.GetInventoryShelfByPointId
+    service_calls:
+      - Inventory.GetInventoryShelfByPointId
+    cache_calls:
+      - GetStringByCacheKey
+      - SetStringByCacheKey
+
+  - name: GetMenuActivityByCategory
+    line: 7888
+    end_line: 7968
+    receiver: "*InventoryService"
+    comment: "将商品命中的活动 按分类返回 show_source 显示渠道 1:APP菜单 2:点餐屏菜单 3:详情推荐"
+    params: "taxRate float64, retData []*proto.MenuCategory, nearExpireStock map[int32]int32, showSource string, versionCode int"
+    returns: "[]*proto.MenuCategory"
+
+  - name: GetMenuActivity
+    line: 7969
+    end_line: 8106
+    receiver: "*InventoryService"
+    comment: "判断当前商品的活动优惠 全员可用  不限次数  才能给点餐屏用 show_source 显示渠道 1:APP菜单 2:点餐屏菜单 3:详情推荐 tierMap 活动价格档位配置map，key为活动ID，value为档位列表，用于避免循环查询数据库"
+    params: "ctx context.Context, versionCodeInt int, activityList []*model.ActivityConfig, commodityInfo *proto.MenuCommodityInfo, user *model.Users, isMember bool, nearExpireStock map[int32]int32, tierMap map[int32][]*model.ActivityPriceTier"
+    returns: "*proto.MenuActivity"
+    logic:
+      - "switch v.ProductType -> cases: constconfig.ActivityUseProductTypeAll, constconfig.ActivityUseProductTypeNew, constconfig.ActivityUseProductTypeCommodityType, constconfig.ActivityUseProductTypeProduct"
+    dao_calls:
+      - dao.ActivityDao.CheckActivityDiscountPrice
+    service_calls:
+      - Activity.calculateTierActivityPrice
+
+  - name: DeviceTablewareBalance
+    line: 8107
+    end_line: 8149
+    receiver: "*InventoryService"
+    comment: "内置调料柜预警 调平（xmini/x2）"
+    params: "ctx *qms.Context, device *model.AiDevice, shelfId int32"
+    returns: "bool, error"
+    dao_calls:
+      - dao.DeviceDao.GetDeviceContainerByDeviceId
+      - dao.Inventory.FindInventoryShelfInfo
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+    post_process:
+      - "async: NewService"
+    notes:
+      - "含异步goroutine调用"
+
+  - name: AdminReportV5StockList
+    line: 8150
+    end_line: 8222
+    receiver: "*InventoryService"
+    comment: "AdminReportV5StockList 库存报告-v5"
+    params: "ctx *qms.Context, req *proto.AdminReportV5StockListReq"
+    returns: "*proto.AdminReportV5StockListResp, error"
+    dao_calls:
+      - dao.Commodity.GetCommodityKitchenCostsMap
+      - dao.Inventory.AdminInventoryCommodityFlowListNew
+    service_calls:
+      - Inventory.AdminInventoryCommodityFlowListNew
+
+  - name: ReasonTypeStringEn
+    line: 8223
+    end_line: 8266
+    receiver: "*InventoryService"
+    params: "title string"
+    returns: "string, int32"
+
+  - name: AdminReportV5StockListExport
+    line: 8267
+    end_line: 8408
+    receiver: "*InventoryService"
+    comment: "AdminReportV5StockListExport 库存报告导出-v5"
+    params: "ctx *qms.Context, req *proto.AdminReportV5StockListReq"
+    returns: "*proto.AdminReportV5StockListResp, error"
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommodityKitchenCostsMap
+      - dao.Inventory.AdminInventoryCommodityFlowListNew
+    service_calls:
+      - Inventory.AdminInventoryCommodityFlowListNew
+
+  - name: AppNoShelfStockFind
+    line: 8409
+    end_line: 8480
+    receiver: "*InventoryService"
+    comment: "App找不到合适的货道"
+    params: "ctx *qms.Context, deviceId int32, pointInfo *model.Point, orderProduct *model.OrderProduct, item *proto.DeviceXCookEventReportReqData, isFirst bool"
+    returns: "error"
+    logic:
+      - "使用事务"
+    dao_calls:
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.Inventory.GetDeviceCommodityStockList
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.GetDeviceCommodityStockList
+      - Inventory.GetInventoryCommodityIdStocks
+    post_process:
+      - "async: robotmessage.GlobalNotifyService.SendCommonMessage"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppShelfStockSubNew
+    line: 8481
+    end_line: 8609
+    receiver: "*InventoryService"
+    comment: "新版下位机控制库存， 库存扣减"
+    params: "ctx *qms.Context, deviceId int32, pointInfo *model.Point, orderProduct *model.OrderProduct, item *proto.DeviceXCookEventReportReqData"
+    returns: "error"
+    logic:
+      - "分布式锁防并发"
+      - "使用事务"
+    dao_calls:
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.Inventory.FindInventoryShelfInfo
+      - dao.Inventory.GetInventoryCommodityIdStocks
+    service_calls:
+      - Inventory.FindInventoryShelfInfo
+      - Inventory.GetInventoryCommodityIdStocks
+    cache_calls:
+      - SetNxLockWithExpire
+    post_process:
+      - "async: robotmessage.GlobalNotifyService.SendCommonMessage"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AdminSearchOrderAgainProduct
+    line: 8610
+    end_line: 8737
+    receiver: "*InventoryService"
+    comment: "AdminSearchOrderAgainProduct 查询能补发的商品"
+    params: "ctx *qms.Context, req *proto.AdminSearchOrderAgainProductReq"
+    returns: "*proto.AdminSearchOrderAgainProductResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrMysqlError, ErrNotFound"
+    dao_calls:
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.Commodity.BatchGetCommodityExtendMapByIds
+      - dao.Commodity.GetAllMenuCategoryMap
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.SearchPointListByFatherId
+      - dao.TakeawayDao.GetTakeawayByPlatformPointId
+    service_calls:
+      - Point.GetDevicePointMapByChildPointIds
+
+  - name: getPointOrderAgainMenu
+    line: 8738
+    end_line: 8860
+    receiver: "*InventoryService"
+    params: "ctx *qms.Context, menuId int32, deviceInfo *model.AiDevice, firstCommodityType int32, hasBox bool, orderCommodityIds []int32"
+    returns: "[]*proto.AdminSearchOrderAgainProductItem"
+    dao_calls:
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.Commodity.BatchGetCommodityExtendMapByIds
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetAllMenuCategoryMap
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCraftDishesDetailByIds
+      - dao.Commodity.QueryMenuCommodityMapByMenuId
+
+  - name: sumCommodityQty
+    line: 8861
+    end_line: 8876
+    receiver: "*InventoryService"
+    params: "list []*proto.AdminSearchOrderAgainProductSaveItem"
+    returns: "[]*proto.AdminSearchOrderAgainProductSaveItem"
+
+  - name: AdminSearchOrderAgainProductSave
+    line: 8878
+    end_line: 8918
+    receiver: "*InventoryService"
+    comment: "AdminSearchOrderAgainProductSave 补发商品新版"
+    params: "ctx *qms.Context, req *proto.AdminSearchOrderAgainProductSaveReq"
+    returns: "*proto.AdminSearchOrderAgainProductSaveResp, error"
+    logic:
+      - "分布式锁防并发"
+      - "校验错误: ErrBadRequest, TooFastError"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.OrderDao.GetOrderByOrderNo
+    service_calls:
+      - Order.SendOrderToDevice
+    cache_calls:
+      - SetNxLockWithExpire
+
+  - name: AdminSearchOrderAgainProductSaveOneDevice
+    line: 8919
+    end_line: 9082
+    receiver: "*InventoryService"
+    comment: "AdminSearchOrderAgainProductSave 补发商品新版"
+    params: "ctx *qms.Context, itemList []*proto.AdminSearchOrderAgainProductSaveItem, order *model.Order, needSend bool"
+    returns: "*proto.AdminSearchOrderAgainProductSaveResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrImsBlockError, ErrMysqlError, ProductNotMatchCraft"
+      - "库存锁定"
+    dao_calls:
+      - dao.AdminDao.GetCompanyPriceUnit
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.BookedDao.UpdateBookedDataById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.Commodity.GetInvestorCommodityByInvestorId
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.OrderDao.UpdateOneOrder
+    service_calls:
+      - Devicex.GenExpectOrderFinishTime
+      - Devicex.SendSeasoningTablewareToDevice
+      - Inventory.ApiLock
+      - Inventory.GetCommodityStocks
+      - Inventory.GetDevicePackageInfo
+      - Order.SendOrderToDevice
+    post_process:
+      - "async: Devicex.SendSeasoningTablewareToDevice"
+    notes:
+      - "含异步goroutine调用"

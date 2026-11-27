@@ -1,0 +1,445 @@
+source_file: subcmd/scripts/report.go
+line_count: 1309
+receiver_type: SendReport
+functions:
+
+  - name: CacheOverallStockShortageRate
+    line: 28
+    params: []
+    returns: [{type: error}]
+    logic: "缓存整体缺货率。仅 prd-sg 环境执行，调用 dao 写入 Redis 缓存"
+    dao_calls:
+      - dao.ReportDao.SetOverallStockShortageRateByCache
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches:
+      - condition: "env != prd-sg"
+        behavior: "直接返回，不执行"
+    cron_schedule: "07 */10 * * * ? (每10分钟)"
+    notes: ""
+
+  - name: ReportPointDataPullV5
+    line: 39
+    params: [{name: total, type: int}]
+    returns: [{type: error}]
+    logic: |
+      V5版投资商日报数据拉取：
+      1. 获取所有点位
+      2. 每月1号补跑32天
+      3. 循环 total 天：先删旧数据，逐点位计算 V5 数据
+      4. 首日保存商户月度配置
+      5. 插入 report_point_day_v5 和 report_commodity_day_v5
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.DeletePointReportDayV5
+      - dao.ReportDao.GetReportPointMonthConfig
+      - dao.ReportDao.GetPointInvestorDataV5
+      - dao.ReportDao.InsertPointReportDayV5
+      - dao.ReportDao.InsertReportCommodityDayV5
+    service_calls: []
+    sql_direct: ""
+    post_process: "每月1号补跑32天"
+    env_branches: []
+    cron_schedule: "0 10 1 * * ? (每天01:10)"
+    notes: "V5 投资商数据报表"
+
+  - name: BuReportPointDataPullV5
+    line: 71
+    params: []
+    returns: [{type: error}]
+    logic: "手动为指定点位(57)补跑 V5 数据，硬编码日期列表"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.ReportDao.DeletePointReportDayV5ByPointId
+      - dao.ReportDao.GetPointInvestorDataV5
+      - dao.ReportDao.InsertPointReportDayV5
+      - dao.ReportDao.InsertReportCommodityDayV5
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: "一次性补跑脚本，硬编码 pointId=57 和日期"
+
+  - name: ReportMonthPointDataPullV5
+    line: 95
+    params: [{name: month, type: string}]
+    returns: [{type: error}]
+    logic: |
+      V5版A表月账单（每月8号跑）：
+      1. 默认上月
+      2. 获取所有点位，排除 companyId=3/测试/无菜单
+      3. 逐点位删除旧月表数据
+      4. 查询投资商列表，按投资商维度调用 OnePointV5ManagerTotalA
+      5. 按公司维度调用 AllPointV5ManagerTotalA 平分实际物流费
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.GetReportPointInvestorId
+      - dao.PointDao.GetPointInfoById
+    service_calls:
+      - device_service.Report.OnePointV5ManagerTotalA
+      - device_service.Report.AllPointV5ManagerTotalA
+    sql_direct: |
+      DELETE FROM report_point_month_v5 WHERE point_id=? AND month=?
+    post_process: "按公司维度平分实际物流费"
+    env_branches: []
+    cron_schedule: "0 10 2 8 * ? (每月8号02:10)"
+    notes: "A表月账单"
+
+  - name: ReportMonthOnePointDataPullV5
+    line: 127
+    params: [{name: month, type: string}]
+    returns: [{type: error}]
+    logic: "为指定点位(111)单独跑V5月账单"
+    dao_calls:
+      - dao.PointDao.GetPointInfoById
+      - dao.ReportDao.GetReportPointInvestorId
+    service_calls:
+      - device_service.Report.OnePointV5ManagerTotalA
+    sql_direct: |
+      DELETE FROM report_point_month_v5 WHERE point_id=? AND month=?
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: "一次性脚本，硬编码 pointIds=[111]"
+
+  - name: SortTaskAdd
+    line: 149
+    params: []
+    returns: [{type: error}]
+    logic: |
+      分拣任务记录生成：
+      1. 查询近7天内已完成的分拣/装车任务（task_type IN (2,4), state>=2）
+      2. 按车辆分组
+      3. 计算每个任务的详细信息：
+         - 分拣时间、上架时间、行走时间
+         - 各品类数量（盒菜/饮品/甜品/零食）
+         - 点位剩余库存
+         - 与上一任务的间隔时间
+         - Google Maps 导航时间和距离
+      4. 批量去重后插入 sorting_task 表
+    dao_calls:
+      - dao.Commodity.GetAllCommodity
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+      - dao.PointDao.GetPointInfoById
+      - dao.FenJianCarDao.FindTaskLogByTask
+      - dao.DeviceDao.GetDeviceContainerListByIds
+    service_calls:
+      - google_map.GetDistanceMatrix
+    sql_direct: |
+      -- 查询分拣/装车任务 (line 166)
+      SELECT * FROM central_kitchen_car_task
+      WHERE task_type IN (2,4) AND state>=2
+        AND create_time>=? AND start_pick>=? AND start_pick<?
+      ORDER BY finish_pick ASC
+
+      -- 查询上架任务 (line 202)
+      SELECT * FROM central_kitchen_car_task
+      WHERE task_type=3 AND state>=2 AND batch_no=? AND car_id=?
+      ORDER BY finish_pick ASC
+
+      -- 查询前一个任务 (line 325)
+      SELECT * FROM central_kitchen_car_task
+      WHERE task_type IN (2,4) AND state>=2
+        AND create_time>=? AND finish_pick<? AND car_id=?
+      ORDER BY finish_pick DESC
+
+      -- 去重检查 (line 410)
+      SELECT * FROM sorting_task WHERE task_id IN (?)
+    post_process: |
+      导航时间回退逻辑：优先用 BiExt 中的导航数据，
+      不存在时调用 Google Maps API 实时计算。
+      CK 坐标硬编码为 (103.752, 1.31317)。
+    env_branches: []
+    cron_schedule: "每5分钟检查"
+    notes: "央厨分拣车任务追踪"
+
+  - name: PointSkipCalce
+    line: 432
+    params: []
+    returns: [{type: error}]
+    logic: |
+      计算需要过滤的点位（点位跳过日历）：
+      1. 查询近30天 report_point_hour 数据
+      2. 在午餐/晚餐高峰期(11,12,13,18,19)检查盒菜SKU数：
+         - 普通设备 SKU<6 且高峰期>=3次 → 标记跳过
+         - 2磁吸设备 SKU<4 且高峰期>=3次 → 标记跳过
+      3. 查询停业时间：总停业>=3小时 或 高峰期停业>1小时 → 标记跳过
+      4. 查询设备异常时间：同上逻辑
+      5. 合并结果，写入 point_skip_day 表
+    dao_calls: []
+    service_calls: []
+    sql_direct: |
+      -- 查询点位高峰期SKU数 (line 454)
+      SELECT a.point_id, a.day, a.hour, d.magnetic_num,
+             COUNT(DISTINCT CASE WHEN a.remain_stock>0 THEN a.commodity_id END) AS sku_num
+      FROM report_point_hour a
+        LEFT JOIN commodity b ON a.commodity_id=b.id
+        LEFT JOIN point c ON a.point_id=c.id
+        LEFT JOIN ai_device d ON a.point_id=d.point_id
+      WHERE c.is_monitor=1 AND a.remain_stock>=0 AND b.commodity_type=1
+        AND a.day>=? AND a.day<=? AND a.hour IN (11,12,13,18,19)
+      GROUP BY a.point_id, a.day, a.hour
+
+      -- 查询停业时间 (line 488)
+      SELECT DATE(create_time) AS day, point_id,
+             SUM(CASE WHEN status=-1 THEN TIMESTAMPDIFF(SECOND, create_time, update_time)
+                      ELSE TIMESTAMPDIFF(SECOND, create_time, NOW()) END) AS all_stop_time,
+             SUM(CASE WHEN HOUR(create_time) IN (11-19) AND status=-1
+                      THEN TIMESTAMPDIFF(SECOND, create_time, update_time)
+                      WHEN HOUR(create_time) IN (11-19) AND status=0
+                      THEN TIMESTAMPDIFF(SECOND, create_time, CONCAT(DATE(create_time),' 20:00:00'))
+                      ELSE 0 END) AS top_time
+      FROM point_close_log
+      WHERE create_time>=? AND create_time<=?
+      GROUP BY DATE(create_time), point_id
+
+      -- 查询设备异常时间 (line 495)
+      SELECT DATE(create_time) AS day, point_id, ... (类似逻辑)
+      FROM device_error_log
+      WHERE create_time>=? AND create_time<=?
+      GROUP BY DATE(create_time), point_id
+    post_process: |
+      跳过条件合并：SKU不足 OR 停业超时 → is_skip=1
+      先清除旧数据再批量插入
+    env_branches: []
+    cron_schedule: "29 10 23 * * ? (每天23:10:29)"
+    notes: "使用 master_cli 连接查询。用于报表过滤异常日数据"
+
+  - name: ReportPointDataPullV6
+    line: 556
+    params: [{name: total, type: int}]
+    returns: [{type: error}]
+    logic: |
+      V6版投资商日报数据拉取：
+      1. 获取所有点位
+      2. 每月1号补跑32天
+      3. 循环 total 天：
+         - 删旧数据
+         - 查询会员收入 GetMemberIncome
+         - 排除 father_id=-1 / companyId=3 / 测试 / 无菜单
+         - 调用 GetPointInvestorDataV6 计算
+         - 插入 report_point_day_v6
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.DeletePointReportDayV6
+      - dao.ReportDao.GetMemberIncome
+      - dao.ReportDao.GetReportPointMonthConfig
+      - dao.ReportDao.GetPointInvestorDataV6
+      - dao.ReportDao.InsertPointReportDayV6
+    service_calls: []
+    sql_direct: ""
+    post_process: "排除 father_id=-1 的点位（已关闭的子店标记）"
+    env_branches: []
+    cron_schedule: "0 50 1 * * ? (每天01:50)"
+    notes: "V6 投资商数据报表"
+
+  - name: ReportMonthPointDataPullV6
+    line: 599
+    params: [{name: month, type: string}]
+    returns: [{type: error}]
+    logic: |
+      V6版月账单：
+      1. 判断当月/上月
+      2. 计算补货次数和有订单的点位数
+      3. 上月时额外计算：
+         - 装机总数、运维天数（区分一体机/双机）
+         - 单次补货成本 = 实际物流费*100/补货次数
+         - 装机成本 = 运维总成本*0.55/装机台数
+         - 日运维成本 = 运维总成本*0.45/运维天数
+      4. 逐点位调用 OnePointV6DayToMonth 汇总
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.GetMonthReportRestockingNum
+      - dao.ReportDao.GetPointCountByOrder
+      - dao.ReportDao.CheckPointMonthListByCompanyId
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.GetPointHandleCloseTime
+      - dao.OrderDao.GetFirstOrderInfo
+      - dao.ReportDao.UpdatePointMonthListById
+    service_calls:
+      - device_service.Report.OnePointV6DayToMonth
+    sql_direct: |
+      DELETE FROM report_point_month_v6 WHERE point_id=? AND month=?
+    post_process: |
+      设备类型区分：
+      - deviceType=8或9（一体机）：装机计1台，运维天数计1倍
+      - 其他（双机）：装机计2台，运维天数计2倍
+
+      成本分摊公式：
+      - oneRestockingPrice = actualLogisticsCost * 100 / totalRestockingNum
+      - oneInstallationCost = maintenanceCost * 0.55 / installNum
+      - oneMaintenanceCost = maintenanceCost * 0.45 / hasDays
+    env_branches: []
+    cron_schedule: |
+      0 50 2 1-8 * ? (每月1-8号02:50，跑上月)
+      0 55 2 * * ? (每天02:55，跑当月)
+    notes: "V6 月账单，含成本分摊逻辑"
+
+  - name: InitPointDataPullV6
+    line: 731
+    params: [{name: beginDay, type: string}]
+    returns: [{type: error}]
+    logic: "初始化/补跑V6日报。从 beginDay 开始跑31天，排除今天。仅跑 openStatus=4 的点位"
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.DeletePointReportDayV6
+      - dao.ReportDao.GetMemberIncome
+      - dao.ReportDao.GetPointInvestorDataV6
+      - dao.ReportDao.InsertPointReportDayV6
+    service_calls: []
+    sql_direct: ""
+    post_process: "仅跑 openStatus==4（开业中）的点位"
+    env_branches: []
+    cron_schedule: ""
+    notes: "一次性初始化脚本，默认从 2025-09-01 开始"
+
+  - name: InitPointMonthDataPullV6
+    line: 775
+    params: [{name: month, type: string}]
+    returns: [{type: error}]
+    logic: "初始化/补跑V6月账单入口。转调 ReportMonthPointDataPullV6"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: UpdateMonthPointDataPullV6
+    line: 784
+    params: [{name: month, type: string}]
+    returns: [{type: error}]
+    logic: "补跑V6月账单补偿数据。遍历所有点位，排除非加盟商(investorId=0或4)，调用 UpdateInvestorPointV6ToMonth"
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportPointDao.UpdateInvestorPointV6ToMonth
+    service_calls: []
+    sql_direct: ""
+    post_process: "排除 investorId=0 或 investorId=4（非加盟商）"
+    env_branches: []
+    cron_schedule: ""
+    notes: "补偿脚本"
+
+  - name: SyncCKMonthCostData
+    line: 810
+    params: []
+    returns: [{type: error}]
+    logic: |
+      同步央厨月成本数据（从 Lark 多维表格）：
+      1. 仅 prd-sg/qa 环境执行
+      2. 检查 Lark 表格版本号，无变更则跳过
+      3. 获取现有 report_company_month_config 数据
+      4. 读取 Lark 表格字段（CK Total Cost, Labor Cost, Rent Cost 等30+字段）
+      5. 对比更新或新增记录
+      6. 9号后如有必填字段为空则告警
+    dao_calls:
+      - dao.ReportDao.GetReportCompanyMonthConfigList
+      - dao.ReportDao.UpdatePointMonthListById
+      - dao.ReportDao.AddReportCompanyMonthConfig
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - lark.AlertNoticeDevelop
+    sql_direct: ""
+    post_process: |
+      金额字段全部 *100 转分存储（onePackagePrice *10000 转万分之一）。
+      Redis 缓存版本号，7天过期。
+      9号后未填写的成本字段触发告警（每天只告警一次，Redis NX）。
+    env_branches:
+      - condition: "env != prd-sg && env != qa"
+        behavior: "直接返回"
+    cron_schedule: "03 */10 * * * ? (每10分钟)"
+    notes: "从 Lark 多维表格同步央厨成本配置"
+
+  - name: BuReportTakeawayPointDataPullV5
+    line: 1041
+    params: [{name: beginDay, type: string}]
+    returns: [{type: error}]
+    logic: "手动为外卖点位补跑V5+V6数据。硬编码 pointIds=[87,385]"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.ReportDao.DeletePointReportDayV5ByPointId
+      - dao.ReportDao.GetPointInvestorDataV5
+      - dao.ReportDao.InsertPointReportDayV5
+      - dao.ReportDao.InsertReportCommodityDayV5
+      - dao.ReportDao.DeletePointReportDayV6
+      - dao.ReportDao.GetMemberIncome
+      - dao.ReportDao.GetPointInvestorDataV6
+      - dao.ReportDao.InsertPointReportDayV6
+    service_calls: []
+    sql_direct: ""
+    post_process: "同时补跑 V5 和 V6"
+    env_branches: []
+    cron_schedule: ""
+    notes: "一次性脚本，硬编码点位和日期"
+
+  - name: BuFiledReportV6
+    line: 1081
+    params: [{name: beginDay, type: string}]
+    returns: [{type: error}]
+    logic: |
+      补跑V6报表特定字段（R12_P, R13_F, R14_F, C12_F, C13_P, C14_P）。
+      遍历所有点位31天，排除非加盟商和无菜单的点位。
+      完成后调用 InitPointMonthDataPullV6 重算月表。
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.GetPointInvestorDataV6
+      - dao.ReportDao.UpdatePointReportDayV6
+    service_calls: []
+    sql_direct: ""
+    post_process: "只更新6个字段，然后重算月表"
+    env_branches: []
+    cron_schedule: ""
+    notes: "一次性补跑脚本。注释标注 R12_P/C12_F 不用，R13_F/C13_P 不要，R14_F/C14_P 要"
+
+  - name: InitPointMonthDataPullV6OnlyPoint
+    line: 1122
+    params:
+      - {name: month, type: string}
+      - {name: updatePointIds, type: "[]int32"}
+    returns: [{type: error}]
+    logic: "为指定点位补跑V6月账单。只处理 updatePointIds 中的点位"
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.GetMonthReportRestockingNum
+      - dao.ReportDao.GetPointCountByOrder
+    service_calls:
+      - device_service.Report.OnePointV6DayToMonth
+    sql_direct: |
+      DELETE FROM report_point_month_v6 WHERE point_id=? AND month=?
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: SyncInvestorApprovalData
+    line: 1173
+    params: []
+    returns: [{type: error}]
+    logic: |
+      同步投资商候选表数据（从 Lark 多维表格）：
+      1. 仅 prd-sg/qa 环境执行
+      2. 检查 Lark 表格版本号
+      3. 读取候选投资商数据（ID, Status, Sales, Remark）
+      4. 状态为"合作"时自动创建正式投资商账号
+      5. 同步状态/备注/销售人员
+    dao_calls:
+      - dao.AdminDao.GetInvestorApprovalListByIds
+      - dao.AdminDao.CreateAdminUserInvestor
+      - dao.AdminDao.UpdateInvestorApprovalById
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - lark.AlertNoticeDevelop
+    sql_direct: ""
+    post_process: |
+      候选投资商转正式投资商时：
+      - 创建 admin_user_investor 记录（status=1, feePercent=100, investorType=1）
+      - 更新 Lark 表格标记 "Convert to Franchisee" = "Yes"
+    env_branches:
+      - condition: "env != prd-sg && env != qa"
+        behavior: "直接返回"
+    cron_schedule: "13 */10 * * * ? (每10分钟)"
+    notes: "投资商候选表自动审批流"

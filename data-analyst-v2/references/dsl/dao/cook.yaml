@@ -1,0 +1,241 @@
+file: cook.go
+receiver: Cook
+singleton: CookDao
+imports:
+  - model.DeviceCookRecord
+  - model.DeviceCookRecordLog
+  - model.DevicexCookReportLog
+  - proto.AdminCookRecordListReq
+  - proto.DeviceXReportAllProductItem
+
+structs:
+  - name: McuCookReportLog
+    line: 227
+    fields:
+      - { name: Id, type: int32, column: id }
+      - { name: CommodityId, type: int32, column: commodity_id }
+      - { name: OrderNo, type: string, column: order_no }
+      - { name: CommodityName, type: string, column: commodity_name }
+      - { name: PointId, type: int32, column: point_id }
+      - { name: DeviceId, type: int32, column: device_id }
+      - { name: CreateTime, type: time.Time, column: create_time }
+      - { name: PayTime, type: time.Time, column: pay_time }
+      - { name: SendTime, type: time.Time, column: send_time }
+      - { name: McuTime, type: time.Time, column: mcu_time }
+      - { name: BookedTimeBegin, type: time.Time, column: booked_time_begin }
+      - { name: CookerType, type: int32, column: cooker_type }
+      - { name: AppReceiveTime, type: time.Time, column: app_receive_time }
+      - { name: PointName, type: string, column: point_name }
+      - { name: CookState, type: int32, column: cook_state }
+      - { name: CraftTime, type: int32, column: craft_time }
+      - { name: TakeCode, type: string, column: take_code }
+      - { name: MappingCode, type: int32, column: mapping_code }
+
+methods:
+  - name: CreateDeviceCookRecord
+    line: 21
+    receiver: "*Cook"
+    params: [ctx context.Context, cookRecord "*model.DeviceCookRecord"]
+    returns: [error]
+    sql_type: INSERT
+    table: device_cook_record
+    sql: "INSERT INTO device_cook_record (...) VALUES (...)"
+    conditions: []
+    notes: "创建前设置 create_time=NOW(), begin_time=NOW()"
+
+  - name: GetDeviceCookRecord
+    line: 31
+    receiver: "*Cook"
+    params: [ctx context.Context, cookRecordId int32]
+    returns: ["*model.DeviceCookRecord", error]
+    sql_type: SELECT
+    table: device_cook_record
+    sql: "SELECT * FROM device_cook_record WHERE cook_record_id=?"
+    conditions:
+      - "cook_record_id = ?"
+    notes: "cookRecordId==0时直接返回nil"
+
+  - name: BatchGetDeviceCookRecord
+    line: 42
+    receiver: "*Cook"
+    params: [ctx context.Context, cookRecordIds "[]int32"]
+    returns: ["map[int32]*model.DeviceCookRecord", error]
+    sql_type: SELECT
+    table: device_cook_record
+    sql: "SELECT * FROM device_cook_record WHERE cook_record_id IN (?)"
+    conditions:
+      - "cook_record_id IN (?)"
+    notes: "返回 map[cook_record_id => record]，空列表直接返回nil"
+
+  - name: BatchGetDeviceCookRecordTimeOut
+    line: 57
+    receiver: "*Cook"
+    params: [ctx context.Context, cookRecordIds "[]int32"]
+    returns: ["map[int32]*model.DeviceCookRecord", error]
+    sql_type: SELECT
+    table: device_cook_record
+    sql: "SELECT * FROM device_cook_record WHERE cook_record_id IN (?) AND finish_time<? AND take_out_time<'2020-01-01'"
+    conditions:
+      - "cook_record_id IN (?)"
+      - "finish_time < now()-1h"
+      - "take_out_time < '2020-01-01'"
+    notes: "查询超时未取餐记录，beginTime = now()-1h，返回 map[cook_record_id => record]"
+
+  - name: UpdateDeviceCookRecord
+    line: 74
+    receiver: "*Cook"
+    params: [ctx context.Context, id int64, paramMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: device_cook_record
+    sql: "UPDATE device_cook_record SET ... WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "paramMap为nil或id<=0时直接返回nil"
+
+  - name: CreateDeviceCookRecordLogList
+    line: 85
+    receiver: "*Cook"
+    params: [ctx context.Context, cookRecord "[]*model.DeviceCookRecordLog"]
+    returns: [error]
+    sql_type: INSERT
+    table: "device_cook_record_log_{YYYYMM}"
+    sql: "INSERT INTO device_cook_record_log_{YYYYMM} (...) VALUES (...)"
+    conditions: []
+    notes: >
+      按月分表(device_cook_record_log_YYYYMM)。
+      先调用 CreateTableNameIsNotExit 确保表存在。
+      如果当前时间+1h或-1h跨月，还会写入相邻月份分表（双写）。
+
+  - name: CreateDeviceCookRecordLogTable
+    line: 114
+    receiver: "*Cook"
+    params: [ctx context.Context, tableName string]
+    returns: [error]
+    sql_type: DDL
+    table: "device_cook_record_log_{YYYYMM}"
+    sql: "CREATE TABLE {tableName} (id, cook_record_id, cook_number, tmpt, tmptr, power, state, create_time, powerr)"
+    conditions: []
+    notes: "使用 GetMasterDb() 主库连接创建分表，先用 CheckTableExists 检查表是否存在"
+
+  - name: GetChefCookRecordList
+    line: 153
+    receiver: "*Cook"
+    params: [ctx context.Context, req "*proto.AdminCookRecordListReq", inDeviceIds "[]string", notInDeviceIds "[]string"]
+    returns: ["[]*model.DeviceCookRecord", int64, error]
+    sql_type: SELECT
+    table: device_cook_record
+    sql: "SELECT * FROM device_cook_record WHERE 1=1 [AND ...] ORDER BY id DESC LIMIT ?,?"
+    conditions:
+      - "1=1（基础条件）"
+      - "device_number = ?（可选，req.DeviceNumber非空）"
+      - "cook_number = ?（可选，req.CookNumber>0，值为CookNumber-1）"
+      - "status = ?（可选，req.Status!=0）"
+      - "create_time >= ?（可选，req.BeginTime非空）"
+      - "create_time <= ? + ' 23:59:59'（可选，req.EndTime非空）"
+      - "product_name LIKE '%xxx%'（可选，req.CommodityName非空）"
+      - "device_number IN (?)（可选，inDeviceIds非空）"
+      - "cooker_type = ?（可选，req.CookerType>0）"
+      - "device_number NOT IN (?)（可选，notInDeviceIds非空）"
+    notes: "分页查询，先COUNT总数再OFFSET+LIMIT分页，ORDER BY id DESC"
+
+  - name: GetDeviceCookRecordLog
+    line: 195
+    receiver: "*Cook"
+    params: [ctx context.Context, cookRecordId int32, createTime time.Time]
+    returns: ["[]*model.DeviceCookRecordLog", error]
+    sql_type: SELECT
+    table: "device_cook_record_log / device_cook_record_log_{YYYYMM}"
+    sql: "SELECT * FROM {tableName} WHERE cook_record_id=? ORDER BY id ASC"
+    conditions:
+      - "cook_record_id = ?"
+    notes: >
+      使用 GormDB("master_cli") 主库连接。
+      如果 createTime 在近5个月内，使用分表 device_cook_record_log_{YYYYMM}；
+      否则使用主表 device_cook_record_log。
+
+  - name: GetDevicexCookReportLog
+    line: 208
+    receiver: "*Cook"
+    params: [ctx context.Context, beginTime string, endTime string]
+    returns: ["[]*McuCookReportLog", error]
+    sql_type: SELECT
+    table: order_product
+    sql: >
+      SELECT a.id,a.commodity_id,a.order_no,a.commodity_name,b.point_id,a.device_id,
+             a.create_time,b.pay_time,c.send_time,c.booked_time_begin,
+             d.create_time as mcu_time,a.cooker_type,a.craft_time,b.app_receive_time,
+             e.point_name,a.cook_state
+      FROM order_product AS a
+      LEFT JOIN `order` AS b ON a.order_no=b.order_no
+      LEFT JOIN booked_info AS c ON a.order_no=c.order_no
+      LEFT JOIN devicex_cook_report_log AS d ON a.id=d.order_product_id AND d.cook_state=a.cook_state
+      LEFT JOIN point AS e ON e.id=b.point_id
+      WHERE a.create_time>? AND a.create_time<=?
+        AND a.status>0 AND a.commodity_type IN (1,2)
+        AND e.is_monitor=1 AND a.error_num=0 AND a.cook_state<14
+      GROUP BY a.id
+    conditions:
+      - "a.create_time > beginTime（默认 now()-24h）"
+      - "a.create_time <= endTime（默认 now()-5min）"
+      - "a.status > 0"
+      - "a.commodity_type IN (1,2)"
+      - "e.is_monitor = 1"
+      - "a.error_num = 0"
+      - "a.cook_state < 14"
+    notes: "查询炒制状态15分钟未变化的订单，5表LEFT JOIN + GROUP BY a.id"
+
+  - name: GetMcuCookReportLog
+    line: 249
+    receiver: "*Cook"
+    params: [ctx context.Context, beginTime string, endTime string]
+    returns: ["[]*McuCookReportLog", error]
+    sql_type: SELECT
+    table: order_product
+    sql: >
+      SELECT a.id,a.commodity_id,a.order_no,a.commodity_name,b.point_id,a.device_id,
+             a.create_time,b.pay_time,c.send_time,c.booked_time_begin,
+             d.create_time as mcu_time,a.cooker_type,b.app_receive_time,
+             e.point_name,a.cook_state,a.craft_time,b.take_code,a.mapping_code
+      FROM order_product AS a
+      LEFT JOIN `order` AS b ON a.order_no=b.order_no
+      LEFT JOIN booked_info AS c ON c.order_no=a.order_no
+      LEFT JOIN devicex_cook_report_log AS d ON a.id=d.order_product_id AND d.cook_state=a.cook_state
+      LEFT JOIN point AS e ON e.id=b.point_id
+      WHERE a.create_time>? AND a.create_time<=?
+        AND a.status>0 AND a.commodity_type IN (1,2)
+        AND a.error_num=0 AND a.cook_state<=14
+        AND e.is_monitor=1 AND b.status>0
+        AND c.booked_time_begin>? AND b.pay_time<=?
+      GROUP BY a.id
+    conditions:
+      - "a.create_time > orderStartTime（now()-12h）"
+      - "a.create_time <= endTime（默认 now()-3min）"
+      - "a.status > 0"
+      - "a.commodity_type IN (1,2)"
+      - "a.error_num = 0"
+      - "a.cook_state <= 14"
+      - "e.is_monitor = 1"
+      - "b.status > 0"
+      - "c.booked_time_begin > beginTime（默认 now()-1h）"
+      - "b.pay_time <= endTime"
+    notes: "MCU 15分钟未变化订单，与 GetDevicexCookReportLog 类似但条件更严格（多了 b.status>0, c.booked_time_begin, b.pay_time 条件）"
+
+  - name: GetCookingOrderProduct
+    line: 265
+    receiver: "*Cook"
+    params: [ctx context.Context, deviceId int32, pointId int32, isNeedPoint bool, zhiLiuCookState int32]
+    returns: ["[]*proto.DeviceXReportAllProductItem"]
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    sql: "SELECT * FROM devicex_cook_report_log WHERE device_id=? AND create_time>? ORDER BY id ASC LIMIT 2000"
+    conditions:
+      - "device_id = ?"
+      - "create_time > beginTime"
+    notes: >
+      获取滞留订单。beginTime 逻辑：
+      1) 默认 now()-60min
+      2) 如果设备有异常(errData)，取 errTime-30min
+      3) 如果 isNeedPoint=true 且点位有开启运营时间，取 max(beginTime, pointOpenTime)
+      Go后处理：按 order_product_id 分组取最大 cook_state（相同state取最大id），
+      过滤掉 cook_state >= zhiLiuCookState 的记录。

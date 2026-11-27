@@ -1,0 +1,88 @@
+file: app/subcmd/scripts/send_report_feedback.go
+package: scripts
+description: 反馈收集、分类、汇总、Zendesk 渠道回填
+receiver_struct: SendReport
+
+functions:
+  - name: FeedbackCollect
+    receiver: "*SendReport"
+    returns: void
+    comment: "收集所有来源反馈（Google Reviews, App Store, Play Store, Zendesk），每日 04:07 执行"
+    logic: feedback.NewFeedbackCollector(ctx).CollectAll(ctx)
+
+  - name: FeedbackSummary
+    receiver: "*SendReport"
+    returns: void
+    comment: "生成部门级反馈汇总，每日 05:06:08 执行"
+    steps:
+      - feedback.NewFeedbackSummaryService().GenerateDepartmentSummaries(ctx)
+      - PersistDepartmentSummaries 保存到数据库和 Lark 表格
+      - 日志记录各部门 total/highSeverity/keyIssues/actionItems
+
+  - name: CollectAppStoreReviewsRange
+    receiver: "*SendReport"
+    params:
+      - { name: startDateStr, type: string }
+      - { name: endDateStr, type: string }
+    returns: error
+    comment: 收集指定日期范围的应用商店评价
+    steps:
+      - 验证日期格式和范围
+      - CollectPlayStoreReviews（最近 100 条，靠去重）
+      - CollectAppStoreReviews（按 startDate 过滤）
+      - CollectGoogleReviews（按 startDate 过滤）
+      - ClassifyUnprocessed 批量 LLM 分类
+
+  - name: AllSourceReviewAlert
+    receiver: "*SendReport"
+    returns: error
+    comment: "每 15 分钟收集低评分评价并导入反馈系统（食品安全预警）"
+    logic:
+      - feedback.NewAppReviewCollector().IngestLowRatingReview(ctx, -15min, now)
+
+  - name: writeReviewsToLark
+    receiver: "*SendReport"
+    params:
+      - { name: ctx, type: context.Context }
+      - { name: since, type: time.Time }
+    returns: error
+    comment: 将应用商店评价写入 Lark 表格
+    logic:
+      - 查询 feedback_items JOIN feedback_items_ext
+      - source_channel IN (AppleAppStore, GoogleAppStore, GoogleMap)
+      - feedbackComp.NewLarkTableHandler().WriteRecord 逐条写入
+
+  - name: BackfillZendeskChannelHistory
+    receiver: "*SendReport"
+    params:
+      - { name: startDate, type: string }
+      - { name: endDate, type: string }
+    returns: error
+    comment: 回填所有缺失的 zendesk_channel 数据
+    steps:
+      - 查询 DB 中 zendesk_channel 为空的记录
+      - 提取 ticket_id 列表
+      - zendeskClient.GetTicketsByIds 批量查 Zendesk
+      - 逐条 UpdateZendeskChannel
+
+  - name: CleanOrphanFeedbackItems
+    receiver: "*SendReport"
+    returns: error
+    comment: 删除所有孤儿 feedback_items（无 ext 对应记录）
+    logic: dao.FeedbackDao.DeleteAllOrphanFeedbackItems(ctx)
+
+  # ==================== 历史数据清洗脚本（一次性） ====================
+  - name: FeedbackHistoryCleanup
+    receiver: "*SendReport"
+    returns: error
+    comment: |
+      执行全部历史数据清洗（一次性脚本，全部处理完打印 ALL_COMPLETE 可注释掉 cron）
+      Step1: cleanFeedbackNoiseRecords — 删除噪音记录(Daily Pickup Ratings, NoInfoComment)
+      Step2: migrateDailyFoodReviews — 迁移 Daily Food Review → order_review_daily_summary
+      Step3: reclassifyFoodTasteBad — LLM 重分类 FoodTasteBad 历史记录(secondary_category=301)
+      Step4: reclassifySelfServiceFeedback — LLM 重分类 InApp/H5 自助反馈历史记录
+    sub_functions:
+      - cleanFeedbackNoiseRecords: "删除 title LIKE 'Daily Pickup Ratings%' 和 secondary_category=404+source_type=1+source_channel=1 的噪音记录"
+      - migrateDailyFoodReviews: "从 feedback_items 提取 LLM 摘要, 解析 title('Food Review: {name} - {date}') 写入 order_review_daily_summary"
+      - reclassifyFoodTasteBad: "查 secondary_category=301+source_type=1+source_channel=1, LLM 重分类, primary=1保留否则删除"
+      - reclassifySelfServiceFeedback: "查 source_channel IN(1,13)+source_type=2+classification_source=1, LLM 重分类更新"

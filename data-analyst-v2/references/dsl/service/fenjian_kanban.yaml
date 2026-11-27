@@ -1,0 +1,114 @@
+service_file: kanban.go
+package: fenjian
+description: 分拣运营看板和车辆甜品饮料调平/盘点
+
+structs: []
+
+variables: []
+
+methods:
+
+  - name: FenJianOperationsKanban
+    line: 24
+    receiver: "*CarService"
+    params: [ctx *qms.Context, req *proto.FenJianOperationsKanbanReq]
+    returns: ["*proto.FenJianOperationsKanbanResp", error]
+    logic: >
+      运营看板。
+      1) 获取已开业点位列表(GetPointOpenList)，计算 TotalPoint。
+      2) 读取排除点位配置(admin_config: smart_delivery_exclude_point)，
+         分为 MovingPoint(配送中)和 NoMovingPoint(排除)。
+      3) 获取饮料机在线设备列表，建立 chillPointMap，计算 ChillPoint。
+      4) 获取缺货点位列表(GetStockOutPointList)，排除饮料机点位后：
+         按时间分为 nowPointIds(已缺货) 和 twelvePointIds(12小时内将缺货)。
+      5) 两组缺货统计(nowQue/twelveQue)：各含 TotalPoint、SelfPoint(自营)、NoSelfPoint(加盟)、
+         BigPoint/MiddlePoint/SmallPoint。
+      6) 央厨库存(GetReportKitchenInventory type=1)→仅统计盒菜→GetMapLenAndValueStr。
+         央厨ESG库存(type=4)同理。
+      7) 固定车辆(carIds=[2,14,15,102])：
+         查车辆信息(GetCentralKitchenCarListMap)→每辆车查拣货商品(GetCentralKitchenPickingCommodityMap)。
+      8) 虚拟车辆(GetCentralKitchenVirtualCarList)→查拣货商品。
+      9) 车上所有商品库存(GetAllInCarCommodity)：Main dish 和 ESG 分开统计。
+      10) 配送车状态(GetDeliveryCarStatusList)→查 pointExt→遍历固定车辆：
+          组装路径列表(PathList)含点位名/经纬度/大小。
+          查车上货架(GetCentralKitchenCarFrameByCarId)→查库存→MainDish。
+          统计车辆分管点位缺货数(OutOfStockNow/OutOfStock_12)。
+          NoSelfPoint/Big/Middle/Small/BigInvestor/MiddleInvestor/SmallInvestor。
+          ShiftNumber(今日班次)。
+      11) 虚拟车辆状态(GetCentralKitchenVirtualCarPointList)→
+          查12小时内拣货状态：1/2→state原值, 3/4→3。
+    deps:
+      - dao.PointDao.GetPointOpenList
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.DeviceDao.GetAllOnlineDeviceList
+      - dao.FenJianCarDao.GetStockOutPointList
+      - dao.PointDao.GetInvestorPointByPointId
+      - dao.PointDao.GetPointSizeByPointIds
+      - dao.ReportDao.GetReportKitchenInventory
+      - dao.Commodity.GetAllCommodity
+      - dao.FenJianCarDao.GetCentralKitchenCarListMap
+      - dao.CentralKitchenDao.GetCentralKitchenPickingCommodityMap
+      - dao.FenJianCarDao.GetCentralKitchenVirtualCarList
+      - dao.FenJianCarDao.GetAllInCarCommodity
+      - dao.FenJianCarDao.GetDeliveryCarStatusList
+      - dao.PointDao.GetPointExtList
+      - dao.FenJianCarDao.GetCentralKitchenCarFrameByCarId
+      - dao.FenJianCarDao.GetCentralKitchenFrameBoxSkuStock
+      - dao.FenJianCarDao.GetCentralKitchenCarPointListByCar
+      - dao.PointDao.GetInvestorPointSizeByPointIds
+      - dao.CentralKitchenDao.GetTodayNoCarDriverSchedule
+      - dao.FenJianCarDao.GetCentralKitchenVirtualCarPointList
+      - dao.PointDao.SearchPointListByIds
+      - dao.CentralKitchenDao.GetCentralKitchenPickingVirtualCar
+      - GetMapLenAndValueStr
+
+  - name: FenJianDrinkBalance
+    line: 249
+    receiver: "*CarService"
+    params: [ctx *qms.Context, req *proto.FenJianDrinkBalanceReq]
+    returns: ["*proto.FenJianDrinkBalanceResp", error]
+    logic: >
+      车辆甜品饮料调平。
+      1) 从 Token 获取 uid→GetCarIdByHeader 获取 carId。
+      2) 查车辆信息和理货员信息。校验理货员存在。
+      3) 校验 List 非空。批量获取商品信息(GetByIds)。
+      4) 遍历 List：FrameId=0→使用车厢货架(carInfo.CarFrameId)。
+         获取商品类型→UpdateInCarDrinkCommodityStock 更新库存。
+      5) 失败项收集错误信息，全部失败时返回错误。
+    validation: "tallymanInfo != nil, len(req.List) > 0"
+    deps:
+      - middleware.GetUid
+      - self.GetCarIdByHeader
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+      - dao.AdminDao.SearchAdminUserTallymanById
+      - dao.Commodity.GetByIds
+      - dao.FenJianCarDao.UpdateInCarDrinkCommodityStock
+
+  - name: FenJianDrinkCheckStock
+    line: 285
+    receiver: "*CarService"
+    params: [ctx *qms.Context, req *proto.FenJianDrinkCheckStockReq]
+    returns: ["*proto.FenJianDrinkCheckStockResp", error]
+    logic: >
+      车辆盘点甜品饮料。
+      1) 从 Token 获取 uid→carId→车辆信息→理货员信息。
+      2) Redis 分布式锁(FenJianDrinkCheckStock:taskId, 5秒)防重复提交。
+      3) 查 taskInfo，校验 state 未处理(<=default)。
+      4) 查车厢货架当前库存(GetCentralKitchenFrameStock)快照存入 car_ext。
+      5) 更新 task：state=Complete, op_name/op_id, ext=JSON(req.List),
+         start_pick/finish_pick/start_shelve=now。
+      6) 遍历 List：FrameId=0→使用车厢货架。获取商品类型→更新库存。
+      7) 触发补盒任务(FenJianCarCreateAddBoxTask)。
+    validation: "tallymanInfo != nil, taskInfo.State <= default"
+    deps:
+      - middleware.GetUid
+      - self.GetCarIdByHeader
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+      - dao.AdminDao.SearchAdminUserTallymanById
+      - cache.SetNxLockWithExpire
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskById
+      - dao.FenJianCarDao.GetCentralKitchenFrameStock
+      - dao.FenJianCarDao.UpdateCentralKitchenCarTaskById
+      - dao.Commodity.GetByIds
+      - dao.FenJianCarDao.UpdateInCarDrinkCommodityStock
+      - self.FenJianCarCreateAddBoxTask

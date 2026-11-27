@@ -1,0 +1,291 @@
+# Auto-generated from smart-cooker/app/api/admin_inventory/route.go + service.go
+# Source proto: admin_inventory.proto
+# Package: admin_inventory
+# Total active routes: 21 (含 tallyman 别名)
+# Total interface methods: 20
+
+service:
+  struct: Service
+  delegate: device_service.Inventory  # most methods delegate here
+  imports:
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+    - alert_notice: "git.geebento.com/go/smart-cooker/app/service/alert_notice"
+
+routes:
+
+  # ===== 商品库存 =====
+
+  - path: /admin/inventory/commodity/list
+    method: POST
+    handler: AdminInventoryList
+    summary: "商户商品库存列表"
+    tags: [Admin_Inventory]
+    request: proto.AdminInventoryListReq
+    response: proto.AdminInventoryListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.GetCommodityInventoryList
+    notes: |
+      service.go 内联逻辑：
+      1. NormalizePager(req.Pager)
+      2. 调用 Inventory.GetCommodityInventoryList(commodity_id, commodity_type, commodity_name, point_id, expired_date, page, page_size)
+      3. DTO → proto 转换（含 ExpiredDateAmount 嵌套）
+      4. 错误时发 Lark 告警
+
+  - path: /admin/inventory/commodity/detail
+    method: POST
+    handler: AdminInventoryCommodityDetail
+    summary: "商户商品库存详情"
+    tags: [Admin_Inventory]
+    request: proto.AdminInventoryCommodityDetailReq
+    response: proto.AdminInventoryCommodityDetailResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.GetPointInventoryList
+    notes: |
+      service.go 内联逻辑：
+      1. NormalizePager
+      2. 调用 Inventory.GetPointInventoryList(commodity_id, point_id, point_name, expired_date, page, page_size)
+      3. DTO → proto 转换（含 ShelfIdList）
+
+  - path: /admin/inventory/point/list
+    method: POST
+    handler: AdminInventoryPointList
+    summary: "点位库存"
+    tags: [Admin_Inventory]
+    request: proto.AdminInventoryPointListReq
+    response: proto.AdminInventoryPointListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.GetPointInventoryList
+    notes: |
+      service.go 内联逻辑：
+      1. NormalizePager
+      2. 调用 Inventory.GetPointInventoryList(0, 0, point_name, "", page, page_size)
+         - commodity_id=0, point_id=0, expired_date="" 表示不过滤
+      3. DTO → proto 转换（含 LastReplenishTime）
+
+  - path: /admin/inventory/point/detail
+    method: POST
+    handler: AdminInventoryPointCommodityDetail
+    summary: "点位商品库存详情"
+    tags: [Admin_Inventory]
+    request: proto.AdminInventoryPointCommodityDetailReq
+    response: proto.AdminInventoryPointCommodityDetailResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.GetCommodityInventoryList
+    notes: |
+      service.go 内联逻辑：
+      1. NormalizePager
+      2. 调用 Inventory.GetCommodityInventoryList(commodity_id, commodity_type, commodity_name, point_id, expired_date, page, page_size)
+      3. DTO → proto 转换
+
+  - path: /admin/inventory/commodity/flow
+    method: POST
+    handler: AdminInventoryCommodityFlowList
+    summary: "商品库存流水"
+    tags: [Admin_Inventory]
+    request: proto.AdminInventoryCommodityFlowListReq
+    response: proto.AdminInventoryCommodityFlowListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminInventoryCommodityFlowList
+
+  # ===== 货柜货道 =====
+
+  - path: /admin/container/shelf/list
+    method: POST
+    handler: AdminContainerShelfList
+    summary: "货柜货道详情"
+    tags: [Admin_Inventory]
+    request: proto.AdminContainerShelfListReq
+    response: proto.AdminContainerShelfListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminContainerShelfList
+
+  - path: /admin/container/shelfBind/update
+    method: POST
+    handler: AdminContainerShelfBind
+    summary: "货柜货道商品绑定(admin)"
+    tags: [Admin_Inventory]
+    request: proto.AdminContainerShelfBindReq
+    response: proto.AdminContainerShelfBindResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminContainerShelfBind
+
+  - path: /tallyman/container/shelfBind/update
+    method: POST
+    handler: AdminContainerShelfBind
+    summary: "货柜货道商品绑定(tallyman)"
+    tags: [Admin_Inventory]
+    request: proto.AdminContainerShelfBindReq
+    response: proto.AdminContainerShelfBindResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminContainerShelfBind
+    notes: "与 /admin/container/shelfBind/update 共用同一 handler"
+
+  - path: /admin/container/shelfUnBind/update
+    method: POST
+    handler: AdminContainerShelfUnbind
+    summary: "货柜货道商品解绑(admin)"
+    tags: [Admin_Inventory]
+    request: proto.AdminContainerShelfUnbindReq
+    response: proto.AdminContainerShelfUnbindResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminContainerShelfUnbind
+
+  - path: /tallyman/container/shelfUnBind/update
+    method: POST
+    handler: AdminContainerShelfUnbind
+    summary: "货柜货道商品解绑(tallyman)"
+    tags: [Admin_Inventory]
+    request: proto.AdminContainerShelfUnbindReq
+    response: proto.AdminContainerShelfUnbindResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminContainerShelfUnbind
+    notes: "与 /admin/container/shelfUnBind/update 共用同一 handler"
+
+  - path: /admin/container/shelfStatus/update
+    method: POST
+    handler: AdminContainerShelfStatus
+    summary: "货柜货道状态修改 op_type 1:禁用 2:启用"
+    tags: [Admin_Inventory]
+    request: proto.AdminContainerShelfStatusReq
+    response: proto.AdminContainerShelfStatusResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminContainerShelfStatus
+    notes: |
+      service.go 内联逻辑：
+      1. 调用 Inventory.AdminContainerShelfStatus
+      2. 系统错误时发 Lark 告警
+      3. 业务错误时用 ApplyAppErrLangMsgOnProtoResp 多语言错误消息
+
+  # ===== 分拣计划 =====
+
+  - path: /admin/point/purchasePlan/get
+    method: POST
+    handler: AdminPointPurchasePlan
+    summary: "商户点位分拣计划获取"
+    tags: [Admin_Inventory]
+    request: proto.AdminPointPurchasePlanReq
+    response: proto.AdminPointPurchasePlanResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminPointPurchasePlan
+
+  - path: /admin/point/purchasePlan/detail
+    method: POST
+    handler: AdminPointPurchasePlanDetail
+    summary: "商户点位分拣计划详情"
+    tags: [Admin_Inventory]
+    request: proto.AdminPointPurchasePlanDetailReq
+    response: proto.AdminPointPurchasePlanDetailResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminPointPurchasePlanDetail
+
+  - path: /admin/point/purchasePlan/detailExport
+    method: GET
+    handler: AdminPointPurchasePlanDetailExport
+    summary: "商户点位分拣计划详情导出"
+    tags: [Admin_Inventory]
+    request: proto.AdminPointPurchasePlanDetailExportReq
+    response: proto.AdminPointPurchasePlanDetailResp
+    bind: ShouldBindQuery
+    service_delegate: device_service.Inventory.AdminPointPurchasePlanDetailExport
+
+  - path: /admin/point/purchasePlan/detail/save
+    method: POST
+    handler: AdminPointPurchasePlanDetailSave
+    summary: "商户点位分拣计划详情保存"
+    tags: [Admin_Inventory]
+    request: proto.AdminPointPurchasePlanDetailSaveReq
+    response: proto.AdminPointPurchasePlanDetailSaveResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminPointPurchasePlanDetailSave
+
+  # ===== 导出 =====
+
+  - path: /admin/inventory/commodity/flow/export
+    method: GET
+    handler: AdminInventoryCommodityFlowListExport
+    summary: "商品库存流水导出"
+    tags: [Admin_Inventory]
+    request: proto.AdminInventoryCommodityFlowListExportReq
+    response: proto.AdminInventoryCommodityFlowListResp
+    bind: ShouldBindQuery
+    output_mode: JSONPB
+    service_delegate: device_service.Inventory.AdminInventoryCommodityFlowListExport
+
+  - path: /admin/commodity/sale/report/export
+    method: GET
+    handler: AdminCommoditySaleReportExport
+    summary: "商品销售报表导出"
+    tags: [Admin_Inventory]
+    request: proto.AdminCommoditySaleReportExportReq
+    response: proto.AdminCommoditySaleReportExportResp
+    bind: ShouldBindQuery
+    query_params:
+      - name: pointId
+        type: int32
+        description: "点位id"
+      - name: startDate
+        type: string
+        description: "格式：2023-02-01"
+      - name: endDate
+        type: string
+        description: "格式：2023-02-01"
+      - name: type
+        type: int32
+        description: "0:投资商 1:商户"
+    service_delegate: device_service.Inventory.AdminCommoditySaleReportExport
+
+  # ===== 库存预警 =====
+
+  - path: /admin/point/inventory/commodity/alarm/list
+    method: POST
+    handler: AdminPointCommodityInventoryAlarmList
+    summary: "点位商品库存预警设置列表"
+    tags: [Admin_Inventory]
+    request: proto.AdminCommodityInventoryAlarmListReq
+    response: proto.AdminCommodityInventoryAlarmListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminPointCommodityInventoryAlarmList
+
+  - path: /admin/point/inventory/commodity/alarm/save
+    method: POST
+    handler: AdminSavePointCommodityInventoryAlarm
+    summary: "点位商品库存预警设置保存"
+    tags: [Admin_Inventory]
+    request: proto.AdminSavePointCommodityInventoryAlarmReq
+    response: proto.AdminSavePointCommodityInventoryAlarmResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminSavePointCommodityInventoryAlarm
+
+  # ===== 设备库存锁定 =====
+
+  - path: /admin/inventory/device/commodity/lock/list
+    method: POST
+    handler: AdminInventoryDeviceCommodityLockList
+    summary: "设备商品库存锁定详情"
+    tags: [Admin_Inventory]
+    request: proto.AdminInventoryDeviceCommodityLockListReq
+    response: proto.AdminInventoryDeviceCommodityLockListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminInventoryDeviceCommodityLockList
+
+  # ===== 补发商品 =====
+
+  - path: /admin/searchOrderAgainProduct
+    method: POST
+    handler: AdminSearchOrderAgainProduct
+    summary: "查询能补发的商品"
+    tags: [Admin_Inventory]
+    request: proto.AdminSearchOrderAgainProductReq
+    response: proto.AdminSearchOrderAgainProductResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminSearchOrderAgainProduct
+
+  - path: /admin/searchOrderAgainProductSave
+    method: POST
+    handler: AdminSearchOrderAgainProductSave
+    summary: "补发商品新版"
+    tags: [Admin_Inventory]
+    request: proto.AdminSearchOrderAgainProductSaveReq
+    response: proto.AdminSearchOrderAgainProductSaveResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Inventory.AdminSearchOrderAgainProductSave

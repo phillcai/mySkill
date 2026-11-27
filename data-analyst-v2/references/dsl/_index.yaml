@@ -1,0 +1,4787 @@
+# API 正向索引：用户问题 -> API -> DSL 文件
+# 生成时间: 2026-03-20
+total_routes: 1003
+
+modules:
+  - name: activity
+    dsl: api/activity/routes.yaml
+    route_count: 62
+    routes:
+      - method: POST
+        path: /admin/activityGiftCardConfSave
+        handler: ActivityGiftCardConfSave
+        keywords: [保存, 保存礼品卡配置, 活动, 礼品卡, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityGiftCardConfUpdate
+        handler: ActivityGiftCardConfUpdate
+        keywords: [修改, 修改礼品卡配置状态, 更新, 活动, 礼品卡, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityGiftCardConfList
+        handler: ActivityGiftCardConfList
+        keywords: [列表, 查询礼品卡配置列表, 活动, 礼品卡, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /tallyman/activityGiftCardConfList
+        handler: ActivityGiftCardConfList
+        keywords: [共用同一, 列表, 复用, 查询礼品卡配置列表, 活动, 理货员, 礼品卡, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityGiftCardUserList
+        handler: ActivityGiftCardUserList
+        keywords: [列表, 查询礼品卡领取列表, 活动, 用户, 用户列表, 礼品卡, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityGiftCardUseOrder
+        handler: ActivityGiftCardUseOrder
+        keywords: [查询礼品卡使用关联订单号, 活动, 礼品卡, 营销, 订单]
+        service_file: service/activity.yaml
+      - method: GET
+        path: /admin/activityGiftCardUserListExport
+        handler: ActivityGiftCardUserListExport
+        keywords: [列表, 响应直接, 导出, 查询礼品卡领取列表导出, 活动, 用户, 用户列表, 礼品卡, 营销, 请求, 输出]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityGiftCardSendByAdmin
+        handler: ActivityGiftCardSendByAdmin
+        keywords: [活动, 礼品卡, 礼品卡发放, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /tallyman/activityGiftCardSendByAdmin
+        handler: ActivityGiftCardSendByAdmin
+        keywords: [共用同一, 复用, 活动, 理货员, 礼品卡, 礼品卡发放, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityInfoSave
+        handler: ActivityInfoSave
+        keywords: [保存, 信息, 新增修改活动, 活动, 绑定失败返回, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityInfoList
+        handler: ActivityInfoList
+        keywords: [信息, 列表, 活动, 活动列表, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityInfoUpdate
+        handler: ActivityInfoUpdate
+        keywords: [信息, 修改, 修改活动状态, 更新, 活动, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/phoneActivityVerifyCode
+        handler: AppPhoneActivityVerifyCode
+        keywords: [核销, 活动, 活动手机号校验验证码, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/phoneActivitySendCode
+        handler: AppPhoneActivitySendCode
+        keywords: [手机号发送验证码, 活动, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/loginPhoneSendCode
+        handler: AppLoginPhoneSendCode
+        keywords: [仅保留, 层手动转换, 手机号登录发送验证码, 日志, 活动, 消息, 登录, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/loginPhoneVerifyCode
+        handler: AppLoginPhoneVerifyCode
+        keywords: [手机号登录验证验证码, 日志, 核销, 登录]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/loginPhoneSendCodeV2
+        handler: AppLoginPhoneSendCodeV2
+        keywords: [底层调同一个, 手机号登录发送验证码, 日志, 智能柜, 活动, 版返回, 登录, 营销, 设备]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /devicex/searchActivityInfo
+        handler: DeviceXSearchActivityInfo
+        keywords: [信息, 搜索, 智能柜, 查询, 查询是否有活动类信息, 活动, 点餐屏, 营销, 设备]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/phoneActivityGiftCardList
+        handler: AppPhoneActivityGiftCardList
+        keywords: [列表, 查询所有礼品卡, 活动, 礼品卡, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/phoneActivityInfo
+        handler: AppPhoneActivityInfo
+        keywords: [信息, 查询活动详情, 活动, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityGiftCardUserListNew
+        handler: AppActivityGiftCardUserListNew
+        keywords: [分商户, 列表, 查询所有礼品卡, 活动, 用户, 用户列表, 礼品卡, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/giftCardBuyList
+        handler: AppGiftCardBuyList
+        keywords: [列表, 礼品卡, 礼品卡购买列表]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/giftCardCreateOrder
+        handler: AppGiftCardCreateOrder
+        keywords: [创建, 新增, 礼品卡, 礼品卡购买创建订单, 订单]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/giftCardOrderList
+        handler: AppGiftCardOrderList
+        keywords: [列表, 礼品卡, 礼品卡购买订单查询, 订单, 订单列表]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/giftCardUseFlow
+        handler: AppGiftCardUseFlow
+        keywords: [礼品卡, 礼品卡流水]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityDiscountConfSave
+        handler: ActivityDiscountConfSave
+        keywords: [保存, 修改, 折扣优惠活动, 新增, 活动, 空格, 统计, 营销, 计数, 订单]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityDiscountConfList
+        handler: ActivityDiscountConfList
+        keywords: [列表, 折扣优惠活动, 活动, 统计, 营销, 计数]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityDiscountUserList
+        handler: ActivityDiscountUserList
+        keywords: [列表, 折扣优惠活动, 查询活动用户, 活动, 用户, 用户列表, 统计, 营销, 计数]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityDiscountUserSave
+        handler: ActivityDiscountUserSave
+        keywords: [保存, 折扣优惠活动, 新增删除用户, 活动, 用户, 统计, 营销, 计数]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityDiscountConfFinish
+        handler: ActivityDiscountConfFinish
+        keywords: [折扣优惠活动, 活动, 结束活动, 统计, 营销, 计数]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityDiscountImportUser
+        handler: ActivityDiscountImportUser
+        keywords: [不用, 参数获取, 导入, 导入用户, 折扣优惠活动, 活动, 用户, 统计, 营销, 计数]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityDiscountUserCanJoin
+        handler: ActivityDiscountUserCanJoin
+        keywords: [层传入第三个参数, 折扣优惠活动, 活动, 用户, 统计, 获取用户能参与的列表, 营销, 计数]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityDiscountNewUserList
+        handler: ActivityDiscountNewUserList
+        keywords: [列表, 天拉新活动列表, 折扣优惠活动, 活动, 用户, 用户列表, 统计, 获取, 营销, 计数]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityDiscountNewUserSubmit
+        handler: ActivityDiscountNewUserSubmit
+        keywords: [天拉新活动, 折扣优惠活动, 活动, 用户, 用户提交, 统计, 营销, 计数]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /devicex/activityDiscountUserCanJoin
+        handler: ActivityDeviceXDiscountUserCanJoin
+        keywords: [折扣优惠活动, 智能柜, 活动, 点位参与的列表, 用户, 统计, 营销, 计数, 设备]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityReparationPointSave
+        handler: ActivityReparationPointSave
+        keywords: [保存, 保存数据, 活动, 点位, 营销, 超时赔付活动]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityReparationPointSearch
+        handler: ActivityReparationPointSearch
+        keywords: [搜索, 查询, 活动, 点位, 营销, 超时赔付活动]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /devicex/activityFeedbackQuestion
+        handler: ActivityFeedbackQuestion
+        keywords: [不加购调研, 反馈, 智能柜, 活动, 点位获取问题, 点餐屏使用, 营销, 设备]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /devicex/activityFeedbackSubmitReply
+        handler: ActivityFeedbackSubmitReply
+        keywords: [不加购调研, 反馈, 提交回复, 智能柜, 活动, 点餐屏使用, 营销, 设备]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /devicex/activityFeedbackSubmitPhone
+        handler: ActivityFeedbackSubmitPhone
+        keywords: [不加购调研, 反馈, 提交手机号, 智能柜, 活动, 点餐屏使用, 营销, 设备]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityFeedbackSearchList
+        handler: ActivityFeedbackSearchList
+        keywords: [不加购调研, 列表, 反馈, 后台使用, 搜索, 查询, 查询记录, 活动, 营销]
+        service_file: service/activity.yaml
+      - method: GET
+        path: /admin/activityFeedbackSearchListExport
+        handler: ActivityFeedbackSearchListExport
+        keywords: [不加购调研, 列表, 参数构建, 反馈, 后台使用, 导出, 导出记录, 手动从, 搜索, 查询, 活动, 营销, 请求]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityInviteRecord
+        handler: AppActivityInviteRecord
+        keywords: [历史记录, 活动, 营销, 记录, 邀请好友]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityInviteConfig
+        handler: AppActivityInviteConfig
+        keywords: [活动, 获取活动信息, 营销, 邀请好友, 配置]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityInviteSendCode
+        handler: AppActivityInviteSendCode
+        keywords: [发送验证码, 活动, 营销, 输入手机号, 邀请好友]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityInviteVerifyCode
+        handler: AppActivityInviteVerifyCode
+        keywords: [核销, 活动, 营销, 邀请好友, 验证验证码]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityInviteHistory
+        handler: AdminActivityInviteHistory
+        keywords: [后台记录, 活动, 营销, 邀请好友]
+        service_file: service/activity.yaml
+      - method: GET
+        path: /admin/activityInviteHistoryExport
+        handler: AdminActivityInviteHistoryExport
+        keywords: [参数构建, 后台记录, 导出, 手动从, 活动, 营销, 请求, 邀请好友]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/activityMemberTask
+        handler: AppActivityMemberTask
+        keywords: [会员, 活动, 获取会员任务列表, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/getUserDefaultPoint
+        handler: AppGetUserDefaultPoint
+        keywords: [故障, 点位, 用户, 获取用户默认点位]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/getUserDefaultPointNew
+        handler: AppGetUserDefaultPointNew
+        keywords: [故障, 新版, 点位, 用户, 获取用户默认点位]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/pointJoinActivity
+        handler: AppPointJoinActivity
+        keywords: [活动, 点位, 用户在点位能参与的活动, 营销]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/pointJoinActivityV2
+        handler: AppPointJoinActivityV2
+        keywords: [活动, 点位, 用户在点位能参与的活动, 营销, 返回互斥的活动]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/userPopConfList
+        handler: AdminUserPopConfList
+        keywords: [列表, 弹窗配置列表, 用户]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/userPopConfSave
+        handler: AdminUserPopConfSave
+        keywords: [保存, 弹窗配置保存, 用户]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/userPopConfStatueUpdate
+        handler: AdminUserPopConfStatueUpdate
+        keywords: [修改, 弹窗配置上下架, 更新, 用户, 统计]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/userFeedbackRecordUpload
+        handler: AppUserFeedbackRecordUpload
+        keywords: [上传, 反馈, 用户, 用户反馈埋点, 记录]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /app/userFeedbackRecordSubmit
+        handler: AppUserFeedbackRecordSubmit
+        keywords: [反馈, 用户, 用户反馈回复, 记录]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /admin/activityCharitySave
+        handler: ActivityCharitySave
+        keywords: [保存, 分拣, 慈善活动, 智能柜, 注意调用的是, 活动, 而非, 营销, 设备]
+      - method: POST
+        path: /admin/activityCharityGet
+        handler: ActivityCharityGet
+        keywords: [分拣, 慈善活动, 智能柜, 查询, 注意调用的是, 活动, 而非, 营销, 设备]
+      - method: POST
+        path: /app/buyOneGetOneGiftList
+        handler: AppBuyOneGetOneGiftList
+        keywords: [不走, 列表, 层直接, 查询买一送一活动的赠品, 输出]
+        service_file: service/activity.yaml
+      - method: POST
+        path: /devicex/buyOneGetOneGiftList
+        handler: AppBuyOneGetOneGiftList
+        keywords: [共用同一, 列表, 复用, 智能柜, 查询买一送一活动的赠品, 设备]
+        service_file: service/activity.yaml
+      # 抽奖(App端，从member迁入)
+      - method: POST
+        path: /app/memberLuckyDraw
+        handler: AppMemberLuckyDraw
+        keywords: [抽奖, 用户主动抽奖]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /app/memberLuckyDrawLeftTimes
+        handler: AppMemberLuckyDrawLeftTimes
+        keywords: [抽奖, 获取用户当日抽奖剩余次数]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /app/memberLuckyDrawHistory
+        handler: AppMemberLuckyDrawHistory
+        keywords: [抽奖, 获取用户抽奖历史记录]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /app/memberLuckyDrawPrizeList
+        handler: AppMemberLuckyDrawPrizeList
+        keywords: [抽奖, 积分, 优惠券, 获取抽奖奖项列表]
+        service_file: service/lucky_draw.yaml
+      # 抽奖通知手动触发(测试用)
+      - method: POST
+        path: /admin/triggerLuckyDrawNotification
+        handler: handleTriggerLuckyDrawNotification
+        keywords: [抽奖, 通知, 手动触发, QA测试]
+        service_file: service/lucky_draw_notification.yaml
+
+  - name: admin
+    dsl: api/admin/routes.yaml
+    route_count: 196
+    routes:
+      - method: POST
+        path: /admin/deviceList
+        handler: AdminDeviceList
+        keywords: [列表, 智能柜, 智能零售柜列表, 设备, 设备列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceCreateSave
+        handler: AdminDeviceCreate
+        keywords: [保存, 创建, 新增, 智能柜, 智能零售柜新增, 编辑, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceUpdate
+        handler: AdminDeviceUpdate
+        keywords: [修改, 修改智能零售柜, 智能柜, 更新, 设备]
+      - method: POST
+        path: /admin/searchDeviceInfo
+        handler: AdminSearchDeviceInfo
+        keywords: [信息, 搜索, 智能柜, 查询, 获取智能柜详情, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/allDeviceList
+        handler: AdminAllDeviceList
+        keywords: [列表, 平台, 智能柜, 智能零售柜列表, 设备, 设备列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceContainerList
+        handler: AdminDeviceContainerList
+        keywords: [列表, 子柜列表, 智能柜, 智能零售柜, 设备]
+      - method: POST
+        path: /admin/deviceContainerDetail
+        handler: AdminDeviceContainerDetail
+        keywords: [子柜详情, 智能柜, 智能零售柜, 设备, 详情]
+      - method: POST
+        path: /admin/deviceContainerDelete
+        handler: AdminDeviceContainerDelete
+        keywords: [删除, 删除子柜, 智能柜, 设备]
+      - method: POST
+        path: /admin/deviceContainerShelfUpdate
+        handler: AdminDeviceContainerShelfUpdate
+        keywords: [修改, 智能柜, 智能零售柜, 更新, 设备, 货道修改]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/deviceContainerShelfUpdate
+        handler: AdminDeviceContainerShelfUpdate
+        keywords: [修改, 智能柜, 智能零售柜, 更新, 理货员, 理货员入口, 设备, 货道修改]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceScreenDelete
+        handler: AdminDeviceScreenDelete
+        keywords: [删除, 智能柜, 智能零售柜, 点餐屏解绑失效, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /devicex/deviceScreenDelete
+        handler: AdminDeviceScreenDelete
+        keywords: [入口, 删除, 智能柜, 智能零售柜, 点餐屏解绑失效, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceBindingPos
+        handler: AdminDeviceBindingPos
+        keywords: [智能柜, 设备, 设备绑定]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/tmpOperate
+        handler: AdminTmpOperate
+        keywords: [修改, 删除, 操作模板子柜, 更新]
+      - method: POST
+        path: /admin/tmpDetail
+        handler: AdminTmpDetail
+        keywords: [模板子柜货道详情, 详情]
+      - method: POST
+        path: /admin/tmpSyncToSg
+        handler: AdminTmpSyncToSg
+        keywords: [同步模板到新加坡和美国]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/tmpCreateSave
+        handler: AdminTmpCreate
+        keywords: [保存, 创建, 创建模板, 新增]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/tmpSyncSave
+        handler: AdminTmpCreate
+        keywords: [保存, 创建, 同步模板保存, 复用, 新增]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/tmpList
+        handler: AdminTmpList
+        keywords: [列表, 模板列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/getDict
+        handler: AdminGetDict
+        keywords: [子柜类型, 枚举类型, 货道类型]
+      - method: POST
+        path: /admin/applyOrderRefund
+        handler: AdminApplyRefund
+        keywords: [申请退款, 订单, 退款]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/applyOrderRefund
+        handler: AdminApplyRefund
+        keywords: [理货员, 理货员入口, 申请退款, 订单, 退款]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/searchOrderList
+        handler: AdminSearchOrder
+        keywords: [列表, 搜索, 查询, 订单, 订单列表, 订单搜索]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/searchOrderDetail
+        handler: AdminSearchOrderDetail
+        keywords: [搜索, 查询, 订单, 订单详情, 订单详细信息, 详情]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/searchOrderDetail
+        handler: AdminSearchOrderDetail
+        keywords: [搜索, 查询, 理货员, 理货员入口, 订单, 订单详情, 订单详细信息, 详情]
+        service_file: service/admin.yaml
+      - method: GET
+        path: /admin/exportOrderProduct
+        handler: AdminExportOrderProduct
+        keywords: [产品, 商品, 导出, 订单, 订单导出商品]
+        service_file: service/admin.yaml
+      - method: GET
+        path: /admin/exportOrderList
+        handler: AdminExportOrderList
+        keywords: [列表, 导出, 导出订单列表, 订单, 订单列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/searchOrderProductMakeList
+        handler: AdminOrderProductMakeList
+        keywords: [产品, 列表, 商品, 商品制作详细列表, 搜索, 查询, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/orderSetError
+        handler: AdminOrderSetError
+        keywords: [订单, 订单设置成异常]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/orderSetError
+        handler: AdminOrderSetError
+        keywords: [理货员, 理货员入口, 订单, 订单设置成异常]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/solveErrorOrder
+        handler: AdminSolveErrorOrder
+        keywords: [异常订单处理, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/solveErrorOrder
+        handler: AdminSolveErrorOrder
+        keywords: [异常订单处理, 理货员, 理货员入口, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/orderCookListSearch
+        handler: AdminOrderCookListSearch
+        keywords: [列表, 加热, 取餐屏制作列表数据上报, 搜索, 查询, 烹饪, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/orderCancel
+        handler: AdminOrderCancel
+        keywords: [取消, 管理员取消订单, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/orderCancel
+        handler: AdminOrderCancel
+        keywords: [取消, 理货员, 理货员入口, 管理员取消订单, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/orderAdyenCheckPay
+        handler: AdminOrderAdyenCheckPay
+        keywords: [Adyen支付, 巡检, 支付, 机校验订单是否支付, 检查, 线下, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/orderProductUnlock
+        handler: AdminOrderProductUnlock
+        keywords: [产品, 商品, 订单, 订单商品解锁]
+        service_file: service/order.yaml
+      - method: POST
+        path: /admin/searchOrderPayLogs
+        handler: AdminSearchOrderPayLogs
+        keywords: [搜索, 支付, 日志, 查询, 查询订单支付日志, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/refundApplyList
+        handler: AdminRefundApplyList
+        keywords: [列表, 退款, 退款申请单列表]
+        service_file: service/admin.yaml
+      - method: GET
+        path: /admin/refundApplyListExport
+        handler: AdminRefundApplyListExport
+        keywords: [列表, 导出, 退款, 退款申请单列表导出]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/reviewRefundApply
+        handler: AdminReviewRefundApply
+        keywords: [审核退款申请, 退款, 通过或拒绝]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userLogin
+        handler: AdminUserLogin
+        keywords: [日志, 用户, 用户登录, 登录]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userPageMenu
+        handler: AdminUserPageMenu
+        keywords: [用户, 获取后台菜单, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userSave
+        handler: AdminUserSave
+        keywords: [保存, 修改用户, 新增, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userSearch
+        handler: AdminUserSearch
+        keywords: [搜索, 搜索用户, 查询, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userDelete
+        handler: AdminUserDelete
+        keywords: [删除, 删除用户, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userUpdatePassword
+        handler: AdminUserUpdatePassword
+        keywords: [修改, 更新, 用户, 用户修改密码]
+      - method: POST
+        path: /admin/userOtherPasswordReset
+        handler: AdminUserOtherPasswordReset
+        keywords: [用户, 管理员重置其他人密码]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userList
+        handler: AdminUserList
+        keywords: [列表, 后台, 用户, 用户列表]
+        service_file: service/admin.yaml
+      - method: GET
+        path: /admin/exportUserList
+        handler: AdminUserListExport
+        keywords: [列表, 后台, 导出, 用户, 用户列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userDetail
+        handler: AdminUserDetail
+        keywords: [后台, 用户, 用户详情, 详情]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userTallyManSave
+        handler: AdminUserTallyManSave
+        keywords: [保存, 新增, 理货员, 用户, 编辑理货员]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userTallyManDelete
+        handler: AdminUserTallyManDelete
+        keywords: [删除, 删除理货员, 理货员, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userTallyManReset
+        handler: AdminUserTallyManReset
+        keywords: [理货员, 用户, 重置理货员密码]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userTallyManSearch
+        handler: AdminUserTallyManSearch
+        keywords: [搜索, 查询, 查询理货员, 理货员, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userInvestorSave
+        handler: AdminUserInvestorSave
+        keywords: [保存, 修改, 投资人, 投资商新增, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userInvestorSearch
+        handler: AdminUserInvestorSearch
+        keywords: [投资人, 投资商查询, 搜索, 查询, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userInvestorCommodity
+        handler: AdminUserInvestorCommodity
+        keywords: [商品, 投资人, 投资商商品列表, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userInvestorCommodityUpdate
+        handler: AdminUserInvestorCommodityUpdate
+        keywords: [修改, 商品, 当前已禁用, 投资人, 投资商供应价格修改, 更新, 用户, 返回错误]
+      - method: POST
+        path: /admin/userInvestorPasswordReset
+        handler: AdminUserInvestorPasswordReset
+        keywords: [投资人, 投资商重置密码, 用户]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointInfoSave
+        handler: AdminPointInfoSave
+        keywords: [保存, 信息, 修改, 强制置, 智能柜, 点位, 点位新增, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointListSearch
+        handler: AdminPointListSearch
+        keywords: [列表, 搜索, 查询, 点位, 点位列表, 点位批量查找]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointInfoSearch
+        handler: AdminPointInfoSearch
+        keywords: [信息, 搜索, 查找, 查询, 点位, 点位根据点位]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointStatusUpdate
+        handler: AdminPointStatusUpdate
+        keywords: [修改, 更新, 点位, 点位状态修改, 统计]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointCancelOrderModeTest
+        handler: AdminPointCancelOrderModeTest
+        keywords: [取消, 点位, 点位取消测试下单模式, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointDeviceWorkInfo
+        handler: AdminPointDeviceWorkInfo
+        keywords: [信息, 智能柜, 点位, 点位设备工作详情, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointDeviceMcuLog
+        handler: AdminPointDeviceMcuLog
+        keywords: [日志, 日志列表, 智能柜, 点位, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/pointDeviceMcuLog
+        handler: AdminPointDeviceMcuLog
+        keywords: [日志, 日志列表, 智能柜, 点位, 理货员, 理货员入口, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/containerShelfByPoint
+        handler: AdminContainerShelfByPoint
+        keywords: [点位, 获取点位子柜货道数据]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/getPointCommodityInventory
+        handler: AdminPointCommodityInventory
+        keywords: [商品, 库存, 点位, 点位商品可售库查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/getPointCommodityInventory
+        handler: AdminPointCommodityInventory
+        keywords: [商品, 库存, 点位, 点位商品可售库查询, 理货员, 理货员入口]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointMonitorList
+        handler: AdminPointMonitorList
+        keywords: [列表, 点位, 点位监控列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointExt
+        handler: AdminPointExt
+        keywords: [点位, 获取点位扩展信息]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointExtSave
+        handler: AdminPointExtSave
+        keywords: [保存, 保存点位扩展信息, 点位]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointDelete
+        handler: AdminPointDelete
+        keywords: [删除, 删除点位, 点位]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointOpenStateUpdate
+        handler: AdminPointOpenStateUpdate
+        keywords: [修改, 开门, 更新, 更新点位开业状态, 点位, 状态, 统计]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointShowInvestor
+        handler: AdminPointShowInvestor
+        keywords: [投资人, 点位, 点位加入, 移除推荐]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointBaseInfo
+        handler: AdminPointBaseInfo
+        keywords: [信息, 基础信息, 点位, 点位详情, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointDeviceInfo
+        handler: AdminPointDeviceInfo
+        keywords: [信息, 智能柜, 点位, 点位详情, 设备, 设备信息, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointRestockInfo
+        handler: AdminPointRestockInfo
+        keywords: [信息, 库存, 点位, 点位详情, 补货信息, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointFinanceInfo
+        handler: AdminPointFinanceInfo
+        keywords: [信息, 点位, 点位详情, 财务信息, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointLarkApprovalInfo
+        handler: AdminPointLarkApprovalInfo
+        keywords: [信息, 审批信息, 点位, 点位详情, 运营后台, 飞书]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointRestockInfoSave
+        handler: AdminPointRestockInfoSave
+        keywords: [保存, 信息, 库存, 点位, 点位详情, 补货信息编辑, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointDeviceInfoSave
+        handler: AdminPointDeviceInfoSave
+        keywords: [保存, 信息, 智能柜, 点位, 点位详情, 设备, 设备信息编辑, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointMergeChildDelete
+        handler: AdminPointMergeChildDelete
+        keywords: [删除, 点位, 点位详情, 解除子点位, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointListByTmpId
+        handler: AdminPointListByTmpId
+        keywords: [列表, 点位, 点位列表, 获取使用模板的点位列表, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/syncTmpToDevice
+        handler: AdminSyncTmpToDevice
+        keywords: [同步模板信息至设备, 智能柜, 设备, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/passportTallymanList
+        handler: AdminDriverList
+        keywords: [列表, 理货员, 获取司机列表, 运营后台]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/saveQuickRepeatOrder
+        handler: AdminQuickRepeatOrder
+        keywords: [保存, 补单, 订单, 选择商品补发]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/saveQuickRepeatOrder
+        handler: AdminQuickRepeatOrder
+        keywords: [保存, 理货员, 理货员入口, 补单, 订单, 选择商品补发]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/getTemperatureList
+        handler: AdminGetTemperatureList
+        keywords: [列表, 查询设备温度曲线, 温度]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/getPointTemperatureAlarmList
+        handler: AdminGetPointTemperatureAlarmList
+        keywords: [列表, 温度, 点位, 点位温度预警查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/savePointTemperatureAlarm
+        handler: AdminSavePointTemperatureAlarm
+        keywords: [保存, 温度, 点位, 点位温度预警保存]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/savePointTemperatureStateRepair
+        handler: AdminSavePointTemperatureRepair
+        keywords: [保存, 温度, 点位, 点位温度超温停业后恢复, 状态, 统计]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/getPointAlarmList
+        handler: AdminGetPointAlarmList
+        keywords: [列表, 点位, 物料告警列表查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/updatePointAlarm
+        handler: AdminUpdatePointAlarm
+        keywords: [修改, 更新, 点位, 物料告警下发]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/getPointAlarmOperationList
+        handler: AdminGetPointAlarmOperationList
+        keywords: [列表, 点位, 物料告警操作记录]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointAlertConfSave
+        handler: AdminPointAlertTimeSave
+        keywords: [保存, 告警, 点位, 点位告警配置时间保存, 通知]
+        service_file: service/company.yaml
+      - method: POST
+        path: /admin/pointAlertConfInfo
+        handler: AdminPointAlertTimeInfo
+        keywords: [信息, 告警, 点位, 点位告警配置时间查询, 通知]
+        service_file: service/company.yaml
+      - method: POST
+        path: /admin/getCompanyList
+        handler: AdminGetCompanyList
+        keywords: [企业, 公司, 列表, 商户列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/saveCompany
+        handler: AdminSaveCompany
+        keywords: [企业, 保存, 公司, 商户新增, 更改]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceNewCookRecordList
+        handler: AdminCookRecordList
+        keywords: [列表, 加热, 智能柜, 查询炒制记录, 烹饪, 记录, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceNewCookRecordLog
+        handler: AdminCookRecordLog
+        keywords: [加热, 日志, 智能柜, 查询炒制记录监控明细, 烹饪, 记录, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceNewCookRecordListExport
+        handler: AdminCookRecordListExport
+        keywords: [列表, 加热, 导出, 导出炒制记录, 智能柜, 烹饪, 记录, 设备]
+        service_file: service/admin.yaml
+      - method: GET
+        path: /admin/deviceNewCookRecordListExport
+        handler: AdminCookRecordListExport
+        keywords: [列表, 加热, 导出, 导出炒制记录, 智能柜, 烹饪, 记录, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/searchChefCompanyList
+        handler: AdminSearchChefCompanyList
+        keywords: [企业, 公司, 列表, 商户列表, 搜索, 查询, 查询厨师]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/setMqttMsg
+        handler: AdminSetMqttMsg
+        keywords: [消息推送]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /devicex/setMqttMsg
+        handler: AdminSetMqttMsg
+        keywords: [入口, 智能柜, 消息推送, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/setDeviceMqttReset
+        handler: AdminSetDeviceMqttReset
+        keywords: [一体机远程复位, 智能柜, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointImageQrList
+        handler: AdminPointImageQrList
+        keywords: [列表, 点位, 获取点位二维码列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/savePointImageQr
+        handler: AdminSavePointImageQr
+        keywords: [保存, 保存点位二维码, 点位]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deletePointImageQr
+        handler: AdminDeletePointImageQr
+        keywords: [删除, 删除点位二维码, 点位]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/IntelligentOrdering/save
+        handler: AdminIntelligentOrderingSave
+        keywords: [保存, 智能订货, 订单, 设置, 配置]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointBookedConfSave
+        handler: AdminPointBookedTimeSave
+        keywords: [保存, 点位, 点位预约时间保存]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointBookedUpdate
+        handler: AdminPointBookedStatusUpdate
+        keywords: [修改, 更新, 点位, 点位预约状态修改, 统计]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointBookedTimesInfo
+        handler: AdminPointBookedTimeInfo
+        keywords: [信息, 点位, 点位预约时间信息查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/getMerchantKeyValueList
+        handler: AdminMerchantKeyValueList
+        keywords: [列表, 商户键值对信息查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/saveMerchantKeyValue
+        handler: AdminSaveMerchantKeyValue
+        keywords: [保存, 修改, 商户键值对信息新增]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deleteMerchantKeyValue
+        handler: AdminDeleteMerchantKeyValue
+        keywords: [删除, 商户键值对信息删除]
+      - method: POST
+        path: /admin/userTestFirebase
+        handler: AdminUserTestFirebase
+        keywords: [用户, 管理员测试]
+        service_file: service/admin.yaml
+      - method: POST
+        path: admin/getAppVersionList
+        handler: GetAppVersionList
+        keywords: [列表, 无前导, 注意, 版本, 版本升级信息查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: admin/addAppVersion
+        handler: AddAppVersion
+        keywords: [无前导, 注意, 版本, 版本升级信息添加]
+      - method: POST
+        path: admin/deleteAppVersion
+        handler: DeleteAppVersion
+        keywords: [删除, 无前导, 注意, 版本, 版本升级信息删除]
+      - method: GET
+        path: /admin/commonReportExport
+        handler: AdminCommonReportExport
+        keywords: [加热, 可跳过鉴权, 导出, 报表, 支持多种报表类型, 烹饪, 通用表导出]
+      - method: POST
+        path: /admin/devicePreheatPlanUpdate
+        handler: AdminDevicePreheatPlanUpdate
+        keywords: [修改, 新增, 智能柜, 更新, 设备, 预热计划]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/devicePreheatPlanSearch
+        handler: AdminDevicePreheatPlanSearch
+        keywords: [搜索, 智能柜, 查询, 设备, 预热计划查看]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceLightPlanUpdate
+        handler: AdminDeviceLightPlanUpdate
+        keywords: [修改, 新增, 智能柜, 更新, 节能计划, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceLightPlanSearch
+        handler: AdminDeviceLightPlanSearch
+        keywords: [搜索, 智能柜, 查询, 节能计划查看, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/copyRoad
+        handler: AdminCopyRoadShelf
+        keywords: [货道覆盖]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/searchAdminOperationLog
+        handler: AdminSearchAdminOperationLog
+        keywords: [接口日志查询, 搜索, 日志, 查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: admin/appHotUpgradeSearch
+        handler: AppHotUpgradeSearch
+        keywords: [升级, 搜索, 无前导, 查询, 注意, 热更版本列表查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: admin/appHotUpgradeDelete
+        handler: AppHotUpgradeDelete
+        keywords: [删除, 升级, 无前导, 注意, 热更版本删除]
+        service_file: service/admin.yaml
+      - method: POST
+        path: admin/appHotUpgradeSave
+        handler: AppHotUpgradeSave
+        keywords: [保存, 升级, 无前导, 注意, 热更版本保存]
+        service_file: service/admin.yaml
+      - method: POST
+        path: admin/appHotUpgradeLogSearch
+        handler: AppHotUpgradeLogSearch
+        keywords: [升级, 搜索, 无前导, 日志, 查询, 注意, 热更记录列表查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/roleSearch
+        handler: AdminRoleSearch
+        keywords: [搜索, 搜索角色, 查询, 角色]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/roleSave
+        handler: AdminRoleSave
+        keywords: [保存, 修改用户角色, 新增, 角色]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/roleDelete
+        handler: AdminRoleDelete
+        keywords: [删除, 删除角色, 角色]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/userRoleSearch
+        handler: AdminUserRoleSearch
+        keywords: [搜索, 查询, 查询用户角色, 用户, 角色]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointVideoList
+        handler: AdminPointVideoList
+        keywords: [列表, 点位, 点位视频监控列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/syncTodayPointVideoList
+        handler: SyncTodayPointVideoList
+        keywords: [列表, 同步今日点位视频监控文件列表, 点位]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointVideoConfig
+        handler: AdminPointVideoConfig
+        keywords: [点位, 点位视频监控配置, 配置]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointVideoSave
+        handler: AdminPointVideoSave
+        keywords: [保存, 新增点位监控视频, 点位]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/emailTemplateList
+        handler: AdminEmailTemplateList
+        keywords: [列表, 邮件模板列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/emailTemplateSave
+        handler: AdminEmailTemplateSave
+        keywords: [保存, 保存邮件模板]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/emailTemplateTest
+        handler: AdminEmailTemplateTest
+        keywords: [测试邮件模板]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/emailSendLogList
+        handler: AdminEmailSendLogList
+        keywords: [列表, 日志, 邮件发送记录]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/emailSendScheduleList
+        handler: AdminEmailSendScheduleList
+        keywords: [列表, 邮件发送计划列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/emailSendScheduleSave
+        handler: AdminEmailSendScheduleSave
+        keywords: [保存, 保存邮件定时发送]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/emailTemplateNameList
+        handler: AdminEmailTemplateNameList
+        keywords: [列表, 邮件模板名称列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointSpiceCabinetStatusSave
+        handler: AdminPointSpiceCabinetStatusSave
+        keywords: [保存, 保存点位调料柜状态, 点位, 统计]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/appBannerSave
+        handler: AdminAppBannerSave
+        keywords: [保存, 横幅, 轮播, 配置]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/appBannerSearch
+        handler: AdminAppBannerSearch
+        keywords: [搜索, 查询, 横幅, 轮播, 配置]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/newsList
+        handler: AdminNewsList
+        keywords: [列表, 品牌动态列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /adminInvestor/newsList
+        handler: AdminNewsList
+        keywords: [列表, 品牌动态列表, 投资人, 投资商入口]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /adminBrand/newsList
+        handler: AdminNewsList
+        keywords: [列表, 品牌, 品牌动态列表, 品牌商入口]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/newsSave
+        handler: AdminNewsSave
+        keywords: [保存, 品牌动态, 新增, 编辑]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/newsDelete
+        handler: AdminNewsDelete
+        keywords: [删除, 品牌动态]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/newsDeploy
+        handler: AdminNewsDeploy
+        keywords: [上架, 下架, 品牌动态]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/brandList
+        handler: AdminBrandList
+        keywords: [列表, 品牌, 品牌管理, 商户信息, 获取品牌列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/brandSave
+        handler: AdminBrandSave
+        keywords: [保存, 品牌, 品牌管理, 商户信息, 新增]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/brandDelete
+        handler: AdminBrandDelete
+        keywords: [删除, 删除品牌, 品牌, 品牌管理, 商户信息]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/brandUserList
+        handler: AdminBrandUserList
+        keywords: [列表, 品牌, 用户, 用户列表, 获取品牌商列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointSaleDataLog
+        handler: AdminPointSaleDataLog
+        keywords: [日志, 点位, 获取点位销售实时数据, 销售]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointShutdownDataLog
+        handler: AdminPointShutdownDataLog
+        keywords: [日志, 点位, 获取点位停业明细记录]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/pointAbnormalOrderDataLog
+        handler: AdminPointAbnormalOrderDataLog
+        keywords: [日志, 点位, 获取点位异常订单记录, 订单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/larkLogin
+        handler: AdminLarkLogin
+        keywords: [扫码登录, 日志, 登录, 飞书]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/larkUserList
+        handler: AdminLarkUserList
+        keywords: [列表, 用户, 用户列表, 获取, 飞书]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/larkUserSync
+        handler: AdminLarkUserSync
+        keywords: [同步, 用户, 用户列表, 飞书]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/ckInventoryMonitor
+        handler: AdminCKInventoryMonitor
+        keywords: [央厨库存监控, 库存]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/carPickingMonitor
+        handler: AdminCarPickingMonitor
+        keywords: [车辆分拣单监控]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/commodityPointBind
+        handler: AdminCommodityPointBind
+        keywords: [商品, 商品绑定到点位, 激活商品, 点位]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/commodityMenuBind
+        handler: AdminCommodityMenuBind
+        keywords: [商品, 商品绑定到菜单, 激活商品, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/commodityMenuUnbind
+        handler: AdminCommodityMenuUnbind
+        keywords: [取消激活商品, 商品, 商品解绑菜单, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/commodityMenuList
+        handler: AdminCommodityMenuList
+        keywords: [列表, 商品, 获取商品的菜单列表, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/menuCommodityActiveList
+        handler: AdminMenuCommodityActiveList
+        keywords: [列表, 商品, 获取菜单激活的商品列表, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/commodityShelfTypeList
+        handler: AdminCommodityShelfTypeList
+        keywords: [列表, 商品, 获取商品规格列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/commodityShelfTypeList
+        handler: AdminCommodityShelfTypeList
+        keywords: [列表, 商品, 理货员, 理货员入口, 获取商品规格列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/commodityShelfTypeConfig
+        handler: AdminCommodityShelfTypeConfig
+        keywords: [原始, 商品, 获取商品上架类型配置, 配置]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/priceStrategySave
+        handler: AdminPriceStrategySave
+        keywords: [保存, 添加菜单价格策略]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/priceStrategyList
+        handler: AdminPriceStrategyList
+        keywords: [列表, 获取菜单价格策略列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/menuCommodityList
+        handler: AdminMenuCommodityList
+        keywords: [列表, 商品, 商品列表, 获取菜单商品列表, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/menuPriceStrategyBind
+        handler: AdminMenuPriceStrategyBind
+        keywords: [菜单, 菜单绑定价格策略]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/priceStrategyDelete
+        handler: AdminPriceStrategyDelete
+        keywords: [删除, 删除菜单价格策略]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/menuSave
+        handler: AdminMenuSave
+        keywords: [保存, 保存菜单, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/adMaterialSave
+        handler: AdminAdMaterialSave
+        keywords: [保存, 广告新增, 编辑]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/adMaterialSearch
+        handler: AdminAdMaterialSearch
+        keywords: [广告列表查询, 搜索, 查询]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/adMaterialStatusUpdate
+        handler: AdminAdMaterialStatusUpdate
+        keywords: [修改, 广告上下架, 更新, 统计]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/tagList
+        handler: AdminTagList
+        keywords: [列表, 获取标签列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/tagSave
+        handler: AdminTagSave
+        keywords: [保存, 新增标签]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/deviceTagSave
+        handler: AdminDeviceTagSave
+        keywords: [保存, 新增, 智能柜, 编辑设备标签, 设备]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/menuRestrictionList
+        handler: AdminMenuRestrictionList
+        keywords: [列表, 获取菜单销售限制列表, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/menuRestrictionSave
+        handler: AdminMenuRestrictionSave
+        keywords: [保存, 新增, 编辑菜单销售限制, 菜单]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/investor/compensationList
+        handler: AdminInvestorCompensationList
+        keywords: [列表, 加盟商赔付看板, 投资人, 点位汇总列表]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/investor/compensationHourlyDetails
+        handler: AdminInvestorCompensationHourlyDetails
+        keywords: [加盟商赔付看板, 小时详情, 投资人, 详情]
+        service_file: service/admin.yaml
+      - method: GET
+        path: /admin/investor/compensationExport
+        handler: AdminInvestorCompensationExport
+        keywords: [加盟商赔付看板, 导出, 投资人]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /admin/getWavePowerParameter
+        handler: AdminGetWavePowerParameter
+        keywords: [功耗, 查询设备微波功率参数, 电量]
+        service_file: service/admin.yaml
+      # 抽奖后台管理(从member迁入)
+      - method: POST
+        path: /admin/luckyDrawOverview
+        handler: AdminLuckyDrawOverview
+        keywords: [抽奖, 抽奖活动运营Overview]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /admin/luckyDrawCostStats
+        handler: AdminLuckyDrawCostStats
+        keywords: [抽奖, 抽奖成本与预算统计, 统计]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /admin/luckyDrawPrizeDispatchMonitoring
+        handler: AdminLuckyDrawPrizeDispatchMonitoring
+        keywords: [抽奖, 抽奖奖品发放执行监控, 按天, 按时间范围]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /admin/luckyDrawPrizeRedemptionAnalysisByWeek
+        handler: AdminLuckyDrawPrizeRedemptionAnalysisByWeek
+        keywords: [抽奖, 抽奖奖品核销分析, 按周]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /admin/luckyDrawRecords
+        handler: AdminLuckyDrawRecords
+        keywords: [抽奖, 中奖记录查询, 分页, 多条件筛选]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /admin/luckyDrawRecordsExport
+        handler: AdminLuckyDrawRecordsExport
+        keywords: [抽奖, 中奖记录导出, 导出Excel]
+        service_file: service/lucky_draw.yaml
+      - method: POST
+        path: /admin/luckyDrawUserSummary
+        handler: AdminLuckyDrawUserSummary
+        keywords: [抽奖, 用户中奖汇总]
+        service_file: service/lucky_draw.yaml
+
+  - name: admin_commodity
+    dsl: api/admin_commodity/routes.yaml
+    route_count: 34
+    routes:
+      - method: POST
+        path: /admin/commodity/list
+        handler: AdminCommodityList
+        keywords: [列表, 商品, 商品列表, 层手动构造, 而非, 错误时也返回]
+      - method: POST
+        path: /admin/commodity/detail
+        handler: AdminCommodityDetail
+        keywords: [商品, 商品详情, 层校验, 手动构造, 详情]
+      - method: POST
+        path: /admin/commodity/update
+        handler: AdminCommodityUpdate
+        keywords: [修改, 修改商品, 商品, 层校验, 新增, 更新, 返回, 非空]
+      - method: POST
+        path: /admin/commodity/operate/update
+        handler: AdminCommodityOperate
+        keywords: [修改, 商品, 商品上下架, 更新]
+      - method: GET
+        path: /admin/commodity/listExport
+        handler: AdminCommodityListExport
+        keywords: [列表, 商品, 商品列表, 商品列表导出, 导出]
+      - method: POST
+        path: /admin/commodity/nutritionImage
+        handler: AdminCommodityNutritionImage
+        keywords: [商品, 获取商品营养成分图片]
+      - method: POST
+        path: /admin/addMenuCategory/update
+        handler: AddMenuCategory
+        keywords: [企业, 修改, 公司, 分类, 层校验, 智能柜, 更新, 添加菜单分类, 菜单, 设备, 通过, 非空]
+      - method: POST
+        path: /admin/menu/updateMenuCategory
+        handler: UpdateMenuCategory
+        keywords: [修改, 分类, 层校验, 更新, 更新菜单分类, 直接调用, 菜单, 非空且]
+      - method: POST
+        path: /admin/menu/getMenuCategoryList
+        handler: GetMenuCategoryList
+        keywords: [分类, 列表, 层手动构造, 菜单, 菜单分类列表]
+      - method: POST
+        path: /admin/menuCategory/delete
+        handler: DeleteMenuCategory
+        keywords: [分类, 删除, 删除菜单分类, 层先查询该分类下是否有商品, 有则拒绝删除, 菜单]
+      - method: POST
+        path: /admin/menu/commodityPointEdit/update
+        handler: MenuCommodityPointEdit
+        keywords: [修改, 商品, 新建或者编辑菜单, 更新, 点位, 菜单]
+      - method: POST
+        path: /admin/menu/commodityPointInfo
+        handler: MenuCommodityPointInfo
+        keywords: [信息, 商品, 点位, 菜单, 菜单详情]
+      - method: POST
+        path: /admin/menu/delete
+        handler: DeleteMenu
+        keywords: [删除, 删除菜单, 层先检查菜单是否绑定点位, 已绑定则拒绝删除, 菜单]
+      - method: POST
+        path: /admin/menu/getMenuList
+        handler: GetMenuList
+        keywords: [列表, 菜单, 菜单列表]
+      - method: POST
+        path: /admin/commodity/menuList
+        handler: AdminMenuList
+        keywords: [列表, 商品, 获取菜单列表, 菜单]
+      - method: POST
+        path: /admin/commodity/menuCommodityBatchSave
+        handler: AdminMenuCommodityBatchSave
+        keywords: [保存, 商品, 菜单, 菜品批量绑定菜单]
+      - method: POST
+        path: /admin/commodity/menuCommodityUpdatePrice
+        handler: AdminMenuCommodityUpdatePrice
+        keywords: [修改, 商品, 更新, 菜单, 菜品修改菜单售价]
+      - method: POST
+        path: /admin/commodity/menuBindPointCheck
+        handler: AdminMenuBindPointCheck
+        keywords: [商品, 巡检, 检查, 点位, 菜单, 菜单绑定点位校验]
+      - method: POST
+        path: /admin/common/uploadFile
+        handler: CommonUploadFile
+        keywords: [上传, 上传文件, 获取]
+      - method: POST
+        path: /admin/commodity/spicesList
+        handler: GetCommoditySpicesList
+        keywords: [列表, 商品, 菜品绑定的配料列表]
+      - method: POST
+        path: /admin/commodity/bindingSpicesSave
+        handler: CommodityBindingSpices
+        keywords: [保存, 商品, 菜品绑定调料]
+      - method: POST
+        path: /admin/commodity/referCraftDishes
+        handler: CommodityReferCraftDishes
+        keywords: [刷新, 商品, 菜品工艺]
+      - method: POST
+        path: /admin/commodity/searchCraftDishes
+        handler: CommoditySearchCraftDishes
+        keywords: [商品, 搜索, 查询, 查询列表, 菜品工艺]
+      - method: POST
+        path: /admin/commodity/recommendCommoditySave
+        handler: RecommendCommoditySave
+        keywords: [保存, 修改, 商品, 推荐商品, 新增]
+      - method: POST
+        path: /admin/commodity/recommendCommodityDelete
+        handler: RecommendCommodityDelete
+        keywords: [删除, 商品, 推荐商品]
+      - method: POST
+        path: /admin/commodity/recommendCommodityList
+        handler: RecommendCommodityList
+        keywords: [列表, 商品, 商品列表, 推荐商品]
+      - method: POST
+        path: /admin/commodity/recommendCommodityDetail
+        handler: RecommendCommodityDetail
+        keywords: [商品, 推荐商品, 详情]
+      - method: POST
+        path: /admin/commodity/recommendCommodityV2Save
+        handler: RecommendCommodityV2Save
+        keywords: [保存, 修改, 商品, 推荐商品, 新增]
+      - method: POST
+        path: /admin/commodity/recommendCommodityV2Delete
+        handler: RecommendCommodityV2Delete
+        keywords: [删除, 商品, 推荐商品]
+      - method: POST
+        path: /admin/commodity/recommendCommodityV2List
+        handler: RecommendCommodityV2List
+        keywords: [列表, 商品, 推荐商品]
+      - method: POST
+        path: /admin/commodity/recommendCommodityV2Detail
+        handler: RecommendCommodityV2Detail
+        keywords: [商品, 推荐商品, 详情]
+      - method: POST
+        path: /admin/commodity/recommendCommodityV2OneUpdate
+        handler: RecommendCommodityV2OneUpdate
+        keywords: [修改, 单个修改是否必推, 商品, 推荐商品, 更新]
+      - method: POST
+        path: /admin/pointCommodity
+        handler: AdminPointCommodityList
+        keywords: [列表, 商品, 商品列表, 按点位, 点位]
+      - method: POST
+        path: /tallyman/pointCommodityList
+        handler: AdminPointCommodityList
+        keywords: [共用同一, 列表, 商品, 商品列表, 点位, 理货员, 理货员端复用]
+
+  - name: admin_inventory
+    dsl: api/admin_inventory/routes.yaml
+    route_count: 22
+    routes:
+      - method: POST
+        path: /admin/inventory/commodity/list
+        handler: AdminInventoryList
+        keywords: [内联逻辑, 列表, 商品, 商户商品库存列表, 库存, 点位, 调用, 转换, 飞书]
+      - method: POST
+        path: /admin/inventory/commodity/detail
+        handler: AdminInventoryCommodityDetail
+        keywords: [内联逻辑, 列表, 商品, 商户商品库存详情, 库存, 点位, 详情, 调用, 转换]
+      - method: POST
+        path: /admin/inventory/point/list
+        handler: AdminInventoryPointList
+        keywords: [内联逻辑, 列表, 商品, 库存, 点位, 点位列表, 点位库存, 补货, 表示不过滤, 调用]
+      - method: POST
+        path: /admin/inventory/point/detail
+        handler: AdminInventoryPointCommodityDetail
+        keywords: [内联逻辑, 列表, 商品, 库存, 点位, 点位商品库存详情, 详情, 调用, 转换]
+      - method: POST
+        path: /admin/inventory/commodity/flow
+        handler: AdminInventoryCommodityFlowList
+        keywords: [列表, 商品, 商品库存流水, 库存]
+      - method: POST
+        path: /admin/container/shelf/list
+        handler: AdminContainerShelfList
+        keywords: [列表, 货柜货道详情]
+      - method: POST
+        path: /admin/container/shelfBind/update
+        handler: AdminContainerShelfBind
+        keywords: [修改, 更新, 货柜货道商品绑定]
+      - method: POST
+        path: /tallyman/container/shelfBind/update
+        handler: AdminContainerShelfBind
+        keywords: [修改, 共用同一, 更新, 理货员, 货柜货道商品绑定]
+      - method: POST
+        path: /admin/container/shelfUnBind/update
+        handler: AdminContainerShelfUnbind
+        keywords: [修改, 更新, 货柜货道商品解绑]
+      - method: POST
+        path: /tallyman/container/shelfUnBind/update
+        handler: AdminContainerShelfUnbind
+        keywords: [修改, 共用同一, 更新, 理货员, 货柜货道商品解绑]
+      - method: POST
+        path: /admin/container/shelfStatus/update
+        handler: AdminContainerShelfStatus
+        keywords: [修改, 内联逻辑, 启用, 库存, 更新, 禁用, 系统错误时发, 统计, 调用, 货柜货道状态修改, 飞书]
+      - method: POST
+        path: /admin/point/purchasePlan/get
+        handler: AdminPointPurchasePlan
+        keywords: [商户点位分拣计划获取, 点位]
+      - method: POST
+        path: /admin/point/purchasePlan/detail
+        handler: AdminPointPurchasePlanDetail
+        keywords: [商户点位分拣计划详情, 点位, 详情]
+      - method: GET
+        path: /admin/point/purchasePlan/detailExport
+        handler: AdminPointPurchasePlanDetailExport
+        keywords: [商户点位分拣计划详情导出, 导出, 点位, 详情]
+      - method: POST
+        path: /admin/point/purchasePlan/detail/save
+        handler: AdminPointPurchasePlanDetailSave
+        keywords: [保存, 商户点位分拣计划详情保存, 点位, 详情]
+      - method: GET
+        path: /admin/inventory/commodity/flow/export
+        handler: AdminInventoryCommodityFlowListExport
+        keywords: [列表, 商品, 商品库存流水导出, 导出, 库存]
+      - method: GET
+        path: /admin/commodity/sale/report/export
+        handler: AdminCommoditySaleReportExport
+        keywords: [商品, 商品销售报表导出, 导出, 报表, 销售]
+      - method: POST
+        path: /admin/point/inventory/commodity/alarm/list
+        handler: AdminPointCommodityInventoryAlarmList
+        keywords: [列表, 商品, 库存, 点位, 点位商品库存预警设置列表]
+      - method: POST
+        path: /admin/point/inventory/commodity/alarm/save
+        handler: AdminSavePointCommodityInventoryAlarm
+        keywords: [保存, 商品, 库存, 点位, 点位商品库存预警设置保存]
+      - method: POST
+        path: /admin/inventory/device/commodity/lock/list
+        handler: AdminInventoryDeviceCommodityLockList
+        keywords: [列表, 商品, 库存, 智能柜, 设备, 设备商品库存锁定详情]
+      - method: POST
+        path: /admin/searchOrderAgainProduct
+        handler: AdminSearchOrderAgainProduct
+        keywords: [产品, 商品, 搜索, 查询, 查询能补发的商品, 订单]
+      - method: POST
+        path: /admin/searchOrderAgainProductSave
+        handler: AdminSearchOrderAgainProductSave
+        keywords: [产品, 保存, 商品, 搜索, 查询, 补发商品新版, 订单]
+
+  - name: admin_investor
+    dsl: api/admin_investor/routes.yaml
+    route_count: 41
+    routes:
+      - method: POST
+        path: /adminInvestor/searchOrderList
+        handler: AdminInvestorSearchOrder
+        keywords: [列表, 投资人, 搜索, 查询, 订单, 订单列表, 订单搜索]
+      - method: POST
+        path: /investor/searchOrderList
+        handler: AdminInvestorSearchOrder
+        keywords: [共用同一, 列表, 投资人, 投资商端复用, 搜索, 查询, 订单, 订单列表, 订单搜索]
+      - method: POST
+        path: /adminInvestor/orderRefundList
+        handler: AdminOrderRefundList
+        keywords: [列表, 投资人, 订单, 退款, 退款列表]
+      - method: POST
+        path: /adminInvestor/tallymanRecord
+        handler: AdminInvestorTallymanRecord
+        keywords: [投资人, 理货员, 理货员操作流水, 记录]
+      - method: POST
+        path: /adminInvestor/commodityList
+        handler: AdminInvestorCommodityList
+        keywords: [列表, 商品, 商品列表, 商品订货成本, 投资人]
+      - method: POST
+        path: /adminInvestor/commodityDetail
+        handler: AdminInvestorCommodityDetail
+        keywords: [商品, 商品订货成本明细, 投资人, 详情]
+      - method: POST
+        path: /adminInvestor/reportManage
+        handler: AdminInvestorReportManage
+        keywords: [投资人, 报表, 管理, 经营报表]
+      - method: POST
+        path: /adminInvestor/reportManageV2
+        handler: AdminInvestorReportManageV2
+        keywords: [投资人, 报表, 管理, 经营报表]
+      - method: POST
+        path: /adminInvestor/reportManageV5
+        handler: AdminInvestorReportManageV5
+        keywords: [投资人, 投资商报表, 报表, 管理]
+      - method: POST
+        path: /adminInvestor/pointList
+        handler: AdminInvestorPointList
+        keywords: [列表, 投资人, 查询点位列表, 点位, 点位列表]
+      - method: POST
+        path: /adminInvestor/reportMonth
+        handler: AdminInvestorReportMonth
+        keywords: [投资人, 报表, 查询对账单]
+      - method: POST
+        path: /adminInvestor/reportMonthDetail
+        handler: AdminInvestorReportMonthDetail
+        keywords: [对账单明细, 投资人, 报表, 详情]
+      - method: POST
+        path: /adminInvestor/reportWeekList
+        handler: AdminInvestorReportWeekList
+        keywords: [列表, 对账单周报列表, 投资人, 报表]
+      - method: POST
+        path: /adminInvestor/reportWeekListV2
+        handler: AdminInvestorReportWeekListV2
+        keywords: [列表, 对账单周报列表, 投资人, 报表]
+      - method: GET
+        path: /adminInvestor/downloadCommodity
+        handler: AdminInvestorDownloadCommodity
+        keywords: [下载, 下载商品销售报表, 商品, 投资人]
+      - method: GET
+        path: /adminInvestor/downloadCommodityV2
+        handler: AdminInvestorDownloadCommodityV2
+        keywords: [下载, 下载商品销售报表, 商品, 投资人]
+      - method: GET
+        path: /adminInvestor/downloadCommodityV5
+        handler: AdminInvestorDownloadCommodityV5
+        keywords: [下载, 商品, 投资人, 投资商下载商品销售报表]
+      - method: GET
+        path: /adminInvestor/downloadReportManageV2
+        handler: AdminInvestorDownloadReportManageV2
+        keywords: [下载, 下载经营报表, 投资人, 报表, 管理]
+      - method: GET
+        path: /adminInvestor/orderRefundListExport
+        handler: AdminInvestorOrderRefundListExport
+        keywords: [列表, 导出, 导出订单退款列表, 投资人, 订单, 退款]
+      - method: GET
+        path: /adminInvestor/exportOrderProduct
+        handler: AdminInvestorExportOrderProduct
+        keywords: [产品, 加盟商, 商品, 导出, 投资人, 被强制设为, 订单, 订单导出商品]
+      - method: GET
+        path: /adminInvestor/statementDetailExport
+        handler: AdminInvestorStatementDetailExport
+        keywords: [导出, 导出对账单详情, 投资人, 投资商, 状态, 统计, 详情]
+      - method: POST
+        path: /admin/importRefundOrderExcel
+        handler: AdminImportRefundOrderExcel
+        keywords: [导入, 导入退款单, 直接调用, 订单, 退款]
+      - method: POST
+        path: /adminInvestor/searchSupplyInfo
+        handler: AdminInvestorSearchSupplyInfo
+        keywords: [供应商查看供应价, 信息, 投资人, 搜索, 查询]
+      - method: POST
+        path: /adminInvestor/loginPhoneSendCode
+        handler: AdminInvestorLoginPhoneSendCode
+        keywords: [发送验证码, 投资人, 投资商, 日志, 登录]
+      - method: POST
+        path: /adminInvestor/loginPhoneVerifyCode
+        handler: AdminInvestorLoginPhoneVerifyCode
+        keywords: [手机号验证码登录, 投资人, 投资商, 日志, 核销, 登录]
+      - method: POST
+        path: /adminInvestor/home
+        handler: AdminInvestorHome
+        keywords: [主页, 投资人, 投资商]
+      - method: POST
+        path: /adminInvestor/pointDataOverview
+        handler: AdminInvestorPointDataOverview
+        keywords: [投资人, 投资商, 点位, 点位数据概览]
+      - method: POST
+        path: /adminInvestor/itemsSalesRanking
+        handler: AdminInvestorPointDataItemsSalesRanking
+        keywords: [投资人, 投资商, 点位, 点位数据菜品销售, 销售]
+      - method: POST
+        path: /adminInvestor/pointDataAnalysis
+        handler: AdminInvestorPointDataAnalysis
+        keywords: [投资人, 投资商, 点位, 点位数据分析]
+      - method: POST
+        path: /adminInvestor/statementList
+        handler: AdminInvestorStatementList
+        keywords: [列表, 对账单列表, 投资人, 投资商, 状态, 统计]
+      - method: POST
+        path: /adminInvestor/statementDetail
+        handler: AdminInvestorStatementDetail
+        keywords: [对账单详情, 投资人, 投资商, 状态, 统计, 详情]
+      - method: POST
+        path: /adminInvestor/inventoryRestockingRecord
+        handler: AdminInvestorInventoryRestockingRecord
+        keywords: [库存, 投资人, 投资商, 补货记录, 记录]
+      - method: POST
+        path: /adminInvestor/newPointSave
+        handler: AdminInvestorNewPointSave
+        keywords: [保存, 投资人, 投资商, 新增编辑合作点位, 点位]
+      - method: POST
+        path: /adminInvestor/newPointList
+        handler: AdminInvestorNewPointList
+        keywords: [列表, 合作点位列表, 投资人, 投资商, 点位, 点位列表]
+      - method: POST
+        path: /adminInvestor/selectablePointList
+        handler: AdminInvestorSelectablePointList
+        keywords: [列表, 可选择的点位列表, 投资人, 投资商, 点位, 点位列表]
+      - method: POST
+        path: /adminInvestor/selectablePointDetail
+        handler: AdminInvestorSelectablePointDetail
+        keywords: [可选择的点位详情, 投资人, 投资商, 点位, 详情]
+      - method: POST
+        path: /adminInvestor/collectPoint
+        handler: AdminInvestorCollectPoint
+        keywords: [投资人, 投资商, 收藏点位, 点位]
+      - method: POST
+        path: /adminBrand/home
+        handler: AdminBrandHome
+        keywords: [主页, 品牌, 品牌商]
+      - method: POST
+        path: /adminBrand/pointDataOverview
+        handler: AdminBrandPointDataOverview
+        keywords: [品牌, 品牌商, 点位, 点位数据概览]
+      - method: POST
+        path: /adminBrand/pointList
+        handler: AdminBrandPointList
+        keywords: [列表, 合作点位列表, 品牌, 品牌商, 点位, 点位列表]
+      - method: POST
+        path: /adminBrand/switchList
+        handler: AdminBrandSwitchList
+        keywords: [列表, 品牌, 品牌商, 管理员获取品牌列表]
+
+  - name: alertnotice
+    dsl: api/alertnotice/routes.yaml
+    route_count: 2
+    routes:
+      - method: GET
+        path: /alertNotice/read
+        handler: AlertNoticeRead
+        keywords: [告警, 通知, 预警提醒已读]
+      - method: GET
+        path: /alertNotice/readDevelop
+        handler: AlertNoticeReadDevelop
+        keywords: [告警, 技术预警提醒已读, 通知]
+
+  - name: app
+    dsl: api/app/routes.yaml
+    route_count: 86
+    routes:
+      - method: POST
+        path: /app/register
+        handler: AppRegister
+        keywords: [注册, 账号注册]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/loginByAccount
+        handler: AppLoginByAccount
+        keywords: [日志, 登录, 统计, 计数, 账号密码登录]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/loginUpdatePassword
+        handler: AppLoginUpdatePassword
+        keywords: [修改, 日志, 更新, 登录, 账号修改密码]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/orderCreate
+        handler: AppOrderCreate
+        keywords: [创建, 创建订单, 新增, 订单]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/orderPaypalCapture
+        handler: AppOrderPaypalCapture
+        keywords: [PayPal支付, 支付, 查询订单状态, 订单]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/paypalInfo
+        handler: AppPaypalInfo
+        keywords: [PayPal支付, 信息, 支付, 支付信息查询]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/common/uploadFile
+        handler: AppUploadFile
+        keywords: [上传, 上传文件, 不做]
+        service_file: service/commodity.yaml
+      - method: POST
+        path: /app/updateUserInfo
+        handler: AppUpdateUserInfo
+        keywords: [信息, 修改, 修改用户信息, 更新, 用户]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/paypalPayAgain
+        handler: AppPaypalPayAgain
+        keywords: [PayPal支付, 再次支付, 支付]
+        service_file: service/app.yaml
+      - method: POST
+        path: /devicex/paypalPayAgain
+        handler: AppPaypalPayAgain
+        keywords: [PayPal支付, 再次支付, 支付, 智能柜, 点餐屏复用, 设备]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/getUserInfo
+        handler: AppGetUserInfo
+        keywords: [信息, 查询用户信息, 用户]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/saveUserFirebaseToken
+        handler: AppSaveUserFirebaseToken
+        keywords: [上传用户, 保存, 用户]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/onLoadAdList
+        handler: AppOnLoadAdList
+        keywords: [列表, 启动页广告]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/getPayWays
+        handler: AppGetPayWays
+        keywords: [支付, 获取可用支付方式]
+        service_file: service/app.yaml
+      - method: POST
+        path: /devicex/getPayWays
+        handler: AppGetPayWays
+        keywords: [支付, 智能柜, 点餐屏复用, 获取可用支付方式, 设备]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/accountDestroy
+        handler: AppAccountDestroy
+        keywords: [统计, 计数, 账号销毁]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/getAvailableTimesList
+        handler: AppGetAvailableTimesList
+        keywords: [列表, 获取可预约时间列表]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/stripeWebhook
+        handler: AppStripeWebhook
+        keywords: [Stripe支付, 不做, 直接]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/emailSendCode
+        handler: AppEmailSendCode
+        keywords: [邮箱发送验证码]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/emailAndPhoneVerifyCode
+        handler: AppEmailAndPhoneVerifyCode
+        keywords: [手机, 核销, 邮箱验证码验证]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userGetTableware
+        handler: AppUserGetTableware
+        keywords: [用户, 用户下发领取调料餐具]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userGetPaymentMethod
+        handler: AppUserGetPaymentMethod
+        keywords: [支付, 用户, 获取第三方保存的支付方式]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/getHomePage
+        handler: AppGetHomePage
+        keywords: [横幅, 获取首页, 轮播]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/baseConfig
+        handler: AppBaseConfig
+        keywords: [配置]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/loginByEmail
+        handler: AppLoginByEmail
+        keywords: [日志, 登录, 邮箱登录]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/orderTakeTrial
+        handler: AppOrderTakeTrial
+        keywords: [订单, 预计算订单第一个包裹取餐时间]
+        service_file: service/app.yaml
+      - method: POST
+        path: /devicex/orderTakeTrial
+        handler: AppOrderTakeTrial
+        keywords: [智能柜, 点餐屏复用, 订单, 设备, 预计算订单取餐时间]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/checkUpgrade
+        handler: AppCheckUpgrade
+        keywords: [升级, 升级查询, 巡检, 检查]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenWebhook
+        handler: AppAdyenWebhook
+        keywords: [Adyen支付, 不做, 输出]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenDisplayWebhook
+        handler: AppAdyenDisplayWebhook
+        keywords: [Adyen支付, 不做, 设备监控, 输出]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenGlobalWebhook
+        handler: AppAdyenGlobalWebhook
+        keywords: [Adyen支付, 不做, 全局, 返回, 通用通知]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenPaymentMethods
+        handler: AppAdyenPaymentMethods
+        keywords: [Adyen支付, 支付, 支付方式获取]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenPayment
+        handler: AppAdyenPayment
+        keywords: [Adyen支付, 发起付款, 支付]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenPaymentMethodsDelete
+        handler: AppAdyenPaymentMethodDelete
+        keywords: [Adyen支付, 删除, 删除存储支付方式, 支付]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenPaymentDetail
+        handler: AppAdyenPaymentDetail
+        keywords: [Adyen支付, 支付, 支付结果查询, 详情]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/referToken
+        handler: AppReferToken
+        keywords: [刷新]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenWebhookAsync
+        handler: AppAdyenWebhookAsync
+        keywords: [Adyen支付, 不做, 异步, 返回]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/deviceActivate
+        handler: AppDeviceActivate
+        keywords: [智能柜, 设备, 设备激活, 输出]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/payLogReport
+        handler: AppPayLogReport
+        keywords: [报表, 支付, 日志, 订单支付过程信息上报, 重复上报]
+        service_file: service/app.yaml
+      - method: POST
+        path: /devicex/payLogReport
+        handler: AppPayLogReport
+        keywords: [报表, 支付, 日志, 智能柜, 点餐屏复用, 订单支付过程信息上报, 设备]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/addressLocation
+        handler: AppAddressLocation
+        keywords: [位置, 内部有缓存和, 地址, 地址定位, 输出, 选址]
+      - method: POST
+        path: /app/getMemberPayWays
+        handler: AppMemberGetPayWays
+        keywords: [会员, 支付, 获取会员订阅可用支付方式]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/adyenPaymentSession
+        handler: AppAdyenPaymentSession
+        keywords: [Adyen支付, 会话, 发起付款, 开门, 支付]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/checkHotUpgrade
+        handler: AppCheckHotUpgrade
+        keywords: [升级, 巡检, 检查, 热更查询]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/uploadHotUpgradeLog
+        handler: AppUploadHotUpgradeLog
+        keywords: [上传, 上报热更记录, 升级, 日志]
+        service_file: service/app.yaml
+      - method: GET
+        path: /app/userPushUnSubscribe
+        handler: AppUserPushUnSubscribe
+        keywords: [取消订阅, 推送, 方法, 用户, 退订]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/getNewAvailableTimesList
+        handler: AppGetNewAvailableTimesList
+        keywords: [列表, 时间点, 获取可预约时间列表]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userSchoolCardPaySubmit
+        handler: AppUserSchoolCardPay
+        keywords: [支付, 校园卡支付, 用户, 需联合登录]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/customerContactRecord
+        handler: AppCustomerContactRecord
+        keywords: [提交潜在客户联系表单记录, 记录]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/getCountryList
+        handler: AppGetCountryList
+        keywords: [列表, 统计, 获取手机号支持的国家, 计数]
+        service_file: service/app.yaml
+      - method: POST
+        path: /devicex/getCountryList
+        handler: AppGetCountryList
+        keywords: [列表, 智能柜, 点餐屏复用, 统计, 获取手机号支持的国家, 计数, 设备]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/applePay/sessions
+        handler: AppApplePaySessions
+        keywords: [会话, 开门, 支付, 支付验证证书, 苹果, 输出]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userSubmitEvaluate
+        handler: AppUserSubmitEvaluate
+        keywords: [用户, 用户提交评论, 评价]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/checkPhoneExist
+        handler: AppCheckPhoneExist
+        keywords: [巡检, 检查, 检查手机号是否注册]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/sendEmailPdf
+        handler: AppSendEmailPdf
+        keywords: [小票, 订单发送]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/shareCallBack
+        handler: AppShareCallBack
+        keywords: [评价回调]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userSchoolCardPay
+        handler: school_one_card.GetUserTokenHandler
+        keywords: [支付, 校园卡支付, 用户, 直接调用外部, 非标准]
+      - method: POST
+        path: /app/getRecommendDrink
+        handler: AppGetRecommendDrink
+        keywords: [查询顺手买一件]
+        service_file: service/app.yaml
+      - method: POST
+        path: /devicex/getRecommendDrink
+        handler: AppGetRecommendDrink
+        keywords: [智能柜, 查询顺手买一件, 点餐屏复用, 设备]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/autoRegisterByEnv
+        handler: AppAutoRegisterByEnv
+        keywords: [从其他环境自动注册用户到当前环境, 注册]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/getUserPointPop
+        handler: AppGetUserPointPop
+        keywords: [点位, 用户, 获取点位弹窗]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/callbackUserPointPop
+        handler: AppCallbackUserPointPop
+        keywords: [弹窗回调, 点位, 用户]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/oneDollarMember
+        handler: AppOneDollarMember
+        keywords: [一元入会活动页, 会员]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userSchoolCardSaveUsa
+        handler: AppUserSchoolCardSaveUsa
+        keywords: [保存, 查看用户信息, 校园卡支付, 用户]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/franchiseLeadsRecord
+        handler: AppFranchiseLeadsRecord
+        keywords: [提交加盟商潜在客户联系表单, 记录]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/franchiseLeadsUpdate
+        handler: AppFranchiseLeadsUpdate
+        keywords: [修改, 更新, 更新加盟商潜在客户信息]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/franchiseLeadsDashboard
+        handler: AppFranchiseLeadsDashboard
+        keywords: [仪表盘, 数据, 看板, 获取加盟线索]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/franchiseLeadsDelete
+        handler: AppFranchiseLeadsDelete
+        keywords: [删除, 删除加盟线索]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/googleAdsManualInput
+        handler: AppGoogleAdsManualInput
+        keywords: [手动录入, 数据]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/deviceLoginIn
+        handler: AppDeviceLoginIn
+        keywords: [免密登录, 日志, 智能柜, 登录, 设备]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userAssetsList
+        handler: AppUserAssetsList
+        keywords: [列表, 用户, 用户权益]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userCarPlaceOrder
+        handler: AppUserCarPlaceOrder
+        keywords: [用户, 用户进入购物车打点, 订单]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/ccppPayResult
+        handler: AppCcppPayResult
+        keywords: [支付, 支付成功回调]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/ccppDoPayment
+        handler: AppCcppDoPayment
+        keywords: [使用, 卡支付, 支付, 而非]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/ccppSaveCardList
+        handler: AppCcppSaveCardList
+        keywords: [保存, 列表, 存卡列表, 获取]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/ccppSaveCardDelete
+        handler: AppCcppSaveCardDelete
+        keywords: [保存, 删除, 存卡信息]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/ccppUpdateOrderPayType
+        handler: AppCcppUpdateOrderPayType
+        keywords: [修改, 支付, 支付更新支付类型, 更新, 订单]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/checkCommodityValid
+        handler: AppCheckCommodityValid
+        keywords: [商品, 巡检, 查询商品是否有效, 检查]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/cashierCreatePay
+        handler: AppCashierCreatePay
+        keywords: [创建, 支付, 支付收银台创建支付单, 新增]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/cashierQueryPayResult
+        handler: AppCashierQueryPayResult
+        keywords: [支付, 支付收银台查询支付结果]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/syncCustomerServiceVideo
+        handler: AppSyncCustomerServiceVideo
+        keywords: [同步客服工单需要录制的视频至队列]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/yingshiVideoTaskCustomerService
+        handler: AppYingshiVideoTaskCustomerService
+        keywords: [自动录制客服工单视频]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/updateCustomerServiceVideoUrls
+        handler: AppUpdateCustomerServiceVideoUrls
+        keywords: [修改, 定期检查视频处理状态并更新, 更新, 表格中的视频链接, 飞书]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/backfillCustomerServiceVideo
+        handler: AppBackfillCustomerServiceVideo
+        keywords: [补录客服工单视频到, 表格, 飞书]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/userFavoritePoint
+        handler: AppUserFavoritePoint
+        keywords: [点位, 用户, 记录用户收藏的点位, 输出]
+        service_file: service/app.yaml
+      - method: POST
+        path: /app/getPayWaysV2
+        handler: AppGetPayWaysV2
+        keywords: [不过滤, 前端自行选择, 支付, 获取所有支付方式]
+        service_file: service/app.yaml
+
+  - name: apsdelivery
+    dsl: api/apsdelivery/routes.yaml
+    route_count: 10
+    routes:
+      - method: POST
+        path: /aps_order/make/list
+        handler: ApsMakingList
+        keywords: [列表, 排产列表, 校验, 点位, 订单]
+      - method: POST
+        path: /aps_order/make
+        handler: ApsMake
+        keywords: [微波炒制, 订单]
+      - method: POST
+        path: /aps_order/make/finish
+        handler: ApsMakeFinish
+        keywords: [完成打包, 订单]
+      - method: POST
+        path: /aps_order/quick/order
+        handler: QuickOrder
+        keywords: [快捷下单, 订单]
+      - method: POST
+        path: /aps_order/out_take/order
+        handler: OutTakeOrder
+        keywords: [外卖快捷下单, 订单]
+      - method: POST
+        path: /aps_order/out_take/items
+        handler: OutTakeItems
+        keywords: [外卖商品列表, 订单]
+      - method: POST
+        path: /aps_order/out_take/item_add
+        handler: OutTakeItemsAdd
+        keywords: [修改, 外卖商品映射添加, 订单]
+      - method: POST
+        path: /aps_order/status
+        handler: OrderStatus
+        keywords: [统计, 订单, 订单监控]
+      - method: POST
+        path: /aps_order/formPoint/skipAutoOrder
+        handler: PointSkipAutoOrder
+        keywords: [启用, 点位, 禁用, 订单, 设备]
+      - method: POST
+        path: /aps_order/productError/deal
+        handler: OrderProductOperation
+        keywords: [产品, 商品, 订单, 订单异常商品处理]
+
+  - name: centralkitchen
+    dsl: api/centralkitchen/routes.yaml
+    route_count: 29
+    routes:
+      - method: POST
+        path: /admin/centralKitchenInventoryList
+        handler: CentralKitchenInventoryList
+        keywords: [中央厨房, 列表, 库存, 库存列表]
+      - method: POST
+        path: /admin/centralKitchenInventoryLogList
+        handler: CentralKitchenInventoryLogList
+        keywords: [中央厨房, 列表, 库存, 库存日志列表, 日志, 未调用后端服务, 直接返回硬编码数据]
+      - method: POST
+        path: /inner/centralKitchenProductionList
+        handler: CentralKitchenProductionList
+        keywords: [中央厨房, 产品, 内部, 列表, 商品, 央厨生产单列表]
+      - method: POST
+        path: /admin/centralKitchenProductionList
+        handler: CentralKitchenProductionList
+        keywords: [中央厨房, 产品, 共用同一, 列表, 后台, 商品, 央厨生产单列表]
+      - method: POST
+        path: /admin/centralKitchenTemperatureQuery
+        handler: CentralKitchenTemperatureQuery
+        keywords: [中央厨房, 查询央厨温度数据, 温度, 统一接口]
+      - method: POST
+        path: /tallyman/centralKitchenCommon
+        handler: CentralKitchenCommon
+        keywords: [不绑定请求体, 中央厨房, 理货员, 转发, 通用请求转发, 通过]
+      - method: POST
+        path: /tallyman/centralKitchenHome
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 央厨首页, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenInventoryList
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 列表, 库存, 库存列表, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenInventoryLogList
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 列表, 库存, 库存日志列表, 日志, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenCarList
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 列表, 理货员, 车辆列表]
+      - method: POST
+        path: /tallyman/centralKitchenProductionList
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 产品, 列表, 商品, 央厨生产单列表, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenProductionInbound
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 产品, 入库, 商品, 手动入库, 理货员, 生产单入库]
+      - method: POST
+        path: /tallyman/centralKitchenProductionInboundInfo
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 产品, 信息, 入库, 商品, 查询商品入库信息, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenPickingTaskStateUpdate
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 修改, 更新, 更新央厨分拣任务状态, 状态, 理货员, 统计]
+      - method: POST
+        path: /tallyman/brandList
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 列表, 品牌, 商品品牌列表, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenPickingTaskProductionInfo
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 产品, 信息, 商品, 商品视图, 央厨分拣任务信息, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenPickingTaskFrameInfo
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 信息, 央厨分拣任务信息, 理货员, 货道视图]
+      - method: GET
+        path: /tallyman/centralKitchenProductionExport
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 产品, 商品, 导出, 导出央厨生产单, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenPickingTaskCreate
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 创建, 创建央厨分拣任务, 新增, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenCallBackTaskHandle
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 处理央厨回库任务, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenPickingTaskCreateDebug
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 创建, 创建央厨分拣任务, 新增, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenPickingTaskBalance
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 余额, 央厨分拣单调平, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenInventoryBalance
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 余额, 央厨库存调平, 库存, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenPickingTaskList
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 列表, 央厨分拣单列表, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenCallBackVirtualTask
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 处理央厨虚拟车回库任务, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenAddVirtualCar
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 手动生成虚拟车辆, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenDelVirtualCar
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 手动删除虚拟车辆, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenUpdateVirtualCar
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 修改, 手动修改虚拟车辆, 更新, 理货员]
+      - method: POST
+        path: /tallyman/centralKitchenVirtualPointList
+        handler: CentralKitchenCommon
+        keywords: [中央厨房, 列表, 查询所有虚拟车点位, 点位, 点位列表, 理货员]
+
+  - name: check
+    dsl: api/check/routes.yaml
+    route_count: 5
+    routes:
+      - method: POST
+        path: /admin/checkList
+        handler: CheckAdminList
+        keywords: [列表, 后台, 巡检, 检查, 点检列表]
+      - method: POST
+        path: /admin/checkDetail
+        handler: CheckAdminDetail
+        keywords: [后台, 巡检, 检查, 点检明细, 详情]
+      - method: POST
+        path: /tallyman/getCheckList
+        handler: TallymanGetCheckList
+        keywords: [列表, 巡检, 查询点检任务, 检查, 理货员]
+      - method: POST
+        path: /tallyman/submitCheckList
+        handler: TallymanSubmitCheckList
+        keywords: [列表, 巡检, 提交点检任务, 检查, 理货员]
+      - method: GET
+        path: /admin/checkListExport
+        handler: CheckAdminListExport
+        keywords: [列表, 后台, 导出, 巡检, 检查, 点检月报导出]
+
+  - name: company
+    dsl: api/company/routes.yaml
+    route_count: 14
+    routes:
+      - method: POST
+        path: /admin/getCompanyVerifyCode
+        handler: AdminGetCompanyVerifyCode
+        keywords: [企业, 公司, 商户查询统一验证码, 层从, 忽略请求体, 核销, 获取]
+      - method: POST
+        path: /admin/setCompanyVerifyCode
+        handler: AdminSetCompanyVerifyCode
+        keywords: [企业, 公司, 商户设置统一验证码, 层从, 忽略请求体, 核销, 获取]
+      - method: POST
+        path: /admin/deleteCompanyVerifyCode
+        handler: AdminDeleteCompanyVerifyCode
+        keywords: [企业, 公司, 删除, 商户删除统一验证码, 层从, 忽略请求体, 核销, 获取]
+      - method: POST
+        path: /devicex/searchCraft
+        handler: DeviceXSearchCraft
+        keywords: [搜索, 智能柜, 查询, 设备, 设备查询工艺内容]
+      - method: POST
+        path: /tallyman/searchCraft
+        handler: DeviceXSearchCraft
+        keywords: [共用同一, 别名, 搜索, 智能柜, 查询, 理货员, 设备, 设备查询工艺内容]
+      - method: POST
+        path: /admin/getChefListByCompany
+        handler: ChefGetChefListByCompany
+        keywords: [企业, 公司, 列表, 查询厨师列表]
+      - method: POST
+        path: /admin/getChefInfoByChefId
+        handler: ChefGetChefInfoByChefId
+        keywords: [信息, 查询单个厨师信息]
+      - method: POST
+        path: /admin/saveChefByCompanyId
+        handler: ChefSaveChefByCompanyId
+        keywords: [企业, 保存, 公司, 商户绑定厨师账号]
+      - method: POST
+        path: /admin/deleteChefByCompanyId
+        handler: ChefDeleteChefByCompanyId
+        keywords: [企业, 公司, 删除, 商户解除绑定厨师账号]
+      - method: POST
+        path: /admin/getCompanyDetail
+        handler: AdminGetCompanyDetail
+        keywords: [企业, 公司, 查询商户详情, 详情]
+      - method: POST
+        path: /admin/updateCompanyDetail
+        handler: AdminUpdateCompanyDetail
+        keywords: [企业, 修改, 修改商户信息, 公司, 更新, 详情]
+      - method: POST
+        path: /admin/searchCompanyFee
+        handler: AdminSearchCompanyFee
+        keywords: [企业, 公司, 后台, 搜索, 查询, 查询商户支付手续费]
+      - method: POST
+        path: /admin/updateCompanyFee
+        handler: AdminUpdateCompanyFee
+        keywords: [企业, 修改, 公司, 后台, 新增修改商户支付手续费, 更新]
+      - method: POST
+        path: /global/getCountryByGPS
+        handler: GetCountryByGPS
+        keywords: [全局, 经纬度查询国家, 统计, 计数]
+
+  - name: cs_dashboard
+    dsl: api/cs_dashboard/routes.yaml
+    route_count: 6
+    routes:
+      - method: POST
+        path: /admin/csDashboard/executive
+        handler: CsDashboardExecutive
+        keywords: [仪表盘, 客服看板, 核心数据, 看板]
+      - method: POST
+        path: /admin/csDashboard/channelDistribution
+        handler: CsDashboardChannelDistribution
+        keywords: [仪表盘, 客服看板, 渠道分布总览, 看板]
+      - method: POST
+        path: /admin/csDashboard/h5SelfService
+        handler: CsDashboardH5SelfService
+        keywords: [仪表盘, 客服看板, 看板, 自助服务分析]
+      - method: POST
+        path: /admin/csDashboard/refundMonitor
+        handler: CsDashboardRefundMonitor
+        keywords: [仪表盘, 客服看板, 看板, 退款, 退款与补发监控]
+      - method: POST
+        path: /admin/csDashboard/fulfillmentOverview
+        handler: CsDashboardFulfillmentOverview
+        keywords: [仪表盘, 客服看板, 看板, 订单履约概览]
+      - method: POST
+        path: /admin/csDashboard/fulfillmentDrill
+        handler: CsDashboardFulfillmentDrill
+        keywords: [仪表盘, 客服看板, 履约交叉钻取, 看板]
+
+  - name: csdashboard
+    dsl: api/csdashboard/routes.yaml
+    route_count: 6
+    routes:
+      - method: POST
+        path: /admin/csDashboard/executive
+        handler: CsDashboardExecutive
+        keywords: [仪表盘, 客服看板, 核心数据, 看板]
+      - method: POST
+        path: /admin/csDashboard/channelDistribution
+        handler: CsDashboardChannelDistribution
+        keywords: [仪表盘, 客服看板, 渠道分布总览, 看板]
+      - method: POST
+        path: /admin/csDashboard/h5SelfService
+        handler: CsDashboardH5SelfService
+        keywords: [仪表盘, 客服看板, 看板, 自助服务分析, 表未创建]
+      - method: POST
+        path: /admin/csDashboard/refundMonitor
+        handler: CsDashboardRefundMonitor
+        keywords: [仪表盘, 客服看板, 看板, 退款, 退款与补发监控]
+      - method: POST
+        path: /admin/csDashboard/fulfillmentOverview
+        handler: CsDashboardFulfillmentOverview
+        keywords: [仪表盘, 客服看板, 看板, 订单履约概览]
+      - method: POST
+        path: /admin/csDashboard/fulfillmentDrill
+        handler: CsDashboardFulfillmentDrill
+        keywords: [仪表盘, 客服看板, 履约交叉钻取, 看板]
+
+  - name: device_power
+    dsl: api/device_power/routes.yaml
+    route_count: 2
+    routes:
+      - method: POST
+        path: /device/power/usageTotal
+        handler: DevicePowerUsageTotal
+        keywords: [功耗, 智能柜, 电量, 统计某台设备指定日期内的用电量, 设备]
+      - method: POST
+        path: /device/power/usageDailyList
+        handler: DevicePowerUsageDailyList
+        keywords: [列表, 功耗, 智能柜, 电量, 统计某台设备指定日期内每日的用电量, 设备]
+
+  - name: devicex
+    dsl: api/devicex/routes.yaml
+    route_count: 71
+    routes:
+      - method: POST
+        path: /devicex/binding
+        handler: DeviceXBinding
+        keywords: [智能柜, 绑定餐厅, 设备]
+      - method: POST
+        path: /devicex/getByIMei
+        handler: DeviceXGetByIMei
+        keywords: [智能柜, 获取餐厅, 设备, 通过]
+      - method: POST
+        path: /devicex/menu
+        handler: DeviceXMenu
+        keywords: [含广告, 智能柜, 横幅, 获取菜单, 菜单, 设备, 轮播, 逻辑]
+        service_file: service/inventory.yaml
+      - method: POST
+        path: /devicex/homePage
+        handler: DeviceXHomePage
+        keywords: [含营业时间, 品牌, 智能柜, 获取首页布局, 设备]
+      - method: POST
+        path: /devicex/createOrder
+        handler: DeviceXCreateOrder
+        keywords: [创建, 创建匿名订单, 含多种支付方式处理逻辑, 新增, 智能柜, 订单, 设备]
+        service_file: service/order.yaml
+      - method: POST
+        path: /devicex/searchOrder
+        handler: DeviceXSearchOrder
+        keywords: [含复杂的库存, 搜索, 智能柜, 查询, 根据订单号查询订单明细, 订单, 设备, 货道]
+      - method: POST
+        path: /devicex/eventReport
+        handler: DeviceXEventReport
+        keywords: [事件上报, 保存, 废弃, 报表, 日志, 智能柜, 老版本, 设备]
+      - method: POST
+        path: /devicex/doorOpened
+        handler: DeviceXDoorOpened
+        keywords: [开门, 开门结果通知, 智能柜, 柜门, 直接返回, 设备]
+      - method: POST
+        path: /devicex/doorClosed
+        handler: DeviceXDoorClosed
+        keywords: [关门, 取餐柜关门结果通知, 智能柜, 柜门, 直接返回, 设备]
+      - method: POST
+        path: /devicex/unbindList
+        handler: DeviceXUnBindList
+        keywords: [列表, 智能柜, 获取未绑定的餐厅列表, 设备]
+      - method: POST
+        path: /devicex/container
+        handler: DeviceXContainer
+        keywords: [智能柜, 获取货道配置, 设备]
+      - method: POST
+        path: /tallyman/container
+        handler: DeviceXContainer
+        keywords: [智能柜, 理货员, 理货员复用, 获取货道配置, 设备]
+      - method: POST
+        path: /devicex/orderCallback
+        handler: DeviceXOrderCallback
+        keywords: [智能柜, 订单, 订单接收回调, 设备]
+      - method: POST
+        path: /devicex/ping
+        handler: DeviceXPing
+        keywords: [含设备状态, 异常处理, 智能柜, 设备, 设备心跳]
+      - method: POST
+        path: /devicex/cookMenu
+        handler: DeviceCookMenu
+        keywords: [加热, 新建炒菜工艺, 智能柜, 烹饪, 菜单, 设备]
+      - method: POST
+        path: /devicex/error
+        handler: DeviceXError
+        keywords: [含发热仓, 微波仓, 智能柜, 设备, 设备异常上报]
+      - method: POST
+        path: /devicex/device_metrics
+        handler: DeviceMetrics
+        keywords: [智能柜, 设备, 设备通用上报接口]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/waitingOrder
+        handler: DeviceXWaitingOrder
+        keywords: [智能柜, 查询已发送且未制作的订单号, 订单, 设备]
+      - method: POST
+        path: /devicex/getCookMenu
+        handler: DeviceGetCookMenu
+        keywords: [加热, 智能柜, 烹饪, 获取最近的炒菜工艺, 菜单, 设备]
+      - method: POST
+        path: /devicex/clearBinding
+        handler: DeviceXClearBinding
+        keywords: [智能柜, 解除绑定, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/getEventReport
+        handler: DeviceXGetEventReport
+        keywords: [报表, 智能柜, 查询事件上报, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/faultLogReport
+        handler: AdminFaultLogReport
+        keywords: [报表, 故障, 故障日志上报, 日志, 智能柜, 设备]
+        service_file: service/fault.yaml
+      - method: POST
+        path: /devicex/getScreenByImei
+        handler: DeviceXGetScreenByImei
+        keywords: [智能柜, 获取点餐屏, 设备, 通过]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/screenPing
+        handler: DeviceXScreenPing
+        keywords: [智能柜, 设备, 设备点餐屏心跳]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/screenOrderModeSendCode
+        handler: DeviceXScreenOrderModeSendCode
+        keywords: [发送验证码, 智能柜, 订单, 设备, 设备点餐屏切换测试下单]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/screenOrderModeSendVerify
+        handler: DeviceXScreenOrderModeSendVerify
+        keywords: [智能柜, 校验验证码, 核销, 订单, 设备, 设备点餐屏切换测试下单]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/screenOrderModeSendNormal
+        handler: DeviceXScreenOrderModeSendNormal
+        keywords: [切回正常, 智能柜, 订单, 设备, 设备点餐屏切换测试下单]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/notifyCallBack
+        handler: DeviceXNotifyCallBack
+        keywords: [Adyen支付, 智能柜, 设备, 设备支付回调, 间隔]
+      - method: POST
+        path: /devicex/cookEventReport
+        handler: DeviceXCookEventReport
+        keywords: [加热, 报表, 智能柜, 炒制事件上报, 烹饪, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/orderInfoPrint
+        handler: DeviceXOrderInfoPrint
+        keywords: [信息, 打印小票信息, 智能柜, 订单, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /app/orderInfoPrint
+        handler: DeviceXOrderInfoPrint
+        keywords: [信息, 复用, 打印小票信息, 智能柜, 订单, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/getAdMaterial
+        handler: DeviceXGetAdMaterial
+        keywords: [智能柜, 点餐屏幕或者一体机获取广告, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/newAppUpgrade
+        handler: DeviceXNewAppUpgrade
+        keywords: [一体机程序软件升级, 中使用, 兼容, 升级, 智能柜, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicenew/api/device_upgrade
+        handler: DeviceXNewAppUpgrade
+        keywords: [升级, 新设备升级路径复用, 智能柜, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/checkSystemPassword
+        handler: DeviceXCheckSystemPassword
+        keywords: [巡检, 智能柜, 检查, 设备, 设置页面校验密码]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/getPreheatPlan
+        handler: DeviceXGetPreheatPlan
+        keywords: [智能柜, 查询当天的设备预热计划, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/getTemperatureList
+        handler: DeviceXGetTemperatureList
+        keywords: [列表, 智能柜, 查询设备温度曲线, 温度, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/preheatPlanCallBack
+        handler: DeviceXPreheatPlanCallBack
+        keywords: [智能柜, 设备, 预热回调]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/errorOrderList
+        handler: DeviceXErrorOrderList
+        keywords: [列表, 智能柜, 查询半小时内的异常未处理的订单, 订单, 订单列表, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/initConfig
+        handler: DeviceXInitConfig
+        keywords: [智能柜, 获取设备配置, 设备, 配置]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /tallyman/initConfig
+        handler: DeviceXInitConfig
+        keywords: [智能柜, 理货员, 理货员复用, 获取设备配置, 设备, 配置]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/updatePointStatus
+        handler: DeviceXUpdatePointStatus
+        keywords: [修改, 修改点位状态, 内部转调, 智能柜, 更新, 点位, 理货员, 统计, 设备]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /devicex/orderCookListReport
+        handler: DeviceXOrderCookListReport
+        keywords: [列表, 加热, 取餐屏制作列表数据上报, 报表, 智能柜, 烹饪, 订单, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/checkTableware
+        handler: DeviceXCheckTableware
+        keywords: [巡检, 智能柜, 检查, 检查餐具是否充足, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/getRecommendCommodity
+        handler: DeviceXGetRecommendCommodity
+        keywords: [先通过, 商品, 智能柜, 查询推荐商品, 点位, 获取, 设备]
+      - method: POST
+        path: /devicex/getCommodityExtend
+        handler: DeviceXGetCommodityExtend
+        keywords: [商品, 智能柜, 查询商品扩展信息, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/globalCodeSendVerify
+        handler: DeviceXGlobalCodeSendVerify
+        keywords: [全局, 智能柜, 校验验证码, 核销, 统一验证码, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/mQttCallBack
+        handler: DeviceXMQttCallBack
+        keywords: [智能柜, 设备, 设备接收到]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/reportAllProduct
+        handler: DeviceXReportAllProduct
+        keywords: [上报当前时间设备所有的商品信息, 产品, 发生改变立即上报, 商品, 报表, 智能柜, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/getAdMaterialV2
+        handler: DeviceXGetAdMaterialV2
+        keywords: [智能柜, 点餐屏幕或者一体机获取广告, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/reportClearanceStatus
+        handler: DeviceXReportClearanceStatus
+        keywords: [上报设备清仓结果, 报表, 智能柜, 统计, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/pointStatusSwitch
+        handler: DeviceXPointStatusSwitch
+        keywords: [恢复营业, 智能柜, 暂停营业, 点位, 统计, 设备, 设置页面]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/signaling/ack
+        handler: DeviceSignalingAck
+        keywords: [智能柜, 设备, 运维信令]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/adyenTerminalDiagnosis
+        handler: DeviceXAdyenTerminalDiagnosis
+        keywords: [Adyen支付, 支付查询, 智能柜, 机是否在线, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/adyenTransactionStatus
+        handler: DeviceXAdyenTransactionStatus
+        keywords: [Adyen支付, 支付查询, 智能柜, 机是否启动, 统计, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/orderCompletePhone
+        handler: DeviceXOrderCompletePhone
+        keywords: [智能柜, 订单, 订单补充手机号, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /app/orderCompletePhone
+        handler: DeviceXOrderCompletePhone
+        keywords: [复用, 智能柜, 订单, 订单补充手机号, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/searchOrderProductByMappingCode
+        handler: DeviceXSearchOrderProductByMappingCode
+        keywords: [产品, 含复杂的库存, 商品, 搜索, 智能柜, 查询, 查询包裹餐盒信息, 订单, 设备, 货道]
+      - method: POST
+        path: /devicex/storageBoxReport
+        handler: DeviceXStorageBoxReport
+        keywords: [丰巢柜数据上报, 报表, 智能柜, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/containerNew
+        handler: DeviceXContainerNew
+        keywords: [新版, 智能柜, 获取货道配置, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/getOrderNoByPickUpCode
+        handler: DeviceXGetOrderNoByPickUpCode
+        keywords: [小时内, 智能柜, 订单, 设备, 通过取餐号查询订单]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/pushDiscardBox
+        handler: DeviceXPushDiscardBox
+        keywords: [推出废弃餐盒, 推送, 智能柜, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/syncShelfStock
+        handler: DeviceXSyncShelfStock
+        keywords: [库存, 智能柜, 根据设备, 获取货道库存, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/orderProductStockReport
+        handler: DeviceXOrderProductStockReport
+        keywords: [产品, 商品, 库存, 报表, 智能柜, 订单, 订单商品库存取走上报, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/upgradeResultReport
+        handler: DeviceXUpgradeResultReport
+        keywords: [上报设备升级结果, 升级, 报表, 智能柜, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/devicexTrial
+        handler: DeviceXTrial
+        keywords: [智能柜, 设备, 试算]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/boxCheck
+        handler: DeviceXBoxCheck
+        keywords: [巡检, 智能柜, 检查, 设备, 设备商品有效期识别, 请求失败不处理]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/searchOrderProductForDevice
+        handler: DeviceXSearchOrderProductForDevice
+        keywords: [产品, 商品, 搜索, 智能柜, 查询, 聚合点位查询订单商品列表, 订单, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/sessionReport
+        handler: DeviceSessionReport
+        keywords: [上报, 会话, 开门, 报表, 智能柜, 点餐屏, 菜单, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /app/sessionReport
+        handler: DeviceSessionReport
+        keywords: [上报, 会话, 复用, 开门, 报表, 智能柜, 菜单, 设备]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /devicex/queryBeverageServingStatus
+        handler: DeviceXQueryBeverageServingStatus
+        keywords: [智能柜, 点餐屏查询饮料柜出餐状态, 统计, 设备]
+        service_file: service/devicex.yaml
+
+  - name: evaluate
+    dsl: api/evaluate/routes.yaml
+    route_count: 7
+    routes:
+      - method: POST
+        path: /admin/searchEvaluate
+        handler: AdminSearchEvaluate
+        keywords: [中默认, 后台搜索评论, 搜索, 查询, 评价]
+      - method: POST
+        path: /admin/searchEvaluateNew
+        handler: AdminSearchEvaluateNew
+        keywords: [中默认, 后台搜索新版评论, 搜索, 查询, 评价]
+      - method: POST
+        path: /aiDeviceOrder/searchUnEvaluate
+        handler: UserSearchUnEvaluate
+        keywords: [中默认, 搜索, 智能柜, 查询, 用户, 用户查询待评论, 订单, 设备, 评价]
+      - method: POST
+        path: /aiDeviceOrder/submitEvaluate
+        handler: UserSubmitEvaluate
+        keywords: [智能柜, 用户, 用户评论, 订单, 设备, 评价]
+      - method: POST
+        path: /aiDeviceOrder/searchEvaluateByOrder
+        handler: UserSearchEvaluateByOrder
+        keywords: [搜索, 智能柜, 查询, 根据订单查询评论, 用户, 订单, 设备, 评价]
+      - method: POST
+        path: /aiDeviceOrder/searchEvaluateByCommodityId
+        handler: UserSearchEvaluateByCommodityId
+        keywords: [中默认, 商品, 搜索, 智能柜, 查询, 查询已评论, 根据商品, 用户, 订单, 设备, 评价]
+      - method: POST
+        path: /app/userOrderSubmitEvaluate
+        handler: AppUserOrderSubmitEvaluate
+        keywords: [用户, 用户订单提交评论, 订单, 评价]
+
+  - name: exporttask
+    dsl: api/exporttask/routes.yaml
+    route_count: 1
+    routes:
+      - method: POST
+        path: /admin/exportTask/getUserExportTaskList
+        handler: GetUserExportTaskList
+        keywords: [列表, 导出, 用户, 获取用户自己的导出任务列表]
+
+  - name: fault
+    dsl: api/fault/routes.yaml
+    route_count: 21
+    routes:
+      - method: POST
+        path: /aps_order/aiDeviceAdmin/faultLogList
+        handler: AdminFaultLogList
+        keywords: [列表, 故障, 故障日志列表, 日志, 智能柜, 订单, 设备]
+      - method: POST
+        path: /aps_order/aiDeviceAdmin/faultLogSubmit
+        handler: AdminFaultLogSubmit
+        keywords: [处理故障, 故障, 日志, 智能柜, 订单, 设备]
+      - method: POST
+        path: /aps_order/aiDeviceAdmin/faultWikiList
+        handler: AdminFaultWikiList
+        keywords: [列表, 故障, 故障手册列表, 智能柜, 订单, 设备]
+      - method: POST
+        path: /aps_order/aiDeviceAdmin/faultWikiAdd
+        handler: AdminFaultWikiAdd
+        keywords: [故障, 新增故障手册, 智能柜, 订单, 设备]
+      - method: POST
+        path: /aps_order/aiDeviceAdmin/faultWikiUpdate
+        handler: AdminFaultWikiUpdate
+        keywords: [修改, 修改故障手册, 故障, 智能柜, 更新, 订单, 设备]
+      - method: POST
+        path: /aps_order/aiDeviceAdmin/faultLogDetail
+        handler: AdminFaultLogDetail
+        keywords: [故障, 故障明细, 日志, 智能柜, 订单, 设备, 详情]
+      - method: GET
+        path: /aps_order/aiDeviceAdmin/faultWikiListExport
+        handler: AdminFaultWikiListExport
+        keywords: [列表, 导出, 导出故障手册列表, 故障, 智能柜, 订单, 设备]
+      - method: POST
+        path: /aps_order/aiDeviceAdmin/faultWikiSync
+        handler: AdminFaultWikiSync
+        keywords: [同步故障手册, 故障, 智能柜, 订单, 设备]
+      - method: POST
+        path: /aps_order/aiDeviceAdmin/faultWikiSyncAll
+        handler: AdminFaultWikiSyncAll
+        keywords: [一键同步故障手册, 故障, 智能柜, 订单, 设备]
+      - method: POST
+        path: /admin/deviceVersionList
+        handler: AdminDeviceVersionList
+        keywords: [列表, 智能柜, 版本, 设备, 设备版本记录]
+      - method: POST
+        path: /admin/deviceVersionUpgradeSave
+        handler: AdminDeviceVersionUpgradeSave
+        keywords: [保存, 升级, 智能柜, 版本, 设备, 设备版本升级]
+      - method: POST
+        path: /admin/deviceVersionUpgradeLogs
+        handler: AdminDeviceVersionUpgradeLogs
+        keywords: [升级, 日志, 智能柜, 版本, 设备, 设备版本升级日志]
+      - method: POST
+        path: /admin/deviceVersionAdd
+        handler: AdminDeviceVersionAdd
+        keywords: [智能柜, 版本, 设备, 设备版本新增]
+      - method: POST
+        path: /admin/deviceScreenList
+        handler: AdminDeviceScreenList
+        keywords: [列表, 智能柜, 查询点餐屏列表, 设备]
+      - method: POST
+        path: /admin/deviceVersionUpgradeDelete
+        handler: AdminDeviceVersionUpgradeDelete
+        keywords: [删除, 升级, 智能柜, 版本, 设备, 设备版本升级取消]
+      - method: POST
+        path: /admin/deviceVersionDelete
+        handler: AdminDeviceVersionDelete
+        keywords: [删除, 智能柜, 版本, 设备, 设备版本记录]
+      - method: POST
+        path: /admin/pointCloseLogList
+        handler: AdminPointCloseLogList
+        keywords: [关门, 列表, 日志, 点位, 点位停业记录]
+      - method: POST
+        path: /tallyman/pointCloseLogList
+        handler: AdminPointCloseLogList
+        keywords: [共用同一, 关门, 列表, 日志, 点位, 点位停业记录, 理货员]
+      - method: GET
+        path: /admin/pointCloseLogListExport
+        handler: AdminPointCloseLogListExport
+        keywords: [关门, 列表, 导出, 导出点位停业记录, 日志, 点位]
+      - method: POST
+        path: /admin/deviceVersionSetToAllMachines
+        handler: AdminDeviceVersionSetToAllMachines
+        keywords: [智能柜, 版本, 设备, 设置版本记录为推送给所有机器]
+      - method: POST
+        path: /admin/deviceVersionNeedUpdate
+        handler: AdminDeviceVersionNeedUpdate
+        keywords: [修改, 智能柜, 更新, 版本, 获取机器是否需要更新版本, 设备]
+
+  - name: feedback
+    dsl: api/feedback/routes.yaml
+    route_count: 5
+    routes:
+      - method: POST
+        path: /api/v1/feedback/zendesk/webhook
+        handler: HandleZendeskWebhook
+        keywords: [事件接收, 反馈, 直接透传, 请求]
+      - method: GET
+        path: /api/v1/feedback/zendesk/webhook
+        handler: VerifyZendeskWebhook
+        keywords: [反馈, 可用性验证, 核销, 直接透传, 请求]
+      - method: POST
+        path: /api/v1/feedback/zendesk/webhook/reply
+        handler: HandleZendeskReplyWebhook
+        keywords: [事件接收, 反馈, 工单回复, 直接透传, 请求]
+      - method: POST
+        path: /api/v1/feedback/zendesk/webhook/refundReview
+        handler: HandleZendeskRefundReviewWebhook
+        keywords: [事件接收, 反馈, 直接透传, 请求, 退款, 退款审核]
+      - method: GET
+        path: /api/v1/feedback/incident-repurchase/stats
+        handler: GetIncidentRepurchaseStats
+        keywords: [事件订单复购统计, 反馈, 直接透传, 统计, 请求]
+
+  - name: fenjiancar
+    dsl: api/fenjiancar/routes.yaml
+    route_count: 44
+    routes:
+      - method: POST
+        path: /tallyman/fenJianCarCommon
+        handler: FenJianCarCommon
+        keywords: [不走, 分拣, 理货员, 直接渲染返回, 通用请求转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverIndex
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机首页, 理货员, 路由注册到, 转发, 通用转发处理, 通过]
+      - method: POST
+        path: /tallyman/fenJianCarDriverExpireDispose
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机过期销货, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverReturnStock
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机剩余库存回库, 库存, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverFrameTask
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机货架分拣任务, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverFrameTaskComplete
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机货架分拣装车完成, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverPointSorting
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机点位生成分拣单, 点位, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverPointSortingComplete
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机点位分拣完成, 点位, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverStockInCar
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机车上实时库存, 库存, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverExpireStockInCar
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机车上过期库存, 库存, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverHistoryTask
+        handler: FenJianCarCommon
+        keywords: [分拣, 历史点位补货任务, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverPointSortingStart
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机点位开始分拣, 点位, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverPointSortingJump
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机点位分拣跳过, 点位, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverStockOperation
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机调整车上实时库存, 库存, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverCarList
+        handler: FenJianCarCommon
+        keywords: [分拣, 列表, 司机支持的车辆, 理货员, 转发]
+      - method: POST
+        path: /tallyman/carDriverLocation
+        handler: FenJianCarCommon
+        keywords: [位置, 分拣, 司机位置上报, 理货员, 转发, 选址]
+      - method: POST
+        path: /tallyman/fenJianCarDriverOpenHandover
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机开启交接班, 开门, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverTime
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机打点时间节点, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarDriverHistoryDetail
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机会转蓝箱历史记录, 理货员, 详情, 转发]
+      - method: POST
+        path: /tallyman/fenJianFinishPointReturn
+        handler: FenJianCarCommon
+        keywords: [分拣, 完成分拣的点位库存回退, 点位, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianOtherTaskUpdateStatus
+        handler: FenJianCarCommon
+        keywords: [修改, 其他任务配置, 分拣, 更新, 状态处理, 理货员, 统计, 转发]
+      - method: POST
+        path: /tallyman/fenJianTaskCompleteTally
+        handler: FenJianCarCommon
+        keywords: [分拣, 司机完成理货, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianDrinkCheckStock
+        handler: FenJianCarCommon
+        keywords: [分拣, 巡检, 库存, 检查, 理货员, 车辆盘点甜品饮料, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarCharityCommodityList
+        handler: FenJianCarCommon
+        keywords: [分拣, 列表, 商品, 商品列表, 查询慈善菜品列表, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarCharityCommoditySave
+        handler: FenJianCarCommon
+        keywords: [保存, 修改慈善菜品数据, 分拣, 商品, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarCharityCarStockList
+        handler: FenJianCarCommon
+        keywords: [分拣, 列表, 库存, 查询车上库存列表, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianCarCharityDeliveryComplete
+        handler: FenJianCarCommon
+        keywords: [分拣, 慈善配送完成, 理货员, 转发, 配送]
+      - method: POST
+        path: /tallyman/fenJianCarTaskCancel
+        handler: FenJianCarCommon
+        keywords: [分拣, 分拣车任务取消, 取消, 理货员, 转发]
+      - method: POST
+        path: /admin/fenJianCarList
+        handler: FenJianCarList
+        keywords: [分拣, 列表, 车辆列表]
+      - method: POST
+        path: /admin/fenJianCarSave
+        handler: FenJianCarSave
+        keywords: [保存, 分拣, 车辆保存]
+      - method: POST
+        path: /admin/fenJianCarTaskList
+        handler: FenJianCarTaskList
+        keywords: [分拣, 列表, 后台司机任务列表]
+      - method: POST
+        path: /admin/fenJianCarTaskPinToTop
+        handler: FenJianCarTaskPinToTop
+        keywords: [分拣, 后台司机任务, 置顶]
+      - method: POST
+        path: /admin/fenJianCarTaskManagerFinish
+        handler: FenJianCarTaskManagerFinish
+        keywords: [分拣, 后台司机任务, 管理, 结束任务]
+      - method: POST
+        path: /admin/fenJianCarTaskManagerStart
+        handler: FenJianCarTaskManagerStart
+        keywords: [分拣, 后台司机任务, 开始任务, 管理]
+      - method: POST
+        path: /admin/fenJianCarAddPointTaskSave
+        handler: FenJianCarAddPointTaskSave
+        keywords: [保存, 分拣, 后台创建点位任务, 点位]
+      - method: POST
+        path: /admin/fenJianCarExtSave
+        handler: FenJianCarExtSave
+        keywords: [保存, 分拣, 编辑车辆扩展信息]
+      - method: POST
+        path: /admin/fenJianOtherTaskConfigList
+        handler: FenJianOtherTaskConfigList
+        keywords: [其他任务配置列表, 分拣, 列表, 配置]
+      - method: POST
+        path: /admin/fenJianOtherTaskConfigSave
+        handler: FenJianOtherTaskConfigSave
+        keywords: [保存, 其他任务配置, 分拣, 配置]
+      - method: POST
+        path: /admin/fenJianOtherTaskConfigDelete
+        handler: FenJianOtherTaskConfigDelete
+        keywords: [其他任务配置, 分拣, 删除, 结束任务, 配置]
+      - method: POST
+        path: /admin/fenJianOperationsKanban
+        handler: FenJianOperationsKanban
+        keywords: [分拣, 运营看板]
+      - method: POST
+        path: /admin/fenJianDrinkBalance
+        handler: FenJianDrinkBalance
+        keywords: [余额, 分拣, 车辆甜品饮料调平]
+      - method: POST
+        path: /admin/fenJianCarGPS
+        handler: FenJianCarGPS
+        keywords: [分拣, 读取分拣车绑定设备实时状态信息]
+      - method: POST
+        path: /admin/fenJianCarGPSBatch
+        handler: FenJianCarGPSBatch
+        keywords: [分拣, 批量读取分拣车位置信息]
+      - method: GET
+        path: /callback/carDriverLocation
+        handler: FenJianCarDriverLocationCallback
+        keywords: [位置, 分拣, 司机位置回调, 选址]
+
+  - name: fenjianpoint
+    dsl: api/fenjianpoint/routes.yaml
+    route_count: 6
+    routes:
+      - method: POST
+        path: /tallyman/fenJianPointPre
+        handler: FenJianPointCommon
+        keywords: [不走, 分拣, 点位, 点位预分拣, 理货员, 直接渲染返回, 转发]
+      - method: POST
+        path: /tallyman/fenJianPointSumbit
+        handler: FenJianPointCommon
+        keywords: [分拣, 点位, 点位预分拣上架, 理货员, 转发]
+      - method: POST
+        path: /tallyman/tenJianPointFramePage
+        handler: FenJianPointCommon
+        keywords: [分拣, 是源码原始拼写, 点位, 点位预分拣首页, 理货员, 而非, 路径拼写, 转发]
+      - method: POST
+        path: /tallyman/fenJianPointCheckStock
+        handler: FenJianPointCommon
+        keywords: [分拣, 巡检, 库存, 查询调料库存, 检查, 点位, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianPointCharityCommoditySave
+        handler: FenJianPointCommon
+        keywords: [保存, 分拣, 商品, 慈善活动商品保存, 点位, 理货员, 转发]
+      - method: POST
+        path: /tallyman/fenJianPointCommon
+        handler: FenJianPointCommon
+        keywords: [不走, 分拣, 点位, 理货员, 直接渲染返回, 通用请求转发]
+
+  - name: globaldevice
+    dsl: api/globaldevice/routes.yaml
+    route_count: 11
+    routes:
+      - method: POST
+        path: /device/globalDeviceVersionList
+        handler: GlobalDeviceVersionList
+        keywords: [全局, 列表, 智能柜, 查询硬件版本号, 版本, 设备, 设备初始化]
+      - method: POST
+        path: /device/globalDeviceVersionInit
+        handler: GlobalDeviceVersionInit
+        keywords: [全局, 初始化中, 智能柜, 版本, 设备, 设备初始化]
+      - method: POST
+        path: /device/globalDeviceInitByEnv
+        handler: GlobalDeviceInitByEnv
+        keywords: [全局, 智能柜, 根据环境生成设备, 设备, 设备初始化]
+      - method: POST
+        path: /device/globalDeviceTmpByVersion
+        handler: GlobalDeviceTmpByVersion
+        keywords: [仅国内环境, 全局, 智能柜, 版本, 版本查询模板信息, 设备, 设备初始化]
+      - method: POST
+        path: /device/globalDeviceUpdateDeviceEnv
+        handler: GlobalDeviceUpdateDeviceEnv
+        keywords: [仅服务端使用, 修改, 全局, 列表, 取餐屏切换环境后通知国内环境修改, 智能柜, 更新, 设备, 设备列表]
+      - method: POST
+        path: /device/globalDeviceSignalConfigList
+        handler: GlobalDeviceSignalConfigList
+        keywords: [全局, 列表, 智能柜, 测试窗口, 获取全部信号, 设备, 配置]
+      - method: POST
+        path: /tallyman/globalDeviceSignalConfigList
+        handler: GlobalDeviceSignalConfigList
+        keywords: [全局, 共用同一, 列表, 别名, 智能柜, 测试窗口, 理货员, 获取全部信号, 设备, 配置]
+      - method: POST
+        path: /device/globalDeviceCateTypeList
+        handler: GlobalDeviceCateTypeList
+        keywords: [全局, 列表, 智能柜, 测试窗口, 获取设备类型, 设备]
+      - method: POST
+        path: /device/globalDeviceMotorConfigList
+        handler: GlobalDeviceMotorConfigList
+        keywords: [全局, 列表, 智能柜, 测试窗口, 获取电机列表, 设备, 配置]
+      - method: POST
+        path: /tallyman/globalDeviceMotorConfigList
+        handler: GlobalDeviceMotorConfigList
+        keywords: [全局, 共用同一, 列表, 别名, 智能柜, 测试窗口, 理货员, 获取电机列表, 设备, 配置]
+      - method: POST
+        path: /device/globalDeviceOldImeiDelete
+        handler: GlobalDeviceOldImeiDelete
+        keywords: [中国新加坡各调一下, 全局, 删除, 智能柜, 设备, 设备删除]
+
+  - name: investor
+    dsl: api/investor/routes.yaml
+    route_count: 28
+    routes:
+      - method: POST
+        path: /investor/compensationHomePage
+        handler: InvestorCompensationHomePage
+        keywords: [投资人, 投资商, 赔付页面]
+      - method: POST
+        path: /investor/compensationHistory
+        handler: InvestorCompensationHistory
+        keywords: [投资人, 投资商, 查询记录, 赔付页面]
+      - method: POST
+        path: /investor/login
+        handler: InvestorLogin
+        keywords: [投资人, 投资商, 日志, 登录]
+      - method: POST
+        path: /investor/changePassword
+        handler: InvestorChangePassword
+        keywords: [修改密码, 投资人, 投资商]
+      - method: POST
+        path: /investor/register
+        handler: InvestorRegister
+        keywords: [投资人, 投资商, 注册]
+      - method: POST
+        path: /investor/delete
+        handler: InvestorDelete
+        keywords: [删除, 投资人, 投资商, 注销]
+      - method: POST
+        path: /investor/home
+        handler: InvestorHome
+        keywords: [投资人, 投资商, 首页]
+      - method: POST
+        path: /investor/pointList
+        handler: InvestorPointList
+        keywords: [列表, 投资人, 投资商, 查询点位列表, 点位, 点位列表]
+      - method: POST
+        path: /investor/recommendPointList
+        handler: InvestorRecommendPointList
+        keywords: [列表, 投资人, 投资商, 推荐点位列表, 点位, 点位列表]
+      - method: POST
+        path: /investor/recommendPointDetail
+        handler: InvestorRecommendPointDetail
+        keywords: [投资人, 投资商, 推荐点位详情, 点位, 详情]
+      - method: POST
+        path: /investor/myPointList
+        handler: InvestorMyPointList
+        keywords: [列表, 我的点位列表, 投资人, 投资商, 点位, 点位列表]
+      - method: POST
+        path: /investor/myPointDetail
+        handler: InvestorMyPointDetail
+        keywords: [我的点位详情, 投资人, 投资商, 点位, 详情]
+      - method: POST
+        path: /investor/financeOverview
+        handler: InvestorFinanceOverview
+        keywords: [参数, 层调用时传了额外, 投资人, 投资商]
+      - method: POST
+        path: /investor/financeStatement
+        handler: InvestorFinanceStatement
+        keywords: [投资人, 投资商, 状态, 统计]
+      - method: POST
+        path: /investor/financeStatementConfirm
+        handler: InvestorFinanceStatementConfirm
+        keywords: [投资人, 投资商, 状态, 统计]
+      - method: POST
+        path: /investor/menu
+        handler: InvestorMenu
+        keywords: [投资人, 投资商, 菜单]
+      - method: POST
+        path: /investor/menuUpdatePrice
+        handler: InvestorMenuUpdatePrice
+        keywords: [修改, 修改价格, 投资人, 投资商, 更新, 菜单]
+      - method: POST
+        path: /investor/orderDetail
+        handler: InvestorOrderDetail
+        keywords: [投资人, 投资订单详情, 订单, 订单详情, 详情]
+      - method: POST
+        path: /investor/inventoryRestockingRecord
+        handler: InvestorInventoryRestockingRecord
+        keywords: [库存, 投资人, 投资商, 补货记录, 记录]
+      - method: POST
+        path: /investor/investorList
+        handler: InvestorList
+        keywords: [列表, 投资人, 投资商, 获取投资商列表]
+      - method: POST
+        path: /investor/switchInvestor
+        handler: InvestorSwitchInvestor
+        keywords: [切换投资商, 投资人, 投资商]
+      - method: POST
+        path: /investor/updateExpoToken
+        handler: InvestorUpdateExpoToken
+        keywords: [修改, 投资人, 投资商, 更新]
+      - method: POST
+        path: /investor/powerOutageList
+        handler: InvestorPowerOutageList
+        keywords: [列表, 功耗, 投资人, 投资商, 电量, 获取停电列表]
+      - method: POST
+        path: /investor/powerOutageSave
+        handler: InvestorPowerOutageSave
+        keywords: [保存, 保存停电记录, 功耗, 投资人, 投资商, 电量]
+      - method: POST
+        path: /investor/powerOutageDelete
+        handler: InvestorPowerOutageDelete
+        keywords: [删除, 删除停电记录, 功耗, 投资人, 投资商, 电量]
+      - method: POST
+        path: /investor/fullRestockOrderList
+        handler: InvestorFullRestockOrderList
+        keywords: [列表, 库存, 投资人, 投资商, 获取补满货记录, 订单, 订单列表]
+      - method: POST
+        path: /investor/fullRestockOrderSave
+        handler: InvestorFullRestockOrderSave
+        keywords: [保存, 保存补满货记录, 库存, 投资人, 投资商, 订单]
+      - method: POST
+        path: /investor/fullRestockOrderDelete
+        handler: InvestorFullRestockOrderDelete
+        keywords: [删除, 删除补满货记录, 库存, 投资人, 投资商, 订单]
+
+  - name: lark
+    dsl: api/lark/routes.yaml
+    route_count: 3
+    routes:
+      - method: POST
+        path: /lark/alertNotice/callback
+        handler: LarkAlertNoticeCallback
+        keywords: [告警, 通知, 预警卡片回调, 飞书, 验证逻辑]
+      - method: POST
+        path: /lark/menu/priceStrategyList
+        handler: LarkMenuPriceStrategyList
+        keywords: [列表, 获取菜单价格策略, 菜单, 飞书]
+      - method: POST
+        path: /lark/point/typeList
+        handler: LarkPointTypeList
+        keywords: [列表, 点位, 获取点位类型列表, 飞书]
+
+  - name: locationintentservice
+    dsl: api/locationintentservice/routes.yaml
+    route_count: 14
+    routes:
+      - method: POST
+        path: /admin/location-intent/create
+        handler: CreateLocationIntent
+        keywords: [位置, 内联逻辑, 分类, 创建, 新增, 新增点位意向, 校验, 统计, 补货, 选址]
+      - method: POST
+        path: /admin/location-intent/getById
+        handler: GetLocationIntentById
+        keywords: [位置, 内联逻辑, 分类, 查询单个点位意向, 校验, 调用, 选址]
+      - method: POST
+        path: /admin/location-intent/getByPage
+        handler: ListLocationIntents
+        keywords: [位置, 分页查询点位意向, 列表, 选址]
+      - method: POST
+        path: /admin/location-intent/updateById
+        handler: UpdateLocationIntent
+        keywords: [位置, 修改, 内联逻辑, 更新, 更新点位意向, 校验, 补货, 选址]
+      - method: POST
+        path: /admin/location-intent/delete
+        handler: DeleteLocationIntent
+        keywords: [位置, 删除, 删除点位意向, 校验, 选址]
+      - method: POST
+        path: /admin/location-intent/getCumstomerNameByCond
+        handler: GetLocationIntentCustomerNameByCond
+        keywords: [位置, 区域, 已存在的客户经理名字, 查询, 校验, 至少有一组非空, 选址]
+      - method: POST
+        path: /admin/location-intent/getManagerListUnderManager
+        handler: GetManagerListUnderManager
+        keywords: [位置, 列表, 查询其下属经理列表, 管理, 获取客户经理列表, 获取当前用户, 选址]
+      - method: POST
+        path: /admin/location-intent/refreshLocationIntentOrg
+        handler: RefreshLocationIntentOrg
+        keywords: [位置, 刷新点位意图的组织架构, 选址, 配置]
+      - method: POST
+        path: /admin/location-intent/syncBitableFromDB
+        handler: SyncBitableFromDB
+        keywords: [位置, 包的定时任务函数, 同步点位意图到多维表格, 调用, 选址]
+      - method: POST
+        path: /admin/location-intent/submitToLarkApproval
+        handler: SubmitToLarkApproval
+        keywords: [位置, 审批, 提交点位意图到, 校验, 设置为提交中状态, 调用, 选址, 飞书]
+      - method: POST
+        path: /admin/location-intent/syncApprovalStatus
+        handler: SyncApprovalStatus
+        keywords: [位置, 同步点位意图审批状态, 统计, 选址]
+      - method: POST
+        path: /admin/location-intent/statisticLocationIntentByManager
+        handler: StatisticLocationIntentByManager
+        keywords: [位置, 管理, 统计, 统计客户经理的点位意图, 选址]
+      - method: POST
+        path: /admin/location-intent/bdConversionFunnelReport
+        handler: GetBDConversionFunnelReport
+        keywords: [位置, 必填, 报表, 校验, 版本, 转化漏斗报表, 选址]
+      - method: POST
+        path: /admin/location-intent/transitionStatus
+        handler: TransitionLocationIntentStatus
+        keywords: [位置, 状态流转, 统计, 选址]
+
+  - name: member
+    dsl: api/member/routes.yaml
+    route_count: 27
+    routes:
+      - method: POST
+        path: /app/memberInfo
+        handler: AppMemberInfo
+        keywords: [会员, 信息, 获取用户会员信息]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberScoreRecord
+        handler: AppMemberScoreRecord
+        keywords: [会员, 获取用户会员积分明细, 记录]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberSubscription
+        handler: AppMemberSubscription
+        keywords: [会员, 订阅, 订阅会员]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberCancelSubscription
+        handler: AppMemberCancelSubscription
+        keywords: [会员, 取消, 订阅, 订阅状态取消]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberSubscriptionPay
+        handler: AppMemberSubscriptionPay
+        keywords: [会员, 支付, 订阅, 订阅会员支付]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberOrderCheck
+        handler: AppMemberOrderCheck
+        keywords: [会员, 会员订单, 会员订单状态查询, 巡检, 检查, 订单]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberPauseStatusOpen
+        handler: AppMemberPauseStatusOpen
+        keywords: [会员, 会员暂停状态, 开启暂停, 开门, 统计]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberPauseStatusEdit
+        handler: AppMemberPauseStatusEdit
+        keywords: [会员, 会员暂停状态, 修改, 统计]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberPauseStatusRecord
+        handler: AppMemberPauseStatusRecord
+        keywords: [会员, 会员暂停状态, 统计, 记录]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberCardBuyRecord
+        handler: AppMemberCardBuyRecord
+        keywords: [会员, 会员购买记录, 记录]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberCashbackSelect
+        handler: AppMemberCashbackSelect
+        keywords: [会员, 会员返现]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberCardList
+        handler: AppMemberCardList
+        keywords: [会员, 会员卡片列表, 列表]
+        service_file: service/member.yaml
+      - method: POST
+        path: /app/memberCardChange
+        handler: AppMemberCardChange
+        keywords: [会员, 会员卡片, 切换]
+        service_file: service/member.yaml
+      - method: POST
+        path: /admin/companyMemberConfig
+        handler: AdminCompanyMemberConfig
+        keywords: [企业, 会员, 公司, 后台配置积分, 配置]
+        service_file: service/member.yaml
+      - method: POST
+        path: /admin/companyMemberRecord
+        handler: AdminCompanyMemberRecord
+        keywords: [企业, 会员, 公司, 后台查询积分明细, 字段兼容, 层支持, 记录]
+        service_file: service/member.yaml
+      - method: POST
+        path: /admin/userMemberOrderUpdate
+        handler: AdminUserMemberOrderUpdate
+        keywords: [会员, 会员订单, 修改, 更新, 用户, 管理员处理会员退订, 订单, 退款]
+        service_file: service/member.yaml
+      # 抽奖路由已迁移: App端→activity, Admin端→admin
+
+  - name: pay
+    dsl: api/pay/routes.yaml
+    route_count: 4
+    routes:
+      - method: POST
+        path: /api/pay/testRequest
+        handler: TestRequestPay
+        keywords: [Adyen支付, 信息, 内联实现, 支付, 校验, 测试发起支付, 订单, 非空]
+      - method: POST
+        path: /api/pay/notify/hitpay
+        handler: PayNotifyHitPay
+        keywords: [内联实现, 支付, 支付通知, 智能柜, 统计, 解析所有字段, 设备]
+      - method: POST
+        path: /api/pay/testRequestPayMethod
+        handler: TestRequestPayMethod
+        keywords: [Adyen支付, 信息, 内联实现, 强制设, 支付, 测试获取支付配置, 统计, 计数]
+      - method: POST
+        path: /api/callback/omise
+        handler: OmiseCallback
+        keywords: [事件, 关门, 内联实现, 创建, 处理两类, 支付, 支付回调, 新增, 智能柜, 统计, 订单, 设备, 退款]
+
+  - name: point
+    dsl: api/point/routes.yaml
+    route_count: 1
+    routes:
+      - method: POST
+        path: /admin/point/recoverFoodSafety
+        handler: AdminRecoverFoodSafety
+        keywords: [恢复食安停业, 点位]
+
+  - name: proxy
+    dsl: api/proxy/routes.yaml
+    route_count: 1
+    routes:
+      - method: ANY
+        path: {prefix}/*path
+        handler: Proxy
+        keywords: [中的所有, 代理, 动态路由, 统计, 通用服务代理转发, 遍历]
+
+  - name: report
+    dsl: api/report/routes.yaml
+    route_count: 51
+    routes:
+      - method: POST
+        path: /admin/dayReportManageV3
+        handler: AdminDayReportManageV3
+        keywords: [报表, 日报, 每日数据, 管理]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/dayReportManageV3Export
+        handler: AdminDayReportManageV3Export
+        keywords: [导出, 手动, 报表, 日报, 每日数据, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /adminDay/pointList
+        handler: AdminDayPointList
+        keywords: [列表, 查询点位列表, 每日数据, 点位, 点位列表]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/dayReportManageV4
+        handler: AdminDayReportManageV4
+        keywords: [报表, 日报, 查询日数据, 每日数据, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/hourReportManageV4
+        handler: AdminHourReportManageV4
+        keywords: [分小时数据, 分时数据, 小时报表, 报表, 日报, 每日数据, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/hourReportManageCommodityV4
+        handler: AdminHourReportManageCommodityV4
+        keywords: [分小时数据, 分时数据, 商品, 小时报表, 报表, 日报, 每日数据, 管理, 菜品销售]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportCommodityListV4
+        handler: AdminReportCommodityListV4
+        keywords: [列表, 商品, 商品列表, 商品库, 报表, 日报, 每日数据, 管理]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/dayReportManageV4Export
+        handler: AdminDayReportManageV4Export
+        keywords: [导出, 报表, 日报, 每日数据, 管理, 销售数据]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/dayReportManageUvV4Export
+        handler: AdminDayReportManageUvV4Export
+        keywords: [导出, 报表, 日报, 每日数据, 管理, 转化率数据]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/dayReportManageCommodityV4Export
+        handler: AdminDayReportManageCommodityV4Export
+        keywords: [商品, 导出, 报表, 日报, 每日数据, 管理, 菜品出库数据]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/dayReportManagePointCloseV4Export
+        handler: AdminDayReportManagePointCloseV4Export
+        keywords: [停业数据, 关门, 导出, 报表, 日报, 每日数据, 点位, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerTotalA
+        handler: AdminReportV5ManagerTotalA
+        keywords: [加盟商门店商户汇总报告, 商户数据口径, 报表, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportPointMonthConfig
+        handler: AdminReportPointMonthConfig
+        keywords: [个月的财务配置, 报表, 点位, 获取点位, 配置]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportPointMonthConfigSave
+        handler: AdminReportPointMonthConfigSave
+        keywords: [保存, 修改点位财务配置, 报表, 点位, 配置]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerOnePointA
+        handler: AdminReportV5ManagerOnePointA
+        keywords: [加盟商门店商户汇总报告, 单点位多月, 口径, 报表, 点位, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerMorePointA
+        handler: AdminReportV5ManagerMorePointA
+        keywords: [加盟商门店商户汇总报告, 口径, 多点位多月合并, 报表, 点位, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerTotalB
+        handler: AdminReportV5ManagerTotalB
+        keywords: [加盟商统计口径, 加盟商门店汇总报告, 报表, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerOnePointB
+        handler: AdminReportV5ManagerOnePointB
+        keywords: [加盟商门店汇总报告, 单点位多月, 口径, 报表, 点位, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerMorePointB
+        handler: AdminReportV5ManagerMorePointB
+        keywords: [加盟商门店汇总报告, 口径, 多点位多月合并, 报表, 点位, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerTotalC
+        handler: AdminReportV5ManagerTotalC
+        keywords: [口径, 报表, 管理, 自营门店汇总报告]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerOnePointC
+        handler: AdminReportV5ManagerOnePointC
+        keywords: [单点位多月, 口径, 报表, 点位, 管理, 自营门店汇总报告]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerMorePointC
+        handler: AdminReportV5ManagerMorePointC
+        keywords: [口径, 多点位多月合并, 报表, 点位, 管理, 自营门店汇总报告]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportPointList
+        handler: AdminReportPointList
+        keywords: [列表, 报表, 查询点位列表, 点位, 点位列表]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerTotalD
+        handler: AdminReportV5ManagerTotalD
+        keywords: [报表, 管理, 自营点位口径汇总]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerOnePointD
+        handler: AdminReportV5ManagerOnePointD
+        keywords: [单点位多月, 报表, 点位, 管理, 自营点位口径汇总]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5ManagerMorePointD
+        handler: AdminReportV5ManagerMorePointD
+        keywords: [多点位多月合并, 报表, 点位, 管理, 自营点位口径汇总]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/reportV5ManagerMorePointExport
+        handler: AdminReportV5ManagerMorePointExport
+        keywords: [导出, 手动, 报表, 数据多点位导出, 点位, 管理, 绑定]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/reportV5ActivitySubsidyExport
+        handler: AdminReportV5ActivitySubsidyExport
+        keywords: [导出, 手动, 报表, 活动, 活动补贴, 绑定, 营销]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5RefundList
+        handler: AdminReportV5RefundList
+        keywords: [列表, 报表, 退款, 退款列表, 默认]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/reportV5RefundListExport
+        handler: AdminReportV5RefundListExport
+        keywords: [列表, 导出, 手动, 报表, 绑定, 退款, 退款列表导出]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5MemberOrderList
+        handler: AdminReportV5MemberOrderList
+        keywords: [会员, 会员订单, 会员订阅订单, 列表, 报表, 订单, 订单列表, 默认]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/reportV5MemberOrderListExport
+        handler: AdminReportV5MemberOrderListExport
+        keywords: [会员, 会员订单, 会员订阅订单导出, 列表, 导出, 手动, 报表, 绑定, 订单, 订单列表]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV5StockList
+        handler: AdminReportV5StockList
+        keywords: [列表, 库存, 库存报告, 报表, 服务, 注意调用的是]
+        service_file: service/inventory.yaml
+      - method: GET
+        path: /admin/reportV5StockListExport
+        handler: AdminReportV5StockListExport
+        keywords: [列表, 导出, 库存, 库存报告导出, 手动, 报表, 绑定]
+        service_file: service/inventory.yaml
+      - method: GET
+        path: /admin/reportStockDailySnapshot
+        handler: AdminReportStockDailySnapshot
+        keywords: [库存, 库存快照明细表, 手动, 报表, 每日]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/reportTicketV5
+        handler: AdminReportTicketV5
+        keywords: [优惠券, 优惠券报表, 卡券, 报表, 无参数]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/reportPointExport
+        handler: AdminReportPointExport
+        keywords: [导出, 报表, 无参数, 点位, 点位下载]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/reportTaskLog
+        handler: AdminReportTaskLog
+        keywords: [手动, 报表, 日志, 绑定, 补货地图下载]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportTaskinfoLog
+        handler: AdminReportTaskInfoLog
+        keywords: [信息, 报表, 日志, 补货地图获取]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportProductSale
+        handler: AdminReportProductSale
+        keywords: [产品, 商品, 报表, 获取商品销量, 销售]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportProductSorting
+        handler: AdminReportProductSorting
+        keywords: [产品, 商品, 商品分拣数据, 报表]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportKitchenInventory
+        handler: AdminReportKitchenInventory
+        keywords: [央厨库存, 库存, 报表]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV6ManagerOneMonth
+        handler: AdminReportV6ManagerOneMonth
+        keywords: [报表, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV6ManagerOneMonthV2
+        handler: AdminReportV6ManagerOneMonth
+        keywords: [复用同一, 报表, 注册了两个, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV6ManagerBdOneMonth
+        handler: AdminReportV6ManagerBdOneMonth
+        keywords: [口径, 报表, 管理]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportV6ManagerOneMonthTotal
+        handler: AdminReportV6ManagerOneMonthTotal
+        keywords: [报表, 报表总计, 管理]
+        service_file: service/report.yaml
+      - method: GET
+        path: /admin/reportGtoExport
+        handler: AdminReportGtoExport
+        keywords: [导出, 手动, 报表, 报表导出, 绑定]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/monthlyFinancialConfig
+        handler: AdminMonthlyFinancialConfig
+        keywords: [月度财务配置查询, 状态码而非, 配置, 错误时返回]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/monthlyFinancialConfigUpdate
+        handler: AdminMonthlyFinancialConfigUpdate
+        keywords: [修改, 修改月度点位配置, 更新, 根据, 配置, 错误时返回]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/reportConsumableStat
+        handler: AdminReportConsumableStat
+        keywords: [报表, 统计, 耗材统计报表]
+        service_file: service/report.yaml
+      - method: POST
+        path: /admin/recalcReportPoint
+        handler: AdminRecalcReportPoint
+        keywords: [报表, 点位, 重算点位报表数据]
+        service_file: service/report.yaml
+
+  - name: seminar
+    dsl: api/seminar/routes.yaml
+    route_count: 13
+    routes:
+      - method: POST
+        path: /api/v1/public/seminar/slots
+        handler: GetAvailableSlots
+        keywords: [培训, 获取可预订的时间槽]
+      - method: POST
+        path: /api/v1/public/seminar/book
+        handler: BookSeminar
+        keywords: [培训, 预订研讨会]
+      - method: POST
+        path: /api/v1/admin/seminar/schedule
+        handler: CreateSchedule
+        keywords: [创建, 创建研讨会时间表, 培训, 新增]
+      - method: GET
+        path: /api/v1/admin/seminar/schedule/list
+        handler: GetScheduleList
+        keywords: [列表, 培训, 获取时间表列表]
+      - method: PUT
+        path: /api/v1/admin/seminar/schedule
+        handler: UpdateSchedule
+        keywords: [修改, 培训, 更新, 更新时间表]
+      - method: DELETE
+        path: /api/v1/admin/seminar/schedule
+        handler: DeleteSchedule
+        keywords: [删除, 删除时间表, 培训, 软删除]
+      - method: POST
+        path: /api/v1/admin/seminar/slots/generate
+        handler: GenerateSlots
+        keywords: [培训, 手动触发时间槽生成]
+      - method: GET
+        path: /api/v1/admin/seminar/slots
+        handler: GetSlots
+        keywords: [培训, 获取时间槽列表]
+      - method: GET
+        path: /api/v1/admin/seminar/bookings
+        handler: GetBookings
+        keywords: [培训, 获取预订列表]
+      - method: POST
+        path: /api/v1/admin/seminar/booking/cancel
+        handler: CancelBooking
+        keywords: [取消, 取消预订, 培训]
+      - method: GET
+        path: /api/v1/admin/seminar/stats
+        handler: GetSeminarStats
+        keywords: [培训, 统计, 获取研讨会统计数据]
+      - method: POST
+        path: /api/v1/admin/seminar/calendar/setup
+        handler: SetupCalendar
+        keywords: [培训, 设置日历共享权限]
+      - method: GET
+        path: /api/v1/admin/seminar/calendar/verify
+        handler: VerifyCalendarSharing
+        keywords: [培训, 核销, 验证日历共享状态]
+
+  - name: state
+    dsl: api/state/routes.yaml
+    route_count: 6
+    routes:
+      - method: POST
+        path: /api/state/log
+        handler: ApiStateLog
+        keywords: [内联实现, 创建, 打点日志上报, 新增, 日志, 版本, 状态, 统计, 解析, 逐条构建]
+      - method: POST
+        path: /api/state/unsafe/log
+        handler: ApiStateLog
+        keywords: [使用同一, 免鉴权, 打点日志上报, 日志, 状态, 统计, 路径不同可能用于免鉴权场景]
+      - method: POST
+        path: /api/ad/report
+        handler: ApiAdReport
+        keywords: [信息, 内联实现, 报表, 点击上报, 生成]
+      - method: POST
+        path: /api/email/track
+        handler: ApiEmailReport
+        keywords: [上报, 报表, 邮件]
+      - method: POST
+        path: /api/config/get
+        handler: ApiConfig
+        keywords: [为空直接返回空, 内联实现, 调用, 配置, 配置获取]
+      - method: GET
+        path: /api/v1/order/refund/callback
+        handler: ApiEmailOrderRefund
+        keywords: [订单, 退款, 邮箱退款回调]
+
+  - name: sysdict
+    dsl: api/sysdict/routes.yaml
+    route_count: 10
+    routes:
+      - method: POST
+        path: /admin/sys-dict/save
+        handler: SaveSysDict
+        keywords: [保存, 保存字典项, 必填, 新增, 更新, 系统字典, 配置]
+      - method: POST
+        path: /admin/sys-dict/delete
+        handler: DeleteSysDict
+        keywords: [删除, 删除字典项, 系统字典, 设置, 逻辑删除, 配置]
+      - method: POST
+        path: /admin/sys-dict/getById
+        handler: GetSysDictById
+        keywords: [系统字典, 获取字典项, 配置]
+      - method: POST
+        path: /admin/sys-dict/list
+        handler: ListSysDicts
+        keywords: [列表, 可筛选启用, 字典类型查询字典项列表, 按模块, 系统字典, 配置, 默认]
+      - method: POST
+        path: /api/sys-dict/list
+        handler: ListSysDicts
+        keywords: [共用同一, 列表, 别名路由, 字典类型查询字典项列表, 按模块, 系统字典, 配置]
+      - method: POST
+        path: /admin/sys-dict/batchAdd
+        handler: BatchAddSysDict
+        keywords: [元素, 必填, 批量添加字典, 系统字典, 跳过, 配置]
+      - method: POST
+        path: /admin/sys-dict/batchDelete
+        handler: BatchDeleteSysDict
+        keywords: [删除, 批量删除, 的无效, 系统字典, 过滤, 配置]
+      - method: POST
+        path: /admin/sys-dict/batchUpdate
+        handler: BatchUpdateSysDict
+        keywords: [修改, 必填, 批量更新, 新增, 更新, 系统字典, 配置]
+      - method: POST
+        path: /admin/sys-dict/fuzzySearchModuleCode
+        handler: FuzzySearchModuleCode
+        keywords: [分页查询, 搜索, 查询, 模糊搜索模块编码, 默认]
+      - method: POST
+        path: /admin/sys-dict/fuzzySearchDictCode
+        handler: FuzzySearchDictCode
+        keywords: [分页查询, 可按, 搜索, 查询, 模糊搜索字典类型编码, 过滤]
+
+  - name: takeaway
+    dsl: api/takeaway/routes.yaml
+    route_count: 20
+    routes:
+      - method: POST
+        path: /admin/pointTakeawaySave
+        handler: AdminPointTakeawaySave
+        keywords: [保存, 外卖, 点位, 点位外卖平台配置]
+      - method: POST
+        path: /admin/pointTakeawaySearch
+        handler: AdminPointTakeawaySearch
+        keywords: [外卖, 搜索, 查看, 查询, 点位, 点位外卖平台配置]
+      - method: POST
+        path: /admin/pointTakeawayDelete
+        handler: AdminPointTakeawayDelete
+        keywords: [删除, 外卖, 点位, 点位外卖平台配置]
+      - method: POST
+        path: /admin/takeawayCommodityList
+        handler: AdminTakeawayCommodityList
+        keywords: [列表, 商品, 商品列表, 外卖, 查询外卖门店商品列表]
+      - method: POST
+        path: /admin/takeawayCommodityBindSave
+        handler: AdminTakeawayCommodityBindSave
+        keywords: [保存, 商品, 外卖, 外卖门店商品, 绑定菜单商品]
+      - method: POST
+        path: /admin/pointTakeawayBindMenu
+        handler: AdminPointTakeawayBindMenu
+        keywords: [外卖, 点位, 点位外卖平台配置, 绑定菜单, 菜单]
+      - method: POST
+        path: /admin/pointTakeawayMenuSync
+        handler: AdminPointTakeawayMenuSync
+        keywords: [修改, 内联逻辑, 外卖, 如果, 异步调用, 更新, 点位, 点位外卖平台刷新菜单, 菜单]
+      - method: POST
+        path: /admin/updateTakeawayBusinessTime
+        handler: UpdateTakeawayBusinessTime
+        keywords: [修改, 外卖, 更新, 更新外卖营业时间]
+      - method: GET
+        path: /admin/grabDashboard
+        handler: GetGrabDashboard
+        keywords: [仪表盘, 数据看板, 看板, 获取]
+      - method: POST
+        path: /doordash/notify
+        handler: TakeawayDoordashNotify
+        keywords: [不做任何处理, 外卖, 柜门, 统一接收, 返回空]
+      - method: POST
+        path: /doordash/orderNotify
+        handler: DashOrderNotify
+        keywords: [成功返回, 柜门, 而非, 订单, 订单接收, 请求类型用]
+      - method: GET
+        path: /doordash/pullMenuUpdate/:location_id
+        handler: TakeawayDoordashPullMenuUpdate
+        keywords: [位置, 修改, 外卖, 更新, 柜门, 菜单, 菜单更新, 选址]
+      - method: POST
+        path: /doordash/dasherStatus
+        handler: DoorDashDasherStatus
+        keywords: [柜门, 统计, 订单配送状态接收]
+      - method: POST
+        path: /uber/orderNotify
+        handler: UberOrderNotify
+        keywords: [订单, 订单接收]
+      - method: POST
+        path: /grab/oauth/token
+        handler: GrabOauthToken
+        keywords: [来获取]
+      - method: GET
+        path: /grab/merchant/menu
+        handler: GrabMerchantMenu
+        keywords: [主动来获取菜单, 序列化后日志打印, 类型, 菜单, 返回]
+      - method: POST
+        path: /grab/orders
+        handler: GrabNotifyOrders
+        keywords: [主动推送订单, 订单]
+      - method: POST
+        path: /grab/webhook
+        handler: GrabWebhook
+        keywords: [不做任何处理, 返回空]
+      - method: PUT
+        path: /grab/order/state
+        handler: GrabOrderState
+        keywords: [主动同步订单状态, 状态, 统计, 订单]
+      - method: POST
+        path: /grab/updateOrderDetail
+        handler: GrabUpdateOrderDetail
+        keywords: [修改, 更新, 更新外卖订单信息, 订单, 订单详情, 详情]
+
+  - name: tallyman
+    dsl: api/tallyman/routes.yaml
+    route_count: 84
+    routes:
+      - method: POST
+        path: /tallyman/userLogin
+        handler: TallymanCommon
+        keywords: [日志, 理货员, 理货员登录, 用户, 登录, 路由指向, 通用转发]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/userUpdatePassword
+        handler: TallymanCommon
+        keywords: [修改, 层有密码强度校验, 更新, 理货员, 理货员修改密码, 用户, 路由指向]
+      - method: POST
+        path: /tallyman/pointList
+        handler: TallymanCommon
+        keywords: [列表, 点位, 点位列表, 理货员, 理货员点位列表, 路由指向, 默认]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/pointInfo
+        handler: TallymanCommon
+        keywords: [信息, 定义在, 点位, 理货员, 理货员点位详情, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/pointCommodity
+        handler: TallymanCommon
+        keywords: [商品, 定义在, 点位, 点位商品库, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/commodityPutInPre
+        handler: TallymanCommon
+        keywords: [商品, 定义在, 理货员, 路由指向, 预上架试算]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/commodityPutInSubmit
+        handler: TallymanCommon
+        keywords: [上架提交, 商品, 定义在, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/commodityBalance
+        handler: TallymanCommon
+        keywords: [余额, 商品, 定义在, 理货员, 调平, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/commodityDispose
+        handler: TallymanCommon
+        keywords: [商品, 定义在, 理货员, 路由指向, 销货]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/operationRecord
+        handler: TallymanCommon
+        keywords: [查询理货员操作记录, 理货员, 记录, 路由指向, 默认]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/operationDetail
+        handler: TallymanCommon
+        keywords: [定义在, 查询理货员操作明细, 理货员, 详情, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/getPointAlarmList
+        handler: TallymanCommon
+        keywords: [列表, 定义在, 点位, 物料告警列表查询, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/updatePointAlarm
+        handler: TallymanCommon
+        keywords: [修改, 定义在, 更新, 点位, 物料告警下发, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/packingBagFull
+        handler: TallymanCommon
+        keywords: [层有复杂业务逻辑, 打包袋补满, 理货员, 路由指向]
+      - method: POST
+        path: /tallyman/packingBagSearch
+        handler: TallymanCommon
+        keywords: [定义在, 打包袋查询, 搜索, 查询, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/commodityPutInNewPre
+        handler: TallymanCommon
+        keywords: [剩余预上架, 商品, 根据当日分拣, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/commodityPutInNewSubmit
+        handler: TallymanCommon
+        keywords: [分拣上架提交, 商品, 定义在, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsPointList
+        handler: TallymanCommon
+        keywords: [列表, 点位, 点位列表, 理货员, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsDeviceDetail
+        handler: TallymanCommon
+        keywords: [智能柜, 理货员, 设备, 设备详情, 详情, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /devicex/toolsDeviceDetail
+        handler: TallymanCommon
+        keywords: [智能柜, 理货员, 设备, 设备详情, 详情, 路径别名, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsDeviceMqtt
+        handler: TallymanCommon
+        keywords: [智能柜, 暂停, 理货员, 设备, 运维人员, 通知]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsFaultSubmit
+        handler: TallymanCommon
+        keywords: [处理故障, 故障, 理货员, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsErrorSubmit
+        handler: TallymanCommon
+        keywords: [处理异常, 理货员, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsFaultRecords
+        handler: TallymanCommon
+        keywords: [故障, 故障记录, 理货员, 记录, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsErrorRecords
+        handler: TallymanCommon
+        keywords: [异常记录, 理货员, 记录, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsGetRunParam
+        handler: TallymanCommon
+        keywords: [查询运行参数, 理货员, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsGetErrorOrder
+        handler: TallymanCommon
+        keywords: [查询设备滞留订单, 理货员, 订单, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsSendErrorOrder
+        handler: TallymanCommon
+        keywords: [处理滞留订单, 理货员, 订单, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsSendErrorOrderRecords
+        handler: TallymanCommon
+        keywords: [理货员, 订单, 订单处理记录, 记录, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsSendProductClearance
+        handler: TallymanCommon
+        keywords: [一键清仓, 产品, 商品, 理货员, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsWaitingSendAgain
+        handler: TallymanCommon
+        keywords: [待取盒餐盒, 理货员, 运维人员, 重新下发]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsPointStatusSwitch
+        handler: TallymanCommon
+        keywords: [恢复营业, 暂停营业, 点位, 理货员, 统计, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsProductRepeatAll
+        handler: TallymanCommon
+        keywords: [产品, 全部商品补发, 商品, 理货员, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsExceptionRecovery
+        handler: TallymanCommon
+        keywords: [异常恢复指令, 理货员, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsExceptionList
+        handler: TallymanCommon
+        keywords: [列表, 理货员, 设备问题点列表, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsSearchOrderList
+        handler: TallymanCommon
+        keywords: [列表, 小时内的订单, 搜索, 查询, 理货员, 订单, 订单列表, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsSearchOrderDetail
+        handler: TallymanCommon
+        keywords: [搜索, 查询, 理货员, 订单, 订单详情, 订单详细信息, 详情, 路由指向, 运维人员]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/toolsOrderProductMakeList
+        handler: TallymanCommon
+        keywords: [产品, 列表, 商品, 理货员, 订单, 订单商品炒制详情, 路由指向, 运维人员]
+        service_file: service/admin.yaml
+      - method: POST
+        path: /tallyman/toolsOrderSetError
+        handler: TallymanCommon
+        keywords: [理货员, 订单, 订单设置为异常, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsOrderContinueCooker
+        handler: TallymanCommon
+        keywords: [加热, 烹饪, 理货员, 订单, 订单继续运行, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceSignalingSend
+        handler: TallymanCommon
+        keywords: [定义在, 智能柜, 理货员, 设备, 路由指向, 运维设备信令发送]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceSignalingStatusQuery
+        handler: TallymanCommon
+        keywords: [定义在, 智能柜, 理货员, 统计, 设备, 路由指向, 运维设备信令发送后状态查询]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsOrderProductList
+        handler: TallymanCommon
+        keywords: [产品, 列表, 加热, 商品, 烹饪, 状态, 理货员, 统计, 表示取消, 订单, 订单餐盒状态查询, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsPointCloseHistory
+        handler: TallymanCommon
+        keywords: [关门, 点位, 点位停业历史记录, 理货员, 路由指向, 运维工具]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsPointOpenSwitch
+        handler: TallymanCommon
+        keywords: [开门, 查询是否可以开启营业, 点位, 理货员, 路由指向, 运维工具]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsPointDeviceSetIng
+        handler: TallymanCommon
+        keywords: [智能柜, 查询设备设置信息, 点位, 理货员, 设备, 路由指向, 运维工具]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsGetStatusByKey
+        handler: TallymanCommon
+        keywords: [查询设备状态, 根据, 理货员, 统计, 运维工具]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/getMotorConfigList
+        handler: TallymanCommon
+        keywords: [列表, 理货员, 获取电机配置, 路由指向, 运维工具, 配置]
+        service_file: service/maintenance.yaml
+      - method: POST
+        path: /tallyman/tasksInitPage
+        handler: TallymanCommon
+        keywords: [初始页面, 理货, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/tasksDeviceMcuSignaling
+        handler: TallymanCommon
+        keywords: [循环查询, 智能柜, 状态, 理货, 理货员, 设备]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/tasksFinish
+        handler: TallymanCommon
+        keywords: [理货, 理货员, 理货完成, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/tasksFinishCheck
+        handler: TallymanCommon
+        keywords: [列表, 巡检, 检查, 理货, 理货员, 确定, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceStorageBoxDetail
+        handler: TallymanCommon
+        keywords: [丰巢柜数据查询, 定义在, 智能柜, 理货员, 设备, 详情, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceStorageBoxAction
+        handler: TallymanCommon
+        keywords: [丰巢柜清仓, 履约, 智能柜, 理货员, 设备, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceStorageBoxNoAgreement
+        handler: TallymanCommon
+        keywords: [丰巢柜, 智能柜, 未履约已出餐列表, 理货员, 设备, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceStorageBoxRepeat
+        handler: TallymanCommon
+        keywords: [丰巢柜未履约的, 履约, 智能柜, 理货员, 补单, 设备]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/containerShelfList
+        handler: TallymanCommon
+        keywords: [列表, 库存, 理货员, 理货工具, 货柜货道详情, 货道管理]
+        service_file: service/inventory.yaml
+      - method: POST
+        path: /tallyman/deviceXWorkInfo
+        handler: TallymanCommon
+        keywords: [信息, 定义在, 智能柜, 理货员, 获取设备运行信息, 设备, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceSignalingStatusBatchQuery
+        handler: TallymanCommon
+        keywords: [定义在, 智能柜, 理货员, 统计, 设备, 路由指向, 运维设备信令发送后批量状态查询]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/latestCustomerAssistRecord
+        handler: TallymanCommon
+        keywords: [定义在, 理货员, 获取最新的客户协助记录, 记录, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/customerAssistRecordSave
+        handler: TallymanCommon
+        keywords: [保存, 保存客户协助记录, 定义在, 理货员, 记录, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /devicex/customerAssistRecordSave
+        handler: TallymanCommon
+        keywords: [保存, 保存客户协助记录, 智能柜, 理货员, 记录, 设备, 路径别名, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/customerAssistRecordList
+        handler: TallymanCommon
+        keywords: [列表, 定义在, 理货员, 获取客户协助记录, 记录, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/menuCommodityList
+        handler: TallymanCommon
+        keywords: [列表, 商品, 商品列表, 理货员, 获取点位菜单列表, 菜单, 补发换菜, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/InventorycommodityChannel/adjustment/update
+        handler: TallymanCommon
+        keywords: [一键冷柜商品货道调整, 从小往大商品重排货道, 修改, 商品, 库存, 更新, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/InventorycommodityExpiredClear/save
+        handler: TallymanCommon
+        keywords: [一键过期商品清理, 保存, 商品, 定义在, 库存, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/InventorycommodityExpiredMod/save
+        handler: TallymanCommon
+        keywords: [保存, 修改商品有效期, 商品, 定义在, 库存, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/tasksList
+        handler: TallymanCommon
+        keywords: [列表, 理货, 理货员, 获取任务列表, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/pushDiscardBox
+        handler: TallymanCommon
+        keywords: [任务, 推出废弃餐盒, 推送, 理货, 理货员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/dealAlertLog
+        handler: TallymanCommon
+        keywords: [告警, 层调用, 日志, 理货员, 路由指向, 运维处理异常告警, 通知]
+        service_file: service/maintenance.yaml
+      - method: POST
+        path: /tallyman/handlePointLog
+        handler: TallymanCommon
+        keywords: [定义在, 日志, 点位, 点位上门处理, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/uploadPointLocation
+        handler: TallymanCommon
+        keywords: [上传, 上报点位经纬度, 位置, 点位, 理货员, 路由指向, 远程运维, 选址]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceIssueSubmit
+        handler: TallymanCommon
+        keywords: [提交设备问题反馈, 智能柜, 理货任务, 理货员, 设备, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceIssueList
+        handler: TallymanCommon
+        keywords: [列表, 智能柜, 理货任务, 理货员, 设备, 设备问题反馈列表, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceIssueDetail
+        handler: TallymanCommon
+        keywords: [智能柜, 理货任务, 理货员, 设备, 设备问题反馈详情, 详情, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/deviceIssueComplete
+        handler: TallymanCommon
+        keywords: [智能柜, 理货任务, 理货员, 设备, 设备问题反馈处理, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/pointOptionList
+        handler: TallymanCommon
+        keywords: [列表, 点位, 理货任务, 理货员, 获取点位列表, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/toolsFaultSubmitAll
+        handler: TallymanCommon
+        keywords: [一键处理故障, 故障, 理货员, 路由指向, 运维人员]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/errorOptionSelect
+        handler: TallymanCommon
+        keywords: [异常排查, 理货, 理货员, 路由指向]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/condimentCabinetTempChange
+        handler: TallymanCondimentCabinetTempChange
+        keywords: [更换调料柜模板, 独立, 理货员, 远程运维]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/condimentCabinetTempList
+        handler: TallymanCondimentCabinetTempList
+        keywords: [列表, 独立, 理货员, 获取调料柜模板, 远程运维]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/updatePointInfo
+        handler: TallymanCommon
+        keywords: [信息, 修改, 更新, 更新点位信息, 点位, 理货员, 路由指向, 远程运维]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/tallymanCommon
+        handler: TallymanCommon
+        keywords: [理货员, 直接读取, 透传, 通用请求转发入口]
+        service_file: service/tallyman.yaml
+      - method: POST
+        path: /tallyman/container/shelfStatus/update
+        handler: TallymanContainerShelfStatus
+        keywords: [修改, 更新, 理货, 理货员, 禁用, 统计, 货柜货道状态修改]
+        service_file: service/inventory.yaml
+
+  - name: ticket
+    dsl: api/ticket/routes.yaml
+    route_count: 12
+    routes:
+      - method: POST
+        path: /aiDeviceAdmin/ticketCreateUpdateConf
+        handler: AdminTicketCreateUpdateConf
+        keywords: [优惠券, 修改, 修改优惠券基础信息, 创建, 卡券, 新增, 智能柜, 更新, 设备]
+      - method: POST
+        path: /aiDeviceAdmin/ticketBaseConfDetail
+        handler: AdminTicketBaseConfDetail
+        keywords: [优惠券, 优惠券详情, 卡券, 智能柜, 设备, 详情]
+      - method: POST
+        path: /aiDeviceAdmin/ticketBaseConfList
+        handler: AdminTicketBaseConfList
+        keywords: [优惠券, 优惠券列表, 列表, 卡券, 时赋值给, 智能柜, 设备]
+      - method: POST
+        path: /tallyman/ticketBaseConfList
+        handler: AdminTicketBaseConfList
+        keywords: [优惠券, 优惠券列表, 共用同一, 列表, 别名, 卡券, 智能柜, 理货员, 设备]
+      - method: POST
+        path: /aiDeviceAdmin/ticketBaseConfStatus
+        handler: AdminTicketBaseConfStatus
+        keywords: [优惠券, 修改优惠券的状态, 卡券, 智能柜, 统计, 设备]
+      - method: POST
+        path: /aiDeviceAdmin/ticketSearchUser
+        handler: AdminTicketSearchUser
+        keywords: [优惠券, 卡券, 搜索, 搜索用户, 智能柜, 查询, 用户, 设备]
+      - method: POST
+        path: /aiDeviceAdmin/ticketSendUser
+        handler: AdminTicketSendUser
+        keywords: [优惠券, 卡券, 智能柜, 用户, 给用户发券, 设备]
+      - method: POST
+        path: /tallyman/ticketSendUser
+        handler: AdminTicketSendUser
+        keywords: [优惠券, 共用同一, 别名, 卡券, 智能柜, 理货员, 用户, 给用户发券, 设备]
+      - method: POST
+        path: /aiDeviceAdmin/ticketSearchUserTicket
+        handler: AdminTicketSearchUserTicket
+        keywords: [优惠券, 卡券, 搜索, 智能柜, 查询, 查询用户的优惠券, 用户, 设备]
+      - method: POST
+        path: /app/inputCodeGetTicket
+        handler: AppInputCodeGetTicket
+        keywords: [优惠券, 卡券, 输码领券]
+      - method: GET
+        path: /admin/reportTicketUserExport
+        handler: AdminReportTicketUserExport
+        keywords: [优惠券, 优惠券下载, 卡券, 导出, 报表, 用户]
+      - method: GET
+        path: /admin/reportTicketUserListExport
+        handler: AdminReportTicketUserListExport
+        keywords: [优惠券, 优惠券使用列表导出, 列表, 卡券, 导出, 报表, 用户, 用户列表]
+
+  - name: wechat
+    dsl: api/wechat/routes.yaml
+    route_count: 48
+    routes:
+      - method: POST
+        path: /wechat/orderTimes
+        handler: OrderTimes
+        keywords: [可用余量, 可选取货时间段, 层有本地业务逻辑, 微信, 智能柜, 计算, 订单, 设备]
+      - method: POST
+        path: /wechat/orderCreate
+        handler: OrderCreate
+        keywords: [创建, 创建订单, 微信, 新增, 订单]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderCancel
+        handler: OrderCancel
+        keywords: [取消, 取消订单, 微信, 订单]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderList
+        handler: WechatOrderList
+        keywords: [列表, 微信, 订单, 订单列表, 订单查询列表]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderListV2
+        handler: WechatOrderListV2
+        keywords: [列表, 微信, 版本, 订单, 订单列表, 订单查询列表]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderDetail
+        handler: WechatOrderDetail
+        keywords: [微信, 订单, 订单查询详情, 订单详情, 详情]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/takeFoodList
+        handler: TakeFoodList
+        keywords: [列表, 微信, 获取待取餐列表]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/takeClick
+        handler: TakeClick
+        keywords: [层直接返回, 微信, 无实际业务调用, 消息, 点击取餐]
+      - method: POST
+        path: /wechat/takeInfo
+        handler: WechatTakeInfo
+        keywords: [信息, 取餐信息, 微信]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/takeRefresh
+        handler: TakeRefresh
+        keywords: [列表, 刷新待取餐列表状态, 层复用, 已废弃, 废弃, 微信, 的逻辑]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getDeviceInfo
+        handler: GetDeviceInfo
+        keywords: [信息, 微信, 智能柜, 查询设备信息, 设备]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/menu
+        handler: WechatMenu
+        keywords: [微信, 获取菜单, 菜单]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getRecommendCommodity
+        handler: WechatGetRecommendCommodity
+        keywords: [信息再调, 先查, 商品, 层有业务逻辑, 微信, 智能柜, 查询推荐商品, 点位, 设备]
+      - method: POST
+        path: /wechat/getCommodityExtend
+        handler: WechatGetCommodityExtend
+        keywords: [商品, 微信, 查询商品扩展信息]
+        service_file: service/devicex.yaml
+      - method: POST
+        path: /wechat/notifyCallBack
+        handler: NotifyCallBack
+        keywords: [层有复杂逻辑, 微信, 支付完成回调, 时处理支付回调]
+        service_file: service/order.yaml
+      - method: POST
+        path: /wechat/refundNotifyCallBack
+        handler: RefundNotifyCallBack
+        keywords: [微信, 退款, 退款回调]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getPayInfo
+        handler: WechatGetPayInfo
+        keywords: [信息, 微信, 支付, 未支付的订单获取支付码]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/wechatTrial
+        handler: WechatTrial
+        keywords: [层有大量本地业务逻辑, 微信, 校验用户登录状态, 获取会员信息, 试算]
+      - method: POST
+        path: /wechat/userInfo
+        handler: WechatUserInfo
+        keywords: [信息, 微信, 查询用户信息, 用户]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/loginByCode
+        handler: WechatLoginByCode
+        keywords: [微信, 日志, 登录]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getPhoneByCode
+        handler: WechatGetPhoneByCode
+        keywords: [微信, 微信获取用户手机号]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getAccessToken
+        handler: WechatGetAccessToken
+        keywords: [层有业务逻辑, 微信, 微信获取, 环境直接返回测试, 生产环境校验]
+      - method: POST
+        path: /wechat/getUserTicket
+        handler: WechatGetUserTicket
+        keywords: [优惠券, 卡券, 微信, 查询用户优惠券列表, 用户]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getUserTicketBest
+        handler: WechatGetUserTicketBest
+        keywords: [优惠券, 卡券, 微信, 用户, 获取用户最优优惠券]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getUserTicketPopup
+        handler: WechatGetUserTicketPopup
+        keywords: [优惠券, 卡券, 弹窗, 微信, 用户, 用户优惠券弹窗提醒]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getUserTicketNew
+        handler: WechatGetUserTicketNew
+        keywords: [优惠券, 分页字段用, 卡券, 微信, 新版, 查询用户优惠券列表, 用户, 而非]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/searchPointList
+        handler: WechatSearchPointList
+        keywords: [上限, 列表, 均重置为, 微信, 搜索, 搜索点位列表, 查询, 点位, 点位列表, 超出或]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/pointDetail
+        handler: WechatPointDetail
+        keywords: [微信, 点位, 点位详情, 详情]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/menuArrivalAlert
+        handler: WechatMenuArrivalAlert
+        keywords: [到货, 告警, 开业提醒, 微信, 菜单, 通知]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/menuArrivalAlertCancel
+        handler: WechatMenuArrivalAlertCancel
+        keywords: [到货, 取消, 告警, 开业提醒, 微信, 菜单, 通知]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/searchOrderByPhone
+        handler: WechatSearchOrderByPhone
+        keywords: [微信, 搜索, 查询, 订单, 通过手机号查找订单]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getMenuByWeb
+        handler: WechatGetMenuByWeb
+        keywords: [微信, 获取菜单, 菜单]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/searchOrderByCommodityId
+        handler: WechatSearchOrderByCommodityId
+        keywords: [商品, 微信, 搜索, 查询, 查询订单, 订单, 通过菜品]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/putOutFoodByWeb
+        handler: WechatPutOutFoodByWeb
+        keywords: [发送取餐指令, 微信]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderDetailNoLogin
+        handler: WechatOrderDetailNoLogin
+        keywords: [微信, 无需登录, 日志, 登录, 订单, 订单详情, 详情]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderDetailOrderStatus
+        handler: WechatOrderDetailOrderStatus
+        keywords: [循环查询, 微信, 统计, 订单, 订单状态, 订单详情, 详情]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderPickupByH5NoLogin
+        handler: WechatOrderPickupByH5NoLogin
+        keywords: [取餐, 微信, 日志, 登录, 订单]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderDetailNoLoginV2
+        handler: WechatOrderDetailNoLoginV2
+        keywords: [一致的数据结构, 微信, 日志, 登录, 订单, 订单详情, 详情, 返回与]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/orderBindPhone
+        handler: WechatOrderBindPhone
+        keywords: [微信, 订单, 订单绑定手机号]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/applyRefund
+        handler: WechatApplyRefund
+        keywords: [微信, 申请退款, 退款]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/getRefundApply
+        handler: WechatGetRefundApply
+        keywords: [微信, 查看退款申请单, 退款]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/h5ApplyRefund
+        handler: H5ApplyRefund
+        keywords: [微信, 订单申请退款, 退款]
+        service_file: service/wechat.yaml
+      - method: POST
+        path: /wechat/submitFeedback
+        handler: WechatSubmitFeedback
+        keywords: [反馈, 微信, 智能柜, 注意调用的是, 统一反馈提交, 而非, 设备]
+      - method: POST
+        path: /wechat/submitFeedbackH5
+        handler: WechatSubmitFeedbackH5
+        keywords: [反馈, 微信, 无登录反馈提交, 智能柜, 注意调用的是, 而非, 设备]
+      - method: POST
+        path: /wechat/getNotifications
+        handler: WechatGetNotifications
+        keywords: [上限, 微信, 获取消息中心通知列表, 调用时传入, 超出重置为, 退款, 通知]
+      - method: POST
+        path: /wechat/markNotificationRead
+        handler: WechatMarkNotificationRead
+        keywords: [微信, 标记通知为已读, 通知]
+      - method: POST
+        path: /wechat/markAllNotificationsRead
+        handler: WechatMarkAllNotificationsRead
+        keywords: [微信, 标记所有通知为已读, 通知]
+      - method: POST
+        path: /wechat/getUnreadCount
+        handler: WechatGetUnreadCount
+        keywords: [微信, 统计, 获取未读通知数量, 计数]
+

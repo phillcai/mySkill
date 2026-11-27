@@ -1,0 +1,220 @@
+source_file: app/subcmd/scripts/device_temp.go
+line_count: 704
+functions:
+  - name: NewDeviceTemp
+    line: 22
+    receiver: null
+    params: []
+    returns: ["*DeviceTemp"]
+    logic: "创建DeviceTemp实例。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Command
+    line: 27
+    receiver: "*DeviceTemp"
+    params: []
+    returns: ["cli.Command"]
+    logic: "返回CLI命令: name=device_temp, alias=dt, usage=检查14天内有温度预警的设备并输出CSV文件。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Flags
+    line: 37
+    receiver: "*DeviceTemp"
+    params: []
+    returns: ["[]cli.Flag"]
+    logic: "返回命令行标志: -c(兼容框架), --days(分析天数，默认14)。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Action
+    line: 50
+    receiver: "*DeviceTemp"
+    params: []
+    returns: ["cli.ActionFunc"]
+    logic: "返回CLI动作函数，调用Execute(days)。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Execute
+    line: 60
+    receiver: "*DeviceTemp"
+    params: ["days int"]
+    returns: [error]
+    logic: "执行入口，调用CheckDeviceTempAlerts。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: CheckDeviceTempAlerts
+    line: 95
+    receiver: null
+    params: ["ctx *qms.Context", "days int"]
+    returns: [error]
+    logic: |
+      检查设备温度预警的主函数。
+      1. 获取所有活跃设备(SearchActiveAiDeviceList)
+      2. 遍历每个设备，获取点位信息
+      3. 分析冷柜(containerType=1)温度
+      4. 有调料柜(SpiceCabinetType>0)时分析调料柜(containerType=2)
+      5. 导出结果到CSV文件
+    dao_calls:
+      - dao.DeviceDao.SearchActiveAiDeviceList
+      - dao.AdminDao.SearchPointInfoById
+    service_calls: []
+    notes: ""
+
+  - name: getDevicesWithTempData
+    line: 153
+    receiver: null
+    params: ["ctx *qms.Context", "startTime time.Time", "endTime time.Time"]
+    returns: ["[]*model.AiDevice", "error"]
+    logic: |
+      获取有温度数据的设备(未使用，被SearchActiveAiDeviceList替代)。
+      通过JOIN ai_device_container_temperature获取。
+    dao_calls:
+      - dao.GormDB().Raw().Scan
+    service_calls: []
+    notes: "未使用"
+
+  - name: analyzeDeviceContainer
+    line: 170
+    receiver: null
+    params: ["ctx *qms.Context", "device *model.AiDevice", "pointInfo *model.Point", "containerType int32", "startTime time.Time", "endTime time.Time"]
+    returns: ["[]*TempAlert"]
+    logic: |
+      分析单个设备容器的温度数据。
+      1. 获取温度配置(getTempConfigForAnalysis)
+      2. 获取温度数据(GetDeviceContainerTypeTemperature)
+      3. 运行5种检测:
+         - checkHighTempAlertBatch (持续高温)
+         - checkAbnormalDefrostAlertBatch (化霜异常，仅有化霜功能时)
+         - checkCoolingEfficiencyAlertBatch (制冷效率下降，仅有化霜功能时)
+         - checkTempFluctuationAlertBatch (温度波动)
+         - checkTempRangeAlertBatch (温度范围)
+    dao_calls:
+      - dao.DeviceDao.GetDeviceContainerTypeTemperature
+    service_calls: []
+    notes: ""
+
+  - name: getTempConfigForAnalysis
+    line: 204
+    receiver: null
+    params: ["ctx *qms.Context", "deviceId int32", "spiceCabinetType int32", "containerType int32"]
+    returns: ["*TempConfig"]
+    logic: |
+      获取温度配置用于分析。从Redis缓存获取，key=temp_config_{deviceId}_{containerType}。
+      无配置则返回nil，不分析。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: hasDoorEventInWindow
+    line: 221
+    receiver: null
+    params: ["tempData []*model.AiDeviceContainerTemperature", "startIdx int", "endIdx int"]
+    returns: [bool]
+    logic: "检查索引窗口内是否有开门事件(EventType>1)。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: hasDoorEventInTimeWindow
+    line: 231
+    receiver: null
+    params: ["tempData []*model.AiDeviceContainerTemperature", "currentIdx int"]
+    returns: [bool]
+    logic: |
+      检查当前时间前10分钟/后30分钟内是否有开门事件(EventType>1)。
+      双向扫描。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: checkHighTempAlertBatch
+    line: 267
+    receiver: null
+    params: ["ctx *qms.Context", "device *model.AiDevice", "pointInfo *model.Point", "containerType int32", "config *TempConfig", "tempData []*model.AiDeviceContainerTemperature"]
+    returns: ["[]*TempAlert"]
+    logic: |
+      批量检查持续高温异常。
+      温度>HighTempThresh持续30分钟以上，且时间窗口内无开门事件。
+      同设备柜子30分钟内不重复记录。
+      AlertCode: -111(冷柜), -121(调料柜)。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: checkAbnormalDefrostAlertBatch
+    line: 325
+    receiver: null
+    params: ["ctx *qms.Context", "device *model.AiDevice", "pointInfo *model.Point", "containerType int32", "config *TempConfig", "tempData []*model.AiDeviceContainerTemperature"]
+    returns: ["[]*TempAlert"]
+    logic: |
+      批量检查化霜异常。
+      温度10-25度为化霜中，降到<=7度为化霜结束。
+      异常判断: 最高温<10度且持续>5分钟(温度不足) 或 持续>20分钟(时间过长)。
+      AlertCode: -112(冷柜), -122(调料柜)。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: checkTempFluctuationAlertBatch
+    line: 398
+    receiver: null
+    params: ["ctx *qms.Context", "device *model.AiDevice", "pointInfo *model.Point", "containerType int32", "config *TempConfig", "tempData []*model.AiDeviceContainerTemperature"]
+    returns: ["[]*TempAlert"]
+    logic: |
+      批量检查温度波动异常。
+      滑动窗口30个数据点，排除开门事件和化霜期间(60个点内有>=10度)。
+      异常: 温度范围<MinFluctuation 或 (>MaxFluctuation且方差>4.0)，持续>=20分钟。
+      AlertCode: -113(冷柜), -123(调料柜)。
+    dao_calls: []
+    service_calls: []
+    notes: "化霜后30分钟恢复期跳过"
+
+  - name: checkCoolingEfficiencyAlertBatch
+    line: 507
+    receiver: null
+    params: ["ctx *qms.Context", "device *model.AiDevice", "pointInfo *model.Point", "containerType int32", "config *TempConfig", "tempData []*model.AiDeviceContainerTemperature"]
+    returns: ["[]*TempAlert"]
+    logic: |
+      批量检查制冷效率下降。
+      滑动窗口20个数据点，寻找化霜峰值(>15度)。
+      峰值后15分钟仍>7度 -> 制冷效率下降。
+      AlertCode: -114(冷柜), -124(调料柜)。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: checkTempRangeAlertBatch
+    line: 570
+    receiver: null
+    params: ["ctx *qms.Context", "device *model.AiDevice", "pointInfo *model.Point", "containerType int32", "config *TempConfig", "tempData []*model.AiDeviceContainerTemperature"]
+    returns: ["[]*TempAlert"]
+    logic: |
+      批量检查温度范围异常。
+      滑动窗口60个数据点，排除开门事件和化霜(>15度)。
+      正常温度占比<70%，持续>=1小时 -> 告警。
+      AlertCode: -115(冷柜), -125(调料柜)。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: exportToCSV
+    line: 640
+    receiver: null
+    params: ["ctx *qms.Context", "alerts []*TempAlert", "filename string"]
+    returns: [error]
+    logic: |
+      导出预警结果到CSV文件。
+      按时间排序，包含UTF-8 BOM。
+      列: 设备ID/点位ID/点位名称/容器类型/调料柜类型/告警码/告警类型/告警时间/温度/阈值/持续时间/详细信息/是否有开门事件。
+    dao_calls: []
+    service_calls: []
+    notes: ""

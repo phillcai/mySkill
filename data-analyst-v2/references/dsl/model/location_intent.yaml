@@ -1,0 +1,257 @@
+source_file: app/internal/model/location_intent.go
+line_count: 78
+imports:
+  - time
+  - git.geebento.com/go/smart-cooker/app/internal/utils
+
+structs:
+  - name: LocationIntent
+    comment: "LocationIntent mirrors proto LocationIntent message"
+    table_name: location_intent
+    fields:
+      - name: ID
+        type: uint32
+        column: id
+        json: id
+        gorm_extra: "primaryKey"
+      - name: Status
+        type: string
+        column: status
+        json: status
+      - name: LocationName
+        type: string
+        column: location_name
+        json: location_name
+      - name: LocationCategory
+        type: string
+        column: location_category
+        json: location_category
+      - name: MachineType
+        type: string
+        column: machine_type
+        json: machine_type
+      - name: CondimentCabinet
+        type: string
+        column: condiment_cabinet
+        json: condiment_cabinet
+      - name: LocationSalesRestriction
+        type: utils.StringSlice
+        column: location_sales_restriction
+        json: location_sales_restriction
+      - name: LocationSalesRestrictionCustomized
+        type: string
+        column: location_sales_restriction_customized
+        json: location_sales_restriction_customized
+      - name: Address
+        type: string
+        column: address
+        json: address
+      - name: LocationSpecificDetails
+        type: string
+        column: location_specific_details
+        json: location_specific_details
+      - name: Postal
+        type: string
+        column: postal
+        json: postal
+      - name: Description
+        type: string
+        column: description
+        json: description
+      - name: PowerSupply
+        type: string
+        column: power_supply
+        json: power_supply
+      - name: PermissionToAccess
+        type: string
+        column: permission_to_access
+        json: permission_to_access
+      - name: OperationHour
+        type: utils.AvailableHoursInAWeek
+        column: operation_hour
+        json: operation_hour
+        gorm_extra: "type:json"
+      - name: FoodReplenishmentTiming
+        type: utils.AvailableHoursInAWeek
+        column: food_replenishment_timing
+        json: food_replenishment_timing
+        gorm_extra: "type:json"
+      - name: ForecastMonth
+        type: int32
+        column: forecast_month
+        json: forecast_month
+      - name: ForecastSales
+        type: "*int32"
+        column: forecast_sales
+        json: forecast_sales
+      - name: LocationVideo
+        type: utils.StringSlice
+        column: location_video
+        json: location_video
+        gorm_extra: "type:json"
+      - name: LocationVideoUploadMap
+        type: utils.StringStringMap
+        column: location_video_upload_map
+        json: location_video_upload_map
+        gorm_extra: "type:json"
+      - name: LocationImage
+        type: utils.StringSlice
+        column: location_image
+        json: location_media
+        gorm_extra: "type:json"
+      - name: LocationImageUploadMap
+        type: utils.StringStringMap
+        column: location_image_upload_map
+        json: location_image_upload_map
+        gorm_extra: "type:json"
+      - name: FileUploadFailed
+        type: int32
+        column: file_upload_failed
+        json: file_upload_failed
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+      - name: Rental
+        type: "*int32"
+        column: rental
+        json: rental
+      - name: Utility
+        type: "*int32"
+        column: utility
+        json: utility
+      - name: GtoComm
+        type: string
+        column: gto_comm
+        json: gto_comm
+      - name: LocationContactPerson
+        type: string
+        column: location_contact_person
+        json: location_contact_person
+      - name: HpAreaNumber
+        type: string
+        column: hp_area_number
+        json: hp_area_number
+        comment: "Added for area number"
+      - name: Hp
+        type: string
+        column: hp
+        json: hp
+      - name: Email
+        type: string
+        column: email
+        json: email
+      - name: Cobrand
+        type: string
+        column: cobrand
+        json: cobrand
+        gorm_extra: "type:varchar(255);not null;default:'';comment:品牌"
+      - name: OpenToFranchisee
+        type: string
+        column: open_to_franchisee
+        json: open_to_franchisee
+        gorm_extra: "type:varchar(255);not null;default:'';comment:是否对投资商开放"
+      - name: MenuType
+        type: string
+        column: menu_type
+        json: menu_type
+        gorm_extra: "type:varchar(255);not null;default:'';comment:菜单类型"
+      - name: MainPriceGroup
+        type: string
+        column: main_price_group
+        json: main_price_group
+        gorm_extra: "type:varchar(255);not null;default:'';comment:盒菜定价策略"
+      - name: DrinkPriceGroup
+        type: string
+        column: drink_price_group
+        json: drink_price_group
+        gorm_extra: "type:varchar(255);not null;default:'';comment:饮料定价策略"
+      - name: DessertPriceGroup
+        type: string
+        column: dessert_price_group
+        json: dessert_price_group
+        gorm_extra: "type:varchar(255);not null;default:'';comment:甜品定价策略"
+      - name: SnackPriceGroup
+        type: string
+        column: snack_price_group
+        json: snack_price_group
+        gorm_extra: "type:varchar(255);not null;default:'';comment:小吃定价策略"
+      - name: PopulationSize
+        type: string
+        column: population_size
+        json: population_size
+        gorm_extra: "type:varchar(255);not null;default:'';comment:人口规模"
+      - name: UtilityBillingMethod
+        type: string
+        column: utility_billing_method
+        json: utility_billing_method
+        gorm_extra: "type:varchar(255);not null;default:'';comment:水电费收费方式"
+      - name: PriceManualChangeAllowed
+        type: string
+        column: price_manual_change_allowed
+        json: price_manual_change_allowed
+        gorm_extra: "type:varchar(255);not null;default:'';comment:是否允许手动调整价格"
+      - name: PossibilityOfSeeBeverageSellingPlaces
+        type: string
+        column: possibility_of_see_beverage_selling_places
+        json: possibility_of_see_beverage_selling_places
+        gorm_extra: "type:varchar(255);comment:'能否看到附近卖可乐'"
+      - name: PriceOfACanOfCola
+        type: "*int32"
+        column: price_of_a_can_of_cola
+        json: price_of_a_can_of_cola
+        gorm_extra: "type:int;comment:'罐装可乐价格(分)'"
+      - name: HasNearbyCompetition
+        type: string
+        json: has_nearby_competition
+      - name: TotalPeakTraffic
+        type: int32
+        json: total_peak_traffic
+      - name: HasNearbySeating
+        type: string
+        json: has_nearby_seating
+      - name: Creator
+        type: int32
+        column: creator
+        json: creator
+      - name: ApprovalID
+        type: string
+        column: approval_id
+        json: approval_id
+      - name: LocationID
+        type: int32
+        column: location_id
+        json: location_id
+      - name: NegotiationTime
+        type: "*time.Time"
+        column: negotiation_time
+        json: negotiation_time
+        comment: "Funnel tracking timestamp"
+      - name: SubmittingTime
+        type: "*time.Time"
+        column: submitting_time
+        json: submitting_time
+      - name: SubmittedTime
+        type: "*time.Time"
+        column: submitted_time
+        json: submitted_time
+      - name: ApprovalPassedTime
+        type: "*time.Time"
+        column: approval_passed_time
+        json: approval_passed_time
+      - name: OpeningTime
+        type: "*time.Time"
+        column: opening_time
+        json: opening_time
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: DeleteTime
+        type: "*time.Time"
+        column: delete_time
+        json: "-"

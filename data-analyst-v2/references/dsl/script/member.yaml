@@ -1,0 +1,22 @@
+file: app/subcmd/scripts/member.go
+package: scripts
+description: 会员过期状态更新和季卡/年卡权益发放
+receiver_struct: SendOrder
+
+functions:
+  - name: CheckMemberExpireStatus
+    receiver: "*SendOrder"
+    returns: error
+    comment: 更新会员过期状态
+    logic: dao.MemberDao.UpdateUserMemberExpireStatus(ctx)
+
+  - name: MemberExpireSendUserGift
+    receiver: "*SendOrder"
+    returns: error
+    comment: 对季卡和年卡用户发放权益
+    steps:
+      - dao.MemberDao.GetMemberCardYear 获取年卡/季卡会员
+      - 计算活动过期时间（首月底，不超过会员过期时间）
+      - 仅处理 MemberTypeQuarter / MemberTypeHalfYear
+      - dao.MemberDao.MemberSendTicketNextMonth 发券
+      - 更新 member_users 的 next_gift_time

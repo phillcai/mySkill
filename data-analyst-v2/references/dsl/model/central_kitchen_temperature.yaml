@@ -1,0 +1,60 @@
+source_file: app/internal/model/central_kitchen_temperature.go
+line_count: 21
+imports:
+  - time
+
+structs:
+  - name: CentralKitchenTemperature
+    comment: "央厨温度记录"
+    table_name: central_kitchen_temperature
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key;AUTO_INCREMENT"
+      - name: DeviceAddr
+        type: int32
+        column: device_addr
+        json: device_addr
+        comment: "设备地址"
+      - name: NodeId
+        type: int32
+        column: node_id
+        json: node_id
+        comment: "节点ID"
+      - name: RecordTime
+        type: time.Time
+        column: record_time
+        json: record_time
+        comment: "记录时间"
+      - name: RegisterId
+        type: int32
+        column: register_id
+        json: register_id
+        comment: "寄存器ID (sensor identifier)"
+      - name: RegisterName
+        type: string
+        column: register_name
+        json: register_name
+        comment: "寄存器名称 (e.g., '温度1', '温度2')"
+      - name: Value
+        type: float64
+        column: value
+        json: value
+        comment: "实际温度值"
+      - name: Text
+        type: string
+        column: text
+        json: text
+        comment: "显示文本值"
+      - name: AlarmLevel
+        type: int32
+        column: alarm_level
+        json: alarm_level
+        comment: "报警级别 (0=normal, 1-4=alarm states)"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"

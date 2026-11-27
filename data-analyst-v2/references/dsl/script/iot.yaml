@@ -1,0 +1,93 @@
+file: app/subcmd/scripts/iot.go
+package: scripts
+description: 从中国环境同步 IoT 数据（商品销售日报和设备列表）
+receiver_struct: SendReport
+
+structs:
+  - name: ReportDataToSgResponse
+    fields:
+      - { name: Code, type: int32 }
+      - { name: Msg, type: string }
+      - { name: Data, type: "*ReportDataToSgData" }
+
+  - name: ReportDataToSgData
+    fields:
+      - { name: List, type: "[]*ReportDataToSgItem" }
+      - { name: DeviceList, type: "[]*ReportDataToSgDevice" }
+
+  - name: ReportDataToSgDevice
+    fields:
+      - { name: CompanyId, type: int32 }
+      - { name: CompanyName, type: string }
+      - { name: TypeList, type: "[]*ReportDataToSgDeviceItem" }
+
+  - name: ReportDataToSgDeviceItem
+    fields:
+      - { name: DeviceType, type: int32 }
+      - { name: DeviceNumber, type: "[]string" }
+
+  - name: ReportDataToSgItem
+    fields:
+      - { name: DeviceNumber, type: string }
+      - { name: Day, type: string }
+      - { name: Month, type: string }
+      - { name: ProductId, type: string }
+      - { name: ProductName, type: string }
+      - { name: CookNum, type: int32 }
+      - { name: Week, type: int32 }
+      - { name: DeviceType, type: int32, comment: "1:A1, 9:K1, 16:K2.1" }
+      - { name: CompanyId, type: int32 }
+      - { name: CompanyName, type: string }
+      - { name: Hours, type: int32 }
+
+  - name: ReportProductDay
+    table: report_product_day
+    fields:
+      - { name: Id, type: int32, gorm: primary_key }
+      - { name: Status, type: int32 }
+      - { name: CreateTime, type: time.Time }
+      - { name: UpdateTime, type: time.Time }
+      - { name: DeviceNumber, type: string }
+      - { name: Day, type: string }
+      - { name: Month, type: string }
+      - { name: ProductId, type: int64 }
+      - { name: ProductName, type: string }
+      - { name: CookNum, type: int32 }
+      - { name: Week, type: int32 }
+      - { name: DeviceType, type: int32 }
+      - { name: CompanyId, type: int32 }
+      - { name: CompanyName, type: string }
+      - { name: Hours, type: int32 }
+
+  - name: ReportDevice
+    table: report_device
+    fields:
+      - { name: Id, type: int32, gorm: primary_key }
+      - { name: Status, type: int32 }
+      - { name: CreateTime, type: time.Time }
+      - { name: UpdateTime, type: time.Time }
+      - { name: DeviceNumber, type: string }
+      - { name: DeviceType, type: int32 }
+      - { name: CompanyId, type: int32 }
+      - { name: CompanyName, type: string }
+
+functions:
+  - name: KSyncDataFromChina
+    receiver: "*SendReport"
+    params:
+      - { name: day, type: int }
+    returns: error
+    comment: 从中国环境同步最近 N 天数据
+    logic: 循环 1~day 调用 KSyncDataFromChinaOne
+
+  - name: KSyncDataFromChinaOne
+    receiver: "*SendReport"
+    params:
+      - { name: nowDay, type: string }
+    returns: error
+    comment: 同步单天数据
+    env_guard: prd-sg / dev
+    steps:
+      - POST https://cookapi.geebento.com/chefApp/reportDataToSg, body={day, sign=MD5(day:Cook)}
+      - 解析 List → 删除当天旧数据 → 写入 report_product_day（使用 master_Data 库）
+      - 解析 DeviceList → 删除全部 → 写入 report_device

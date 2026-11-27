@@ -1,0 +1,95 @@
+source_file: app/internal/model/grab_finance.go
+line_count: 30
+imports:
+  - time
+
+structs:
+  - name: GrabFinanceDailyData
+    comment: "Grab财务数据每日统计"
+    table_name: grab_finance_daily_data
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: MerchantId
+        type: string
+        column: merchant_id
+        json: merchant_id
+        comment: "商户ID (关联point_takeaway表的store_id)"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位ID"
+      - name: Date
+        type: string
+        column: date
+        json: date
+        comment: "日期 YYYY-MM-DD"
+      - name: TransactionCount
+        type: int32
+        column: transaction_count
+        json: transaction_count
+        comment: "交易数量"
+      - name: FoodTxId
+        type: string
+        column: food_tx_id
+        json: food_tx_id
+        comment: "食品交易ID"
+      - name: LongOrderId
+        type: string
+        column: long_order_id
+        json: long_order_id
+        comment: "长订单ID"
+      - name: ShortOrderNumber
+        type: string
+        column: short_order_number
+        json: short_order_number
+        comment: "短订单号"
+      - name: NetTotal
+        type: int32
+        column: net_total
+        json: net_total
+        comment: "净总额（分）"
+      - name: TransactionCategoryId
+        type: int32
+        column: transaction_category_id
+        json: transaction_category_id
+        comment: "交易类别ID (1=订单, 4=广告)"
+      - name: TransactionSubCategoryId
+        type: int32
+        column: transaction_sub_category_id
+        json: transaction_sub_category_id
+        comment: "交易子类别ID"
+      - name: TransactionId
+        type: string
+        column: transaction_id
+        json: transaction_id
+        comment: "交易ID"
+      - name: TransactionStatus
+        type: string
+        column: transaction_status
+        json: transaction_status
+        comment: "交易状态"
+      - name: TransactionCreatedAt
+        type: time.Time
+        column: transaction_created_at
+        json: transaction_created_at
+        comment: "交易创建时间"
+      - name: TransactionUpdatedAt
+        type: time.Time
+        column: transaction_updated_at
+        json: transaction_updated_at
+        comment: "交易更新时间"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

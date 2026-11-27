@@ -1,0 +1,21 @@
+file: app/subcmd/scripts/grab_batch.go
+package: scripts
+description: Grab 广告营销数据批量历史导入
+receiver_struct: SendReport
+
+functions:
+  - name: BatchImportGrabMarketingHistoryData
+    receiver: "*SendReport"
+    params:
+      - { name: startDate, type: string }
+      - { name: endDate, type: string }
+    returns: error
+    comment: 批量导入指定日期范围的 Grab 广告营销历史数据
+    steps:
+      - 验证日期格式和范围
+      - HTTP GET http://47.237.166.247:5005/ads/report/range?start_date=&end_date=（超时 30 分钟）
+      - 解析 []GrabMarketingDailyDataResp
+      - 遍历 store → dao.TakeawayDao.GetTakeawayByStoreId 查 point_id
+      - 组装 model.GrabMarketingDailyData
+      - dao.TakeawayDao.BatchUpsertGrabMarketingDailyData
+      - 统计 successStores / skipStores / totalRecords

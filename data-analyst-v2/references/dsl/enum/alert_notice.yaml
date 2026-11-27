@@ -1,0 +1,397 @@
+source_file: constant/alert_notice.go
+line_count: 360
+constants:
+  - group: "NoticeSendStatus"
+    comment: "预警通知发送状态 1:发送成功 2:发送失败 3:未发送(未配置通知)"
+    line: 6
+    values:
+      - name: NoticeSendStatusSuccess
+        value: 1
+        comment: "发送成功"
+      - name: NoticeSendStatusFailure
+        value: 2
+        comment: "发送失败"
+      - name: NoticeSendStatusNotConfig
+        value: 3
+        comment: "未发送(未配置通知)"
+
+  - group: "NoticeChannel"
+    comment: "通知渠道 1:邮件 2:短信 3:电话 4:企业微信 5:Lark"
+    line: 13
+    values:
+      - name: NoticeChannelEmail
+        value: 1
+        comment: "邮件"
+      - name: NoticeChannelSms
+        value: 2
+        comment: "短信"
+      - name: NoticeChannelPhone
+        value: 3
+        comment: "电话"
+      - name: NoticeChannelQyWechat
+        value: 4
+        comment: "企业微信"
+      - name: NoticeChannelLark
+        value: 5
+        comment: "Lark"
+
+  - group: "NoticeType"
+    comment: "通知类型 1:预警通知 2:订单通知 3:报表通知 4:业务通知 5:技术通知"
+    line: 22
+    values:
+      - name: NoticeTypeAlertNotice
+        value: 1
+        comment: "预警通知"
+      - name: NoticeTypeOrderNotice
+        value: 2
+        comment: "订单通知"
+      - name: NoticeTypeReportNotice
+        value: 3
+        comment: "报表通知"
+      - name: NoticeTypeBusinessNotice
+        value: 4
+        comment: "业务通知"
+      - name: NoticeTypeDevelopNotice
+        value: 5
+        comment: "技术通知"
+
+  - group: "AlertLevel"
+    comment: "预警等级 -1:Panic 1:一级预警(fatal) 2:二级预警(warning) 3:三级预警(notice)"
+    line: 31
+    values:
+      - name: AlertLevelPanic
+        value: -1
+        comment: "Panic"
+      - name: AlertLevelError
+        value: 1
+        comment: "一级预警(fatal)"
+      - name: AlertLevelWarn
+        value: 2
+        comment: "二级预警(warning)"
+      - name: AlertLevelNotice
+        value: 3
+        comment: "三级预警(notice)"
+
+  - group: "AlertLevelP"
+    comment: "故障等级 0:P0 1:P1 2:P2"
+    line: 39
+    values:
+      - name: AlertLevelP0
+        value: 0
+        comment: "P0"
+      - name: AlertLevelP1
+        value: 1
+        comment: "P1"
+      - name: AlertLevelP2
+        value: 2
+        comment: "P2"
+
+  - group: "CommonNoticeTemplateKeys"
+    comment: "通用通知模板key"
+    line: 67
+    values:
+      - name: CommonNoticeReport
+        value: "common_notice_report"
+        comment: "通用报表通知"
+      - name: CommonNoticeBusiness
+        value: "common_notice_business"
+        comment: "通用业务通知"
+
+  - group: "LarkTemplateIds"
+    comment: "Lark通知模板ID"
+    line: 70
+    values:
+      - name: LarkCommonAlertNoticeTemplateId
+        value: "ctp_AA0z6dKOOsRc"
+        comment: "lark通用预警通知模板id"
+      - name: LarkCommonNoticeReportTemplateId
+        value: "ctp_AAC36MReaRcm"
+        comment: "lark通用报表通知模板id"
+      - name: LarkCommonNoticeBusinessTemplateId
+        value: "ctp_AAH5mC8k06qF"
+        comment: "lark通用业务通知模板id"
+      - name: LarkCommonNoticeDevelopTemplateId
+        value: "ctp_AA0zqHEcC0jc"
+        comment: "lark通用技术通知模板id"
+      - name: LarkCommonNoticeTemplateId
+        value: "ctp_AAC36MReaRcm"
+        comment: "lark通用消息通知模板id"
+
+  - group: "LarkNoticeType"
+    comment: "Lark通知类型 1:预警 2:报表 3:业务 4:技术 5:补货 6:外卖 7:运维小时报 8:司机补货进度"
+    line: 77
+    values:
+      - name: LarkNoticeTypeAlert
+        value: 1
+        comment: "预警通知"
+      - name: LarkNoticeTypeReport
+        value: 2
+        comment: "报表通知"
+      - name: LarkNoticeTypeBusiness
+        value: 3
+        comment: "业务通知"
+      - name: LarkNoticeTypeDevelop
+        value: 4
+        comment: "技术通知"
+      - name: LarkNoticeTypeFenJsian
+        value: 5
+        comment: "补货"
+      - name: LarkNoticeTypeGrab
+        value: 6
+        comment: "外卖"
+      - name: LarkNoticeTypeMaintenance
+        value: 7
+        comment: "运维小时报"
+      - name: LarkNoticeTypeTallyman
+        value: 8
+        comment: "司机补货进度"
+
+  - group: "AlertStatus"
+    comment: "预警状态 0:未响应 1:已跟进 2:已转给别人 3:已升级技术跟进 4:已恢复"
+    line: 329
+    values:
+      - name: AlertStatusNotResponse
+        value: 0
+        comment: "未处理"
+      - name: AlertStatusResponded
+        value: 1
+        comment: "处理中"
+      - name: AlertStatusTransferred
+        value: 2
+        comment: "已转至专人处理"
+      - name: AlertStatusUpgraded
+        value: 3
+        comment: "已升级技术跟进"
+      - name: AlertStatusRecovered
+        value: 4
+        comment: "已恢复"
+
+variables:
+  - name: FaultLevelMap
+    type: "map[int32]string"
+    line: 46
+    entries:
+      0: "P0"
+      1: "P1"
+      2: "P2"
+
+  - name: AlertLevelMap
+    type: "map[int32]string"
+    line: 53
+    entries:
+      -1: "Panic"
+      1: "Error"
+      2: "Warning"
+      3: "Notice"
+
+  - name: CommonNoticeAlertConfig
+    type: "map[int32]string"
+    comment: "预警通用模板配置"
+    line: 61
+    entries:
+      1: "common_notice_alert_error"
+      2: "common_notice_alert_warning"
+      3: "common_notice_alert_notice"
+
+  - name: MapAlertCodeTitle
+    type: "map[int32]string"
+    comment: "告警码中文标题"
+    line: 148
+    entries:
+      -1: "点位mqtt异常"
+      -2: "点位主控设备未初始化"
+      -3: "点位设备串口通讯异常"
+      -4: "发热仓全异常"
+      -6: "微波仓异常"
+      -23: "无效烹饪仓模板"
+      -24: "点位设备餐盒类型错误"
+      -25: "设备冷柜货道推盒异常"
+      -26: "设备主柜天车异常"
+      -27: "设备副柜天车送盒异常"
+      -28: "设备副柜天车送盒异常"
+      -29: "设备打包仓异常"
+      -30: "设备打包仓异常"
+      -31: "设备发热仓异常"
+      -32: "设备微波仓异常"
+      -33: "打包仓复位异常"
+      -34: "存在残留餐盒"
+      -35: "机构未就位"
+      -36: "设备内部异常需复位"
+      -37: "点位设备出餐柜异常"
+      -38: "模版不匹配异常"
+      -39: "设备副柜叉子自检异常"
+      -48: "s点位设备其他异常"
+      -49: "点位设备电机预警"
+      -50: "点位设备进入手动模式"
+      -51: "点位设备冷柜指令超时"
+      -52: "点位设备副柜指令超时"
+      -53: "点位设备打包仓指令超时"
+      -91: "点餐屏离线"
+      -98: "取餐屏离线"
+      -89: "两个安卓屏都离线"
+      -203: "打包袋预警"
+      -204: "打包袋不足3个停业预警"
+      -202: "喷墨打印机预警"
+      -201: "小票打印机预警"
+      -301: "调料柜串口通讯异常"
+      -302: "调料柜出货异常"
+      -303: "调料柜开门异常"
+      -305: "调料柜关门异常"
+      -105: "设备超温预警"
+      -106: "设备超温恢复"
+      -401: "pos机网络异常"
+      -100: "设备mcu暂停中"
+      -107: "设备冷柜温度无上报"
+      -108: "设备调料柜温度无上报"
+      -109: "设备冷柜温度异常超1小时"
+      -110: "设备调料柜温度异常超1小时"
+      -111: "设备冷柜持续高温异常"
+      -112: "设备冷柜化霜异常"
+      -113: "设备冷柜温度波动异常"
+      -114: "设备冷柜制冷效率下降"
+      -115: "设备冷柜温度范围异常"
+      -121: "设备调料柜持续高温异常"
+      -122: "设备调料柜化霜异常"
+      -123: "设备调料柜温度波动异常"
+      -124: "设备调料柜制冷效率下降"
+      -125: "设备调料柜温度范围异常"
+      -801: "【食安】冷柜NTC温度过高-理货员通知"
+      -802: "【食安】冷柜NTC温度过高-食安停业"
+      -804: "【食安】冷柜NTC温度过低-理货员通知"
+      -805: "【食安】冷柜NTC温度过低-食安停业"
+      -806: "【食安】冷柜蒸发器温度过低-运维通知"
+      -807: "【食安】冷柜蒸发器温度过低-理货员通知"
+      -808: "【食安】冷柜蒸发器温度过低-食安停业"
+      -809: "【食安】两屏同时离线-运维通知"
+      -810: "【食安】两屏同时离线-理货员通知"
+      -811: "【食安】两屏同时离线-食安停业"
+      -812: "【食安】冷柜无温度上报-食安停业"
+      -813: "设备冷柜低温异常超30分钟"
+      -814: "设备调料柜低温异常超30分钟"
+      -815: "【食安】调料柜NTC温度过高-食安停业"
+      -816: "【食安】调料柜NTC温度过低-食安停业"
+      -817: "【食安】调料柜无温度上报-食安停业"
+      -818: "【食安】调料柜NTC温度过高-理货员通知"
+      -819: "【食安】调料柜NTC温度过低-理货员通知"
+      -820: "【食安】调料柜蒸发器温度过低-运维通知"
+      -821: "【食安】调料柜蒸发器温度过低-理货员通知"
+      -822: "【食安】调料柜蒸发器温度过低-食安停业"
+
+  - name: MapAlertCodeTitleEn
+    type: "map[int32]string"
+    comment: "告警码英文标题"
+    line: 229
+    entries:
+      -1: "Point mqtt exception"
+      -2: "Point main control device exception"
+      -3: "Point device serial port communication exception"
+      -4: "Hot storage full exception"
+      -6: "Microwave storage exception"
+      -23: "Invalid cooking storage template"
+      -24: "Point device meal box type error"
+      -25: "Device cold storage channel push box exception"
+      -26: "Device main cabinet crane exception"
+      -27: "Device secondary cabinet crane box exception"
+      -28: "Device secondary cabinet crane box exception"
+      -29: "Device packing storage exception"
+      -30: "Device packing storage exception"
+      -31: "Device hot storage exception"
+      -32: "Device microwave storage exception"
+      -33: "Packing storage reset exception"
+      -34: "Residual meal box"
+      -35: "Institution not in place"
+      -36: "Device internal exception needs to be reset"
+      -37: "Point device meal cabinet exception"
+      -38: "Template mismatch exception"
+      -39: "Device secondary cabinet fork self-test exception"
+      -48: "s point device other exception"
+      -49: "Point device motor warning"
+      -50: "Point device enters manual mode"
+      -51: "Point device cold storage command timeout"
+      -52: "Point device secondary cabinet command timeout"
+      -53: "Point device packing storage command timeout"
+      -91: "Order screen offline"
+      -98: "Take screen offline"
+      -89: "Two Android screens are offline"
+      -203: "Packing bag warning"
+      -204: "Packing bag less than 3 stop business warning"
+      -202: "Inkjet printer warning"
+      -201: "Receipt printer warning"
+      -301: "Condiment cabinet serial port communication exception"
+      -302: "Condiment cabinet shipping exception"
+      -303: "Condiment cabinet door opening exception"
+      -305: "Condiment cabinet door closing exception"
+      -105: "Device over temperature warning"
+      -106: "Device over temperature recovery"
+      -401: "Pos machine network exception"
+      -100: "Device mcu pause"
+      -107: "cold storage temperature not reported"
+      -108: "Condiment cabinet temperature not reported"
+      -109: "Cold storage temperature abnormality exceeds 1 hour"
+      -110: "Condiment cabinet temperature abnormality exceeds 1 hour"
+      -111: "Cold storage persistent high temperature"
+      -112: "Cold storage defrost exception"
+      -113: "Cold storage temperature fluctuation exception"
+      -114: "Cold storage cooling efficiency decreased"
+      -115: "Cold storage temperature range exception"
+      -121: "Condiment cabinet persistent high temperature"
+      -122: "Condiment cabinet defrost exception"
+      -123: "Condiment cabinet temperature fluctuation exception"
+      -124: "Condiment cabinet cooling efficiency decreased"
+      -125: "Condiment cabinet temperature range exception"
+      -801: "[Food Safety] Chiller NTC temp too high - tallyman notification"
+      -802: "[Food Safety] Chiller NTC temp too high - food safety shutdown"
+      -804: "[Food Safety] Chiller NTC temp too low - tallyman notification"
+      -805: "[Food Safety] Chiller NTC temp too low - food safety shutdown"
+      -806: "[Food Safety] Chiller evaporator temp too low - ops notification"
+      -807: "[Food Safety] Chiller evaporator temp too low - tallyman notification"
+      -808: "[Food Safety] Chiller evaporator temp too low - food safety shutdown"
+      -809: "[Food Safety] Both screens offline - ops notification"
+      -810: "[Food Safety] Both screens offline - tallyman notification"
+      -811: "[Food Safety] Both screens offline - food safety shutdown"
+      -812: "[Food Safety] Chiller no temp report - food safety shutdown"
+      -813: "Cold storage low temperature abnormality exceeds 30 minutes"
+      -814: "Condiment cabinet low temperature abnormality exceeds 30 minutes"
+      -815: "[Food Safety] Condiment cabinet NTC temp too high - food safety shutdown"
+      -816: "[Food Safety] Condiment cabinet NTC temp too low - food safety shutdown"
+      -817: "[Food Safety] Condiment cabinet no temp report - food safety shutdown"
+      -818: "[Food Safety] Condiment cabinet NTC temp too high - tallyman notification"
+      -819: "[Food Safety] Condiment cabinet NTC temp too low - tallyman notification"
+      -820: "[Food Safety] Condiment cabinet evaporator temp too low - ops notification"
+      -821: "[Food Safety] Condiment cabinet evaporator temp too low - tallyman notification"
+      -822: "[Food Safety] Condiment cabinet evaporator temp too low - food safety shutdown"
+
+  - name: AlertStatusMap
+    type: "map[int32]string"
+    line: 337
+    entries:
+      0: "未处理"
+      1: "处理中"
+      2: "已转至专人处理"
+      3: "已升级技术跟进"
+      4: "已恢复"
+
+  - name: AlertFaultCauseMap
+    type: "map[int32]string"
+    comment: "问题归属 -1:非故障 0:未设置 1:远程 2:上门 3:自动恢复"
+    line: 346
+    entries:
+      -1: "非故障"
+      0: "未设置"
+      1: "远程"
+      2: "上门"
+      3: "自动恢复"
+
+  - name: AlertNoticeDevelopUseMap
+    type: "[]string"
+    comment: "技术开发通知邮箱列表"
+    line: 355
+    entries:
+      - "wangmeng@cookhere.com"
+      - "xupinhui@cookhere.com"
+      - "zhangtao@cookhere.com"
+
+functions:
+  - name: GetALertTitleByAlertCode
+    line: 312
+    comment: "根据alertCode和语言获取告警标题，格式: '{title}：{code}'"

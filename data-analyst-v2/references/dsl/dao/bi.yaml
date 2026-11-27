@@ -1,0 +1,191 @@
+file: bi.go
+receiver: BI
+singleton: BIDao
+notes: "所有方法使用 GormDB('master_Data') 连接（BI/Data 库）"
+
+methods:
+  - name: GetDeliveryPointRestrictionsDetail
+    line: 19
+    receiver: "*BI"
+    params: [ctx context.Context, pointIds "[]int32"]
+    returns: ["map[int32][]*model.TDeliveryPointRestrictionsDetail", error]
+    sql_type: SELECT
+    table: t_delivery_point_restrictions_detail
+    sql: "SELECT * FROM t_delivery_point_restrictions_detail WHERE point_id IN (?)"
+    conditions:
+      - "point_id IN (?)"
+    notes: "返回 map[point_id => details]，空 pointIds 返回 nil"
+
+  - name: GetAllDeliveryPointRestrictionsDetailMap
+    line: 38
+    receiver: "*BI"
+    params: [ctx context.Context]
+    returns: ["map[int32][]*model.TDeliveryPointRestrictionsDetail", error]
+    sql_type: SELECT
+    table: t_delivery_point_restrictions_detail
+    sql: "SELECT * FROM t_delivery_point_restrictions_detail"
+    conditions: []
+    notes: "全表查询，返回 map[point_id => details]"
+
+  - name: UpdateDeliveryPointRestrictionsDetailOwnerEscort
+    line: 55
+    receiver: "*BI"
+    params: [ctx context.Context, data "*model.TDeliveryPointRestrictionsDetail"]
+    returns: [error]
+    sql_type: UPDATE
+    table: t_delivery_point_restrictions_detail
+    sql: "UPDATE t_delivery_point_restrictions_detail SET owner=?, escort=? WHERE point_id=? AND data_type=? AND start_time=? AND end_time=?"
+    conditions:
+      - "point_id = ?"
+      - "data_type = ?"
+      - "start_time = ?"
+      - "end_time = ?"
+    notes: "仅更新 owner 和 escort 字段"
+
+  - name: GetDeliveryPointRestrictionsByPointId
+    line: 66
+    receiver: "*BI"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.TDeliveryPointRestrictionsDetail", error]
+    sql_type: SELECT
+    table: t_delivery_point_restrictions_detail
+    sql: "SELECT * FROM t_delivery_point_restrictions_detail WHERE point_id=?"
+    conditions:
+      - "point_id = ?"
+    notes: ""
+
+  - name: UpdateDeliveryPointRestrictionsDetail
+    line: 75
+    receiver: "*BI"
+    params: [ctx context.Context, data "[]*model.TDeliveryPointRestrictionsDetail"]
+    returns: [error]
+    sql_type: DELETE+INSERT(事务)
+    table: t_delivery_point_restrictions_detail
+    sql: |
+      -- 事务内：
+      DELETE FROM t_delivery_point_restrictions_detail WHERE point_id IN (?)
+      INSERT INTO t_delivery_point_restrictions_detail (...) VALUES (...)
+    conditions:
+      - "point_id IN (?)"
+    notes: "先删后插（全量替换模式），从 data 中提取 pointIds，空则跳过"
+
+  - name: BatchCreateDeliveryPointRestrictionsDetail
+    line: 105
+    receiver: "*BI"
+    params: [ctx context.Context, data "[]*model.TDeliveryPointRestrictionsDetail"]
+    returns: [error]
+    sql_type: INSERT
+    table: t_delivery_point_restrictions_detail
+    sql: "INSERT INTO t_delivery_point_restrictions_detail (...) VALUES (...)"
+    conditions: []
+    notes: "批量插入，空列表跳过"
+
+  - name: CreateDeliveryPointRestrictionsDetail
+    line: 117
+    receiver: "*BI"
+    params: [ctx context.Context, data "[]*model.TDeliveryPointRestrictionsDetail"]
+    returns: [error]
+    sql_type: INSERT
+    table: t_delivery_point_restrictions_detail
+    sql: "INSERT INTO t_delivery_point_restrictions_detail (...) VALUES (...)"
+    conditions: []
+    notes: "批量插入，空列表跳过。与 BatchCreate 功能相同"
+
+  - name: UpdatePointHoliday
+    line: 129
+    receiver: "*BI"
+    params: [ctx context.Context, data "[]*model.TCalendar"]
+    returns: [error]
+    sql_type: DELETE+INSERT(事务)
+    table: t_calendar
+    sql: |
+      -- 事务内：
+      DELETE FROM t_calendar WHERE point_id IN (?) AND country='Singapore'
+      INSERT INTO t_calendar (...) VALUES (...)
+    conditions:
+      - "point_id IN (?)"
+      - "country = 'Singapore'"
+    notes: "先删后插（全量替换模式），仅处理 Singapore 的节假日数据"
+
+  - name: GetPointHolidayList
+    line: 160
+    receiver: "*BI"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.TCalendar", error]
+    sql_type: SELECT
+    table: t_calendar
+    sql: "SELECT * FROM t_calendar WHERE point_id=? ORDER BY date_begin ASC"
+    conditions:
+      - "point_id = ?"
+    notes: ""
+
+  - name: CreateFullRestockOrder
+    line: 169
+    receiver: "*BI"
+    params: [ctx context.Context, infos "[]*model.TFullRestockOrder"]
+    returns: [error]
+    sql_type: INSERT/UPSERT
+    table: t_full_restock_order
+    sql: "INSERT INTO t_full_restock_order (...) VALUES (...) ON DUPLICATE KEY UPDATE reason_type=VALUES(reason_type), est_num=VALUES(est_num), remark=VALUES(remark), update_time=VALUES(update_time)"
+    conditions: []
+    notes: "使用 GORM clause.OnConflict 实现 UPSERT，唯一键为 (point_id, start_date, end_date)"
+
+  - name: GetPointFullRestockOrderList
+    line: 183
+    receiver: "*BI"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.TFullRestockOrder", error]
+    sql_type: SELECT
+    table: t_full_restock_order
+    sql: "SELECT * FROM t_full_restock_order WHERE point_id=? ORDER BY start_date ASC"
+    conditions:
+      - "point_id = ?"
+    notes: ""
+
+  - name: GetFullRestockOrderListByPointIds
+    line: 192
+    receiver: "*BI"
+    params: [ctx context.Context, pointIds "[]int32"]
+    returns: ["[]*model.TFullRestockOrder", error]
+    sql_type: SELECT
+    table: t_full_restock_order
+    sql: "SELECT * FROM t_full_restock_order WHERE point_id IN (?) ORDER BY start_date ASC"
+    conditions:
+      - "point_id IN (?)"
+    notes: "空 pointIds 返回 nil"
+
+  - name: GetFullRestockOrderById
+    line: 204
+    receiver: "*BI"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.TFullRestockOrder", error]
+    sql_type: SELECT
+    table: t_full_restock_order
+    sql: "SELECT * FROM t_full_restock_order WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "id==0 时返回 nil,nil"
+
+  - name: SaveFullRestockOrder
+    line: 216
+    receiver: "*BI"
+    params: [ctx context.Context, id int32, params "map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: t_full_restock_order
+    sql: "UPDATE t_full_restock_order SET ..., update_time=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "自动追加 update_time=NOW()"
+
+  - name: DeleteFullRestockOrder
+    line: 222
+    receiver: "*BI"
+    params: [ctx context.Context, id int32]
+    returns: [error]
+    sql_type: DELETE
+    table: t_full_restock_order
+    sql: "DELETE FROM t_full_restock_order WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "物理删除"

@@ -1,0 +1,370 @@
+source_file: app/internal/model/bi.go
+line_count: 117
+imports:
+  - time
+
+structs:
+  - name: TDeliveryPointRestrictionsDetail
+    comment: "点位可配送时段"
+    table_name: t_delivery_point_restrictions_detail
+    fields:
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+      - name: DataType
+        type: string
+        column: data_type
+        json: data_type
+        comment: "[1,2,3,4,5,6,7], 如一个点位存在跨天的可配送时段需要在表中新建多条记录，data_type中1代表周一，2代表周二，7代表周日"
+      - name: StartTime
+        type: string
+        column: start_time
+        json: start_time
+        comment: "00:00:00"
+      - name: EndTime
+        type: string
+        column: end_time
+        json: end_time
+        comment: "23:59:59"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注json"
+      - name: Owner
+        type: string
+        column: owner
+        json: owner
+        comment: "负责人"
+      - name: Escort
+        type: string
+        column: escort
+        json: escort
+        comment: "随行人json"
+      - name: BDSales
+        type: string
+        column: bd_sales
+        json: bd_sales
+        comment: "BD/Sales"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+
+  - name: TCalendar
+    comment: "点位节假日"
+    table_name: t_calendar
+    fields:
+      - name: Country
+        type: string
+        column: country
+        json: country
+        comment: "Singapore"
+      - name: PointId
+        type: string
+        column: point_id
+        json: point_id
+      - name: PointName
+        type: string
+        column: point_name
+        json: point_name
+      - name: HolidayType
+        type: string
+        column: holiday_type
+        json: holiday_type
+      - name: ImpactWeight
+        type: float64
+        column: impact_weight
+        json: impact_weight
+      - name: DateBegin
+        type: time.Time
+        column: date_begin
+        json: date_begin
+      - name: DateEnd
+        type: time.Time
+        column: date_end
+        json: date_end
+
+  - name: TDeliveryDataLog
+    table_name: t_delivery_data_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+      - name: PointMaxStock
+        type: int32
+        column: point_max_stock
+        json: point_max_stock
+      - name: IsNewPoint
+        type: int32
+        column: is_new_point
+        json: is_new_point
+      - name: IsTimeOpenNow
+        type: int32
+        column: is_time_open_now
+        json: is_time_open_now
+      - name: MaxAffordCnt
+        type: int32
+        column: max_afford_cnt
+        json: max_afford_cnt
+      - name: LastRestockTime
+        type: time.Time
+        column: last_restock_time
+        json: last_restock_time
+      - name: Sku
+        type: int32
+        column: sku
+        json: sku
+      - name: Stock
+        type: int32
+        column: stock
+        json: stock
+      - name: PointType
+        type: float64
+        column: point_type
+        json: point_type
+      - name: PredictSaleDetail
+        type: string
+        column: predict_sale_detail
+        json: predict_sale_detail
+      - name: PredictSaleType
+        type: int32
+        column: predict_sale_type
+        json: predict_sale_type
+      - name: IsRestock
+        type: int32
+        column: is_restock
+        json: is_restock
+      - name: AvgDishCnt
+        type: float64
+        column: avg_dish_cnt
+        json: avg_dish_cnt
+      - name: MainFoodCnt
+        type: int32
+        column: main_food_cnt
+        json: main_food_cnt
+      - name: MainFoodCntFiveDay
+        type: float64
+        column: main_food_cnt_five_day
+        json: main_food_cnt_five_day
+      - name: MainFoodCntToNext
+        type: int32
+        column: main_food_cnt_to_next
+        json: main_food_cnt_to_next
+      - name: IsDeliveryRestriction
+        type: int32
+        column: is_delivery_restriction
+        json: is_delivery_restriction
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+      - name: CurrentPointId
+        type: int32
+        column: current_point_id
+        json: current_point_id
+      - name: GoogleDistance
+        type: int32
+        column: google_distance
+        json: google_distance
+      - name: DurationInTraffic
+        type: int32
+        column: duration_in_traffic
+        json: duration_in_traffic
+      - name: CoordinateDistance
+        type: int32
+        column: coordinate_distance
+        json: coordinate_distance
+      - name: NextOpenHour
+        type: string
+        column: next_open_hour
+        json: next_open_hour
+      - name: PointSize
+        type: int32
+        column: point_size
+        json: point_size
+      - name: IsTopPoint
+        type: int32
+        column: is_top_point
+        json: is_top_point
+      - name: IsChoose
+        type: int32
+        column: is_choose
+        json: is_choose
+      - name: PointSort
+        type: int32
+        column: point_sort
+        json: point_sort
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+
+  - name: PointPriority
+    comment: "点位优先级表"
+    table_name: point_priority
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key;AUTO_INCREMENT"
+        comment: "自增主键"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: PointSize
+        type: int32
+        column: point_size
+        json: point_size
+        comment: "点位类型 1：大 2：中 3：小"
+      - name: PointType
+        type: float32
+        column: point_type
+        json: point_type
+        comment: "召回类型"
+      - name: SalesScore
+        type: float32
+        column: sales_score
+        json: sales_score
+        comment: "销售评分"
+      - name: StockOutScore
+        type: float32
+        column: stock_out_score
+        json: stock_out_score
+        comment: "缺货评分"
+      - name: SalesScoreNorm
+        type: float32
+        column: sales_score_norm
+        json: sales_score_norm
+        comment: "销售标准评分"
+      - name: StockOutScoreNorm
+        type: float32
+        column: stock_out_score_norm
+        json: stock_out_score_norm
+        comment: "缺货标准评分"
+      - name: TypeScore
+        type: float32
+        column: type_score
+        json: type_score
+        comment: "类型评分"
+      - name: TypeScoreNorm
+        type: float32
+        column: type_score_nrm
+        json: type_score_nrm
+        comment: "类型标准评分"
+      - name: Priority
+        type: float32
+        column: priority
+        json: priority
+        comment: "w1 * 缺货风险分 + w2 * 预计销量分 + w3 * 点位类型分"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: Sales
+        type: float32
+        column: sales
+        json: sales
+        comment: "预测销量"
+      - name: SalesJson
+        type: string
+        column: sales_json
+        json: sales_json
+        comment: "预测销量JSON格式，如[0:12,1:122,]"
+      - name: StockOutHour
+        type: int32
+        column: stock_out_hour
+        json: stock_out_hour
+        comment: "缺货小时数"
+      - name: PointStock
+        type: int32
+        column: point_stock
+        json: point_stock
+        comment: "当前库存"
+      - name: PointSku
+        type: int32
+        column: point_sku
+        json: point_sku
+        comment: "当前sku"
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+        comment: "当前任务id"
+      - name: IsSkip
+        type: int32
+        column: is_skip
+        json: is_skip
+        comment: "是否跳过，0=否，1=是"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+
+  - name: TFullRestockOrder
+    table_name: t_full_restock_order
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "自增主键"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: StartDate
+        type: time.Time
+        column: start_date
+        json: start_date
+        comment: "开始日期"
+      - name: EndDate
+        type: time.Time
+        column: end_date
+        json: end_date
+        comment: "结束日期"
+      - name: ReasonType
+        type: int32
+        column: reason_type
+        json: reason_type
+        comment: "原因类型 0: Others 1: Canteen Closed / No Other Food Options 2: Campus / Corporate Open House 3: Medium or Large-scale Event 4: Product / Equipment / Menu Launch"
+      - name: EstNum
+        type: int32
+        column: est_num
+        json: est_num
+        comment: "预估人数"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

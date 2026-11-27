@@ -1,0 +1,86 @@
+source_file: app/internal/model/seminar_slot.go
+line_count: 54
+imports:
+  - time
+
+structs:
+  - name: SeminarSlot
+    comment: "研讨会时间槽(具体实例)"
+    table_name: seminar_slot
+    methods:
+      - "IsAvailable() bool"
+      - "GetAvailableCount() int32"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: ScheduleId
+        type: int64
+        column: schedule_id
+        json: schedule_id
+        comment: "关联的时间表ID"
+      - name: SlotDate
+        type: string
+        column: slot_date
+        json: slot_date
+        comment: "研讨会日期 (YYYY-MM-DD)"
+      - name: SlotTime
+        type: string
+        column: slot_time
+        json: slot_time
+        comment: "开始时间 (HH:MM:SS)"
+      - name: Capacity
+        type: int32
+        column: capacity
+        json: capacity
+        comment: "总容量"
+      - name: BookedCount
+        type: int32
+        column: booked_count
+        json: booked_count
+        comment: "已确认预约数"
+      - name: LockedCount
+        type: int32
+        column: locked_count
+        json: locked_count
+        comment: "进行中的预约数(临时锁定)"
+      - name: LockExpireTime
+        type: "*time.Time"
+        column: lock_expire_time
+        json: lock_expire_time
+        comment: "锁定过期时间"
+      - name: IsCancelled
+        type: int32
+        column: is_cancelled
+        json: is_cancelled
+        comment: "是否取消 0=正常 1=已取消"
+      - name: LarkCalendarEventId
+        type: string
+        column: lark_calendar_event_id
+        json: lark_calendar_event_id
+        comment: "Lark日历事件ID"
+      - name: CreatedAt
+        type: time.Time
+        column: created_at
+        json: created_at
+        comment: "创建时间"
+      - name: UpdatedAt
+        type: time.Time
+        column: updated_at
+        json: updated_at
+        comment: "更新时间"
+
+  - name: SeminarSlotWithSchedule
+    comment: "包含schedule信息的slot"
+    table_name: seminar_slot
+    embeds:
+      - SeminarSlot
+    fields:
+      - name: ScheduleName
+        type: string
+        json: schedule_name
+      - name: DurationMinutes
+        type: int32
+        json: duration_minutes

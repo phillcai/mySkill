@@ -1,0 +1,114 @@
+file: app/subcmd/scripts/grab.go
+package: scripts
+description: Grab 广告营销数据和财务数据的每日同步
+receiver_struct: SendReport
+
+structs:
+  - name: GrabMarketingDailyDataResp
+    fields:
+      - { name: AdvertiserId, type: string, json: advertiser_id }
+      - { name: StoreId, type: string, json: store_id }
+      - { name: StoreName, type: string, json: store_name }
+      - { name: DailyData, type: "[]GrabMarketingDailyDataDetails", json: daily_data }
+
+  - name: GrabMarketingDailyDataDetails
+    fields:
+      - { name: Date, type: string, json: date }
+      - { name: Impressions, type: int32, json: impressions }
+      - { name: Clicks, type: int32, json: clicks }
+      - { name: AddToCart, type: int32, json: addToCart }
+      - { name: Conversions, type: int32, json: conversions }
+
+  - name: GrabFinanceDailyDataResp
+    fields:
+      - { name: MerchantId, type: string, json: merchant_id }
+      - { name: TransactionCount, type: int32, json: transaction_count }
+      - { name: Transactions, type: "[]GrabFinanceTransactionData", json: transactions }
+
+  - name: GrabFinanceTransactionData
+    fields:
+      - { name: CreatedAt, type: string, json: created_at }
+      - { name: FoodTxId, type: string, json: food_tx_id }
+      - { name: LongOrderId, type: string, json: long_order_id }
+      - { name: NetTotal, type: float64, json: net_total }
+      - { name: ShortOrderNumber, type: string, json: short_order_number }
+      - { name: TransactionCategoryId, type: int32, json: transaction_category_id }
+      - { name: TransactionSubCategoryId, type: int32, json: transaction_sub_category_id }
+      - { name: TransactionId, type: string, json: transaction_id }
+      - { name: TransactionStatus, type: string, json: transaction_status }
+      - { name: UpdatedAt, type: string, json: updated_at }
+
+functions:
+  - name: GetGrabMarketingDailyData
+    receiver: "*SendReport"
+    returns: error
+    comment: 获取 Grab 广告营销每日数据（定时任务，获取昨天）
+    env_guard: prd-sg
+    steps:
+      - yesterday = time.Now().AddDate(0,0,-1)
+      - HTTP GET http://47.237.166.247:5005/ads/report/range?start_date={yesterday}&end_date={yesterday}（超时 5 分钟）
+      - 解析 []GrabMarketingDailyDataResp
+      - 遍历 store → dao.TakeawayDao.GetTakeawayByStoreId 查 point_id
+      - 组装 model.GrabMarketingDailyData
+      - dao.TakeawayDao.BatchUpsertGrabMarketingDailyData
+
+  - name: GetGrabMarketingDailyDataByDate
+    receiver: "*SendReport"
+    params:
+      - { name: date, type: string }
+    returns: error
+    comment: 获取指定日期的 Grab 广告数据（测试用）
+    logic: 同 GetGrabMarketingDailyData，但用指定 date，统计 success/skip 计数
+
+  - name: GetGrabFinanceDailyData
+    receiver: "*SendReport"
+    returns: error
+    comment: 获取 Grab 财务每日数据（定时任务，获取昨天）
+    env_guard: prd-sg
+    logic: 调用 fetchGrabFinanceDataByDateRange(ctx, yesterday, yesterday)
+
+  - name: fetchGrabFinanceDataByDateRange
+    receiver: "*SendReport"
+    params:
+      - { name: ctx, type: context.Context }
+      - { name: startDate, type: string }
+      - { name: endDate, type: string }
+    returns: error
+    comment: 通用 Grab 财务数据获取函数
+    steps:
+      - HTTP GET http://47.237.166.247:5005/fin/report?start_date=&end_date=（超时 5 分钟）
+      - 解析 []GrabFinanceDailyDataResp
+      - 遍历 merchant → dao.TakeawayDao.GetTakeawayByStoreId 查 point_id
+      - 遍历交易：解析时间、NetTotal 转分(cents)、生成 transaction_id（若为空则用 LongOrderId/ShortOrderNumber/时间戳生成）
+      - 若 TransactionCategoryId=4 为广告费用，累加到 adCostByDateAndPoint
+      - dao.TakeawayDao.BatchUpsertGrabFinanceDailyData
+      - 调用 updateReportC22S 更新 report_point_day_v6 的 C22_S 字段
+
+  - name: GetGrabFinanceDailyDataByDate
+    receiver: "*SendReport"
+    params:
+      - { name: date, type: string }
+    returns: error
+    comment: 指定日期获取财务数据（测试用）
+    logic: 调用 fetchGrabFinanceDataByDateRange(ctx, date, date)
+
+  - name: GetGrabFinanceDailyDataByDateRange
+    receiver: "*SendReport"
+    params:
+      - { name: startDate, type: string }
+      - { name: endDate, type: string }
+    returns: error
+    comment: 指定日期范围获取财务数据（测试用）
+    logic: 调用 fetchGrabFinanceDataByDateRange(ctx, startDate, endDate)
+
+  - name: updateReportC22S
+    receiver: "*SendReport"
+    params:
+      - { name: ctx, type: context.Context }
+      - { name: date, type: string }
+      - { name: adCostByPoint, type: "map[int32]float64" }
+    returns: error
+    comment: 更新 report_point_day_v6 的 C22_S 字段（广告费用）
+    logic:
+      - 遍历 pointId → adCost 转分
+      - "UPDATE report_point_day_v6 SET C22_S = C22_S + ? WHERE point_id = ? AND day = ?"

@@ -1,0 +1,882 @@
+# Auto-generated from smart-cooker/app/internal/dao/member.go
+# Total methods: 48
+
+receiver: "*Member"
+variable: "MemberDao = Member{}"
+
+methods:
+
+  - name: GetUserMemberCard
+    line: 51
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64"
+    returns: "(*model.MemberUsers, error)"
+    sql_type: SELECT_OR_INSERT
+    table: member_users
+    sql: |
+      -- Transaction: FirstOrCreate
+      SELECT * FROM member_users WHERE user_id = ? LIMIT 1;
+      -- If not found, INSERT with defaults:
+      --   status = MysqlStatusClose(-1), create_time = NOW(), user_id = ?, pause_num = 2, pause_day = 60
+    conditions:
+      - "user_id = ?"
+    notes: "Transaction. If record not found, creates with default values. Post-process: member_type=0 -> 1, next_member_type=0 -> 1"
+
+  - name: GetUserMemberOrderByOrderNo
+    line: 80
+    receiver: "*Member"
+    params: "ctx context.Context, orderNo string"
+    returns: "(*model.MemberOrders, error)"
+    sql_type: SELECT
+    table: member_orders
+    sql: "SELECT * FROM member_orders WHERE order_no = ? LIMIT 1"
+    conditions:
+      - "order_no = ?"
+    notes: ""
+
+  - name: UpdateMemberOrderById
+    line: 91
+    receiver: "*Member"
+    params: "ctx context.Context, id int32, param map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_orders
+    sql: "UPDATE member_orders SET ..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: "Auto-sets update_time = NOW()"
+
+  - name: GetUserLastMemberOrder
+    line: 103
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64"
+    returns: "(*model.MemberOrders, error)"
+    sql_type: SELECT
+    table: member_orders
+    sql: "SELECT * FROM member_orders WHERE user_id = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "user_id = ?"
+    notes: ""
+
+  - name: GetUserMemberOrder
+    line: 115
+    receiver: "*Member"
+    params: "ctx context.Context, userId int32"
+    returns: "(*model.MemberOrders, error)"
+    sql_type: SELECT
+    table: member_orders
+    sql: |
+      SELECT * FROM member_orders WHERE user_id = ? AND status = 1 ORDER BY id DESC LIMIT 1;
+      -- If not found (id==0), fallback:
+      SELECT * FROM member_orders WHERE user_id = ? ORDER BY id DESC LIMIT 1;
+    conditions:
+      - "user_id = ? AND status = 1"
+      - "fallback: user_id = ?"
+    notes: "Two-phase query: first tries status=1, then falls back to any status"
+
+  - name: GetUserMemberOrderList
+    line: 132
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64, page, pageSize int32"
+    returns: "([]*model.MemberOrders, int64, error)"
+    sql_type: SELECT
+    table: member_orders
+    sql: |
+      SELECT COUNT(*) FROM member_orders WHERE user_id = ? AND status = 1;
+      SELECT * FROM member_orders WHERE user_id = ? AND status = 1 ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "user_id = ? AND status = 1"
+    notes: "Paginated with count"
+
+  - name: GetMemberFreeProductIds
+    line: 150
+    receiver: "*Member"
+    params: "ctx context.Context, searchDay string"
+    returns: "(map[int32]bool, error)"
+    sql_type: SELECT
+    table: member_users
+    sql: "SELECT * FROM member_users WHERE free_order_product_id > 0 AND update_time > ?"
+    conditions:
+      - "free_order_product_id > 0"
+      - "update_time > ? (searchDay - 40 days)"
+    notes: "Returns map of free_order_product_id -> true. searchDay defaults to today, looks back 40 days"
+
+  - name: BatchGetMemberUser
+    line: 171
+    receiver: "*Member"
+    params: "ctx context.Context"
+    returns: "[]int64"
+    sql_type: SELECT
+    table: member_users
+    sql: "SELECT * FROM member_users WHERE begin_time < ? AND expire_time > ? AND status = 1"
+    conditions:
+      - "begin_time < NOW()"
+      - "expire_time > NOW()"
+      - "status = 1 (MysqlStatusOpen)"
+    notes: "Returns list of user_id for active members"
+
+  - name: BatchGetMemberUserList
+    line: 185
+    receiver: "*Member"
+    params: "ctx context.Context"
+    returns: "[]*model.MemberUsers"
+    sql_type: SELECT
+    table: member_users
+    sql: "SELECT * FROM member_users WHERE begin_time < ? AND expire_time > ? AND status = 1"
+    conditions:
+      - "begin_time < NOW()"
+      - "expire_time > NOW()"
+      - "status = 1 (MysqlStatusOpen)"
+    notes: "Same as BatchGetMemberUser but returns full model"
+
+  - name: BatchUserMemberCard
+    line: 195
+    receiver: "*Member"
+    params: "ctx context.Context, userIds []int64"
+    returns: "(map[int64]bool, error)"
+    sql_type: SELECT
+    table: member_users
+    sql: "SELECT * FROM member_users WHERE user_id IN (?)"
+    conditions:
+      - "user_id IN (?)"
+    notes: "Go post-process: checks expire_time, begin_time, status to determine true/false"
+
+  - name: UpdateUserMemberCard
+    line: 215
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64, updateMap map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_users
+    sql: "UPDATE member_users SET ..., update_time = NOW() WHERE user_id = ?"
+    conditions:
+      - "user_id = ?"
+    notes: "Auto-sets update_time"
+
+  - name: CancelSubscriptionUserMemberCard
+    line: 227
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64, updateMap map[string]interface{}, opLog *model.MemberUnsubscription"
+    returns: "error"
+    sql_type: UPDATE_AND_INSERT
+    table: member_users, member_unsubscription
+    sql: |
+      -- Transaction:
+      UPDATE member_users SET ..., update_time = NOW() WHERE user_id = ?;
+      INSERT INTO member_unsubscription (...) VALUES (...);
+    conditions:
+      - "user_id = ?"
+    notes: "Transaction: updates member_users and inserts unsubscription log"
+
+  - name: UpdateUserMemberExpireStatus
+    line: 247
+    receiver: "*Member"
+    params: "ctx context.Context"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_users
+    sql: "UPDATE member_users SET update_time = NOW(), status = -1 WHERE status = 1 AND expire_time < NOW()"
+    conditions:
+      - "status = 1 (MysqlStatusOpen)"
+      - "expire_time < NOW()"
+    notes: "Batch expire: sets status to MysqlStatusClose(-1)"
+
+  - name: GetMemberCardYear
+    line: 260
+    receiver: "*Member"
+    params: "ctx context.Context"
+    returns: "([]*model.MemberUsers, error)"
+    sql_type: SELECT
+    table: member_users
+    sql: "SELECT * FROM member_users WHERE status = 1 AND expire_time > NOW() AND member_type IN (2,3) AND next_gift_time < NOW() AND next_gift_time > '2020-01-01 00:00:00'"
+    conditions:
+      - "status = 1"
+      - "expire_time > NOW()"
+      - "member_type IN (2,3)"
+      - "next_gift_time < NOW()"
+      - "next_gift_time > '2020-01-01 00:00:00'"
+    notes: "Gets quarterly/yearly members due for gift"
+
+  - name: CcppAgainMemberPaySuccess
+    line: 270
+    receiver: "*Member"
+    params: "ctx context.Context, memberOrder *model.MemberOrders, userMember *model.MemberUsers"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: member_orders, member_users
+    sql: |
+      -- Transaction:
+      INSERT INTO member_orders (...) VALUES (...);
+      UPDATE member_users SET status=1, update_time=NOW(), expire_time=?, pay_success=pay_success+1, next_gift_time=? WHERE id=?;
+      -- If pay_success==0, also sets begin_time=NOW()
+    conditions:
+      - "id = ? (member_users)"
+    notes: "CCPP renewal. Transaction inserts order and updates member card. Calls ActivityDao.PaySuccessUserTaskAdd and MemberSendTicketNextMonth"
+
+  - name: MemberPaySuccess
+    line: 313
+    receiver: "*Member"
+    params: "ctx context.Context, orderNo, recurringDetailReference string, orderExt *model.OrderExt"
+    returns: "error"
+    sql_type: UPDATE_AND_INSERT
+    table: member_orders, users, member_users
+    sql: |
+      -- Transaction:
+      UPDATE member_orders SET status=1, pay_time=NOW(), update_time=NOW() WHERE order_no=? AND status!=1;
+      UPDATE users SET first_payment_type=?, update_time=NOW() WHERE id=? AND first_payment_type=0;
+      -- If member exists: UPDATE member_users SET ... WHERE id=?;
+      -- If no member: INSERT INTO member_users (...) VALUES (...);
+    conditions:
+      - "order_no = ? AND status != 1 (member_orders)"
+      - "id = ? AND first_payment_type = 0 (users)"
+      - "id = ? (member_users)"
+    notes: "Complex transaction. Handles month/quarter/half-year member types. Calls ActivityDao and MemberSendTicketNextMonth"
+
+  - name: MemberSendTicketNextMonth
+    line: 451
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, companyId int32, begin time.Time, end string"
+    returns: "error"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Orchestration only: calls MemberDao.GetMemberCompany, MemberSendActivityNextMonth, AdminDao.GetAdminConfigValue. No direct DB operations"
+
+  - name: MemberSendActivityNewUser
+    line: 523
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64"
+    returns: "(int32, string)"
+    sql_type: SELECT
+    table: activity_config
+    sql: "SELECT * FROM activity_config WHERE valid_begin_time < NOW() AND valid_end_time > NOW() AND status = 1 AND send_day = ? AND join_user = ? ORDER BY id DESC"
+    conditions:
+      - "valid_begin_time < NOW()"
+      - "valid_end_time > NOW()"
+      - "status = 1"
+      - "send_day = ActivitySendDayAddPhone"
+      - "join_user = ActivityJoinUserNoOrder"
+    notes: "Finds active activities for new users and sends them via MemberSendActivityNextMonth"
+
+  - name: MemberSendActivityNextMonth
+    line: 548
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, activityId int32, begin time.Time, end string"
+    returns: "([]*model.ActivityUser, error)"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Orchestration: calls ActivityDao.SearchActivityUserExpire, ActivityDao.AddActivityUser. No direct SQL"
+
+  - name: GetZeroTime
+    line: 573
+    receiver: "*Member"
+    params: "d time.Time"
+    returns: "time.Time"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Pure utility: returns 23:59:59 of given date"
+
+  - name: UpdateUserMemberCardUseFree
+    line: 578
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64, orderNo string, orderProductList []*model.OrderProduct"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_users
+    sql: "UPDATE member_users SET free_order_no=?, free_order_product_id=?, update_time=NOW() WHERE user_id=?"
+    conditions:
+      - "user_id = ?"
+    notes: "Delegates to UpdateUserMemberCard. Finds first orderProduct with FreeType==1"
+
+  - name: CheckUserMemberExpire
+    line: 595
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64, memberCard *model.MemberUsers"
+    returns: "bool"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Pure Go logic: checks expire_time, begin_time, status. May call GetUserMemberCard if memberCard is nil"
+
+  - name: CheckUserMemberProductFree
+    line: 606
+    receiver: "*Member"
+    params: "ctx context.Context, user *model.Users, memberCard *model.MemberUsers"
+    returns: "bool"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Pure Go logic: checks if user can use first-order free benefit"
+
+  - name: GetUserMemberUsersScores
+    line: 623
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64, companyId int32"
+    returns: "(*model.MemberUsersScores, error)"
+    sql_type: SELECT_OR_INSERT
+    table: member_users_scores
+    sql: |
+      SELECT * FROM member_users_scores WHERE user_id = ? AND company_id = ? LIMIT 1;
+      -- If not found (id==0), INSERT with defaults: user_id, company_id, create_time=NOW(), status=1
+    conditions:
+      - "user_id = ? AND company_id = ?"
+    notes: "Auto-creates if not found. Post-process: negative scores clamped to 0"
+
+  - name: GetMemberCompanyById
+    line: 656
+    receiver: "*Member"
+    params: "ctx context.Context, id int32"
+    returns: "(*model.MemberCompany, error)"
+    sql_type: SELECT
+    table: member_company
+    sql: "SELECT * FROM member_company WHERE id = ? LIMIT 1"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: BatchGetMemberCompany
+    line: 668
+    receiver: "*Member"
+    params: "ctx context.Context, companyIds []int32"
+    returns: "(map[int32]*model.MemberCompany, error)"
+    sql_type: SELECT
+    table: member_company
+    sql: "SELECT * FROM member_company WHERE company_id IN (?)"
+    conditions:
+      - "company_id IN (?)"
+    notes: "Returns map keyed by company_id"
+
+  - name: GetMemberCompany
+    line: 681
+    receiver: "*Member"
+    params: "ctx context.Context, companyId int32"
+    returns: "(*model.MemberCompany, error)"
+    sql_type: SELECT
+    table: member_company
+    sql: |
+      -- If companyId==0:
+      SELECT * FROM member_company WHERE status = 1 LIMIT 1;
+      -- Else:
+      SELECT * FROM member_company WHERE company_id = ? LIMIT 1;
+    conditions:
+      - "status = 1 (when companyId==0)"
+      - "company_id = ? (when companyId>0)"
+    notes: "Fallback to status=1 when companyId is 0"
+
+  - name: InsertMemberCompany
+    line: 697
+    receiver: "*Member"
+    params: "ctx context.Context, param *model.MemberCompany"
+    returns: "error"
+    sql_type: INSERT
+    table: member_company
+    sql: "INSERT INTO member_company (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: UpdateMemberCompany
+    line: 708
+    receiver: "*Member"
+    params: "ctx context.Context, companyId int32, updateParam map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_company
+    sql: "UPDATE member_company SET ... WHERE company_id = ?"
+    conditions:
+      - "company_id = ?"
+    notes: ""
+
+  - name: GetMemberUsersScoresRecord
+    line: 719
+    receiver: "*Member"
+    params: "ctx context.Context, userId int32, companyId int32, recordType int32, page int32, pageSize int32"
+    returns: "([]*model.MemberUsersScoresRecord, int64, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: |
+      SELECT COUNT(*) FROM member_users_scores_record WHERE company_id = ? AND status = 1 AND source != ScoresSourceBalance [AND user_id = ?] [AND record_type = ?];
+      SELECT * FROM member_users_scores_record WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "company_id = ? AND status = 1 AND source != ScoresSourceBalance"
+      - "optional: user_id = ?"
+      - "optional: record_type = ?"
+    notes: "Paginated. Excludes balance source records"
+
+  - name: GetMemberUsersScoresRecordNearExpire
+    line: 743
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64, companyId int32, expireDay string"
+    returns: "([]*model.MemberUsersScoresRecord, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: "SELECT * FROM member_users_scores_record WHERE company_id = ? AND status = 1 AND scores_type = -1 AND remain_scores > 0 [AND user_id = ?] [AND expire_time >= ? AND expire_time <= ?] ORDER BY expire_time ASC"
+    conditions:
+      - "company_id = ? AND status = 1 AND scores_type = -1 AND remain_scores > 0"
+      - "optional: user_id = ?"
+      - "optional: expire_time between expireDay 00:00:00 and 23:59:59"
+    notes: "Near-expiry temporary scores"
+
+  - name: GetMemberUsersScoresRecordAdmin
+    line: 763
+    receiver: "*Member"
+    params: "ctx context.Context, companyId int32, req *proto.AdminCompanyMemberRecordReq"
+    returns: "([]*model.MemberUsersScoresRecord, int64, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: |
+      SELECT COUNT(*) FROM member_users_scores_record WHERE company_id = ? AND status = 1 [AND user_id = ?] [AND point_id = ?] [AND source = ?] [AND order_no = ?] [AND create_time >= ?] [AND create_time <= ?];
+      SELECT * FROM ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "company_id = ? AND status = 1"
+      - "optional: user_id, point_id, source, order_no, create_time range"
+    notes: "Admin paginated query with multiple optional filters"
+
+  - name: GetMemberUsersScoresRecordBySource
+    line: 799
+    receiver: "*Member"
+    params: "ctx context.Context, source int32, beginTime string"
+    returns: "([]*model.MemberUsersScoresRecord, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: "SELECT * FROM member_users_scores_record WHERE status = 1 [AND source = ?] [AND create_time >= ?] ORDER BY id DESC"
+    conditions:
+      - "status = 1"
+      - "optional: source = ?"
+      - "optional: create_time >= ?"
+    notes: ""
+
+  - name: GetOneMemberUsersScoresRecordBySource
+    line: 815
+    receiver: "*Member"
+    params: "ctx context.Context, source int32, beginTime string"
+    returns: "(*model.MemberUsersScoresRecord, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: "SELECT * FROM member_users_scores_record WHERE status = 1 [AND source = ?] [AND create_time >= ?] ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "status = 1"
+      - "optional: source = ?"
+      - "optional: create_time >= ?"
+    notes: "Returns single most recent record"
+
+  - name: GetMemberUsersScoresRecordByOrderNo
+    line: 831
+    receiver: "*Member"
+    params: "ctx context.Context, orderNo string, source int32, status int32"
+    returns: "(*model.MemberUsersScoresRecord, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: "SELECT * FROM member_users_scores_record WHERE order_no = ? AND source = ? [AND status = ?] LIMIT 1"
+    conditions:
+      - "order_no = ? AND source = ?"
+      - "optional: status = ?"
+    notes: ""
+
+  - name: GetScoresRecordMapByOrderNos
+    line: 844
+    receiver: "*Member"
+    params: "ctx context.Context, orderNos []string, source int32, status int32"
+    returns: "(map[string]*model.MemberUsersScoresRecord, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: "SELECT * FROM member_users_scores_record WHERE order_no IN (?) AND source = ? [AND status = ?]"
+    conditions:
+      - "order_no IN (?) AND source = ?"
+      - "optional: status = ?"
+    notes: "Returns map keyed by order_no"
+
+  - name: GetMemberPointScores
+    line: 864
+    receiver: "*Member"
+    params: "ctx context.Context, pointId int32"
+    returns: "(*model.MemberPointScores, error)"
+    sql_type: SELECT_OR_INSERT
+    table: member_point_scores
+    sql: |
+      SELECT * FROM member_point_scores WHERE point_id = ? LIMIT 1;
+      -- If not found (id==0): INSERT with point_id, create_time=NOW(), update_time=NOW()
+    conditions:
+      - "point_id = ?"
+    notes: "Auto-creates if not found"
+
+  - name: CreateOrderUseScores
+    line: 881
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, pointId int32, companyId int32, memberUsersScores *model.MemberUsersScores, userScore int32, orderNo string"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: member_users_scores_record, member_users_scores
+    sql: |
+      -- Transaction:
+      INSERT INTO member_users_scores_record (status=ScoresRecordStatusLock, source=ScoresSourceOrderSub, ...) VALUES (...);
+      UPDATE member_users_scores SET locked_scores = locked_scores + ?, update_time = NOW() WHERE id = ?;
+    conditions:
+      - "id = ? (member_users_scores)"
+    notes: "Transaction. Uses Redis lock. Splits scores between base and member based on balance"
+
+  - name: GetMaybeScoresByOrderNo
+    line: 937
+    receiver: "*Member"
+    params: "ctx context.Context, order *model.Order, versionCode int32"
+    returns: "int32"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Pure Go calculation: paid/100 * memberCompany.BaseScores. Calls GetMemberCompany"
+
+  - name: PaySuccessSendScores
+    line: 957
+    receiver: "*Member"
+    params: "ctx context.Context, order *model.Order, orderExt *model.OrderExt, versionCode int32"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: member_users_scores_record, member_users_scores, member_point_scores
+    sql: |
+      -- Transaction:
+      INSERT INTO member_users_scores_record (...) VALUES (...);  -- order add scores
+      UPDATE member_users_scores SET base_scores=base_scores+?, member_scores=member_scores+?, ... WHERE id=?;
+      UPDATE member_point_scores SET send_base_scores=send_base_scores+?, ... WHERE id=?;
+      UPDATE member_users_scores_record SET status=ScoresRecordStatusFinish, ... WHERE id=?;  -- if scores used
+    conditions:
+      - "id = ? (member_users_scores)"
+      - "id = ? (member_point_scores)"
+      - "id = ? (member_users_scores_record)"
+    notes: "Complex transaction. Only for source=OrderSourceFromApp. Uses Redis lock. Handles both score earning and score deduction confirmation"
+
+  - name: SubUserTmpScores
+    line: 1083
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64, scores int32"
+    returns: "error"
+    sql_type: SELECT_AND_UPDATE
+    table: member_users_scores_record
+    sql: |
+      SELECT * FROM member_users_scores_record WHERE user_id = ? AND scores_type = -1 AND expire_time > NOW() AND remain_scores > 0 ORDER BY expire_time ASC;
+      -- Loop: UPDATE member_users_scores_record SET remain_scores = ?, update_time = NOW() WHERE id = ?;
+    conditions:
+      - "user_id = ? AND scores_type = -1 AND expire_time > NOW() AND remain_scores > 0"
+    notes: "Iterates through temporary scores in expiry order, deducting until balance is consumed"
+
+  - name: GetUserTmpScores
+    line: 1114
+    receiver: "*Member"
+    params: "ctx context.Context, beginTime string, endTime string"
+    returns: "([]*model.MemberUsersScoresRecord, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: "SELECT * FROM member_users_scores_record WHERE scores_type = -1 AND expire_time > ? AND expire_time < ? AND remain_scores > 0 ORDER BY id ASC"
+    conditions:
+      - "scores_type = -1"
+      - "expire_time > ? AND expire_time < ?"
+      - "remain_scores > 0"
+    notes: ""
+
+  - name: DeleteUserTmpScores
+    line: 1123
+    receiver: "*Member"
+    params: "ctx context.Context, record *model.MemberUsersScoresRecord"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: member_users_scores_record, member_users_scores
+    sql: |
+      -- Transaction:
+      INSERT INTO member_users_scores_record (source=ScoresSourceExpire, record_type=sub, ...) VALUES (...);
+      UPDATE member_users_scores SET member_scores=..., base_scores=..., ... WHERE user_id=? AND company_id=?;
+      UPDATE member_users_scores_record SET remain_scores=0, update_time=NOW() WHERE id=?;
+    conditions:
+      - "user_id = ? AND company_id = ? (member_users_scores)"
+      - "id = ? (member_users_scores_record)"
+    notes: "Transaction. Handles 3 cases: memberScores sufficient, both insufficient, memberScores insufficient but combined sufficient"
+
+  - name: CancelOrderReturnFree
+    line: 1178
+    receiver: "*Member"
+    params: "ctx context.Context, orderInfo *model.Order"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_users
+    sql: "UPDATE member_users SET free_order_no='', free_order_product_id=0, update_time=NOW() WHERE user_id=?"
+    conditions:
+      - "user_id = ?"
+    notes: "Redis lock. Only if member's free_order_no matches current order. Delegates to UpdateUserMemberCard"
+
+  - name: CancelOrderReturnFreeAndScores
+    line: 1201
+    receiver: "*Member"
+    params: "ctx context.Context, orderInfo *model.Order"
+    returns: "error"
+    sql_type: UPDATE_AND_INSERT
+    table: member_users, member_users_scores, member_point_scores, member_users_scores_record
+    sql: |
+      -- Part 1: Return free benefit (same as CancelOrderReturnFree)
+      -- Part 2: If scores used, Transaction:
+      --   Case LOCK: UPDATE record SET status=deleted; UPDATE scores SET locked_scores-=?;
+      --   Case FINISH: INSERT return record; UPDATE scores SET base_scores+=?, member_scores+=?; UPDATE point_scores;
+      -- Part 3: If scores were awarded, Transaction:
+      --   INSERT deduction record; UPDATE scores SET base_scores-=?, member_scores-=?; UPDATE point_scores;
+      --   UPDATE original award record SET remain_scores=0;
+    conditions:
+      - "order_no = ? AND source = ScoresSourceOrderSub (scores used)"
+      - "order_no = ? AND source = ScoresSourceOrderAdd AND status = finish (scores awarded)"
+    notes: "Complex multi-transaction. Redis lock. Handles both score return and score clawback"
+
+  - name: GetScoresSumBySendAndUse
+    line: 1345
+    receiver: "*Member"
+    params: "ctx context.Context, pointId int32, beginTime, endTime string"
+    returns: "(ScoresSumBySource, ScoresSumBySource, error)"
+    sql_type: SELECT
+    table: member_users_scores_record
+    sql: "SELECT SUM(base_scores) AS base_scores, SUM(member_scores) AS member_scores, source FROM member_users_scores_record WHERE point_id = ? AND create_time > ? AND create_time < ? GROUP BY source"
+    conditions:
+      - "point_id = ?"
+      - "create_time > ? AND create_time < ?"
+    notes: "Uses raw Table().Select(). Post-process categorizes by source: 1=send, 2=use, 4=cancel-return, 5=cancel-deduct"
+
+  - name: InsertMemberUnsubscription
+    line: 1379
+    receiver: "*Member"
+    params: "ctx context.Context, param *model.MemberUnsubscription"
+    returns: "error"
+    sql_type: INSERT
+    table: member_unsubscription
+    sql: "INSERT INTO member_unsubscription (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: UserChangeScore
+    line: 1390
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, companyId int32, addBaseScores, addMemberScores int32, source int32, pointId int32, orderNo string"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: member_users_scores_record, member_users_scores
+    sql: |
+      -- Transaction:
+      INSERT INTO member_users_scores_record (status=finish, scores_type=-1, expire_time=NOW()+1year, ...) VALUES (...);
+      UPDATE member_users_scores SET base_scores=base_scores+?, member_scores=member_scores+?, update_time=NOW() WHERE id=?;
+    conditions:
+      - "id = ? (member_users_scores)"
+    notes: "Clamps negative scores to prevent going below 0. Flash deal source gets same-day expiry"
+
+  - name: UserAddScore
+    line: 1449
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, companyId int32, scores int32, source int32, pointId int32"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: member_users_scores_record, member_users_scores
+    sql: |
+      -- Transaction:
+      INSERT INTO member_users_scores_record (scores_type=-1, expire_time=NOW()+1year, member_scores=scores, ...) VALUES (...);
+      UPDATE member_users_scores SET base_scores=base_scores+0, member_scores=member_scores+?, update_time=NOW() WHERE id=?;
+    conditions:
+      - "id = ? (member_users_scores)"
+    notes: "All scores go to member_scores (not base). Flash deal gets same-day expiry"
+
+  - name: GetMemberUsersPauseRecord
+    line: 1500
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64"
+    returns: "(*model.MemberUsersPauseRecord, error)"
+    sql_type: SELECT
+    table: member_users_pause_record
+    sql: "SELECT * FROM member_users_pause_record WHERE user_id = ? LIMIT 1"
+    conditions:
+      - "user_id = ?"
+    notes: ""
+
+  - name: GetMemberUsersPauseRecordById
+    line: 1509
+    receiver: "*Member"
+    params: "ctx context.Context, id int32"
+    returns: "(*model.MemberUsersPauseRecord, error)"
+    sql_type: SELECT
+    table: member_users_pause_record
+    sql: "SELECT * FROM member_users_pause_record WHERE id = ? LIMIT 1"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: GetMemberUsersPauseRecordByUserId
+    line: 1517
+    receiver: "*Member"
+    params: "ctx context.Context, userId int64"
+    returns: "(*model.MemberUsersPauseRecord, error)"
+    sql_type: SELECT
+    table: member_users_pause_record
+    sql: "SELECT * FROM member_users_pause_record WHERE user_id = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "user_id = ?"
+    notes: ""
+
+  - name: AddMemberUsersPauseRecord
+    line: 1529
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, param *model.MemberUsersPauseRecord"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: member_users_pause_record, member_users
+    sql: |
+      -- Transaction:
+      INSERT INTO member_users_pause_record (...) VALUES (...);
+      UPDATE member_users SET update_time=NOW(), pause_status=PauseStatusPrePause, pause_begin_time=?, pause_end_time=? WHERE user_id=?;
+    conditions:
+      - "user_id = ? (member_users)"
+    notes: "Transaction"
+
+  - name: UpdateMemberUsersPauseRecord
+    line: 1554
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, recordId int32, memberUserUpdate map[string]interface{}, pauseLogUpdate map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_users_pause_record, member_users
+    sql: |
+      -- Transaction:
+      UPDATE member_users_pause_record SET ... WHERE id = ?;
+      UPDATE member_users SET ... WHERE user_id = ?;
+    conditions:
+      - "id = ? (member_users_pause_record)"
+      - "user_id = ? (member_users)"
+    notes: "Transaction"
+
+  - name: GetMemberUsersPauseRecordList
+    line: 1573
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64"
+    returns: "([]*model.MemberUsersPauseRecord, error)"
+    sql_type: SELECT
+    table: member_users_pause_record
+    sql: "SELECT * FROM member_users_pause_record WHERE user_id = ? ORDER BY id DESC LIMIT 20"
+    conditions:
+      - "user_id = ?"
+    notes: ""
+
+  - name: GetMemberUsersPauseRecordListByStatus
+    line: 1582
+    receiver: "*Member"
+    params: "ctx context.Context, status int32, limit int"
+    returns: "([]*model.MemberUsersPauseRecord, error)"
+    sql_type: SELECT
+    table: member_users_pause_record
+    sql: "SELECT * FROM member_users_pause_record WHERE status = ? ORDER BY id DESC LIMIT ?"
+    conditions:
+      - "status = ?"
+    notes: ""
+
+  - name: UserAddMemberSavedPrice
+    line: 1591
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, member *model.MemberUsers, savedPrice int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: member_users
+    sql: "UPDATE member_users SET member_saved_price = member_saved_price + ?, update_time = NOW() WHERE user_id = ?"
+    conditions:
+      - "user_id = ?"
+    notes: "Delegates to UpdateUserMemberCard. Only if member is active (not expired)"
+
+  - name: GetBuyMemberBySelf
+    line: 1613
+    receiver: "*Member"
+    params: "ctx context.Context, beginTime, endTime string"
+    returns: "(BuyMemberItem, error)"
+    sql_type: SELECT
+    table: member_orders
+    sql: "SELECT COUNT(id) AS num, SUM(amount) AS amount FROM member_orders WHERE subscription_type = 0 AND status = 1 AND create_time >= ? AND create_time <= ?"
+    conditions:
+      - "subscription_type = 0"
+      - "status = 1"
+      - "create_time >= ? AND create_time <= ?"
+    notes: "Aggregate query for self-purchased member stats"
+
+  - name: CheckMemberCanCashback
+    line: 1622
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, memberInfo *model.MemberUsers, orderProduct []*model.OrderProduct, order *model.Order"
+    returns: "(int32, int32)"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Pure Go logic. Returns (orderProductId, maxPrice). Threshold: 500 for prd-usa, 400 for others. Excludes meal items"
+
+  - name: MemberCanCashback
+    line: 1663
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, memberInfo *model.MemberUsers, cashBack int32, order *model.Order, orderProductId int32"
+    returns: "error"
+    sql_type: INSERT_AND_UPDATE
+    table: member_users_scores_record, member_users_scores, member_point_scores, member_users
+    sql: |
+      -- Transaction:
+      INSERT INTO member_users_scores_record (...) VALUES (...);  -- cashback record(s)
+      UPDATE member_users_scores SET member_scores=member_scores+?, ... WHERE id=?;
+      UPDATE member_point_scores SET send_member_scores=send_member_scores+?, ... WHERE point_id=?;
+      UPDATE member_users SET free_order_no=?, free_order_product_id=?, update_time=NOW() WHERE id=?;
+    conditions:
+      - "id = ? (member_users_scores)"
+      - "point_id = ? (member_point_scores)"
+      - "id = ? (member_users)"
+    notes: "Complex cashback transaction. Handles investor vs non-investor scoring differently"
+
+  - name: MemberPaySuccessCashback
+    line: 1774
+    receiver: "*Member"
+    params: "ctx context.Context, uid int64, orderNo string, memberInfo *model.MemberUsers"
+    returns: "error"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Orchestration: calls OrderDao.GetOrderByOrderNo, OrderDao.GetOrderProductList, CheckMemberCanCashback, MemberCanCashback, UserAddMemberSavedPrice"
+
+  - name: GetOneDollarMemberConf
+    line: 1802
+    receiver: "*Member"
+    params: "ctx context.Context, pointId int32"
+    returns: "*proto.OneDollarMember"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Reads from AdminDao.GetAdminConfigValue('oneDollarMember'), parses JSON config. No direct SQL"
+
+  - name: CheckOneDollarMemberPrice
+    line: 1825
+    receiver: "*Member"
+    params: "priceMap map[int32]int32, activityPrice int32"
+    returns: "bool"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Pure Go logic: checks if any price in map >= activityPrice"
+
+  - name: BatchGetUserMemberOrderList
+    line: 1838
+    receiver: "*Member"
+    params: "ctx context.Context, userId []int64, req *proto.AdminReportV5MemberOrderListReq"
+    returns: "([]*model.MemberOrders, int64, error)"
+    sql_type: SELECT
+    table: member_orders
+    sql: |
+      SELECT COUNT(*) FROM member_orders WHERE 1=1 [AND order_no=?] [AND user_id IN (?)] [AND create_time >= ?] [AND create_time <= ?] [AND status=? or status!=1] [AND is_first=?];
+      SELECT * FROM member_orders WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "optional: order_no = ?"
+      - "optional: user_id IN (?)"
+      - "optional: create_time >= 'beginTime 00:00:00'"
+      - "optional: create_time <= 'endTime 23:59:59'"
+      - "optional: status=1 or status!=1 (based on req.Status)"
+      - "optional: is_first = ?"
+    notes: "Admin paginated query. Status filter: 1=success, 2=not success(!= 1)"

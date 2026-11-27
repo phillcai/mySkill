@@ -1,0 +1,124 @@
+service_file: takeaway_menu.go
+package: device_service
+receiver: TakeawayService
+description: 外卖菜单管理服务，含Doordash菜单拉取/推送/更新、库存同步、Grab菜单刷新、外卖绑定菜单
+
+methods:
+
+  - name: TakeawayDoordashPullMenuUpdate
+    line: 26
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, req *proto.TakeawayDoordashPullMenuUpdateReq]
+    returns: ["*model.DoordashMenu", error]
+    logic: >
+      Doordash 主动拉取菜单更新。校验 LocationId 非空。
+      查 takeaway 配置（按 storeId+平台=Doordash）获取 menuId → 查菜单信息 → 查菜单商品列表。
+      按 menuCategoryId 分组商品，查分类列表。
+      构建 DoordashMenu：reference=UUID, store.merchantSuppliedID=storeId, providerType=doordash_client。
+      每个分类下遍历商品，映射 Name/Description/MerchantSuppliedID(menuCommodity.Id)/Price(customPrice)/
+      BasePrice(scribePrice)/OriginalImageURL(thumbImage)。
+    deps:
+      - dao.TakeawayDao.GetTakeawayByStoreIdPlatform
+      - dao.Commodity.GetMenuInfo
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.Commodity.GetMenuCategoryByIds
+
+  - name: GetDoordashHost
+    line: 105
+    receiver: "*TakeawayService"
+    params: []
+    returns: [string]
+    logic: 从配置读取 doordash_host，默认 https://openapi.doordash.com。
+
+  - name: TakeawayDoordashPushMenuCreate
+    line: 111
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, pointTakeInfo *model.PointTakeaway]
+    returns: [error]
+    logic: >
+      主动向 Doordash 推送创建菜单。校验 storeId 非空。
+      调 TakeawayDoordashPullMenuUpdate 生成菜单数据，providerType 改为 "positouch"。
+      用 DeveloperID/StoreKey/SigningSecret 生成 JWT token。
+      POST /marketplace/api/v1/menus 创建菜单。
+    deps:
+      - TakeawayDoordashPullMenuUpdate
+      - util.DashGenerateTokenWithDeveloper
+      - http.PostJsonWithOutSidecar
+
+  - name: TakeawayDoordashPushMenuUpdate
+    line: 136
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, pointTakeInfo *model.PointTakeaway]
+    returns: [error]
+    logic: >
+      主动向 Doordash 推送更新菜单。storeId 为空报错。
+      storeMenuUuid 为空时 fallback 到 TakeawayDoordashPushMenuCreate。
+      有 uuid 时 PATCH /marketplace/api/v1/menus/{uuid} 更新。
+    deps:
+      - TakeawayDoordashPullMenuUpdate
+      - TakeawayDoordashPushMenuCreate
+      - util.DashGenerateTokenWithDeveloper
+      - http.PatchJson
+
+  - name: TakeawayUpdateStock
+    line: 160
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, pointId int32, commodityIds []int32]
+    returns: []
+    logic: >
+      更新外卖库存。按环境分发：
+      prd-usa → TakeawayUber.BatchUpdateMenuCommodity。
+      prd-sg → TakeawayGrab.GrabUpdateMenuStock。
+      qa → 两者都调。
+      default → Grab。
+    deps:
+      - TakeawayUber.BatchUpdateMenuCommodity
+      - TakeawayGrab.GrabUpdateMenuStock
+
+  - name: TakeawayReferStock
+    line: 178
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, pointId int32]
+    returns: [error]
+    logic: >
+      同步外卖菜单。查 Grab 平台的 takeaway 配置。
+      检查 Xmini 是否因无打包袋需关店（CheckXminiPlasticBag），
+      需关店则暂停外卖门店并返回。否则异步通知 Grab 更新菜单。
+    deps:
+      - dao.TakeawayDao.GetTakeawayByPlatformPointId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - TakeawayGrab.CheckXminiPlasticBag
+      - UpdateTakeawayStoreStatus
+      - grab.GrabClient.NotifyGrabUpdateMenu (async)
+
+  - name: TakeawayDoordashStockUpdate
+    line: 251
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, pointTakeInfo *model.PointTakeaway, list []model.DoordashStockUpdateItem]
+    returns: [error]
+    logic: >
+      主动向 Doordash 更新商品上下架。校验 storeId 非空。
+      PUT /marketplace/api/v1/stores/{storeId}/items/status。
+    deps:
+      - util.DashGenerateTokenWithDeveloper
+      - http.PutJson
+
+  - name: AdminPointTakeawayBindMenu
+    line: 265
+    receiver: "*TakeawayService"
+    params: [ctx *qms.Context, req *proto.AdminPointTakeawayBindMenuReq]
+    returns: ["*proto.PointTakeawaySuccessResp", error]
+    logic: >
+      点位外卖平台配置-绑定菜单。校验 MenuId>0 和 ConfId>0。
+      查 takeaway 配置和菜单信息，菜单类型必须为外卖(SelfMenuTypeTakeaway)。
+      更新绑定后按平台同步菜单：
+      Doordash → TakeawayDoordashPushMenuUpdate。
+      Uber → TakeawayUber.UploadMenu。
+      Grab → grab.GrabClient.NotifyGrabUpdateMenu (async)。
+    deps:
+      - dao.TakeawayDao.GetTakeawayById
+      - dao.Commodity.GetMenuInfo
+      - dao.TakeawayDao.TakeawayBindMenuId
+      - TakeawayDoordashPushMenuUpdate
+      - TakeawayUber.UploadMenu
+      - grab.GrabClient.NotifyGrabUpdateMenu

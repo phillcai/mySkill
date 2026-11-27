@@ -1,0 +1,67 @@
+source_file: app/service/temperature_monitor/temperature_service.go
+line_count: 217
+package: temperature_monitor
+struct: TemperatureMonitorService
+
+methods:
+  - name: NewTemperatureMonitorService
+    line: 23
+    receiver: ""
+    params: ""
+    returns: "*TemperatureMonitorService"
+    logic: "创建服务(CarSource+CentralKitchenSource(33024809)+AlarmService)"
+
+  - name: MonitorAllSources
+    line: 34
+    receiver: "*TemperatureMonitorService"
+    params: "ctx *qms.Context"
+    returns: "error"
+    logic: "仅prd-sg运行 → 遍历数据源 → monitorSingleSource → 失败则handleMonitoringFailure → 返回nil(不中断cron)"
+    notes: "cron定时任务入口;仅prd-sg"
+
+  - name: monitorSingleSource
+    line: 68
+    receiver: "*TemperatureMonitorService"
+    params: "ctx *qms.Context, source temperature_monitor.TemperatureSource"
+    returns: "error"
+    logic: "拉取3分钟数据 → 存储readings → 检查告警 → 检查设备离线"
+    service_calls: [source.FetchTemperatureData, s.storeReadings, s.alarmService.CheckAlarms, source.CheckDeviceStatus, s.sendOfflineAlert]
+
+  - name: storeReadings
+    line: 104
+    receiver: "*TemperatureMonitorService"
+    params: "ctx *qms.Context, sourceType string, readings []*temperature_monitor.TemperatureReading"
+    returns: "error"
+    logic: "按sourceType分发存储"
+
+  - name: storeCarReadings
+    line: 117
+    receiver: "*TemperatureMonitorService"
+    params: "ctx *qms.Context, readings []*temperature_monitor.TemperatureReading"
+    returns: "error"
+    logic: "转换为CarTemperature模型 → BatchInsertCarTemperature"
+    dao_calls: [dao.CarTemperature.BatchInsertCarTemperature]
+
+  - name: storeCentralKitchenReadings
+    line: 143
+    receiver: "*TemperatureMonitorService"
+    params: "ctx *qms.Context, readings []*temperature_monitor.TemperatureReading"
+    returns: "error"
+    logic: "转换为CentralKitchenTemperature模型 → BatchInsert"
+    dao_calls: [dao.CentralKitchenTemperature.BatchInsertCentralKitchenTemperature]
+
+  - name: sendOfflineAlert
+    line: 175
+    receiver: "*TemperatureMonitorService"
+    params: "ctx *qms.Context, status *temperature_monitor.DeviceStatus"
+    returns: ""
+    logic: "构建离线告警消息 → CommonNoticeLark"
+    service_calls: [alert_notice.AlertNotice.CommonNoticeLark]
+
+  - name: handleMonitoringFailure
+    line: 196
+    receiver: "*TemperatureMonitorService"
+    params: "ctx *qms.Context, source temperature_monitor.TemperatureSource, err error"
+    returns: ""
+    logic: "记录警告 → CommonNoticeLark发送技术告警(给开发者)"
+    service_calls: [alert_notice.AlertNotice.CommonNoticeLark]

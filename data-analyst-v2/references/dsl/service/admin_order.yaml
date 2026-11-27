@@ -1,0 +1,357 @@
+source_file: admin_order.go
+line_count: 1559
+method_count: 16
+methods:
+  - name: AdminOrderCancel
+    line: 37
+    end_line: 224
+    line_count: 188
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminOrderCancelReq"
+    returns: "(*proto.AdminOrderCancelResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cancel_type_switch
+      - unlock_inventory
+      - mqtt_notification
+      - async_goroutine
+    dao_calls:
+      - cache.SetNxOrderRefund
+      - dao.ActivityDao.UpdateActivityOrderLogStatus
+      - dao.AdminDao.SearchPointInfoById
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductByIds
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.UpdateOneOrder
+    service_calls:
+      - Admin.AdminApplyRefund
+      - Inventory.ApiUnLock
+      - NewService().SendDeviceOrScreenDataMsg
+      - NewService().SendDeviceReferErrorOrder
+    post_process: []
+    notes: "管理员取消订单。cancelType=1等待炒制取消(全退)，-1异常取消，2部分炒制取消。退优惠券/活动/礼品卡"
+
+  - name: RefundOrderInFull
+    line: 227
+    end_line: 280
+    line_count: 54
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, orderNo string, reason string"
+    returns: "error"
+    logic:
+      - param_validation
+      - status_check
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.UpdateOneOrder
+    service_calls:
+      - Admin.AdminApplyRefund
+    post_process: []
+    notes: "订单全额退款，仅发起退款不修改订单状态。退款金额由AdminApplyRefund内部计算"
+
+  - name: AdminDeviceLightPlanUpdate
+    line: 283
+    end_line: 313
+    line_count: 31
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminDeviceLightPlanUpdateReq"
+    returns: "(*proto.AdminSuccessResp, error)"
+    logic:
+      - param_validation
+      - delete_and_recreate
+    dao_calls:
+      - dao.DeviceDao.CreateDeviceLightPlan
+      - dao.DeviceDao.DeleteDeviceLightPlan
+      - dao.DeviceDao.GetDeviceInfo
+    service_calls: []
+    post_process: []
+    notes: "节能计划新增/修改，先删后建"
+
+  - name: AdminDeviceLightPlanSearch
+    line: 316
+    end_line: 353
+    line_count: 38
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminDeviceLightPlanSearchReq"
+    returns: "(*proto.AdminDeviceLightPlanSearchResp, error)"
+    logic:
+      - weekday_grouping
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.SearchDeviceLightPlan
+    service_calls: []
+    post_process: []
+    notes: "节能计划查看，按星期分组"
+
+  - name: AdminSearchOrderPayLogs
+    line: 356
+    end_line: 389
+    line_count: 34
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminSearchOrderPayLogsReq"
+    returns: "(*proto.AdminSearchOrderPayLogsResp, error)"
+    logic:
+      - payment_type_switch
+    dao_calls:
+      - dao.LogDao.GetAdyenPosLogByOrderNo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.PayDao.GetOrderPayLogs
+    service_calls: []
+    post_process: []
+    notes: "查询订单支付日志，按paymentType区分Adyen线上/终端"
+
+  - name: AdminDeviceBindingPos
+    line: 392
+    end_line: 413
+    line_count: 22
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminDeviceBindingPosReq"
+    returns: "(*proto.AdminSuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.UpdateDevice
+    service_calls: []
+    post_process: []
+    notes: "设备绑定POS机，已绑定时拒绝重复绑定"
+
+  - name: AdminCopyRoadShelf
+    line: 416
+    end_line: 561
+    line_count: 146
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminCopyRoadShelfReq"
+    returns: "(*proto.AdminCopyRoadShelfResp, error)"
+    logic:
+      - param_validation
+      - multi_loop_10
+      - container_type_matching
+      - shelf_validation
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.DeviceDao.GetContainerByDeviceId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.GetInventoryShelfByDeviceId
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.Inventory.InventoryShelfBindCommodityId
+    service_calls: []
+    post_process: []
+    notes: "货道覆盖：从来源点位复制货道绑定到目标点位。失败原因：1不在菜单/2有库存/3类型不一致"
+
+  - name: AdminSearchAdminOperationLog
+    line: 569
+    end_line: 594
+    line_count: 26
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminSearchAdminOperationLogReq"
+    returns: "(*proto.AdminSearchAdminOperationLogResp, error)"
+    logic:
+      - pagination
+    dao_calls:
+      - dao.LogDao.SearchLogAdminOperation
+    service_calls: []
+    post_process: []
+    notes: "接口日志查询"
+
+  - name: AdminPointMonitorList
+    line: 597
+    end_line: 734
+    line_count: 138
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminPointMonitorListReq"
+    returns: "(*proto.AdminPointMonitorListResp, error)"
+    logic:
+      - multi_loop_5
+      - cache_read_multiple
+    dao_calls:
+      - cache.GetDeviceMcuErrNum
+      - cache.GetDeviceMcuList
+      - cache.GetDevicePayLastActiveTime
+      - cache.GetDevicePauseStatus
+      - cache.GetDeviceReceiptMachineStatus
+      - cache.GetPointCloseOpType
+      - cache.GetPointCondimentStatus
+      - cache.GetPointCurrentTemperature
+      - cache.RedisCli
+      - dao.AdminDao.GetAllPointListByMonitorCompanyId
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDeviceStorageBoxExpiredByDevice
+      - dao.DeviceDao.GetLatestScreenByPointId
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.Inventory.GetPointSkuByPointIds
+      - dao.PointDao.GetPointTemperatureAlarmList
+    service_calls: []
+    post_process: []
+    notes: "点位监控列表：设备状态/MCU/微波/POS/打印机/温度/库存/调料/蜂巢过期"
+
+  - name: GetSeasoningsSku
+    line: 737
+    end_line: 760
+    line_count: 24
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, pointId int32"
+    returns: "int32"
+    logic: []
+    dao_calls:
+      - dao.Commodity.GetCommoditySpicesListBycommodityIds
+      - dao.Inventory.GetInventoryCommoditySaleStock
+    service_calls: []
+    post_process: []
+    notes: "获取调料缺失商品sku数"
+
+  - name: AdminExportOrderListNew
+    line: 761
+    end_line: 845
+    line_count: 85
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminSearchOrderReq"
+    returns: "(*proto.AdminExportOrderProductResp, error)"
+    logic:
+      - param_validation
+      - time_span_check_31d
+      - export_task_creation
+    dao_calls: []
+    service_calls:
+      - exporttask.ExportTask.SaveNewTask
+    post_process: []
+    notes: "创建导出订单列表任务（异步），时间跨度≤31天"
+
+  - name: GeneraetOrderExportFile
+    line: 848
+    end_line: 929
+    line_count: 82
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *dto.OrderListTaskParams"
+    returns: "(url string, fileName string, err error)"
+    logic:
+      - batch_processing_1000
+      - context_timeout_10min
+      - excel_export_upload
+    dao_calls:
+      - dao.OrderDao.BatchSearchOrder
+      - dao.UserDao.OnlySearchUserByPhone
+    service_calls:
+      - http.UploadFile
+      - util.ExportExcelFile
+    post_process: []
+    notes: "生成订单导出Excel并上传OSS"
+
+  - name: getOrderExportData
+    line: 931
+    end_line: 1138
+    line_count: 208
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, orderList []*model.Order"
+    returns: "([][]any, error)"
+    logic:
+      - batch_query_multiple_tables
+      - multi_loop_5
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.GetDeviceMapByIds
+      - dao.LogDao.BatchAdyenOnlinePayLogByOrderNo
+      - dao.LogDao.BatchAdyenPayLogByOrderNo
+      - dao.LogDao.BatchNayaxPayLogByOrderNo
+      - dao.OrderDao.BatchGetOrderProductExtByIdNew
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.BatchSearchOrderRefundByOrderNo
+      - dao.OrderDao.GetOrderProductMapByOrderNos
+    service_calls: []
+    post_process: []
+    notes: "构建订单导出数据行，含商户/加盟商分摊、退款、支付方式、版本、设备型号、不平标记"
+
+  - name: GetOrderStatus
+    line: 1140
+    end_line: 1145
+    line_count: 6
+    receiver: "*AdminService"
+    params: "status int32"
+    returns: "string"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: "订单状态码转中文"
+
+  - name: GetOrderExtPlatformStr
+    line: 1148
+    end_line: 1153
+    line_count: 6
+    receiver: "*AdminService"
+    params: "platform int32"
+    returns: "string"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: "系统平台码转字符串(1=安卓,2=iOS)"
+
+  - name: AdminExportOrderProductNew
+    line: 1156
+    end_line: 1245
+    line_count: 90
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *proto.AdminSearchOrderReq"
+    returns: "(*proto.AdminExportOrderProductResp, error)"
+    logic:
+      - param_validation
+      - time_span_check_31d
+      - export_task_creation
+    dao_calls: []
+    service_calls:
+      - exporttask.ExportTask.SaveNewTask
+    post_process: []
+    notes: "创建导出订单商品任务（异步），时间跨度≤31天"
+
+  - name: GenerateOrderProductExportFile
+    line: 1248
+    end_line: 1336
+    line_count: 89
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, req *dto.OrderCommodityTaskParams"
+    returns: "(string, string, error)"
+    logic:
+      - batch_processing_1000
+      - context_timeout_10min
+      - excel_export_upload
+    dao_calls:
+      - dao.OrderDao.BatchSearchOrder
+      - dao.UserDao.OnlySearchUserByPhone
+    service_calls:
+      - http.UploadFile
+      - util.ExportExcelFile
+    post_process: []
+    notes: "生成订单商品导出Excel并上传OSS"
+
+  - name: getOrderProductExportData
+    line: 1339
+    end_line: 1559
+    line_count: 221
+    receiver: "*AdminService"
+    params: "ctx *qms.Context, orderList []*model.Order"
+    returns: "([][]any, error)"
+    logic:
+      - batch_query_multiple_tables
+      - multi_loop_10
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.GetDeviceMapByIds
+      - dao.LogDao.BatchAdyenOnlinePayLogByOrderNo
+      - dao.LogDao.BatchAdyenPayLogByOrderNo
+      - dao.LogDao.BatchNayaxPayLogByOrderNo
+      - dao.OrderDao.BatchGetOrderProductExtByIdNew
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderProductMapByOrderNos
+    service_calls: []
+    post_process: []
+    notes: "构建订单商品导出数据行，每个商品一行，含商品售价/商户加盟商分摊/退款/炒制状态/补发/出库/权益/异常/设备型号/不平标记/活动id"
+
+# 辅助类型
+helpers:
+  - name: CopyRoadShelfItem
+    line: 563
+    notes: "struct{ContainerId int32, ShelfMap map[int32]*proto.AdminPointInfoContainerShelf}"

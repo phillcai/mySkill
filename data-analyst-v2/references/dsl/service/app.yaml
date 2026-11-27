@@ -1,0 +1,1876 @@
+source_file: app/service/device_service/app.go
+line_count: 7643
+package: device_service
+method_count: 98
+methods:
+
+  - name: AppCcppUpdateOrderPayType
+    line: 57
+    end_line: 74
+    receiver: "*AppService"
+    comment: "AppCcppUpdateOrderPayType ccpp支付更新支付类型   废弃接口"
+    params: "ctx *qms.Context, req *proto.AppCcppUpdateOrderPayTypeReq"
+    returns: "*proto.AppCcppUpdateOrderPayTypeResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrNotFound, ErrSysException"
+    dao_calls:
+      - dao.PayDao.GetOrderPayCcppByOrderNo
+      - dao.PayDao.UpdateOrderPayCcppMap
+
+  - name: AppCcppSaveCardList
+    line: 75
+    end_line: 91
+    receiver: "*AppService"
+    comment: "AppCcppSaveCardList 获取ccpp存卡列表"
+    params: "ctx *qms.Context, req *proto.AppCcppSaveCardListReq"
+    returns: "*proto.AppCcppSaveCardListResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: UserNotLogin"
+      - "使用事务"
+    dao_calls:
+      - dao.PayDao.GetUserCcppCards
+    notes:
+      - "含事务操作"
+
+  - name: AppCcppSaveCardDelete
+    line: 92
+    end_line: 122
+    receiver: "*AppService"
+    comment: "AppCcppSaveCardDelete 删除ccpp存卡信息"
+    params: "ctx *qms.Context, req *proto.AppCcppSaveCardDeleteReq"
+    returns: "*proto.AppCcppSaveCardDeleteResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, ErrSysException, UserNotLogin"
+      - "使用事务"
+    dao_calls:
+      - dao.PayDao.DeleteUserCcppCardsById
+      - dao.PayDao.DeleteUserCcppCardsByToken
+      - dao.PayDao.GetPayWaysByCompanyPlatformInfo
+      - dao.PayDao.GetUserCcppCardsById
+    service_calls:
+      - Pay.CardCustomerTokenDelete
+    external_calls:
+      - ccpp.Pay.CardCustomerTokenDelete
+    notes:
+      - "含事务操作"
+
+  - name: AppCcppDoPayment
+    line: 123
+    end_line: 185
+    receiver: "*AppService"
+    comment: "AppCcppDoPayment ccpp卡支付DoPayment"
+    params: "ctx *qms.Context, req *proto.AppCcppDoPaymentReq"
+    returns: "*proto.AppCcppDoPaymentResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrNotFound, OrderPayError"
+      - "使用事务"
+    dao_calls:
+      - dao.MemberDao.GetUserMemberOrderByOrderNo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.PayDao.GetOrderPayCcppByOrderNo
+      - dao.PayDao.GetPayWayById
+    service_calls:
+      - Pay.CardDoPayment
+    external_calls:
+      - ccpp.Pay.CardDoPayment
+    notes:
+      - "含事务操作"
+
+  - name: AppCcppMemberPayResult
+    line: 186
+    end_line: 205
+    receiver: "*AppService"
+    comment: "会员订单支付成功-单独购买会员"
+    params: "ctx *qms.Context, result *ccpp.PaymentResultResponse, orderInfo *model.MemberOrders"
+    returns: "*proto.AppCcppPayResultResp, error"
+    logic:
+      - "会员支付成功处理"
+      - "创建用户"
+    dao_calls:
+      - dao.MemberDao.MemberPaySuccess
+      - dao.PayDao.CreateUserCcppCards
+
+  - name: AppCcppMemberPayAgainResult
+    line: 206
+    end_line: 248
+    receiver: "*AppService"
+    comment: "会员订单续费成功"
+    params: "ctx *qms.Context, result *ccpp.PaymentResultResponse"
+    returns: "*proto.AppCcppPayResultResp, error"
+    logic:
+      - "分布式锁防并发"
+      - "校验错误: TooFastError"
+      - "会员支付成功处理"
+    dao_calls:
+      - dao.MemberDao.CcppAgainMemberPaySuccess
+      - dao.MemberDao.GetUserMemberCard
+      - dao.PayDao.GetPayWaysByCompanyPlatformInfo
+    cache_calls:
+      - SetNxLockWithExpire
+
+  - name: AppCcppPayResult
+    line: 249
+    end_line: 386
+    receiver: "*AppService"
+    comment: "AppCcppPayResult ccpp支付成功回调"
+    params: "ctx *qms.Context, req *proto.AppCcppPayResultReq"
+    returns: "*proto.AppCcppPayResultResp, error"
+    logic:
+      - "分布式锁防并发"
+      - "校验错误: ErrBadRequest"
+      - "支付回调处理"
+      - "会员支付成功处理"
+      - "创建用户"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.GetUserMemberOrderByOrderNo
+      - dao.MemberDao.MemberPaySuccess
+      - dao.OrderDao.CreateMemberOrder
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderExt
+      - dao.PayDao.CreateUserCcppCards
+      - dao.PayDao.GetOrderPayCcppByOrderNo
+      - dao.PayDao.GetPayWaysByPaymentType
+      - dao.PayDao.UpdateOrderPayCcppMap
+    service_calls:
+      - Activity.HandleGiftCardBuyPayFailed
+      - Activity.HandleGiftCardBuyPaySuccess
+      - Order.OrderPayCallBack
+      - Pay.PaymentResult
+    cache_calls:
+      - SetNxLockWithExpire
+    external_calls:
+      - ccpp.Pay.PaymentResult
+    post_process:
+      - "async: s.handleCcppOrderCancelRefund"
+    notes:
+      - "含异步goroutine调用"
+      - "含time.Sleep等待"
+
+  - name: handleCcppOrderCancelRefund
+    line: 387
+    end_line: 427
+    receiver: "*AppService"
+    comment: "handleCcppOrderCancelRefund 订单已取消但支付成功，执行CCPP退款"
+    params: "ctx *qms.Context, result *ccpp.PaymentResultResponse, orderInfo *model.Order, orderPayCcpp *model.OrderPayCcpp"
+    logic:
+      - "礼品卡退款"
+    dao_calls:
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.PayDao.GetPayWayById
+    service_calls:
+      - Pay.CreateFullRefund
+    external_calls:
+      - ccpp.Pay.CreateFullRefund
+      - lark.AlertNoticeDevelop
+    notes:
+      - "含time.Sleep等待"
+
+  - name: AppReferToken
+    line: 428
+    end_line: 449
+    receiver: "*AppService"
+    comment: "AppReferToken APP-刷新token"
+    params: "ctx *qms.Context, req *proto.AppReferTokenReq"
+    returns: "*proto.AppReferTokenResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrSysException, TokenError"
+      - "生成JWT Token"
+      - "使用事务"
+    notes:
+      - "含事务操作"
+
+  - name: AppEmailSendCode
+    line: 450
+    end_line: 483
+    receiver: "*AppService"
+    comment: "AppEmailSendCode App-邮箱发送验证码"
+    params: "ctx *qms.Context, req *proto.AppEmailSendCodeReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "频率限制"
+      - "校验错误: EmailError, EmailHasExist, ErrRedisError, ErrSysException, NotRegister, TooFastError"
+      - "switch req.CheckEmail -> cases: 1, 2"
+    dao_calls:
+      - dao.UserDao.OnlyGetUserByEmail
+    cache_calls:
+      - CheckFrequency
+      - SetVerifyCodeCache
+    external_calls:
+      - send_message.SendNoLoginEmailMessage
+
+  - name: AppEmailAndPhoneVerifyCode
+    line: 484
+    end_line: 519
+    receiver: "*AppService"
+    comment: "AppEmailAndPhoneVerifyCode App-手机、邮箱验证码验证"
+    params: "ctx *qms.Context, req *proto.AppEmailAndPhoneVerifyCodeReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "校验错误: EmailError, ErrBadRequest, PhoneCheckError, PhoneVerifyError"
+      - "switch req.VerifyType -> cases: 1, 2"
+    cache_calls:
+      - GetVerifyCodeCache
+      - SetPhoneAndEmailVerify
+
+  - name: OrderCancel
+    line: 520
+    end_line: 557
+    receiver: "*AppService"
+    comment: "OrderCancel 取消订单"
+    params: "ctx *qms.Context, orderNo string"
+    returns: "error"
+    logic:
+      - "库存解锁"
+      - "礼品卡退款"
+    dao_calls:
+      - dao.ActivityDao.UpdateActivityOrderLogStatus
+      - dao.AdminDao.SearchPointInfoById
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.UpdateOneOrderStatus
+      - dao.TicketDao.RefundUserTicketByOrderNo
+    service_calls:
+      - Activity.RefundGiftCard
+      - Inventory.ApiUnLock
+    post_process:
+      - "async: dao.ActivityDao.UpdateActivityOrderLogStatus"
+    notes:
+      - "含异步goroutine调用"
+
+  - name: AppStripeWebhook
+    line: 558
+    end_line: 623
+    receiver: "*AppService"
+    comment: "AppStripeWebhook App-stripe-webhook"
+    params: "ctx *qms.Context, req *proto.AppStripeWebhookReq"
+    returns: "*proto.AppStripeWebhookResp, error"
+    logic:
+      - "switch event.Type -> cases: \"payment_intent.succeeded\", \"payment_intent.payment_failed\", \"payment_intent.canceled\", \"payment_method.attached\""
+      - "支付回调处理"
+    dao_calls:
+      - dao.PayDao.GetOrderPayStripeByPaymentIntentId
+      - dao.PayDao.UpdateOrderPayStripeById
+    service_calls:
+      - Order.OrderPayCallBack
+    external_calls:
+      - stripe_pay.StripeClient.Webhook
+    notes:
+      - "TODO: list 失败退款"
+
+  - name: AppAccountDestroy
+    line: 624
+    end_line: 680
+    receiver: "*AppService"
+    comment: "AppAccountDestroy App-账号销毁"
+    params: "ctx *qms.Context, req *proto.AppGetUserInfoReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrMysqlError, TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.UpdateUserMemberCard
+      - dao.PayDao.GetPayWayById
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.UpdateUserDetail
+    external_calls:
+      - adyen_pay.AdyenPayClient.PaymentMethodDelete
+    notes:
+      - "含事务操作"
+
+  - name: AppRegister
+    line: 681
+    end_line: 815
+    receiver: "*AppService"
+    comment: "AppRegister App-账号注册"
+    params: "ctx *qms.Context, req *proto.AppRegisterReq"
+    returns: "*proto.AppRegisterResp, error"
+    logic:
+      - "校验错误: EmailError, ErrBadRequest, PasswordV2Error, PhoneVerifyError, RegisterError, RegisterUserHasExist"
+      - "switch req.AccountType -> cases: constant.USER_SOURCE_PHONE, constant.USER_SOURCE_Email"
+      - "生成JWT Token"
+      - "创建用户"
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.CreateUser
+      - dao.UserDao.GetUserExistByPhone
+      - dao.UserDao.OnlyGetUserByEmail
+      - dao.UserDao.SaveUsersDeviceInfoByDid
+      - dao.UserDao.UpdateUserDetail
+    cache_calls:
+      - DelVerifyCodeCache
+      - GetVerifyCodeCache
+    post_process:
+      - "async: dao.UserDao.SaveUsersDeviceInfoByDid"
+      - "async: s.AppRegisterSendTicket"
+    notes:
+      - "TODO: 校验验证码"
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppRegisterSendTicket
+    line: 816
+    end_line: 873
+    receiver: "*AppService"
+    comment: "用户注册发券"
+    params: "ctx *qms.Context, uid int64"
+    returns: "*model.TicketUser, error"
+    logic:
+      - "创建用户"
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.TicketDao.GetStatus
+      - dao.TicketDao.GetTicketConfById
+      - dao.TicketDao.InsertTicketUser
+    service_calls:
+      - Ticket.GetZeroTime
+    cache_calls:
+      - SetSendUserTicketPop
+
+  - name: AppLoginByAccount
+    line: 874
+    end_line: 912
+    receiver: "*AppService"
+    comment: "AppLoginByAccount App-账号密码登录"
+    params: "ctx *qms.Context, req *proto.AppLoginByAccountReq"
+    returns: "*proto.AppRegisterResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, RegisterError, UserLoginError"
+      - "生成JWT Token"
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.GetUserExistByAccount
+      - dao.UserDao.SaveUsersDeviceInfoByDid
+      - dao.UserDao.UpdateUserDetail
+    post_process:
+      - "async: dao.UserDao.SaveUsersDeviceInfoByDid"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppLoginUpdatePassword
+    line: 913
+    end_line: 937
+    receiver: "*AppService"
+    comment: "AppLoginUpdatePassword App-账号修改密码"
+    params: "ctx *qms.Context, req *proto.AppLoginUpdatePasswordReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "校验错误: ErrMysqlError, ErrParamsError, PhoneVerifyError, UserNotExist"
+    dao_calls:
+      - dao.UserDao.GetUserExistByPhone
+      - dao.UserDao.UpdateUserDetail
+    cache_calls:
+      - DelVerifyCodeCache
+      - GetVerifyCodeCache
+    notes:
+      - "TODO: 校验验证码"
+
+  - name: CancelNoPay
+    line: 938
+    end_line: 948
+    receiver: "*AppService"
+    comment: "检查用户上一笔订单"
+    params: "ctx *qms.Context, uid int64"
+    dao_calls:
+      - dao.OrderDao.GetNoPayOrderListByUid
+
+  - name: AppOrderCreate
+    line: 949
+    end_line: 1227
+    receiver: "*AppService"
+    comment: "AppOrderCreate App-创建订单"
+    params: "ctx *qms.Context, req *proto.AppOrderCreateReq"
+    returns: "*proto.AppOrderCreateResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "分布式锁防并发"
+      - "校验错误: ErrBadRequest, ErrNotFound, OrderPayError, PointError, TooFastError"
+      - "switch newOrder.PaymentType -> cases: constconfig.OrderPaymentTypePaypal, constconfig.OrderPaymentTypePaynow, constconfig.OrderPaymentTypeStripe, constconfig.OrderPaymentTypeStripeGrabPay, constconfig.OrderPaymentTypeCCPPOnline, constconfig.OrderPaymentTypeAdyenOnline"
+      - "支付回调处理"
+      - "创建支付单"
+      - "创建订单V2"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.AppDao.CheckMemberStatus
+      - dao.Commodity.GetByIds
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.CheckUserMemberProductFree
+      - dao.MemberDao.CreateOrderUseScores
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetOneDollarMemberConf
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.GetUserMemberUsersScores
+      - dao.PayDao.GetPayWayById
+      - dao.PayDao.GetPayWays
+      - dao.PayDao.SearchUsersThirdAccount
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.UpdateUserDetail
+    service_calls:
+      - Order.DeviceOrderCreateV2
+      - Order.OrderPayCallBack
+      - Pay.CreatePayNowPayment
+      - Pay.CreatePaymentWithTokenize
+      - Pay.CreateRequestPaymentUrl
+      - Point.GetPointCanOpenStatus
+      - Ticket.MenuCommoditySaleOutTicket
+    cache_calls:
+      - SetNxLockWithExpire
+      - SetUserHistoryPointList
+    external_calls:
+      - adyen_pay.AdyenPayClient.GetPaymentMethods
+      - ccpp.Pay.CreatePaymentWithTokenize
+      - paypal.PaypalClient.CreateOrderPay
+      - stripe_pay.StripeClient.StripeGrabPayPreCharge
+      - stripe_pay.StripeClient.StripePreCharge
+    post_process:
+      - "async: dao.UserDao.UpdateUserDetail"
+    notes:
+      - "TODO: 打包袋库存判断"
+      - "TODO: 发送小票信息"
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppOrderPaypalCapture
+    line: 1228
+    end_line: 1286
+    receiver: "*AppService"
+    comment: "AppOrderPaypalCapture App-paypal查询订单状态 https://developer.paypal.com/docs/api/orders/v2/#orders_capture"
+    params: "ctx *qms.Context, req *proto.AppOrderPaypalCaptureReq"
+    returns: "*proto.AppOrderPaypalCaptureResp, error"
+    logic:
+      - "校验错误: ErrMysqlError, ErrNotFound, ErrParamsError, OrderPayError"
+      - "支付回调处理"
+      - "创建用户"
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.PayDao.CreateUsersThirdAccount
+      - dao.PayDao.GetOrderPaypalByPaypalPayId
+      - dao.PayDao.UpdateOrderPaypalById
+    service_calls:
+      - Order.OrderPayCallBack
+    external_calls:
+      - paypal.PaypalClient.CaptureOrderPay
+
+  - name: AppPaypalInfo
+    line: 1287
+    end_line: 1296
+    receiver: "*AppService"
+    comment: "AppPaypalInfo App-paypal支付信息查询"
+    params: "ctx *qms.Context, req *proto.AppPaypalInfoReq"
+    returns: "*proto.AppPaypalInfoResp, error"
+
+  - name: AppUpdateUserInfo
+    line: 1297
+    end_line: 1462
+    receiver: "*AppService"
+    comment: "AppUpdateUserInfo app-修改用户信息"
+    params: "ctx *qms.Context, req *proto.AppUpdateUserInfoReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: EmailError, EmailHasExist, ErrMysqlError, ErrParamsError, OldEmailNotVerify, OldPasswordErr"
+      - "switch req.OpAction -> cases: 1, 2, 3, 4, 5, 6, 7, 8"
+      - "使用事务"
+    dao_calls:
+      - dao.EmailDao.SaveUserEmailConfig
+      - dao.UserDao.GetUserExistByPhone
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.OnlyGetUserByEmail
+      - dao.UserDao.UpdateUserDetail
+    service_calls:
+      - LuckyDraw.RefreshUserDrawRecords
+    cache_calls:
+      - DelVerifyCodeCache
+      - GetPhoneAndEmailVerify
+      - GetPhoneLoginVerifyUid
+      - GetVerifyCodeCache
+    post_process:
+      - "async: LuckyDraw.RefreshUserDrawRecords"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppPaypalPayAgain
+    line: 1463
+    end_line: 1703
+    receiver: "*AppService"
+    comment: "AppPaypalPayAgain App-paypal再次支付"
+    params: "ctx *qms.Context, req *proto.AppPaypalPayAgainReq"
+    returns: "*proto.AppPaypalPayAgainResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "分布式锁防并发"
+      - "校验错误: DeviceAlarmErr, ErrParamsError, ErrSysException, OrderPayError, PayChangeTooMore, PointError"
+      - "switch req.PaymentType -> cases: constconfig.OrderPaymentTypeAdyenOnline, constconfig.OrderPaymentTypePaypal, constconfig.OrderPaymentTypeStripe, constconfig.OrderPaymentTypeStripeGrabPay, constconfig.OrderPaymentTypePaynow, constconfig.OrderPaymentTypeAdyenTerminal, constconfig.OrderPaymentTypeDeviceToOnline, constconfig.OrderPaymentTypeCCPPOnline"
+      - "创建支付单"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.MemberDao.GetMemberCompany
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderExt
+      - dao.OrderDao.UpdateOneOrderByOrderNo
+      - dao.PayDao.GetLastOrderPayAdyenByOrderNo
+      - dao.PayDao.GetOrderPayStripeByOrderNo
+      - dao.PayDao.GetOrderPaynowByOrderNo
+      - dao.PayDao.GetOrderPaypalByOrderNo
+      - dao.PayDao.GetPayWayById
+      - dao.PayDao.SearchUsersThirdAccount
+    service_calls:
+      - Devicex.CheckDeviceCanOrder
+      - Pay.CreatePayNowPayment
+      - Pay.CreatePaymentPayNowWithTokenize
+      - Pay.CreatePaymentWithTokenize
+    cache_calls:
+      - SetAdyenOrderPosChangeTimes
+      - SetNxLockWithExpire
+    external_calls:
+      - adyen_pay.AdyenPayClient.AbortTerminalCloudAPIClient
+      - adyen_pay.AdyenPayClient.CreateTerminalCloudAPIClient
+      - ccpp.Pay.CreatePaymentPayNowWithTokenize
+      - ccpp.Pay.CreatePaymentWithTokenize
+      - paypal.PaypalClient.CreateOrderPay
+      - stripe_pay.StripeClient.StripeGrabPayPreCharge
+      - stripe_pay.StripeClient.StripePreCharge
+    post_process:
+      - "async: adyen_pay.AdyenPayClient.AbortTerminalCloudAPIClient"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppGetUserInfo
+    line: 1704
+    end_line: 1799
+    receiver: "*AppService"
+    comment: "AppGetUserInfo App-查询用户信息"
+    params: "ctx *qms.Context, req *proto.AppGetUserInfoReq"
+    returns: "*proto.AppGetUserInfoResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.ActivityDao.GetActivityInviteConfig
+      - dao.ActivityDao.GetNoUsedGiftCardUserNumByUserId
+      - dao.ActivityDao.GetUserBuyActivityNumberById
+      - dao.AdminDao.SearchPointInfoById
+      - dao.AppDao.CheckMemberStatus
+      - dao.MemberDao.GetUserMemberUsersScores
+      - dao.TicketDao.GetTicketUserCanUser
+      - dao.UserDao.CheckUserDidHasUse
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.GetUserPayNum
+      - dao.UserDao.GetUserPointId
+      - dao.UserDao.UpdateUserDetail
+    service_calls:
+      - Activity.ActivityDiscountUserCanJoin
+    notes:
+      - "含事务操作"
+
+  - name: AppSaveUserFirebaseToken
+    line: 1800
+    end_line: 1829
+    receiver: "*AppService"
+    comment: "AppSaveUserFirebaseToken App-上传用户firebase token"
+    params: "ctx *qms.Context, req *proto.AppSaveUserFirebaseTokenReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrMysqlError, ErrParamsError, TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.GetUsersDeviceInfoByDid
+      - dao.UserDao.SaveUserFirebaseToken
+    service_calls:
+      - Activity.NewUserRegionFirstPushActivity
+    post_process:
+      - "async: Activity.NewUserRegionFirstPushActivity"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: checkInTimeRange
+    line: 1831
+    end_line: 1855
+    params: "startTime, endTime string, pointBookedTime *model.PointBookedTimeConf"
+    returns: "bool"
+
+  - name: AppGetAvailableTimesList
+    line: 1856
+    end_line: 2034
+    receiver: "*AppService"
+    comment: "AppGetAvailableTimesList App-获取可预约时间列表"
+    params: "ctx *qms.Context, req *proto.AppGetAvailableTimesListReq"
+    returns: "*proto.AppGetAvailableTimesListResp, error"
+    dao_calls:
+      - dao.BookedDao.GetCurBookOrderTime
+      - dao.BookedDao.GetHasBookedTimeList
+      - dao.Commodity.GetById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommodityMealInfo
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.SearchPointBookedTimeByWeekDay
+    cache_calls:
+      - GetDeviceCellState
+
+  - name: AppGetNewAvailableTimesList
+    line: 2035
+    end_line: 2427
+    receiver: "*AppService"
+    comment: "AppGetAvailableTimesList App-获取可预约时间列表"
+    params: "ctx *qms.Context, req *proto.AppGetNewAvailableTimesListReq"
+    returns: "*proto.AppGetNewAvailableTimesListResp, error"
+    logic:
+      - "打包订单商品"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetAllBookedAllotByTimeNew
+      - dao.Commodity.GetById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommodityMealInfo
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.PointDao.SearchPointBookedTimeByWeekDay
+    service_calls:
+      - Book.GenBookAllotTrainByOrderProduct
+      - Book.OrderTakeTrial
+      - Inventory.PackageOrderProductList
+    cache_calls:
+      - GetDeviceCellState
+
+  - name: AppOnLoadAdList
+    line: 2428
+    end_line: 2669
+    receiver: "*AppService"
+    comment: "AppOnLoadAdList App-启动页广告"
+    params: "ctx *qms.Context, req *proto.AppOnLoadAdListReq"
+    returns: "*proto.AppOnLoadAdListResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrMysqlError"
+      - "使用事务"
+    dao_calls:
+      - dao.ActivityDao.GetActivityCommodityNum
+      - dao.ActivityDao.SearchActivityUserTime
+      - dao.AdminDao.CheckAdMatchPoint
+      - dao.AdminDao.CheckAdMatchUser
+      - dao.AdminDao.GetAdPointListByAdIdList
+      - dao.AdminDao.GetAdPointListByApp
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.GetInventoryCommodityStocksMapByPoint
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetUserMemberCard
+      - dao.PointDao.GetPointExtInfo
+      - dao.TicketDao.GetTicketUserNumByFrom
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - Inventory.GetInventoryCommodityStocksMapByPoint
+    cache_calls:
+      - GetStringByCacheKey
+      - SetStringByCacheKey
+    notes:
+      - "含事务操作"
+
+  - name: AppMemberGetPayWays
+    line: 2670
+    end_line: 2784
+    receiver: "*AppService"
+    comment: "AppGetPayWays App-获取可用支付方式"
+    params: "ctx *qms.Context, req *proto.AppMemberGetPayWaysReq"
+    returns: "*proto.AppGetPayWaysResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrNotFound, ErrParamsError"
+      - "使用事务"
+    dao_calls:
+      - dao.MemberDao.GetMemberCompanyById
+      - dao.PayDao.GetPayWays
+      - dao.PayDao.SearchUsersThirdAccountList
+      - dao.UserDao.GetUserInfo
+    external_calls:
+      - adyen_pay.AdyenPayClient.GetMemberPaymentMethods
+    notes:
+      - "含事务操作"
+
+  - name: AppGetPayWays
+    line: 2785
+    end_line: 3125
+    receiver: "*AppService"
+    comment: "AppGetPayWays App-获取可用支付方式 Platform 0:安卓 1:ios 2:微信小程序 3:点餐屏 4:h5支付"
+    params: "ctx *qms.Context, req *proto.AppGetPayWaysReq"
+    returns: "*proto.AppGetPayWaysResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: DeviceNotFound, ErrNotFound, ErrParamsError, PointNotRecordError"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AdminDao.IsTestUser
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PayDao.GetPayWays
+      - dao.PayDao.GetPayWaysByScreen
+      - dao.PayDao.IsCcppTestPoint
+      - dao.PayDao.SearchUsersThirdAccountList
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.GetUserPaymentInfo
+    cache_calls:
+      - GetDevicePayLastActiveTime
+      - RedisCli
+    external_calls:
+      - adyen_pay.AdyenPayClient.GetPaymentMethods
+      - adyen_pay.AdyenPayClient.GetPaymentMethodsByPaymentType
+    notes:
+      - "含事务操作"
+
+  - name: AppGetPayWaysV2
+    line: 3126
+    end_line: 3230
+    receiver: "*AppService"
+    comment: "AppGetPayWaysV2 App-获取所有支付方式V2（不过滤，前端自行选择）"
+    params: "ctx *qms.Context, req *proto.AppGetPayWaysReq"
+    returns: "*proto.AppGetPayWaysResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrNotFound"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PayDao.GetPayWays
+      - dao.PayDao.GetPayWaysByScreen
+      - dao.UserDao.GetUserInfo
+    external_calls:
+      - adyen_pay.AdyenPayClient.GetPaymentMethods
+      - adyen_pay.AdyenPayClient.GetPaymentMethodsByPaymentType
+    notes:
+      - "含事务操作"
+
+  - name: AppUserGetTableware
+    line: 3231
+    end_line: 3263
+    receiver: "*AppService"
+    comment: "AppUserGetTableware App-用户下发领取调料餐具"
+    params: "ctx *qms.Context, req *proto.AppUserGetTablewareReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrMysqlError, ErrSysException, TablewareDoing, TablewareExpired, TooFastError"
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderMqttLogByOrderNo
+      - dao.OrderDao.GetOrderProductList
+    service_calls:
+      - Devicex.SendSeasoningTablewareToDevice
+    cache_calls:
+      - SetNxSendOrderMqtt
+
+  - name: CheckAppSendTablewareVersion
+    line: 3264
+    end_line: 3275
+    receiver: "*AppService"
+    comment: "判断发送APP手动下发调料餐具的版本"
+    params: "ctx *qms.Context, versionCode string"
+    returns: "bool"
+    logic:
+      - "使用事务"
+    notes:
+      - "含事务操作"
+
+  - name: CheckAppGrabPayVersion
+    line: 3276
+    end_line: 3287
+    receiver: "*AppService"
+    comment: "grabpay版本判断"
+    params: "ctx *qms.Context, versionCode string"
+    returns: "bool"
+    logic:
+      - "使用事务"
+    notes:
+      - "含事务操作"
+
+  - name: AppUserGetPaymentMethod
+    line: 3288
+    end_line: 3321
+    receiver: "*AppService"
+    comment: "AppUserGetPaymentMethod App-获取第三方保存的支付方式"
+    params: "ctx *qms.Context, req *proto.AppUserGetPaymentMethodReq"
+    returns: "*proto.AppUserGetPaymentMethodResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.PayDao.GetPayWayById
+      - dao.UserDao.GetUserInfo
+    external_calls:
+      - stripe_pay.StripeClient.StripePaymentList
+    notes:
+      - "含事务操作"
+
+  - name: AppGetHomePage
+    line: 3322
+    end_line: 3411
+    receiver: "*AppService"
+    comment: "AppGetHomePage App-获取首页Banner"
+    params: "ctx *qms.Context, req *proto.AppGetHomePageReq"
+    returns: "*proto.AppGetHomePageResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AppDao.CheckMemberStatus
+      - dao.AppDao.GetAppInfo
+      - dao.MemberDao.GetUserMemberCard
+      - dao.UserDao.GetUserInfo
+    notes:
+      - "含事务操作"
+
+  - name: AppBaseConfig
+    line: 3412
+    end_line: 3450
+    receiver: "*AppService"
+    comment: "AppBaseConfig App-配置"
+    params: "ctx *qms.Context, req *proto.AppBaseConfigReq"
+    returns: "*proto.AppBaseConfigResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "使用事务"
+    dao_calls:
+      - dao.ActivityDao.GetActivityInviteConfig
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AppDao.CheckMemberStatus
+      - dao.MemberDao.GetMemberCompany
+    notes:
+      - "含事务操作"
+
+  - name: AppLoginByEmail
+    line: 3451
+    end_line: 3508
+    receiver: "*AppService"
+    comment: "AppLoginByEmail App-邮箱登录"
+    params: "ctx *qms.Context, req *proto.AppLoginByEmailReq"
+    returns: "*proto.AppRegisterResp, error"
+    logic:
+      - "校验错误: EmailError, ErrBadRequest, PhoneVerifyError, RegisterError, UserLoginError"
+      - "生成JWT Token"
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.OnlyGetUserByEmail
+      - dao.UserDao.SaveUsersDeviceInfoByDid
+      - dao.UserDao.UpdateUserDetail
+    cache_calls:
+      - DelVerifyCodeCache
+      - GetVerifyCodeCache
+    post_process:
+      - "async: dao.UserDao.SaveUsersDeviceInfoByDid"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppOrderTakeTrial
+    line: 3509
+    end_line: 3611
+    receiver: "*AppService"
+    comment: "点位时间试算,返回第一个子点位的时间"
+    params: "ctx *qms.Context, req *proto.AppOrderTakeTrialReq"
+    returns: "*proto.AppOrderTakeTrialResp, error"
+    dao_calls:
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.SearchPointListByFatherId
+    service_calls:
+      - Inventory.GetCommodityStocks
+
+  - name: AppOrderTakeTrialOld
+    line: 3612
+    end_line: 3723
+    receiver: "*AppService"
+    comment: "AppOrderTakeTrial App-预计算订单第一个包裹取餐时间"
+    params: "ctx *qms.Context, req *proto.AppOrderTakeTrialReq"
+    returns: "*proto.AppOrderTakeTrialResp, error"
+    logic:
+      - "打包订单商品"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommodityMealInfo
+      - dao.Commodity.GetCraftDishesDetailById
+    service_calls:
+      - Book.OrderTakeTrial
+      - Inventory.PackageOrderProductList
+      - Point.GetDeviceInfoByPointIds
+
+  - name: AppCheckUpgrade
+    line: 3724
+    end_line: 3769
+    receiver: "*AppService"
+    comment: "AppCheckUpgrade App-升级查询"
+    params: "ctx *qms.Context, req *proto.AppCheckUpgradeReq"
+    returns: "*proto.AppCheckUpgradeResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, ErrMysqlError"
+      - "使用事务"
+    dao_calls:
+      - dao.AppDao.GetAppUpgradeInfo
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.UpdateUserDetail
+    notes:
+      - "含事务操作"
+
+  - name: AppAdyenWebhook
+    line: 3770
+    end_line: 3800
+    receiver: "*AppService"
+    comment: "AppAdyenWebhook App-adyen-webhook 订单支付成功 https://docs.adyen.com/point-of-sale/design-your-integration/notifications/display-notifications/"
+    params: "ctx *qms.Context, req *proto.AppAdyenWebhookReq"
+    returns: "*proto.AppAdyenWebhookResp, error"
+    logic:
+      - "switch resp.SaleToPOIResponse.MessageHeader.MessageCategory -> cases: adyen_pay.MessageCategoryCreate, adyen_pay.MessageCategoryReversal"
+      - "使用事务"
+    post_process:
+      - "async: s.AdyenPayResultWebhook"
+      - "async: s.AdyenRefundResultWebhook"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppAdyenWebhookAsync
+    line: 3801
+    end_line: 3894
+    receiver: "*AppService"
+    comment: "AppAdyenWebhookAsync App-adyen-adyenWebhookAsync 异步"
+    params: "ctx *qms.Context, req *proto.AppAdyenWebhookReq"
+    returns: "*proto.AppAdyenWebhookResp, error"
+    logic:
+      - "校验错误: ErrBadRequest"
+      - "支付回调处理"
+      - "使用事务"
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderRefundByRefundNo
+      - dao.OrderDao.UpdateOrderRefundApplyStatus
+      - dao.OrderDao.UpdateOrderRefundHistory
+      - dao.PayDao.FindOrderPayAdyenPos
+      - dao.PayDao.GetOrderPayAdyenByOrderNo
+      - dao.PayDao.UpdateOrderPayAdyenMap
+    service_calls:
+      - Order.OrderPayCallBack
+    external_calls:
+      - hmacvalidator.ValidateHmac
+    post_process:
+      - "async: s.AdyenRefundResultWebhookNew"
+      - "async: s.PosAdyenPayAsyncResult"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: PosAdyenPayAsyncResult
+    line: 3895
+    end_line: 3913
+    receiver: "*AppService"
+    comment: "支付结果异步回来修改 支付的信息"
+    params: "ctx *qms.Context, orderNo string, paymentAccount string"
+    returns: "error"
+    dao_calls:
+      - dao.PayDao.GetLastOrderPayAdyenByOrderNo
+      - dao.PayDao.UpdateOrderPayAdyenMap
+
+  - name: AdyenPayResultWebhook
+    line: 3914
+    end_line: 3997
+    receiver: "*AppService"
+    comment: "支付结果处理 https://docs.adyen.com/point-of-sale/error-scenarios/refusal-reasons-pos/#refusal-reasons-list"
+    params: "ctx *qms.Context, body []byte"
+    returns: "error"
+    logic:
+      - "switch resp.SaleToPOIResponse.PaymentResponse.Response.Result -> cases: \"Success\", \"Failure\""
+      - "支付回调处理"
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.UpdateOneOrderByOrderNo
+      - dao.PayDao.GetOrderPayAdyenByServiceId
+      - dao.PayDao.GetPayWayById
+      - dao.PayDao.UpdateOrderPayAdyenMap
+    service_calls:
+      - Order.OrderPayCallBack
+    post_process:
+      - "async: s.AdyenBusyTryAgain"
+    notes:
+      - "含异步goroutine调用"
+
+  - name: PaySuccessButCancel
+    line: 3998
+    end_line: 4045
+    receiver: "*AppService"
+    comment: "支付成功 但是订单已取消 退款"
+    params: "ctx *qms.Context, order *model.Order, adyenPayInfo *model.OrderPayAdyen"
+    returns: "error"
+    logic:
+      - "礼品卡退款"
+    dao_calls:
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.PayDao.GetPayWayById
+    external_calls:
+      - adyen_pay.AdyenPayClient.PaymentRefundOnline
+
+  - name: PaySuccessOnlineButCancel
+    line: 4046
+    end_line: 4094
+    receiver: "*AppService"
+    comment: "支付成功 但是订单已取消 退款"
+    params: "ctx *qms.Context, order *model.Order, adyenPayInfo *model.OrderPayAdyenOnline"
+    returns: "error"
+    logic:
+      - "礼品卡退款"
+    dao_calls:
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.PayDao.GetPayWayById
+    external_calls:
+      - adyen_pay.AdyenPayClient.PaymentRefund
+
+  - name: AdyenBusyTryAgain
+    line: 4095
+    end_line: 4196
+    receiver: "*AppService"
+    comment: "创建支付单的busy的关闭再重试一次"
+    params: "ctx *qms.Context, tryAdyenPay *model.OrderPayAdyen"
+    returns: "error"
+    logic:
+      - "分布式锁防并发"
+      - "switch isSuccess -> cases: \"true\", \"false\""
+    dao_calls:
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderRefundByOrderNo
+      - dao.PayDao.GetLastOrderPayingAdyenByPoiidNew
+      - dao.PayDao.GetPayWayById
+    cache_calls:
+      - GetOrderRefundReason
+      - SetNxLockWithExpire
+    external_calls:
+      - adyen_pay.AdyenPayClient.AbortTerminalCloudAPIClient
+      - adyen_pay.AdyenPayClient.CreateTerminalCloudAPIClient
+    notes:
+      - "含time.Sleep等待"
+
+  - name: AdyenRefundResultWebhook
+    line: 4197
+    end_line: 4258
+    receiver: "*AppService"
+    comment: "adyen 退款结果出来"
+    params: "ctx *qms.Context, body []byte"
+    returns: "error"
+    logic:
+      - "switch resp.SaleToPOIResponse.ReversalResponse.Response.Result -> cases: \"Success\", \"Failure\""
+    dao_calls:
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderRefundByOrderNo
+    cache_calls:
+      - GetOrderRefundReason
+
+  - name: AppAdyenDisplayWebhook
+    line: 4259
+    end_line: 4320
+    receiver: "*AppService"
+    comment: "AppAdyenDisplayWebhook App-adyen-display-webhook 设备监控 https://docs.adyen.com/point-of-sale/design-your-integration/notifications/display-notifications/tender-state-reference-sheet/"
+    params: "ctx *qms.Context, req *proto.AppAdyenDisplayWebhookReq"
+    returns: "*proto.AppAdyenDisplayWebhookResp, error"
+    logic:
+      - "使用事务"
+    dao_calls:
+      - dao.LogDao.InsertAdyenPosLog
+    cache_calls:
+      - SetAdyenTransactionPosStatus
+      - SetStringByCacheKey
+    notes:
+      - "含事务操作"
+
+  - name: AppAdyenGlobalWebhook
+    line: 4321
+    end_line: 4652
+    receiver: "*AppService"
+    comment: "AppAdyenGlobalWebhook App-adyen-global-webhook 通用通知 退款会在这里"
+    params: "ctx *qms.Context, req *proto.AppAdyenGlobalWebhookReq"
+    returns: "*proto.AppAdyenGlobalWebhookResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrOrderNotExistError"
+      - "支付回调处理"
+      - "会员支付成功处理"
+      - "使用事务"
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AdminDao.SearchPointInfoById
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.MemberPaySuccess
+      - dao.OrderDao.CreateMemberOrder
+      - dao.OrderDao.GetMemberOrderInfo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderExt
+      - dao.OrderDao.SearchOrderRefundByRefundNo
+      - dao.OrderDao.UpdateMemberOrder
+      - dao.OrderDao.UpdateMemberOrderRefund
+      - dao.OrderDao.UpdateOrderRefundApplyStatus
+      - dao.OrderDao.UpdateOrderRefundHistory
+      - dao.PayDao.CreateOrderPayAdyenOnline
+      - dao.PayDao.FindOrderPayAdyenOnline
+      - dao.PayDao.FindOrderPayAdyenOnlineByOrder
+      - dao.PayDao.GetPayWayById
+      - dao.PayDao.UpdateOrderPayAdyenMap
+      - dao.PayDao.UpdateOrderPayAdyenOnlineById
+    service_calls:
+      - Order.OrderPayCallBack
+    external_calls:
+      - adyen_pay.AdyenPayClient.WebhookHandle
+      - hmacvalidator.ValidateHmac
+    post_process:
+      - "async: s.AppUserSubscribeFailedPush"
+    notes:
+      - "TODO: list 失败退款"
+      - "含异步goroutine调用"
+      - "含事务操作"
+      - "含time.Sleep等待"
+
+  - name: AppAdyenPaymentMethods
+    line: 4653
+    end_line: 4673
+    receiver: "*AppService"
+    comment: "AppAdyenPaymentMethods App-adyen-paymentMethods 支付方式获取"
+    params: "ctx *qms.Context, req *proto.AppAdyenPaymentMethodsReq"
+    returns: "*proto.AppAdyenPaymentMethodsResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, ErrMysqlError, GetAdyenPaymentMethodError, TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.PayDao.GetPayWayById
+    external_calls:
+      - adyen_pay.AdyenPayClient.GetPaymentMethods
+    notes:
+      - "含事务操作"
+
+  - name: AppAdyenPaymentSession
+    line: 4674
+    end_line: 4701
+    receiver: "*AppService"
+    comment: "AppAdyenPaymentSession App-adyen-payment-Session 发起付款Session"
+    params: "ctx *qms.Context, req *proto.AppAdyenPaymentSessionReq"
+    returns: "*proto.AppAdyenPaymentSessionResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrMysqlError, ErrOrderStatusError, GetAdyenPaymentMethodError, TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.PayDao.GetPayWayById
+    external_calls:
+      - adyen_pay.AdyenPayClient.PaymentSession
+    notes:
+      - "含事务操作"
+
+  - name: AppAdyenPayment
+    line: 4702
+    end_line: 4760
+    receiver: "*AppService"
+    comment: "AppAdyenPayment App-adyen-payment 发起付款"
+    params: "ctx *qms.Context, req *proto.AppAdyenPaymentReq"
+    returns: "*proto.AppAdyenPaymentResp, error"
+    logic:
+      - "校验错误: ErrMysqlError, ErrOrderStatusError, GetAdyenPaymentMethodError"
+    dao_calls:
+      - dao.DeviceDao.SearchDeviceScreenByPointId
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderExt
+      - dao.OrderDao.UpdateOneOrderByOrderNo
+      - dao.PayDao.GetPayWayById
+      - dao.PayDao.GetPayWaysByCompanyPlatformInfo
+    external_calls:
+      - adyen_pay.AdyenPayClient.Payment
+    post_process:
+      - "async: NewService"
+    notes:
+      - "含异步goroutine调用"
+
+  - name: AppAdyenPaymentMethodDelete
+    line: 4761
+    end_line: 4789
+    receiver: "*AppService"
+    comment: "AppAdyenPaymentMethodDelete App-adyen-paymentMethodDelete 删除存储支付方式"
+    params: "ctx *qms.Context, req *proto.AppAdyenPaymentMethodDeleteReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, ErrMysqlError"
+      - "使用事务"
+    dao_calls:
+      - dao.MemberDao.CancelSubscriptionUserMemberCard
+      - dao.MemberDao.GetUserMemberCard
+      - dao.PayDao.GetPayWayById
+    external_calls:
+      - adyen_pay.AdyenPayClient.PaymentMethodDelete
+    notes:
+      - "含事务操作"
+
+  - name: AppAdyenPaymentDetail
+    line: 4790
+    end_line: 4929
+    receiver: "*AppService"
+    comment: "AppAdyenPaymentDetail App-adyen-PaymentDetail 支付结果查询"
+    params: "ctx *qms.Context, req *proto.AppAdyenPaymentDetailReq"
+    returns: "*proto.AppAdyenPaymentDetailResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrMysqlError"
+      - "支付回调处理"
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderExt
+      - dao.PayDao.CreateOrderPayAdyenOnline
+      - dao.PayDao.FindOrderPayAdyenOnline
+      - dao.PayDao.FindOrderPayAdyenOnlineByOrder
+      - dao.PayDao.GetPayWayById
+      - dao.PayDao.UpdateOrderPayAdyenOnlineById
+    service_calls:
+      - Order.OrderPayCallBack
+    external_calls:
+      - adyen_pay.AdyenPayClient.PaymentDetail
+
+  - name: AppDeviceActivate
+    line: 4930
+    end_line: 5014
+    receiver: "*AppService"
+    comment: "AppDeviceActivate App-设备激活"
+    params: "ctx *qms.Context, req *proto.AppDeviceActivateReq"
+    returns: "*proto.AppDeviceActivateResp, error"
+    logic:
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.CreateAppDeviceActivate
+      - dao.UserDao.GetAppDeviceActivate
+    cache_calls:
+      - GetAdReportInfo
+    notes:
+      - "含事务操作"
+
+  - name: AppPayLogReport
+    line: 5015
+    end_line: 5062
+    receiver: "*AppService"
+    comment: "AppPayLogReport 订单支付过程信息上报 http 非200 重复上报 每5分钟一次 直到成功为止"
+    params: "ctx *qms.Context, req *proto.AppPayLogReportReq"
+    returns: "*proto.AppPayLogReportResp, error"
+    logic:
+      - "校验错误: ErrMysqlError, ErrParamsError"
+    dao_calls:
+      - dao.OrderDao.GetMemberOrderInfo
+      - dao.OrderDao.GetOrderByOrderNo
+
+  - name: AppCheckHotUpgrade
+    line: 5063
+    end_line: 5198
+    receiver: "*AppService"
+    comment: "AppCheckHotUpgrade App-热更查询"
+    params: "ctx *qms.Context, req *proto.AppCheckHotUpgradeReq"
+    returns: "resp *proto.AppCheckHotUpgradeResp, err error"
+    logic:
+      - "获取当前登录用户UID"
+      - "switch lastUpgradeInfo.WhiteListType -> cases: constant.WhiteListTypeUid, constant.WhiteListTypeIp, constant.WhiteListTypeAll"
+      - "使用事务"
+    dao_calls:
+      - dao.AbTestDao.IsHitAb
+      - dao.AppDao.GetLastAppHotUpgrade
+      - dao.AppDao.SaveAppHotUpgradeLog
+      - dao.UserDao.GetUserPaymentInfo
+    notes:
+      - "TODO: : 待添加IP白名单"
+      - "含事务操作"
+
+  - name: AppUploadHotUpgradeLog
+    line: 5199
+    end_line: 5241
+    receiver: "*AppService"
+    comment: "AppUploadHotUpgradeLog App-上报热更记录"
+    params: "ctx *qms.Context, req *proto.AppUploadHotUpgradeLogReq"
+    returns: "resp *proto.AppUploadHotUpgradeLogResp, err error"
+    logic:
+      - "获取当前登录用户UID"
+      - "使用事务"
+    dao_calls:
+      - dao.AppDao.SaveAppHotUpgradeLog
+    cache_calls:
+      - TryLock
+    notes:
+      - "含事务操作"
+
+  - name: AppUserPushUnSubscribe
+    line: 5242
+    end_line: 5262
+    receiver: "*AppService"
+    comment: "AppUserPushUnSubscribe 用户push退订"
+    params: "ctx *qms.Context, req *proto.AppUserPushUnSubscribeReq"
+    returns: "*proto.AppSuccessResp, error"
+    dao_calls:
+      - dao.PushDao.AddUsersPushUnsubscribe
+
+  - name: AppUserSubscribeFailedPush
+    line: 5263
+    end_line: 5282
+    receiver: "*AppService"
+    comment: "订阅失败的埋点"
+    params: "ctx *qms.Context, orderNo string, uid int64"
+    returns: "error"
+    dao_calls:
+      - dao.OrderDao.GetMemberOrderInfo
+      - dao.PushDao.GetPushConfigByOne
+      - dao.PushDao.StringReplaceBody
+      - dao.UserDao.GetUserInfo
+    cache_calls:
+      - GetLockWithExpire
+    external_calls:
+      - send_message.SendMessagePush
+
+  - name: AppUserSchoolCardPay
+    line: 5283
+    end_line: 5368
+    receiver: "*AppService"
+    comment: "AppUserSchoolCardPay 校园卡支付-需联合登录"
+    params: "ctx *qms.Context, req *proto.AppUserSchoolCardPayReq"
+    returns: "*proto.AppUserSchoolCardPayResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, ErrNotFound, OrderPayError"
+      - "支付回调处理"
+      - "使用事务"
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.PayDao.GetPayWayById
+    service_calls:
+      - Order.OrderPayCallBack
+    cache_calls:
+      - DelStringByCacheKey
+      - GetStringByCacheKey
+    external_calls:
+      - school_one_card.OneCardVendmoneyProcess
+    notes:
+      - "含事务操作"
+
+  - name: AppGetCountryList
+    line: 5369
+    end_line: 5400
+    receiver: "*AppService"
+    comment: "AppGetCountryList 获取手机号支持的国家"
+    params: "ctx *qms.Context, req *proto.AppGetCountryListReq"
+    returns: "*proto.AppGetCountryListResp, error"
+
+  - name: AppApplePaySessions
+    line: 5402
+    end_line: 5411
+    receiver: "*AppService"
+    params: "ctx *qms.Context, req *proto.AppApplePaySessionsReq"
+    returns: "*proto.AppApplePaySessionsResp, error"
+    dao_calls:
+      - dao.PayDao.GetPayWayById
+    external_calls:
+      - adyen_pay.AdyenPayClient.ApplePaySessions
+
+  - name: AppCustomerContactRecord
+    line: 5412
+    end_line: 5513
+    receiver: "*AppService"
+    comment: "AppCustomerContactRecord 提交潜在客户联系表单记录"
+    params: "ctx *qms.Context, req *proto.AppCustomerContactRecordReq"
+    returns: "*proto.AppCustomerContactRecordResp, error"
+    logic:
+      - "校验错误: ErrParamsError, ErrSysException, PointNotRecordError"
+      - "switch serverEnv -> cases: \"prd-usa\", \"prd-sg\""
+    dao_calls:
+      - dao.AppDao.AddCustomerContactRecord
+      - dao.PointDao.GetPointInfoById
+    post_process:
+      - "async: func"
+    notes:
+      - "含异步goroutine调用"
+
+  - name: AppUserSubmitEvaluate
+    line: 5514
+    end_line: 5538
+    receiver: "*AppService"
+    comment: "AppUserSubmitEvaluate 用户提交评论"
+    params: "ctx *qms.Context, req *proto.AppUserSubmitEvaluateReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "分布式锁防并发"
+      - "校验错误: ErrBadRequest, ErrSysException, TooFastError"
+      - "创建用户"
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.CreateUsersEvaluate
+    cache_calls:
+      - SetNxLockWithExpire
+    notes:
+      - "含事务操作"
+
+  - name: AppCheckPhoneExist
+    line: 5539
+    end_line: 5556
+    receiver: "*AppService"
+    comment: "AppCheckPhoneExist 检查手机号是否注册"
+    params: "ctx *qms.Context, req *proto.AppCheckPhoneExistReq"
+    returns: "*proto.AppCheckPhoneExistResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, PhoneCheckError"
+    dao_calls:
+      - dao.UserDao.OnlyGetUserByPhone
+
+  - name: AppSendEmailPdf
+    line: 5557
+    end_line: 5586
+    receiver: "*AppService"
+    comment: "AppSendEmailPdf 订单发送PDF小票"
+    params: "ctx *qms.Context, req *proto.AppSendEmailPdfReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "分布式锁防并发"
+      - "校验错误: ErrBadRequest"
+    cache_calls:
+      - SetNxLockWithExpire
+    external_calls:
+      - aws_sdk.SendEmailByFile
+
+  - name: AppShareCallBack
+    line: 5587
+    end_line: 5609
+    receiver: "*AppService"
+    comment: "AppShareCallBack App评价回调"
+    params: "ctx *qms.Context, req *proto.AppShareCallBackReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrSysException, TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.UpdateUserDetail
+    notes:
+      - "含事务操作"
+
+  - name: AppGetRecommendDrinkNew
+    line: 5610
+    end_line: 5716
+    receiver: "*AppService"
+    comment: "新版查询顺手买一件"
+    params: "ctx *qms.Context, req *proto.AppGetRecommendDrinkReq, activityId int32, dessertCount int32, drinkCount int32, deviceId int32, modelType int32"
+    returns: "*proto.AppGetRecommendDrinkResp, error"
+    logic:
+      - "校验错误: ErrDeviceError"
+    dao_calls:
+      - dao.ActivityDao.CheckActivityDiscountPrice
+      - dao.ActivityDao.GetActivityInfoById
+    service_calls:
+      - Inventory.ApiGetPointMenuStocksNew
+
+  - name: AppGetRecommendDessertDrink
+    line: 5717
+    end_line: 5788
+    receiver: "*AppService"
+    comment: "2甜品2饮料2甜品2饮料"
+    params: "list []*proto.AppGetRecommendDrinkItem, buyDessert int32"
+    returns: "[]*proto.AppGetRecommendDrinkItem"
+
+  - name: AppGetRecommendDrink
+    line: 5789
+    end_line: 6025
+    receiver: "*AppService"
+    comment: "AppGetRecommendDrink 查询顺手买一件"
+    params: "ctx *qms.Context, req *proto.AppGetRecommendDrinkReq"
+    returns: "*proto.AppGetRecommendDrinkResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, ErrDeviceError, PointError"
+      - "使用事务"
+    dao_calls:
+      - dao.ActivityDao.GetActivityCommodityNum
+      - dao.ActivityDao.GetUserBuyOneActivityNumber
+      - dao.ActivityDao.GetUserCanJoinActivityNew
+      - dao.ActivityDao.SearchActivityUserTime
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.Commodity.GetByIds
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.CheckUserMemberProductFree
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetUserMemberCard
+      - dao.PointDao.GetPointInfoById
+      - dao.ReportDao.SearchReportCommodityDayV5
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - Inventory.ApiGetPointMenuStocksNew
+      - Point.GetDeviceInfoByPointIds
+    notes:
+      - "含事务操作"
+
+  - name: AppAutoRegisterByEnv
+    line: 6026
+    end_line: 6091
+    receiver: "*AppService"
+    comment: "AppAutoRegisterByEnv 从其他环境 自动注册用户到当前环境"
+    params: "ctx *qms.Context, req *proto.AppAutoRegisterByEnvReq"
+    returns: "*proto.AppAutoRegisterByEnvResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrSysException, UserLoginError"
+      - "生成JWT Token"
+    dao_calls:
+      - dao.UserDao.GetUserByPhone
+    post_process:
+      - "async: App.AppRegisterSendTicket"
+    notes:
+      - "含异步goroutine调用"
+
+  - name: AppGetUserPointPop
+    line: 6092
+    end_line: 6231
+    receiver: "*AppService"
+    comment: "AppGetUserPointPop 获取点位弹窗"
+    params: "ctx *qms.Context, req *proto.AppGetUserPointPopReq"
+    returns: "*proto.AppGetUserPointPopResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.ActivityDao.BatchGetGiftCardUser
+      - dao.ActivityDao.GetActivityConfByIds
+      - dao.ActivityDao.SearchActivityUserByIds
+      - dao.AppDao.GetUsersPopConf
+      - dao.AppDao.GetUsersPopUserList
+      - dao.TicketDao.GetTicketUserByIds
+    notes:
+      - "含事务操作"
+
+  - name: AppCallbackUserPointPop
+    line: 6232
+    end_line: 6251
+    receiver: "*AppService"
+    comment: "AppCallbackUserPointPop 弹窗回调"
+    params: "ctx *qms.Context, req *proto.AppCallbackUserPointPopReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrBadRequest, ErrMysqlError, TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.AppDao.UpdateUsersPopUserByConfId
+    notes:
+      - "含事务操作"
+
+  - name: AppOneDollarMember
+    line: 6252
+    end_line: 6291
+    receiver: "*AppService"
+    comment: "AppOneDollarMember 一元入会活动页"
+    params: "ctx *qms.Context, req *proto.AppOneDollarMemberReq"
+    returns: "*proto.AppOneDollarMemberResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrDeviceError, ErrParamsError"
+      - "使用事务"
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.MemberDao.GetOneDollarMemberConf
+      - dao.MemberDao.GetUserMemberCard
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - Inventory.ApiGetPointMenuStocksNew
+    notes:
+      - "含事务操作"
+
+  - name: AppUserSchoolCardSaveUsa
+    line: 6292
+    end_line: 6301
+    receiver: "*AppService"
+    comment: "AppUserSchoolCardSaveUsa 校园卡支付-查看用户信息"
+    params: "ctx *qms.Context, req *proto.AppUserSchoolCardSaveUsaReq"
+    returns: "*proto.AppUserSchoolCardSaveUsaResp, error"
+    logic:
+      - "校验错误: ErrBadRequest"
+    cache_calls:
+      - SetStringByCacheKey
+
+  - name: AppFranchiseLeadsRecord
+    line: 6302
+    end_line: 6518
+    receiver: "*AppService"
+    comment: "AppFranchiseLeadsRecord 提交加盟商潜在客户联系表单"
+    params: "ctx *qms.Context, req *proto.AppFranchiseLeadsRecordReq"
+    returns: "*proto.AppFranchiseLeadsRecordResp, error"
+    logic:
+      - "校验错误: ErrSysException"
+    service_calls:
+      - Feedback.IngestFeedback
+    post_process:
+      - "async: s.saveFranchiseLeadsToDatabase"
+      - "async: sleekflow.SleekFlowClient.SendWhatsappMessageAddParam"
+    notes:
+      - "含异步goroutine调用"
+
+  - name: saveFranchiseLeadsToDatabase
+    line: 6519
+    end_line: 6724
+    receiver: "*AppService"
+    comment: "saveFranchiseLeadsToDatabase 保存加盟商线索到数据库"
+    params: "ctx *qms.Context, fields map[string]interface{}, phone string"
+    dao_calls:
+      - dao.FranchiseLeadsDao.CreateLeads
+      - dao.FranchiseLeadsDao.CreateLeadsExtend
+      - dao.FranchiseLeadsDao.CreateProspect
+      - dao.FranchiseLeadsDao.GetLeadsByTargetId
+      - dao.FranchiseLeadsDao.GetProspectByPhone
+      - dao.FranchiseLeadsDao.UpdateLeads
+      - dao.FranchiseLeadsDao.UpdateProspect
+
+  - name: AppFranchiseLeadsUpdate
+    line: 6725
+    end_line: 6912
+    receiver: "*AppService"
+    comment: "AppFranchiseLeadsUpdate Lark自动化更新加盟线索"
+    params: "ctx *qms.Context, req *proto.AppFranchiseLeadsUpdateReq"
+    returns: "*proto.AppFranchiseLeadsUpdateResp, error"
+    dao_calls:
+      - dao.FranchiseLeadsDao.GetLeadsById
+      - dao.FranchiseLeadsDao.GetLeadsByTargetId
+      - dao.FranchiseLeadsDao.GetLeadsExtendByLeadsId
+      - dao.FranchiseLeadsDao.GetProspectByMultipleFields
+      - dao.FranchiseLeadsDao.UpdateLeadsHistory
+      - dao.FranchiseLeadsDao.UpdateLeadsStageAndStatus
+
+  - name: AppFranchiseLeadsDashboard
+    line: 6913
+    end_line: 7140
+    receiver: "*AppService"
+    comment: "AppFranchiseLeadsDashboard 获取加盟线索Dashboard数据"
+    params: "ctx *qms.Context, req *proto.AppFranchiseLeadsDashboardReq"
+    returns: "*proto.AppFranchiseLeadsDashboardResp, error"
+    logic:
+      - "switch status -> cases: model.LeadsStatusInProgress, model.LeadsStatusLost, model.LeadsStatusSuccess"
+      - "使用事务"
+    dao_calls:
+      - dao.FranchiseLeadsDao.GetGoogleAdsStatsTotal
+      - dao.FranchiseLeadsDao.GetLeadsCountByStatus
+      - dao.FranchiseLeadsDao.GetLeadsCountTotal
+      - dao.FranchiseLeadsDao.GetLeadsStatsByStageAndStatus
+    notes:
+      - "含事务操作"
+
+  - name: AppDeviceLoginIn
+    line: 7141
+    end_line: 7194
+    receiver: "*AppService"
+    comment: "AppDeviceLoginIn 设备ID免密登录"
+    params: "ctx *qms.Context, req *proto.AppDeviceLoginInReq"
+    returns: "*proto.AppDeviceLoginInResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, ErrMysqlError, NotRegister, UserLoginError"
+      - "生成JWT Token"
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.GetUserByDidAndRegister
+      - dao.UserDao.SaveUsersDeviceInfoByDid
+      - dao.UserDao.UpdateUserDetail
+    post_process:
+      - "async: App.AppRegisterSendTicket"
+      - "async: dao.UserDao.SaveUsersDeviceInfoByDid"
+    notes:
+      - "含异步goroutine调用"
+      - "含事务操作"
+
+  - name: AppUserAssetsList
+    line: 7195
+    end_line: 7311
+    receiver: "*AppService"
+    comment: "AppUserAssetsList 用户权益"
+    params: "ctx *qms.Context, req *proto.AppUserAssetsListReq"
+    returns: "*proto.AppUserAssetsListResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: TokenError"
+      - "使用事务"
+    dao_calls:
+      - dao.ActivityDao.GetActivityCommodityNum
+      - dao.ActivityDao.GetActivityInfoById
+      - dao.ActivityDao.GetNoUsedGiftCardPriceByUserId
+      - dao.ActivityDao.GetUserBuyOneActivityNumber
+      - dao.ActivityDao.SearchActivityUserTime
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AdminDao.SearchPointInfoById
+      - dao.MemberDao.CheckUserMemberProductFree
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.GetUserMemberUsersScores
+      - dao.TicketDao.GetTicketUserCanUser
+      - dao.TicketDao.NewGetTicketPointByTicketId
+      - dao.UserDao.GetUserInfo
+    notes:
+      - "含事务操作"
+
+  - name: AppUserCarPlaceOrder
+    line: 7312
+    end_line: 7319
+    receiver: "*AppService"
+    comment: "AppUserCarPlaceOrder 用户进入购物车打点"
+    params: "ctx *qms.Context, req *proto.AppUserCarPlaceOrderReq"
+    returns: "*proto.AppUserCarPlaceOrderResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "使用事务"
+    cache_calls:
+      - SetStringByCacheKey
+    notes:
+      - "含事务操作"
+
+  - name: AppCheckCommodityValid
+    line: 7320
+    end_line: 7350
+    receiver: "*AppService"
+    comment: "AppCheckCommodityValid 查询商品是否有效"
+    params: "ctx *qms.Context, req *proto.AppCheckCommodityValidReq"
+    returns: "*proto.AppCheckCommodityValidResp, error"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.GetDeviceInfoByPointId
+    service_calls:
+      - Point.GetPointCanOpenStatus
+
+  - name: AppCashierCreatePay
+    line: 7351
+    end_line: 7369
+    receiver: "*AppService"
+    comment: "AppCashierCreatePay app支付收银台创建支付单"
+    params: "ctx *qms.Context, req *proto.AppCashierCreatePayReq"
+    returns: "*proto.AppCashierCreatePayResp, error"
+    logic:
+      - "校验错误: ErrBadRequest, OrderPayError"
+      - "创建支付单"
+    service_calls:
+      - Pay.CreatePayment
+
+  - name: AppCashierQueryPayResult
+    line: 7370
+    end_line: 7376
+    receiver: "*AppService"
+    comment: "AppCashierQueryPayResult app支付收银台查询支付结果"
+    params: "ctx *qms.Context, req *proto.AppCashierQueryPayResultReq"
+    returns: "*proto.AppCashierQueryPayResultResp, error"
+    service_calls:
+      - Pay.AppCashierQueryPayResult
+
+  - name: AppSyncCustomerServiceVideo
+    line: 7377
+    end_line: 7391
+    receiver: "*AppService"
+    comment: "AppSyncCustomerServiceVideo 同步客服工单需要录制的视频至队列"
+    params: "ctx *qms.Context, req *proto.AppSyncCustomerServiceVideoReq"
+    returns: "*proto.AppSyncCustomerServiceVideoResp, error"
+    logic:
+      - "校验错误: ErrBadRequest"
+
+  - name: AppYingshiVideoTaskCustomerService
+    line: 7392
+    end_line: 7405
+    receiver: "*AppService"
+    comment: "AppYingshiVideoTaskCustomerService 自动录制客服工单视频"
+    params: "ctx *qms.Context, req *proto.AppYingshiVideoTaskCustomerServiceReq"
+    returns: "*proto.AppYingshiVideoTaskCustomerServiceResp, error"
+    logic:
+      - "校验错误: ErrBadRequest"
+
+  - name: AppBackfillCustomerServiceVideo
+    line: 7406
+    end_line: 7421
+    receiver: "*AppService"
+    comment: "AppBackfillCustomerServiceVideo 补录客服工单视频到Lark表格"
+    params: "ctx *qms.Context, req *proto.AppBackfillCustomerServiceVideoReq"
+    returns: "*proto.AppBackfillCustomerServiceVideoResp, error"
+    logic:
+      - "校验错误: ErrBadRequest"
+
+  - name: AppUpdateCustomerServiceVideoUrls
+    line: 7422
+    end_line: 7436
+    receiver: "*AppService"
+    comment: "AppUpdateCustomerServiceVideoUrls 定期检查视频处理状态并更新Lark表格中的视频链接"
+    params: "ctx *qms.Context, req *proto.AppUpdateCustomerServiceVideoUrlsReq"
+    returns: "*proto.AppUpdateCustomerServiceVideoUrlsResp, error"
+    logic:
+      - "校验错误: ErrBadRequest"
+
+  - name: AppFranchiseLeadsDelete
+    line: 7437
+    end_line: 7465
+    receiver: "*AppService"
+    comment: "AppFranchiseLeadsDelete 删除加盟线索（包括相关的franchise_prospects和extension）"
+    params: "ctx *qms.Context, req *proto.AppFranchiseLeadsDeleteReq"
+    returns: "*proto.AppFranchiseLeadsDeleteResp, error"
+    dao_calls:
+      - dao.FranchiseLeadsDao.DeleteLeads
+
+  - name: AppGoogleAdsManualInput
+    line: 7466
+    end_line: 7547
+    receiver: "*AppService"
+    comment: "AppGoogleAdsManualInput 手动录入Google Ads数据"
+    params: "ctx *qms.Context, req *proto.AppGoogleAdsManualInputReq"
+    returns: "*proto.AppGoogleAdsManualInputResp, error"
+    dao_calls:
+      - dao.FranchiseLeadsDao.CreateGoogleAdsStats
+      - dao.FranchiseLeadsDao.GetGoogleAdsStatsByDate
+      - dao.FranchiseLeadsDao.UpdateGoogleAdsStats
+
+  - name: AppGoogleAdsSync
+    line: 7548
+    end_line: 7615
+    receiver: "*AppService"
+    comment: "AppGoogleAdsSync 触发Google Ads数据同步"
+    params: "ctx *qms.Context, req *proto.AppGoogleAdsSyncReq"
+    returns: "*proto.AppGoogleAdsSyncResp, error"
+    external_calls:
+      - google_ads.GetClient
+      - google_ads.SyncDateRange
+
+  - name: AppUserFavoritePoint
+    line: 7616
+    end_line: 7643
+    receiver: "*AppService"
+    comment: "AppUserFavoritePoint 记录用户收藏的点位"
+    params: "ctx *qms.Context, req *proto.AppUserFavoritePointReq"
+    returns: "*proto.AppSuccessResp, error"
+    logic:
+      - "获取当前登录用户UID"
+      - "校验错误: ErrMysqlError, ErrParamsError, TokenError"
+      - "创建用户"
+      - "使用事务"
+    dao_calls:
+      - dao.UserDao.CancelUsersFavorite
+      - dao.UserDao.CreateUsersFavorite
+    notes:
+      - "含事务操作"

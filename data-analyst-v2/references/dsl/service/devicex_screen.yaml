@@ -1,0 +1,103 @@
+service_file: devicex_screen.go
+package: device_service
+description: 点餐屏相关服务，包含试算(DeviceXTrial)、菜单session上报、饮料柜出餐状态查询
+
+methods:
+
+  - name: DeviceXTrial
+    line: 24
+    receiver: "*DevicexService"
+    params: [ctx *qms.Context, req *proto.DeviceXCreateOrderReq]
+    returns: ["*proto.DeviceXTrialResp", error]
+    logic: >
+      点餐屏试算。校验 ScreenId!=0 且 Item 非空。
+      1) 通过 ScreenId 获取 PointId，查点位信息和营业状态(GetPointCanOpenStatus)。
+      2) 门店停业(PointStatusClose)直接返回错误；canBox=false 时不能卖盒菜米饭。
+      3) 查公司信息和菜单(支持多菜单 GetPointMenuId)，查商品详情。
+      4) 遍历 req.Item，校验商品在菜单内且存在。
+         自定义价格(EnableCustomPrice>=1)覆盖商品原价。
+         计算总价 price，构建 createCommodityList 和 newCommodityList(逐个展开)。
+         统计盒菜数量(boxNum)。
+      5) 初始化 DiscountTrial map(每个商品 SalePrice/PayPrice)。
+      6) 子母店: FatherId>0 时用父店 pointId 查活动。
+         获取临期库存(GetPointNearExpireStock)。
+         查用户可用活动(GetUserTrialActivityMap, channel=offline)。
+         调 Wechat.GetBestActivityV2 计算最优活动组合。
+         活动优惠映射回 DiscountTrial(ActivityPrice/ActivityTitle/IsFlashDeal)。
+      7) 多个可用活动且有优惠时标记 IsBestActivity=1。
+      8) SecretCode 非空时查优惠券: 校验有效期/状态/公司/点位，
+         计算券折扣(GetTicketCanDiscountPrice)，price<0 则归0。
+      9) 最终 PayPrice = price + TaxPrice(含税)。
+    validation: "ScreenId!=0, Item非空"
+    deps:
+      - dao.DeviceDao.SearchDeviceScreenById
+      - dao.AdminDao.SearchPointInfoById
+      - Point.GetPointCanOpenStatus
+      - dao.AdminDao.GetCompanyInfo
+      - Point.GetPointMenuId
+      - dao.Commodity.SearchMenuCommodityByMenuIds
+      - dao.Commodity.GetByIds
+      - dao.Inventory.GetPointNearExpireStock
+      - dao.ActivityDao.GetUserTrialActivityMap
+      - Wechat.GetBestActivityV2
+      - dao.TicketDao.GetUserTicketBySecretCode
+      - dao.TicketDao.CheckUserTicketPoint
+      - Ticket.GetTicketCanDiscountPrice
+      - Order.GetTaxPrice
+      - middleware.GetUserVersion / GetUserPlatform
+
+  - name: DeviceSessionReport
+    line: 234
+    receiver: "*DevicexService"
+    params: [ctx *qms.Context, req *proto.DeviceSessionReportReq]
+    returns: ["*proto.DeviceSessionReportResp", error]
+    logic: >
+      点餐屏菜单 session 上报。校验 PointId>0 且 SessionId 非空。
+      1) 查点位信息，获取 userId(从 token)。
+      2) 获取多菜单商品列表(SearchMenuCommodityByMenuIds)，
+         过滤在售(MenuCommodityStatueOpen)的商品 ID。
+      3) 无商品时插入空日志(SkuNum=0, CommodityList=[])。
+      4) 查商品详情和库存(GetCommodityStocksByPoint)。
+      5) 遍历在售菜单商品，计算可用库存(Amount-LockedAmount)，
+         统计有库存的盒菜 SKU 数量(去重)，构建商品列表(id+qty)。
+      6) 插入 point_session_log 记录:
+         PointId, SessionId, Os, SkuNum, CommodityList(JSON), Month(YYYYMM), UserId。
+    validation: "PointId>0, SessionId非空"
+    note: "point_session_log 按 (id, month) 联合主键分区，查询必须带时间范围"
+    deps:
+      - dao.AdminDao.SearchPointInfoById
+      - middleware.GetUidByToken
+      - Point.GetPointMenuId
+      - dao.Commodity.SearchMenuCommodityByMenuIds
+      - dao.Commodity.GetByIds
+      - Inventory.GetCommodityStocksByPoint
+      - dao.LogDao.InsertPointSessionLog
+
+  - name: DeviceXQueryBeverageServingStatus
+    line: 383
+    receiver: "*DevicexService"
+    params: [ctx *qms.Context, req *proto.DeviceXQueryServingStatusReq]
+    returns: ["*proto.DeviceXQueryServingStatusResp", error]
+    logic: >
+      点餐屏查询饮料柜出餐状态。校验 ScreenId!=0 且 OrderNo 非空。
+      1) 通过 ScreenId 获取 DeviceId。
+      2) 从 Redis 获取 condiment_state(调料柜状态)。
+      3) 从 Redis 获取 out_condiment_state_{order_no} JSON:
+         can_takeout(0=继续轮询 1=同意出餐 2=拒绝),
+         door_state(0=默认 1=开门 2=关门),
+         device_state(0=正常 1=异常)。
+      4) 查订单和订单商品详情，如果有 CookState>=3 的商品且 canTakeout=0 则设为1。
+      5) 查容器信息(containerMap)和货架通道(shelfChannelMap)。
+      6) 查商品详情(commodityMap)，构建 DeviceXSearchOrderInner 列表:
+         商品信息、货架/容器/通道、烹饪状态、箱体高度(ShelfType 24/26)、PickupCode。
+         ErrorNum<0 时 Status=1。
+      7) 返回 CanTakeout/DoorState/DeviceState/CondimentState 和商品列表。
+    validation: "ScreenId!=0, OrderNo非空"
+    deps:
+      - dao.DeviceDao.SearchDeviceScreenById
+      - cache.GetStringByCacheKey (condiment_state, out_condiment_state)
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.DeviceDao.BatchGetDeviceContainerByIds
+      - dao.DeviceDao.GetContainerShelfMap
+      - dao.Commodity.GetByIds

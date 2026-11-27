@@ -1,0 +1,105 @@
+dao_file: company.go
+receiver: Company
+struct_var: CompanyDao
+methods:
+
+  - name: GetCompanyInfo
+    line: 24
+    receiver: "*Company"
+    params: [ctx context.Context, companyId int32]
+    returns: [*model.Company, error]
+    sql_type: select
+    table: company
+    sql: "SELECT * FROM company WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: >
+      companyId=0 返回 nil。先查 Redis cache（key: smart-cook:company_info_{id}，TTL 300s），
+      未命中查 DB 并写回 cache。
+
+  - name: GetAllCompanyFee
+    line: 45
+    receiver: "*Company"
+    params: [ctx context.Context, companyId int32]
+    returns: ["[]*model.CompanyFee", error]
+    sql_type: select
+    table: company_fee
+    sql: "SELECT * FROM company_fee WHERE company_id = ? AND status = 1 ORDER BY id DESC"
+    conditions:
+      - company_id = ?
+      - status = 1 (MysqlStatusOpen)
+    notes: ""
+
+  - name: GetCompanyFeeByPaymentType
+    line: 55
+    receiver: "*Company"
+    params: [ctx context.Context, companyId int32, paymentType int32, paid int32, investorId int32]
+    returns: [int32]
+    sql_type: select
+    table: company_fee
+    sql: "SELECT * FROM company_fee WHERE company_id = ? AND status = 1 AND payment_type = ?"
+    conditions:
+      - company_id = ?
+      - status = 1
+      - payment_type = ?
+    notes: >
+      计算手续费。prd-sg 环境 investorId=11 且 NETS 支付时费率固定 3.5%。
+      公式：ceil(fee_rate * paid) + fee_basic。出错返回 0。
+
+  - name: InsertCompanyFee
+    line: 71
+    receiver: "*Company"
+    params: [ctx context.Context, param "[]*model.CompanyFee"]
+    returns: [error]
+    sql_type: insert
+    table: company_fee
+    sql: "INSERT INTO company_fee (...) VALUES (...)"
+    conditions: []
+    notes: 批量插入，空数组直接返回 nil
+
+  - name: UpdateCompanyFee
+    line: 82
+    receiver: "*Company"
+    params: [ctx context.Context, id int32, companyId int32, updateMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: company_fee
+    sql: "UPDATE company_fee SET ...updateMap..., update_time = NOW() WHERE id = ? AND company_id = ?"
+    conditions:
+      - id = ?
+      - company_id = ?
+    notes: 自动追加 update_time，空 map 直接返回 nil
+
+  - name: CreateCompanyFee
+    line: 94
+    receiver: "*Company"
+    params: [ctx context.Context, param *model.CompanyFee]
+    returns: [error]
+    sql_type: upsert
+    table: company_fee
+    sql: >
+      -- 先查是否存在
+      SELECT * FROM company_fee WHERE company_id = ? AND payment_type = ?;
+      -- 存在则更新 fee_rate, fee_basic
+      -- 不存在则 INSERT
+    conditions:
+      - company_id = ?
+      - payment_type = ?
+    notes: 查找后 upsert：存在则调用 UpdateCompanyFee 更新 fee_rate/fee_basic，不存在则 Create
+
+  - name: GetCompanyFeeRate
+    line: 115
+    receiver: "*Company"
+    params: [ctx context.Context, companyId int32, paymentType int32, investorId int32]
+    returns: [float64, float64]
+    sql_type: select
+    table: company_fee
+    sql: "SELECT * FROM company_fee WHERE company_id = ? AND status = 1 AND payment_type = ?"
+    conditions:
+      - company_id = ?
+      - status = 1
+      - payment_type = ?
+    notes: >
+      返回 (feeRate, realFeeRate)。
+      prd-sg 环境 investorId=11 且 NETS 支付时返回固定费率 CompanyFeeRateTp。
+      出错返回 (0, 0)。

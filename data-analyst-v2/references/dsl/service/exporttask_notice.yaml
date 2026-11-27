@@ -1,0 +1,17 @@
+source_file: app/service/exporttask/tasks/notice.go
+line_count: 49
+package: tasks
+
+methods:
+  - name: NotifyCreator
+    line: 13
+    receiver: ""
+    params: "ctx *qms.Context, task *model.ExportTask"
+    returns: ""
+    logic: |
+      defer recover → 重新获取task → 查找admin用户 → larkUid为空跳过 →
+      构建描述(含页面链接+下载链接;qa/prd不同域名) →
+      CommonNoticeLarkUserByLarkUid通知
+    dao_calls: [dao.ExportTaskDao.GetTaskById, dao.AdminDao.FindAdminUserByUserId]
+    service_calls: [alert_notice.AlertNotice.CommonNoticeLarkUserByLarkUid]
+    notes: "qa→smart-cooker-h5-qa / prd→smart-admin.cookhere.com"

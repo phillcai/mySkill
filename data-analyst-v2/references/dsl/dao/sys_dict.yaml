@@ -1,0 +1,271 @@
+dao_file: sys_dict.go
+package: dao
+receiver_type: SysDict
+singleton: SysDictDao = SysDict{}
+table: sys_dict
+model: model.SysDict
+
+structs:
+  - name: SysDictQueryParams
+    line: 19
+    fields:
+      - { name: ModuleCode, type: string }
+      - { name: DictCode,   type: string }
+      - { name: IsEnabled,  type: uint32, notes: "1=仅查禁用, 2=仅查启用, 0=全部(默认)" }
+      - { name: Page,       type: int32 }
+      - { name: PageSize,   type: int32 }
+
+methods:
+  - name: ListSysDicts
+    line: 28
+    receiver: ~
+    params: [ctx qms.Context, params *proto.ListSysDictsReq]
+    returns: [list []model.SysDict, total int64, err error]
+    sql_type: SELECT + COUNT
+    table: sys_dict
+    sql: |
+      SELECT COUNT(*) FROM sys_dict WHERE <conditions>;
+      SELECT * FROM sys_dict WHERE <conditions>
+        ORDER BY module_code, dict_code, sort
+        LIMIT :pageSize OFFSET :offset;
+    conditions:
+      - { field: module_code, op: "=", param: params.ModuleCode, when: "ModuleCode != ''" }
+      - { field: dict_code,   op: "=", param: params.DictCode,   when: "DictCode != ''" }
+      - { field: dict_code,   op: IN,  param: params.DictCodes,  when: "len(DictCodes) > 0" }
+      - { field: is_enabled,  op: "=", value: 0, when: "IsEnabled == 1" }
+      - { field: is_enabled,  op: "=", value: 1, when: "IsEnabled == 2" }
+    notes: "分页默认 page=1, pageSize=20; IsEnabled switch: 1→禁用(is_enabled=0), 2→启用(is_enabled=1), 0→全部"
+
+  - name: GetSysDictByCode
+    line: 78
+    receiver: ~
+    params: [ctx *qms.Context, moduleCode string, dictCode string, code string]
+    returns: [ret model.SysDict, err error]
+    sql_type: SELECT
+    table: sys_dict
+    sql: |
+      SELECT * FROM sys_dict
+       WHERE module_code = ? AND dict_code = ? AND code = ?
+       LIMIT 1;
+    conditions:
+      - { field: module_code, op: "=", param: moduleCode }
+      - { field: dict_code,   op: "=", param: dictCode }
+      - { field: code,        op: "=", param: code }
+    notes: "用 Find 而非 First, 若无记录返回零值struct"
+
+  - name: GetSysDictByCodeTx
+    line: 87
+    receiver: "*SysDict"
+    params: [ctx context.Context, moduleCode string, dictCode string, code string]
+    returns: [ret *model.SysDict, err error]
+    sql_type: SELECT
+    table: sys_dict
+    sql: |
+      SELECT * FROM sys_dict
+       WHERE module_code = ? AND dict_code = ? AND code = ? AND is_enabled = 1
+       LIMIT 1;
+    conditions:
+      - { field: module_code, op: "=", param: moduleCode }
+      - { field: dict_code,   op: "=", param: dictCode }
+      - { field: code,        op: "=", param: code }
+      - { field: is_enabled,  op: "=", value: 1 }
+    notes: "事务内查询(GormTx), 用 First, 仅查启用项"
+
+  - name: GetSysDictCodesByValue
+    line: 101
+    receiver: ~
+    params: [ctx *qms.Context, moduleCode string, dictCode string, value string]
+    returns: [ret []string, err error]
+    sql_type: SELECT (Pluck)
+    table: sys_dict
+    sql: |
+      SELECT code FROM sys_dict
+       WHERE module_code = ? AND dict_code = ? AND value = ?;
+    conditions:
+      - { field: module_code, op: "=", param: moduleCode }
+      - { field: dict_code,   op: "=", param: dictCode }
+      - { field: value,       op: "=", param: value }
+    notes: "Pluck 只返回 code 列的字符串数组"
+
+  - name: GetSysDictList
+    line: 113
+    receiver: "*SysDict"
+    params: [ctx *qms.Context, moduleCode string, dictCode string]
+    returns: [list []*model.SysDict, err error]
+    sql_type: SELECT
+    table: sys_dict
+    sql: |
+      SELECT * FROM sys_dict
+       WHERE module_code = ? AND dict_code = ? AND is_enabled = 1
+       ORDER BY sort ASC, id ASC;
+    conditions:
+      - { field: module_code, op: "=", param: moduleCode }
+      - { field: dict_code,   op: "=", param: dictCode }
+      - { field: is_enabled,  op: "=", value: 1 }
+    notes: "仅返回启用项, 按 sort + id 排序"
+
+  - name: GetSysDictListMap
+    line: 122
+    receiver: "*SysDict"
+    params: [ctx *qms.Context, moduleCode string, dictCode string]
+    returns: [ret map[string]*model.SysDict, err error]
+    sql_type: ~
+    table: sys_dict
+    sql: ~
+    conditions: []
+    notes: "Go 后处理: 调用 GetSysDictList 后将结果按 Code 转为 map"
+
+  - name: CreateSysDict
+    line: 135
+    receiver: ~
+    params: [ctx qms.Context, info *model.SysDict]
+    returns: [err error]
+    sql_type: INSERT
+    table: sys_dict
+    sql: "INSERT INTO sys_dict (...) VALUES (...);"
+    conditions: []
+    notes: "info 为 nil 时返回 ErrBadRequest"
+
+  - name: UpdateSysDictByID
+    line: 146
+    receiver: ~
+    params: [ctx qms.Context, id int32, updateMap map[string]interface{}]
+    returns: [err error]
+    sql_type: UPDATE
+    table: sys_dict
+    sql: "UPDATE sys_dict SET <updateMap> WHERE id = ?;"
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: "id=0 或 updateMap 为空时提前返回"
+
+  - name: DisableSysDictByID
+    line: 160
+    receiver: ~
+    params: [ctx qms.Context, id int32, updateMap map[string]interface{}]
+    returns: [err error]
+    sql_type: UPDATE
+    table: sys_dict
+    sql: "UPDATE sys_dict SET <updateMap> WHERE id = ?;"
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: "逻辑删除(禁用), 实现与 UpdateSysDictByID 相同"
+
+  - name: DeleteSysDictByID
+    line: 174
+    receiver: ~
+    params: [ctx qms.Context, id int32]
+    returns: [err error]
+    sql_type: DELETE
+    table: sys_dict
+    sql: "DELETE FROM sys_dict WHERE id = ?;"
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: "物理删除; id=0 时返回 ErrBadRequest"
+
+  - name: BatchDeleteSysDictByIDs
+    line: 185
+    receiver: ~
+    params: [ctx qms.Context, ids []int32]
+    returns: [err error]
+    sql_type: DELETE
+    table: sys_dict
+    sql: "DELETE FROM sys_dict WHERE id IN (?);"
+    conditions:
+      - { field: id, op: IN, param: ids }
+    notes: "批量物理删除; ids 为空时返回 ErrBadRequest"
+
+  - name: GetSysDictByID
+    line: 196
+    receiver: ~
+    params: [ctx qms.Context, id int32]
+    returns: [info *model.SysDict, err error]
+    sql_type: SELECT
+    table: sys_dict
+    sql: "SELECT * FROM sys_dict WHERE id = ? LIMIT 1;"
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: "id=0 返回 ErrBadRequest; 查无结果(ID==0)返回 ErrNotFound"
+
+  - name: BatchCreateSysDict
+    line: 211
+    receiver: ~
+    params: [ctx qms.Context, list []*model.SysDict]
+    returns: [err error]
+    sql_type: INSERT (batch)
+    table: sys_dict
+    sql: "INSERT INTO sys_dict (...) VALUES (...), (...), ...;"
+    conditions: []
+    notes: "批量插入; list 为空时直接返回 nil"
+
+  - name: SaveSysDict
+    line: 222
+    receiver: ~
+    params: [ctx qms.Context, info *model.SysDict]
+    returns: [err error]
+    sql_type: INSERT / UPDATE
+    table: sys_dict
+    sql: |
+      -- ID==0 时 INSERT (调用 CreateSysDict)
+      -- ID>0 时 UPDATE sys_dict SET module_code=?, dict_code=?, code=?, value=?, value_en=?, value_cn=?, sort=?, is_enabled=?, remark=?, update_time=NOW() WHERE id=?;
+    conditions:
+      - { field: id, op: "=", param: info.ID, when: "ID > 0" }
+    notes: "Upsert 模式: ID=0 新建, 有 ID 更新; 更新字段: module_code, dict_code, code, value, value_en, value_cn, sort, is_enabled, remark, update_time"
+
+  - name: BatchDisableSysDict
+    line: 247
+    receiver: ~
+    params: [ctx qms.Context, ids []int32]
+    returns: [err error]
+    sql_type: UPDATE
+    table: sys_dict
+    sql: "UPDATE sys_dict SET is_enabled = 0, update_time = NOW() WHERE id IN (?);"
+    conditions:
+      - { field: id, op: IN, param: ids }
+    notes: "批量逻辑删除(禁用); ids 为空时返回 ErrBadRequest"
+
+  - name: BatchUpdateSysDict
+    line: 262
+    receiver: ~
+    params: [ctx qms.Context, list []*model.SysDict]
+    returns: [err error]
+    sql_type: UPDATE (loop)
+    table: sys_dict
+    sql: |
+      -- 循环逐条更新:
+      UPDATE sys_dict SET module_code=?, dict_code=?, code=?, value=?, value_en=?, value_cn=?, sort=?, is_enabled=?, remark=?, update_time=NOW() WHERE id=?;
+    conditions:
+      - { field: id, op: "=", param: info.ID }
+    notes: "逐条循环更新(非批量SQL), 跳过 nil 和 ID=0 的记录; 更新字段同 SaveSysDict"
+
+  - name: FuzzySearchModuleCodes
+    line: 290
+    receiver: ~
+    params: [ctx qms.Context, keyword string, pager *proto.Pager]
+    returns: [result []string, total int64, err error]
+    sql_type: SELECT (DISTINCT + COUNT)
+    table: sys_dict
+    sql: |
+      SELECT COUNT(DISTINCT module_code) FROM sys_dict WHERE is_enabled = 1 [AND module_code LIKE '%keyword%'];
+      SELECT DISTINCT module_code FROM sys_dict WHERE is_enabled = 1 [AND module_code LIKE '%keyword%']
+        ORDER BY module_code LIMIT :pageSize OFFSET :offset;
+    conditions:
+      - { field: is_enabled,   op: "=",  value: 1 }
+      - { field: module_code,  op: LIKE, param: "'%'+keyword+'%'", when: "keyword != ''" }
+    notes: "模糊搜索模块编码, 返回去重后列表; 默认 page=1, pageSize=20; Go 后处理: 再次去重(防止 GORM 返回重复)"
+
+  - name: FuzzySearchDictCodes
+    line: 345
+    receiver: ~
+    params: [ctx qms.Context, dictKeyword string, moduleCode string, pager *proto.Pager]
+    returns: [result []string, total int64, err error]
+    sql_type: SELECT (DISTINCT + COUNT)
+    table: sys_dict
+    sql: |
+      SELECT COUNT(DISTINCT dict_code) FROM sys_dict WHERE is_enabled = 1 [AND module_code = ?] [AND dict_code LIKE '%keyword%'];
+      SELECT DISTINCT dict_code FROM sys_dict WHERE is_enabled = 1 [AND module_code = ?] [AND dict_code LIKE '%keyword%']
+        ORDER BY dict_code LIMIT :pageSize OFFSET :offset;
+    conditions:
+      - { field: is_enabled,  op: "=",  value: 1 }
+      - { field: module_code, op: "=",  param: moduleCode, when: "moduleCode != ''" }
+      - { field: dict_code,   op: LIKE, param: "'%'+dictKeyword+'%'", when: "dictKeyword != ''" }
+    notes: "模糊搜索字典类型编码, 支持按模块过滤; 默认 page=1, pageSize=20; Go 后处理: 再次去重"

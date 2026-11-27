@@ -1,0 +1,29 @@
+dao_file: device_tx.go
+receiver: Device
+struct_var: ~
+notes_global: 事务内的设备查询方法，挂在 Device receiver 上
+methods:
+
+  - name: GetDeviceInfoTx
+    line: 11
+    receiver: "*Device"
+    params: [ctx context.Context, deviceId int32]
+    returns: [*model.AiDevice, error]
+    sql_type: select
+    table: ai_device
+    sql: "SELECT * FROM ai_device WHERE id = ? LIMIT 1"
+    conditions:
+      - id = ?
+    notes: 事务内（GormTx），使用 First()
+
+  - name: GetDeviceContainerByIdTx
+    line: 24
+    receiver: "*Device"
+    params: [ctx context.Context, containerId int32]
+    returns: [*model.AiDeviceContainer, error]
+    sql_type: select
+    table: ai_device_container
+    sql: "SELECT * FROM ai_device_container WHERE id = ? LIMIT 1"
+    conditions:
+      - id = ?
+    notes: 事务内（GormTx），使用 First()

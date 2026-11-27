@@ -1,0 +1,49 @@
+dao_file: monthly_financial_config.go
+receiver: Report
+struct_var: ~
+notes_global: 挂在 Report receiver 上，月度财务配置查询
+methods:
+
+  - name: SearchMonthlyFinancialConfig
+    line: 12
+    receiver: "*Report"
+    params: [ctx context.Context, companyId int32, month string, operatingStatus int32, franchiseeOwner int32, openingDate string, pointId int32, pointName string, page int32, pageSize int32]
+    returns: ["[]*dto.MonthlyFinancialConfigRow", int64, error]
+    sql_type: select
+    table: report_point_month_config
+    sql: >
+      SELECT c.id as config_id, p.id as point_id, p.point_name,
+        p.open_status as operating_status, p.is_monitor as monitored,
+        px.open_date as opening_date, px.bd_sales, px.sales,
+        px.new_power_cost as setup_cost_total,
+        c.security_deposit, c.utility_cost_type, c.utility_cost,
+        c.operating_cost, c.location_leasing_cost as rental_cost,
+        aip.investor_id as franchisee_owner_id, inv.name as franchisee_owner_name
+      FROM report_point_month_config AS c
+      LEFT JOIN point AS p ON p.id = c.point_id AND p.company_id = ? AND p.is_delete = 0 AND p.is_test = 0
+      LEFT JOIN point_ext AS px ON px.point_id = p.id
+      LEFT JOIN admin_user_investor_point AS aip ON aip.point_id = p.id
+      LEFT JOIN admin_user_investor AS inv ON inv.id = IFNULL(aip.investor_id, p.investor_id)
+      WHERE c.month = ? AND c.company_id = ? AND c.investor_id = IFNULL(aip.investor_id, p.investor_id)
+      [AND DATE(px.open_date) = ?]
+      [AND p.open_status = ?]
+      [AND IFNULL(aip.investor_id, p.investor_id) = ?]
+      [AND p.id = ?]
+      [AND p.point_name LIKE '%?%']
+      ORDER BY p.id ASC
+      LIMIT ?, ?
+    conditions:
+      - c.month = ?
+      - c.company_id = ?
+      - c.investor_id = IFNULL(aip.investor_id, p.investor_id)
+      - "[可选] DATE(px.open_date) = ?"
+      - "[可选] p.open_status = ? (当 > 0)"
+      - "[可选] IFNULL(aip.investor_id, p.investor_id) = ? (当 > 0)"
+      - "[可选] p.id = ? (当 > 0)"
+      - "[可选] p.point_name LIKE '%?%'"
+    notes: >
+      只读查询，不自动创建配置记录。
+      4表 JOIN：report_point_month_config + point + point_ext + admin_user_investor_point + admin_user_investor。
+      使用 IFNULL(aip.investor_id, p.investor_id) 确定投资商归属。
+      带分页和 COUNT（Session clone 后分别执行）。
+      默认 page=1, pageSize=20。

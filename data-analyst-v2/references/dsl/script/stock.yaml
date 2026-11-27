@@ -1,0 +1,390 @@
+source_file: app/subcmd/scripts/stock.go
+line_count: 1996
+structs:
+  - name: PointStockUpdate
+    line: 38
+    fields: ["Id int32", "Amount int32", "LockedAmount int32", "CommodityId int32", "BeforeAmount int32", "AfterAmount int32"]
+  - name: InventoryPointLockedCheckRet
+    line: 1502
+    fields: ["CompanyId int32", "PointId int32", "CommodityId int32", "PointLock int32", "ShelfLock int32", "Am int32", "Bm int32"]
+
+functions:
+  - name: SendOrder.PointLimitUnlockInventory
+    line: 47
+    params: []
+    returns: ["error"]
+    logic: |
+      履约后2小时未制作库存解锁:
+      1. 获取超时锁定的订单商品(is_wms_out=0, locked_state=1)
+      2. 按订单号分组→获取订单信息和点位信息
+      3. 释放库存(ApiUnLock reason=8)
+      4. 盒菜未制作→订单状态=-1(异常), 其他→status=超时完成
+      5. Xmini设备→MQTT通知取消生产
+    dao_calls:
+      - "dao.OrderDao.GetOrderProductListByLockStateAndTime"
+      - "dao.OrderDao.GetOrderByOrderNo"
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.BookedDao.GetBookedByOrderNo"
+      - "dao.BookedDao.UpdateBookedStatusInvalid"
+      - "dao.DeviceDao.GetDeviceInfo"
+    service_calls:
+      - "device_service.Inventory.ApiUnLock"
+      - "device_service.NewService().SendDeviceOrScreenDataMsg"
+    notes: ""
+
+  - name: SendOrder.PointInventoryFix
+    line: 113
+    params: []
+    returns: ["error"]
+    logic: |
+      点位库存修复: 分页遍历点位→对比点位库存与货道库存→不一致则记录需更新列表
+      (当前BatchUpdatePointStock调用被注释, 仅做检测)
+    dao_calls:
+      - "dao.AdminDao.GetAllPointList"
+      - "dao.Inventory.GetPointInventoryListByPointId"
+      - "dao.Inventory.GetPointShelfStockListByPointId"
+    service_calls: []
+    notes: "实际更新被注释"
+
+  - name: SendOrder.InventoryCheck
+    line: 198
+    params: []
+    returns: ["error"]
+    logic: |
+      库存1小时对齐:
+      1. 分页遍历点位→对比点位库存与(非上架+货道)库存
+      2. totalAmount=unshelfAmount+shelfAmount, 不等则调平
+      3. 锁定库存>总库存→调平锁定
+      4. 货道有点位无→新增
+      5. 对比锁定库存→货道锁定>点位锁定→调平
+      6. 修复inventory_shelf中lock_amount<amount的记录
+    dao_calls:
+      - "dao.AdminDao.GetAllPointList"
+      - "dao.Inventory.GetPointInventoryListByPointId"
+      - "dao.Inventory.GetPointShelfStockListByPointId"
+      - "dao.Inventory.GetInventoryShelfErrorList"
+      - "dao.GormDB().Transaction"
+    service_calls: ["cmd.BatchUpdatePointStock"]
+    notes: ""
+
+  - name: SendOrder.BatchUpdatePointStock
+    line: 307
+    params: ["pointId int32", "companyId int32", "list []PointStockUpdate", "needUpdate2 []PointStockUpdate"]
+    returns: []
+    logic: |
+      批量修改点位库存:
+      1. 遍历list: id>0更新(UpdatePointInventory+创建流水), id=0新增
+      2. 遍历needUpdate2: 更新锁定库存(UpdatePointLockInventory)
+      3. 批量创建库存(CreatePointInventory)
+      4. 删除Redis缓存
+    dao_calls:
+      - "dao.Inventory.UpdatePointInventory"
+      - "dao.Inventory.CreatePointInventory"
+      - "dao.Inventory.UpdatePointLockInventory"
+    service_calls: ["device_service.Inventory.BatchDelCommodityStockCache"]
+    notes: "reason=系统校正"
+
+  - name: SendOrder.CheckFiveMinuteNoPayOrder
+    line: 408
+    params: []
+    returns: ["error"]
+    logic: |
+      5分钟检查超时未付款订单:
+      1. 查询超时未付款订单(order_cancel_time配置, 默认300秒)
+      2. APP在线点餐→取消时间变10分钟
+      3. 调用SystemCancelOrder取消
+    dao_calls: ["dao.OrderDao.GetPayTimeOutOrder"]
+    service_calls: ["cmd.SystemCancelOrder"]
+    notes: ""
+
+  - name: SendOrder.SystemCancelOrder
+    line: 434
+    params: ["ctx *qms.Context", "order *model.Order"]
+    returns: ["error"]
+    logic: |
+      订单超时取消:
+      1. 防重复(SetCancelOrderKey)→检查状态=默认
+      2. 释放库存(ApiUnLock reason=2)
+      3. 更新订单状态=系统取消
+      4. 退还优惠券→退款礼品卡→更新折扣活动状态
+      5. 取消订单返还免费和积分
+    dao_calls:
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.OrderDao.GetOrderProductList"
+      - "dao.OrderDao.UpdateOneOrderStatus"
+      - "dao.TicketDao.RefundUserTicketByOrderNo"
+      - "dao.ActivityDao.UpdateActivityOrderLogStatus"
+      - "dao.MemberDao.CancelOrderReturnFreeAndScores"
+    service_calls:
+      - "cache.SetCancelOrderKey"
+      - "device_service.Inventory.ApiUnLock"
+      - "device_service.Activity.RefundGiftCard"
+    notes: ""
+
+  - name: SendOrder.SendOrderNoReply
+    line: 479
+    params: []
+    returns: ["error"]
+    logic: |
+      支付后60分钟未收到设备回复:
+      1. 获取所有在线X设备
+      2. 异常码超45分钟未解决→对未接收订单标记异常
+      3. 检查已发送超60分钟的预约→释放库存→订单设异常
+      4. 将制作中的订单商品置为异常
+    dao_calls:
+      - "dao.DeviceDao.GetAllOnlineDeviceList"
+      - "dao.OrderDao.GetOrderProductByStatus"
+      - "dao.BookedDao.GetBookedListNoReply"
+      - "dao.OrderDao.GetOrderByOrderNo"
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.OrderDao.GetOrderProductList"
+      - "dao.BookedDao.UpdateBookedStatusInvalid"
+      - "dao.OrderDao.UpdateCookingProductErr"
+      - "dao.OrderDao.MarkOrderProductErrorCode"
+    service_calls: ["device_service.Inventory.ApiUnLock", "device_service.NewService().SendDeviceReferErrorOrder"]
+    notes: ""
+
+  - name: SendOrder.SendOrderNoBegin
+    line: 555
+    params: []
+    returns: ["error"]
+    logic: |
+      履约后2.5小时未开始制作:
+      1. 获取所有绑定设备→查询超150分钟未开始的预约
+      2. 过滤非已付款和付款超31天的订单
+      3. 只处理含盒菜/米饭的订单
+      4. 释放库存→订单设异常
+    dao_calls:
+      - "dao.DeviceDao.GetAllBingingDeviceListWithPointIdAndHeartbeatTime"
+      - "dao.BookedDao.GetBookedListNoBegin"
+      - "dao.OrderDao.GetOrderByOrderNo"
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.OrderDao.GetOrderProductList"
+      - "dao.BookedDao.UpdateBookedStatusInvalid"
+      - "dao.OrderDao.UpdateCookingProductErr"
+    service_calls: ["device_service.Inventory.ApiUnLock"]
+    notes: ""
+
+  - name: SendOrder.ErrorOrderOnLock
+    line: 625
+    params: []
+    returns: ["error"]
+    logic: |
+      异常订单库存解锁:
+      1. 获取未解锁异常订单商品(error_num!=0, locked_state=1, is_wms_out=0)
+      2. 2-15分钟内异常→重新下发订单(更新booked send_time)
+      3. 判断所有冷柜商品是否全部异常→全异常解锁全部, 否则只解锁异常的
+      4. 处理调料类异常解锁
+    dao_calls:
+      - "dao.OrderDao.GetOrderProductByUnLockError"
+      - "dao.OrderDao.GetOrderByOrderNo"
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.OrderDao.GetOrderProductList"
+      - "dao.BookedDao.GetBookedByOrderNo"
+      - "dao.LogDao.GetDeviceWorkinfo"
+      - "dao.DeviceDao.GetDeviceInfo"
+      - "dao.BookedDao.UpdateBookedDataByOrderNo"
+      - "dao.OrderDao.GetOrderProductByUnLockSpice"
+    service_calls: ["device_service.Inventory.ApiUnLock", "cache.SetNxLockWithExpire"]
+    notes: "复杂的异常恢复逻辑"
+
+  - name: SendOrder.PointIntelligentOrderingSend
+    line: 816
+    params: []
+    returns: ["error"]
+    logic: |
+      智能订货计算:
+      1. 获取订货配置列表→提前2天计算
+      2. 按周几匹配订货日→计算两次订货间隔天数
+      3. 调用GetHistoryPointDayReport
+    dao_calls: ["dao.PointDao.SearchIntelligentOrderingConfigList"]
+    service_calls: ["cmd.GetHistoryPointDayReport"]
+    notes: ""
+
+  - name: SendOrder.PointIntelligentOrderingSendPointByPointId
+    line: 860
+    params: ["pointId int32", "orderTimeStr string", "orderDayNum int"]
+    returns: ["error"]
+    logic: "按点位ID执行智能订货"
+    dao_calls: ["dao.PointDao.SearchIntelligentOrderingConfigInfo"]
+    service_calls: ["cmd.GetHistoryPointDayReport"]
+    notes: ""
+
+  - name: SendOrder.GetHistoryPointDayReport
+    line: 875
+    params: ["ctx *qms.Context", "intelligentConfig *model.PointIntelligentOrderingConfig", "orderTime time.Time", "orderDayNum int"]
+    returns: ["[]*model.OrderProduct", "error"]
+    logic: |
+      智能订货核心算法(~460行):
+      1. 获取点位菜单商品(含套餐原子商品)
+      2. 解析天气/节假日/活动影响系数
+      3. 查询前4周同星期的商品销售报表(权重: 40%/30%/20%/10%)
+      4. 计算每个商品每天的加权预测销量
+      5. 叠加天气/节假日/活动影响系数
+      6. 检测前一周是否提前售罄→追加补货量(40%)
+      7. 新品使用平均销量
+      8. 最小订货量=3, 且必须是3的倍数
+      9. 生成Excel报表上传OSS
+      10. 保存到point_intelligent_ordering表
+    dao_calls:
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.TakeawayDao.GetTakeawayByPointId"
+      - "dao.Commodity.QueryMenuCommodityByMenuIds"
+      - "dao.Commodity.BatchGetCommodityIdByMealIds"
+      - "dao.Commodity.GetByIds"
+      - "dao.PointDao.SearchIntelligentOrderingConfigSettingInfo"
+      - "dao.ReportDao.SearchCommodityReportList"
+      - "dao.Inventory.SearchPointShelfCommodityRecord"
+      - "dao.Inventory.SearchPointSaleCommodityRecord"
+      - "dao.GormDB().Transaction"
+    service_calls: ["http.ExportExcelSheetsToOss"]
+    notes: "核心订货预测算法"
+
+  - name: ShelfStockExpired
+    line: 1338
+    params: []
+    returns: ["error"]
+    logic: |
+      货道库存过期处理:
+      1. 查询有库存且有tally_times的货道
+      2. 过滤调料(type4)/无过期配置饮料(type5)/虚拟(type7)商品
+      3. 逐条检查过期数量(tally_time < today)
+      4. 过期→事务内: 锁定货道+标记过期状态+增加点位锁定+创建流水
+      5. 更新外卖库存→APP控制设备同步库存
+    dao_calls:
+      - "dao.GormDB().Find(inventory_device_shelf)"
+      - "dao.Commodity.GetByIds"
+      - "dao.DeviceDao.GetDeviceInfo"
+      - "dao.GormDB().Transaction"
+    service_calls:
+      - "device_service.Inventory.GetCommodityStocks"
+      - "device_service.Takeaway.TakeawayUpdateStock"
+      - "device_service.NewService().DeviceSyncShelfStock"
+    notes: "23点时当天过期的也算过期"
+
+  - name: ShelfStockRepair
+    line: 1470
+    params: []
+    returns: ["error"]
+    logic: "修复货道tally_times: 检查GetNewTallyTime后是否与原始值一致, 仅日志输出"
+    dao_calls: ["dao.GormDB().Find"]
+    service_calls: []
+    notes: "仅检测, 不修改"
+
+  - name: SendOrder.DeviceSyncStock
+    line: 1489
+    params: []
+    returns: ["error"]
+    logic: "设备同步库存: 从Redis Set获取待同步设备列表→逐个同步"
+    dao_calls: []
+    service_calls: ["cache.RedisCli().SMembers", "device_service.NewService().DeviceSyncShelfStock"]
+    notes: ""
+
+  - name: SendReport.InventoryPointLockedCheck
+    line: 1513
+    params: []
+    returns: ["error"]
+    logic: |
+      校验库存锁定:
+      1. SQL查询点位库存与货道库存不一致且锁定>0的记录
+      2. 排除X1.5设备和APP控制设备
+      3. 点位锁定>货道锁定→调平解锁+创建流水
+      4. 点位锁定<货道锁定→仅告警
+    dao_calls:
+      - "dao.GormDB().Select.Table.Joins.Find"
+      - "dao.DeviceDao.GetDeviceInfoByPointId"
+      - "dao.GormDB().Model(InventoryPoint).Updates"
+      - "dao.GormDB().Create(InventoryPointFlow)"
+    service_calls: ["lark.AlertNoticeDevelop"]
+    notes: "6小时前的记录才校验"
+
+  - name: SendReport.DessertExpireTimeCheck
+    line: 1551
+    params: []
+    returns: ["error"]
+    logic: |
+      甜品库存过期时间修复:
+      1. 查询commodity_id=223且有库存的货道
+      2. 赤普饮料柜(type=4)过期天数=3, 其他=6
+      3. 查询最近4条上架流水→计算正确过期时间
+      4. 如计算的过期时间<当前记录→更新tally_times
+    dao_calls:
+      - "dao.GormDB().Find(ai_device)"
+      - "dao.GormDB().Find(inventory_device_shelf)"
+      - "dao.GormDB().Find(inventory_flow)"
+      - "dao.Inventory.UpdateInventoryShelfById"
+    service_calls: []
+    notes: "仅处理commodity_id=223"
+
+  - name: TallymanShelfDeal
+    line: 1620
+    params: []
+    returns: ["error"]
+    logic: |
+      美国特殊点位: 补货超24小时自动停业:
+      1. 从admin_config读取us_special_point_ids
+      2. 查询最近补货记录(reason_type=10)
+      3. 距上次补货>24小时→创建停业记录→更新点位状态→发送通知
+    dao_calls:
+      - "dao.AdminDao.GetAdminConfigValue"
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.GormDB().Find(tallyman_operation_record)"
+      - "dao.LogDao.GetLastPointCloseLog"
+    service_calls:
+      - "device_service.Point.UpdatePointStatus"
+      - "robotmessage.GlobalNotifyService.SendCommonReportMessage"
+    notes: "仅prd-usa生效"
+
+  - name: SendReport.DeviceCopyStockAToB
+    line: 1717
+    params: ["ctx *qms.Context", "fromDeviceId int32", "toDeviceId int32"]
+    returns: ["error"]
+    logic: "复制设备库存A→B: 复制冷柜/调料柜/内置调料柜→清空源设备库存→修改源设备IMEI"
+    dao_calls:
+      - "dao.DeviceDao.GetDeviceInfo"
+      - "dao.Inventory.DeviceCopyStockAToB"
+      - "dao.DeviceDao.UpdateDeviceInfo"
+    service_calls: ["cmd.ClearDeviceStock"]
+    notes: ""
+
+  - name: SendReport.ClearDeviceStock
+    line: 1763
+    params: ["ctx *qms.Context", "deviceId int32"]
+    returns: ["error"]
+    logic: "清空设备库存: 查询→打印备份→备份到bak表→事务清空amount/lock_amount/tally_times"
+    dao_calls:
+      - "dao.DeviceDao.GetDeviceInfo"
+      - "dao.GormDB().Find(inventory_device_shelf)"
+      - "dao.GormDB().Transaction(创建bak+更新清空)"
+    service_calls: []
+    notes: ""
+
+  - name: getShelfMaxFromConfig
+    line: 1843
+    params: ["shelfType int32", "conf []*model.CommodityShelfTypeConf"]
+    returns: ["int32"]
+    logic: "从货道规格配置获取shelf_max, 默认5"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: SendOrder.FixSelfColdCabinetShelfMax
+    line: 1857
+    params: []
+    returns: ["error"]
+    logic: |
+      修复自研冷食柜推板货道shelf_max:
+      1. 获取自研冷食柜设备(spice_cabinet_type=5)
+      2. 批量获取子柜和货道配置
+      3. 筛选: amount>0且推板货道(lane_type=1)
+      4. 根据商品shelf_type查配置→与当前不一致则更新
+    dao_calls:
+      - "dao.DeviceDao.GetDeviceListBySpiceCabinetType"
+      - "dao.DeviceDao.BatchGetContainerByDeviceId"
+      - "dao.GormDB().Find(ai_device_container_shelf)"
+      - "dao.Inventory.BatchFindInventoryShelfList"
+      - "dao.Commodity.GetByIds"
+      - "dao.Commodity.GetCommodityShelfTypeConf"
+      - "dao.Inventory.UpdateInventoryShelfById"
+    service_calls: []
+    notes: ""

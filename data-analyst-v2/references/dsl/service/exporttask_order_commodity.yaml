@@ -1,0 +1,23 @@
+source_file: app/service/exporttask/tasks/order_commodity.go
+line_count: 71
+package: tasks
+
+methods:
+  - name: BatchRunExportOrderCommodity
+    line: 18
+    receiver: ""
+    params: "ctx *qms.Context"
+    returns: ""
+    logic: "循环最多20次 → RunExportOrderCommodity → 失败发Lark告警 → 无任务break"
+    service_calls: [RunExportOrderCommodity, alert_notice.AlertNotice.CommonNoticeLarkDevelop]
+
+  - name: RunExportOrderCommodity
+    line: 32
+    receiver: ""
+    params: "ctx *qms.Context"
+    returns: "haveTasksToRun bool, err error"
+    logic: |
+      获取最老pending任务(v2) → 检查已完成相同参数任务 →
+      反序列化参数 → GenerateOrderProductExportFile → FinishTask → 异步通知
+    dao_calls: [dao.ExportTaskDao.GetOldestPendingTaskByTaskName]
+    service_calls: [exporttask.ExportTask.GetFinishedTaskByTaskNameAndParams, exporttask.ExportTask.FinishTask, device_service.Admin.GenerateOrderProductExportFile, go NotifyCreator]

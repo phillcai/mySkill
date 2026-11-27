@@ -1,0 +1,3060 @@
+source_files:
+  route: api/admin/route.go
+  service: api/admin/service.go
+module: admin
+
+interface_name: HTTPServer  # route.go:17
+
+routes:
+  # ==================== 设备管理 ====================
+  - method: POST
+    path: /admin/deviceList
+    handler: AdminDeviceList
+    line: 394
+    auth: true
+    service_method: AdminDeviceList
+    service_line: 44
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceListReq
+    response_type: proto.AdminDeviceListResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - "device_service.Admin.AdminDeviceList"
+    notes: "智能零售柜列表"
+
+  - method: POST
+    path: /admin/deviceCreateSave
+    handler: AdminDeviceCreate
+    line: 424
+    auth: true
+    service_method: AdminDeviceCreate
+    service_line: 39
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceCreateReq
+    response_type: proto.AdminDeviceCreateResp
+    calls:
+      - "device_service.Admin.AdminDeviceCreate"
+    notes: "智能零售柜新增、编辑"
+
+  - method: POST
+    path: /admin/deviceUpdate
+    handler: AdminDeviceUpdate
+    line: 401
+    auth: true
+    service_method: AdminDeviceUpdate
+    service_line: 266
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceUpdateReq
+    response_type: proto.AdminDeviceUpdateResp
+    calls:
+      - "dao.DeviceDao.GetDeviceInfo"
+      - "dao.DeviceDao.UpdateDevice"
+    notes: "修改智能零售柜"
+
+  - method: POST
+    path: /admin/searchDeviceInfo
+    handler: AdminSearchDeviceInfo
+    line: 405
+    auth: true
+    service_method: AdminSearchDeviceInfo
+    service_line: 316
+    bind: ShouldBindJSON
+    request_type: proto.AdminSearchDeviceInfoReq
+    response_type: proto.AdminSearchDeviceInfoResp
+    calls:
+      - "device_service.Admin.AdminSearchDeviceInfo"
+    notes: "获取智能柜详情"
+
+  - method: POST
+    path: /admin/allDeviceList
+    handler: AdminAllDeviceList
+    line: 496
+    auth: true
+    service_method: AdminAllDeviceList
+    service_line: 49
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceListReq
+    response_type: proto.AdminDeviceListResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - "device_service.Admin.AdminAllDeviceList"
+    notes: "平台-智能零售柜列表"
+
+  # ==================== 子柜管理 ====================
+  - method: POST
+    path: /admin/deviceContainerList
+    handler: AdminDeviceContainerList
+    line: 398
+    auth: true
+    service_method: AdminDeviceContainerList
+    service_line: 175
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceContainerListReq
+    response_type: proto.AdminDeviceContainerListResp
+    calls:
+      - "dao.DeviceDao.GetDeviceListByIds"
+      - "dao.DeviceDao.GetDeviceContainerListByIds"
+    notes: "智能零售柜-子柜列表"
+
+  - method: POST
+    path: /admin/deviceContainerDetail
+    handler: AdminDeviceContainerDetail
+    line: 399
+    auth: true
+    service_method: AdminDeviceContainerDetail
+    service_line: 213
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceContainerDetailReq
+    response_type: proto.AdminDeviceContainerDetailResp
+    calls:
+      - "dao.DeviceDao.GetDeviceContainerById"
+      - "dao.DeviceDao.GetContainerShelfByContainerId"
+    notes: "智能零售柜-子柜详情"
+
+  - method: POST
+    path: /admin/deviceContainerDelete
+    handler: AdminDeviceContainerDelete
+    line: 402
+    auth: true
+    service_method: AdminDeviceContainerDelete
+    service_line: 289
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceContainerDeleteReq
+    response_type: proto.AdminDeviceContainerDeleteResp
+    calls:
+      - "dao.DeviceDao.GetDeviceContainerById"
+      - "dao.DeviceDao.DelDeviceContainerById"
+    notes: "智能柜-删除子柜"
+
+  - method: POST
+    path: /admin/deviceContainerShelfUpdate
+    handler: AdminDeviceContainerShelfUpdate
+    line: 438
+    auth: true
+    service_method: AdminDeviceContainerShelfUpdate
+    service_line: 588
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceContainerShelfUpdateReq
+    response_type: proto.AdminDeviceContainerShelfUpdateResp
+    calls:
+      - "device_service.Admin.AdminDeviceContainerShelfUpdate"
+      - "alert_notice.AlertNotice.CommonNoticeLarkDevelop"
+    notes: "智能零售柜-货道修改"
+
+  - method: POST
+    path: /tallyman/deviceContainerShelfUpdate
+    handler: AdminDeviceContainerShelfUpdate
+    line: 439
+    auth: true
+    service_method: AdminDeviceContainerShelfUpdate
+    service_line: 588
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceContainerShelfUpdateReq
+    response_type: proto.AdminDeviceContainerShelfUpdateResp
+    calls:
+      - "device_service.Admin.AdminDeviceContainerShelfUpdate"
+    notes: "智能零售柜-货道修改(理货员入口)"
+
+  - method: POST
+    path: /admin/deviceScreenDelete
+    handler: AdminDeviceScreenDelete
+    line: 471
+    auth: true
+    service_method: AdminDeviceScreenDelete
+    service_line: 857
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceScreenDeleteReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminDeviceScreenDelete"
+    notes: "智能零售柜-点餐屏解绑失效"
+
+  - method: POST
+    path: /devicex/deviceScreenDelete
+    handler: AdminDeviceScreenDelete
+    line: 472
+    auth: true
+    service_method: AdminDeviceScreenDelete
+    service_line: 857
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceScreenDeleteReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminDeviceScreenDelete"
+    notes: "智能零售柜-点餐屏解绑失效(devicex入口)"
+
+  - method: POST
+    path: /admin/deviceBindingPos
+    handler: AdminDeviceBindingPos
+    line: 503
+    auth: true
+    service_method: AdminDeviceBindingPos
+    service_line: 1397
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceBindingPosReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminDeviceBindingPos"
+    notes: "设备绑定pos机"
+
+  # ==================== 模板管理 ====================
+  - method: POST
+    path: /admin/tmpOperate
+    handler: AdminTmpOperate
+    line: 395
+    auth: true
+    service_method: AdminTmpOperate
+    service_line: 59
+    bind: ShouldBindJSON
+    request_type: proto.AdminTmpOperateReq
+    response_type: proto.AdminTmpOperateResp
+    calls:
+      - "dao.TmpDao.GetTmpBindList"
+      - "dao.TmpDao.CreateTmpContainer"
+      - "dao.TmpDao.UpdateTmpContainer"
+      - "dao.TmpDao.DeleteTmpContainer"
+    notes: "操作模板子柜(add/update/delete)"
+
+  - method: POST
+    path: /admin/tmpDetail
+    handler: AdminTmpDetail
+    line: 396
+    auth: true
+    service_method: AdminTmpDetail
+    service_line: 107
+    bind: ShouldBindJSON
+    request_type: proto.AdminTmpDetailReq
+    response_type: proto.AdminTmpDetailResp
+    calls:
+      - "dao.TmpDao.GetTmpById"
+      - "dao.TmpDao.GetContainerByTmpId"
+      - "dao.TmpDao.GetAllShelfByContainerId"
+    notes: "模板子柜货道详情"
+
+  - method: POST
+    path: /admin/tmpSyncToSg
+    handler: AdminTmpSyncToSg
+    line: 397
+    auth: true
+    service_method: AdminTmpSyncToSg
+    service_line: 102
+    bind: ShouldBindJSON
+    request_type: proto.AdminTmpSyncToSgReq
+    response_type: proto.AdminTmpSyncToSgResp
+    calls:
+      - "device_service.Admin.AdminTmpSyncToSg"
+    notes: "同步模板到新加坡和美国"
+
+  - method: POST
+    path: /admin/tmpCreateSave
+    handler: AdminTmpCreate
+    line: 421
+    auth: true
+    service_method: AdminTmpCreate
+    service_line: 54
+    bind: ShouldBindJSON
+    request_type: proto.AdminTmpCreateReq
+    response_type: proto.AdminTmpCreateResp
+    calls:
+      - "device_service.Admin.AdminTmpCreate"
+    notes: "创建模板"
+
+  - method: POST
+    path: /admin/tmpSyncSave
+    handler: AdminTmpCreate
+    line: 422
+    auth: true
+    service_method: AdminTmpCreate
+    service_line: 54
+    bind: ShouldBindJSON
+    request_type: proto.AdminTmpCreateReq
+    response_type: proto.AdminTmpCreateResp
+    calls:
+      - "device_service.Admin.AdminTmpCreate"
+    notes: "同步模板保存(复用tmpCreate)"
+
+  - method: POST
+    path: /admin/tmpList
+    handler: AdminTmpList
+    line: 423
+    auth: true
+    service_method: AdminTmpList
+    service_line: 97
+    bind: ShouldBindJSON
+    request_type: proto.AdminTmpListReq
+    response_type: proto.AdminTmpListResp
+    calls:
+      - "device_service.Admin.AdminTmpList"
+    notes: "模板列表"
+
+  # ==================== 枚举/字典 ====================
+  - method: POST
+    path: /admin/getDict
+    handler: AdminGetDict
+    line: 400
+    auth: true
+    service_method: AdminGetDict
+    service_line: 242
+    bind: ShouldBindJSON
+    request_type: proto.AdminGetDictReq
+    response_type: proto.AdminGetDictResp
+    calls:
+      - "constconfig.DeviceContainerTypeMap"
+      - "constconfig.ContainerShelfTypeMap"
+      - "constconfig.DeviceStatusMap"
+    notes: "枚举类型(子柜类型/货道类型/设备状态)"
+
+  # ==================== 订单管理 ====================
+  - method: POST
+    path: /admin/applyOrderRefund
+    handler: AdminApplyRefund
+    line: 403
+    auth: true
+    service_method: AdminApplyRefund
+    service_line: 305
+    bind: ShouldBindJSON
+    request_type: proto.AdminApplyRefundReq
+    response_type: proto.AdminApplyRefundResp
+    calls:
+      - "device_service.Admin.AdminApplyRefund"
+    notes: "申请退款"
+
+  - method: POST
+    path: /tallyman/applyOrderRefund
+    handler: AdminApplyRefund
+    line: 404
+    auth: true
+    service_method: AdminApplyRefund
+    service_line: 305
+    bind: ShouldBindJSON
+    request_type: proto.AdminApplyRefundReq
+    response_type: proto.AdminApplyRefundResp
+    calls:
+      - "device_service.Admin.AdminApplyRefund"
+    notes: "申请退款(理货员入口)"
+
+  - method: POST
+    path: /admin/searchOrderList
+    handler: AdminSearchOrder
+    line: 427
+    auth: true
+    service_method: AdminSearchOrder
+    service_line: 311
+    bind: ShouldBindJSON
+    request_type: proto.AdminSearchOrderReq
+    response_type: proto.AdminSearchOrderResp
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 20 (if ==0)
+    calls:
+      - "device_service.Admin.AdminSearchOrder"
+    notes: "订单搜索"
+
+  - method: POST
+    path: /admin/searchOrderDetail
+    handler: AdminSearchOrderDetail
+    line: 428
+    auth: true
+    service_method: AdminSearchOrderDetail
+    service_line: 421
+    bind: ShouldBindJSON
+    request_type: proto.AdminSearchOrderDetailReq
+    response_type: proto.AdminSearchOrderDetailResp
+    calls:
+      - "device_service.Admin.AdminSearchOrderDetail"
+    notes: "订单详细信息"
+
+  - method: POST
+    path: /tallyman/searchOrderDetail
+    handler: AdminSearchOrderDetail
+    line: 429
+    auth: true
+    service_method: AdminSearchOrderDetail
+    service_line: 421
+    bind: ShouldBindJSON
+    request_type: proto.AdminSearchOrderDetailReq
+    response_type: proto.AdminSearchOrderDetailResp
+    calls:
+      - "device_service.Admin.AdminSearchOrderDetail"
+    notes: "订单详细信息(理货员入口)"
+
+  - method: GET
+    path: /admin/exportOrderProduct
+    handler: AdminExportOrderProduct
+    line: 430
+    auth: true
+    service_method: AdminExportOrderProduct
+    service_line: 427
+    bind: Query
+    request_type: proto.AdminSearchOrderReq
+    response_type: proto.AdminExportOrderProductResp
+    params:
+      - { name: page, type: int32, source: query }
+      - { name: page_size, type: int32, source: query }
+      - { name: point_id, type: int32, source: query }
+      - { name: status, type: int32, source: query, default: "99 if empty" }
+      - { name: source, type: int32, source: query, default: "99 if empty" }
+      - { name: user_id, type: int32, source: query }
+      - { name: order_no, type: string, source: query }
+      - { name: phone, type: string, source: query }
+      - { name: point_name, type: string, source: query }
+      - { name: begin_time, type: string, source: query }
+      - { name: end_time, type: string, source: query }
+      - { name: order_mode, type: int32, source: query }
+      - { name: module, type: string, source: query }
+    calls:
+      - "device_service.Admin.AdminExportOrderProductNew"
+    notes: "订单导出商品(GET)"
+
+  - method: GET
+    path: /admin/exportOrderList
+    handler: AdminExportOrderList
+    line: 460
+    auth: true
+    service_method: AdminExportOrderList
+    service_line: 690
+    bind: Query
+    request_type: proto.AdminSearchOrderReq
+    response_type: proto.AdminExportOrderProductResp
+    params:
+      - { name: page, type: int32, source: query }
+      - { name: point_id, type: int32, source: query }
+      - { name: status, type: int32, source: query, default: "99 if empty" }
+      - { name: source, type: int32, source: query, default: "99 if empty" }
+      - { name: user_id, type: int32, source: query }
+      - { name: order_no, type: string, source: query }
+      - { name: phone, type: string, source: query }
+      - { name: point_name, type: string, source: query }
+      - { name: begin_time, type: string, source: query }
+      - { name: end_time, type: string, source: query }
+      - { name: order_mode, type: int32, source: query }
+      - { name: module, type: string, source: query }
+    defaults:
+      PageSize: 6000 (hardcoded)
+    calls:
+      - "device_service.Admin.AdminExportOrderListNew"
+    notes: "导出订单列表(GET)"
+
+  - method: POST
+    path: /admin/searchOrderProductMakeList
+    handler: AdminOrderProductMakeList
+    line: 458
+    auth: true
+    service_method: AdminOrderProductMakeList
+    service_line: 679
+    bind: ShouldBindJSON
+    request_type: proto.AdminOrderProductMakeListReq
+    response_type: proto.AdminOrderProductMakeListResp
+    calls:
+      - "device_service.Admin.AdminOrderProductMakeList"
+    notes: "商品制作详细列表"
+
+  - method: POST
+    path: /admin/orderSetError
+    handler: AdminOrderSetError
+    line: 459
+    auth: true
+    service_method: AdminOrderSetError
+    service_line: 685
+    bind: ShouldBindJSON
+    request_type: proto.AdminOrderSetErrorReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminOrderSetError"
+    notes: "订单设置成异常"
+
+  - method: POST
+    path: /tallyman/orderSetError
+    handler: AdminOrderSetError
+    line: 499
+    auth: true
+    service_method: AdminOrderSetError
+    service_line: 685
+    bind: ShouldBindJSON
+    request_type: proto.AdminOrderSetErrorReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminOrderSetError"
+    notes: "订单设置成异常(理货员入口)"
+
+  - method: POST
+    path: /admin/solveErrorOrder
+    handler: AdminSolveErrorOrder
+    line: 456
+    auth: true
+    service_method: AdminSolveErrorOrder
+    service_line: 674
+    bind: ShouldBindJSON
+    request_type: proto.AdminSolveErrorOrderReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSolveErrorOrder"
+    notes: "异常订单处理"
+
+  - method: POST
+    path: /tallyman/solveErrorOrder
+    handler: AdminSolveErrorOrder
+    line: 457
+    auth: true
+    service_method: AdminSolveErrorOrder
+    service_line: 674
+    bind: ShouldBindJSON
+    request_type: proto.AdminSolveErrorOrderReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSolveErrorOrder"
+    notes: "异常订单处理(理货员入口)"
+
+  - method: POST
+    path: /admin/orderCookListSearch
+    handler: AdminOrderCookListSearch
+    line: 461
+    auth: true
+    service_method: AdminOrderCookListSearch
+    service_line: 821
+    bind: ShouldBindJSON
+    request_type: proto.AdminOrderCookListSearchReq
+    response_type: proto.AdminOrderCookListSearchResp
+    calls:
+      - "device_service.Admin.AdminOrderCookListSearch"
+    notes: "取餐屏制作列表数据上报"
+
+  - method: POST
+    path: /admin/orderCancel
+    handler: AdminOrderCancel
+    line: 497
+    auth: true
+    service_method: AdminOrderCancel
+    service_line: 1376
+    bind: ShouldBindJSON
+    request_type: proto.AdminOrderCancelReq
+    response_type: proto.AdminOrderCancelResp
+    calls:
+      - "device_service.Admin.AdminOrderCancel"
+    notes: "管理员取消订单"
+
+  - method: POST
+    path: /tallyman/orderCancel
+    handler: AdminOrderCancel
+    line: 498
+    auth: true
+    service_method: AdminOrderCancel
+    service_line: 1376
+    bind: ShouldBindJSON
+    request_type: proto.AdminOrderCancelReq
+    response_type: proto.AdminOrderCancelResp
+    calls:
+      - "device_service.Admin.AdminOrderCancel"
+    notes: "管理员取消订单(理货员入口)"
+
+  - method: POST
+    path: /admin/orderAdyenCheckPay
+    handler: AdminOrderAdyenCheckPay
+    line: 490
+    auth: true
+    service_method: AdminOrderAdyenCheckPay
+    service_line: 1015
+    bind: ShouldBindJSON
+    request_type: proto.AdminOrderAdyenCheckPayReq
+    response_type: proto.AdminOrderAdyenCheckPayResp
+    calls:
+      - "device_service.Admin.AdminOrderAdyenCheckPay"
+    notes: "adyen线下pos机校验订单是否支付"
+
+  - method: POST
+    path: /admin/orderProductUnlock
+    handler: AdminOrderProductUnlock
+    line: 494
+    auth: true
+    service_method: AdminOrderProductUnlock
+    service_line: 1035
+    bind: ShouldBindJSON
+    request_type: proto.AdminOrderProductUnlockReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Order.AdminOrderProductUnlock"
+    notes: "订单商品解锁"
+
+  - method: POST
+    path: /admin/searchOrderPayLogs
+    handler: AdminSearchOrderPayLogs
+    line: 502
+    auth: true
+    service_method: AdminSearchOrderPayLogs
+    service_line: 1392
+    bind: ShouldBindJSON
+    request_type: proto.AdminSearchOrderPayLogsReq
+    response_type: proto.AdminSearchOrderPayLogsResp
+    calls:
+      - "device_service.Admin.AdminSearchOrderPayLogs"
+    notes: "查询订单支付日志"
+
+  # ==================== 退款申请 ====================
+  - method: POST
+    path: /admin/refundApplyList
+    handler: AdminRefundApplyList
+    line: 586
+    auth: true
+    service_method: AdminRefundApplyList
+    service_line: 1798
+    bind: ShouldBindJSON
+    request_type: proto.AdminRefundApplyListReq
+    response_type: proto.AdminRefundApplyListResp
+    calls:
+      - "device_service.Admin.AdminRefundApplyList"
+    notes: "退款申请单列表"
+
+  - method: GET
+    path: /admin/refundApplyListExport
+    handler: AdminRefundApplyListExport
+    line: 587
+    auth: true
+    service_method: AdminRefundApplyListExport
+    service_line: 1803
+    bind: Query
+    request_type: proto.AdminRefundApplyListReq
+    response_type: proto.AdminRefundApplyListResp
+    params:
+      - { name: apply_no, type: string, source: query }
+      - { name: order_no, type: string, source: query }
+      - { name: user_id, type: int64, source: query }
+      - { name: phone, type: string, source: query }
+      - { name: status, type: int32, source: query }
+      - { name: apply_price_type, type: int32, source: query }
+      - { name: apply_reason, type: int32, source: query }
+      - { name: apply_reason_detail, type: int32, source: query }
+      - { name: is_system, type: int32, source: query }
+      - { name: is_money_to_ticket, type: int32, source: query }
+      - { name: start_time, type: string, source: query }
+      - { name: end_time, type: string, source: query }
+    defaults:
+      Page: 1 (hardcoded)
+      PageSize: 10000 (hardcoded)
+    calls:
+      - "device_service.Admin.AdminRefundApplyListExport"
+    notes: "退款申请单列表导出(GET)"
+
+  - method: POST
+    path: /admin/reviewRefundApply
+    handler: AdminReviewRefundApply
+    line: 588
+    auth: true
+    service_method: AdminReviewRefundApply
+    service_line: 1808
+    bind: ShouldBindJSON
+    request_type: proto.AdminReviewRefundApplyReq
+    response_type: proto.AdminReviewRefundApplyResp
+    calls:
+      - "device_service.Admin.AdminReviewRefundApply"
+    notes: "审核退款申请(通过或拒绝)"
+
+  # ==================== 用户管理(后台管理员) ====================
+  - method: POST
+    path: /admin/userLogin
+    handler: AdminUserLogin
+    line: 406
+    auth: false
+    service_method: AdminUserLogin
+    service_line: 321
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserLoginReq
+    response_type: proto.AdminUserLoginResp
+    calls:
+      - "device_service.Admin.AdminUserLogin"
+    notes: "用户登录"
+
+  - method: POST
+    path: /admin/userPageMenu
+    handler: AdminUserPageMenu
+    line: 407
+    auth: true
+    service_method: AdminUserPageMenu
+    service_line: 326
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserPageMenuReq
+    response_type: proto.AdminUserPageMenuResp
+    calls:
+      - "device_service.Admin.AdminUserPageMenu"
+    notes: "获取后台菜单"
+
+  - method: POST
+    path: /admin/userSave
+    handler: AdminUserSave
+    line: 408
+    auth: true
+    service_method: AdminUserSave
+    service_line: 331
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserSaveReq
+    response_type: proto.AdminUserSaveResp
+    calls:
+      - "device_service.Admin.AdminUserSave"
+    notes: "新增、修改用户"
+
+  - method: POST
+    path: /admin/userSearch
+    handler: AdminUserSearch
+    line: 409
+    auth: true
+    service_method: AdminUserSearch
+    service_line: 336
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserSearchReq
+    response_type: proto.AdminUserSearchResp
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 20 (if ==0)
+    calls:
+      - "device_service.Admin.AdminUserSearch"
+    notes: "搜索用户"
+
+  - method: POST
+    path: /admin/userDelete
+    handler: AdminUserDelete
+    line: 410
+    auth: true
+    service_method: AdminUserDelete
+    service_line: 341
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserDeleteReq
+    response_type: proto.AdminUserDeleteResp
+    calls:
+      - "device_service.Admin.AdminUserDelete"
+    notes: "删除用户"
+
+  - method: POST
+    path: /admin/userUpdatePassword
+    handler: AdminUserUpdatePassword
+    line: 433
+    auth: true
+    service_method: AdminUserUpdatePassword
+    service_line: 560
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserUpdatePasswordReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "util.CheckPasswordLever"
+      - "device_service.Admin.AdminUserUpdatePassword"
+    notes: "用户修改密码"
+
+  - method: POST
+    path: /admin/userOtherPasswordReset
+    handler: AdminUserOtherPasswordReset
+    line: 479
+    auth: true
+    service_method: AdminUserOtherPasswordReset
+    service_line: 888
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserOtherPasswordResetReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminUserOtherPasswordReset"
+    notes: "管理员重置其他人密码"
+
+  # ==================== 前端用户管理 ====================
+  - method: POST
+    path: /admin/userList
+    handler: AdminUserList
+    line: 491
+    auth: true
+    service_method: AdminUserList
+    service_line: 1020
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserListReq
+    response_type: proto.AdminUserListResp
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 20 (if ==0)
+    calls:
+      - "device_service.Admin.AdminUserList"
+    notes: "后台-用户列表"
+
+  - method: GET
+    path: /admin/exportUserList
+    handler: AdminUserListExport
+    line: 492
+    auth: true
+    service_method: AdminUserListExport
+    service_line: 1025
+    bind: Query
+    request_type: proto.AdminUserListReq
+    response_type: proto.AdminUserListResp
+    params:
+      - { name: page, type: int32, source: query }
+      - { name: user_id, type: int32, source: query }
+      - { name: email, type: string, source: query }
+      - { name: phone, type: string, source: query }
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 10000 (if ==0)
+    calls:
+      - "device_service.Admin.AdminUserListExport"
+    notes: "后台-用户列表-导出(GET)"
+
+  - method: POST
+    path: /admin/userDetail
+    handler: AdminUserDetail
+    line: 493
+    auth: true
+    service_method: AdminUserDetail
+    service_line: 1030
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserDetailReq
+    response_type: proto.AdminUserDetailResp
+    calls:
+      - "device_service.Admin.AdminUserDetail"
+    notes: "后台-用户详情"
+
+  # ==================== 理货员管理 ====================
+  - method: POST
+    path: /admin/userTallyManSave
+    handler: AdminUserTallyManSave
+    line: 411
+    auth: true
+    service_method: AdminUserTallyManSave
+    service_line: 346
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserTallyManSaveReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminUserTallyManSave"
+    notes: "新增、编辑理货员"
+
+  - method: POST
+    path: /admin/userTallyManDelete
+    handler: AdminUserTallyManDelete
+    line: 412
+    auth: true
+    service_method: AdminUserTallyManDelete
+    service_line: 351
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserTallyManDeleteReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminUserTallyManDelete"
+    notes: "删除理货员"
+
+  - method: POST
+    path: /admin/userTallyManReset
+    handler: AdminUserTallyManReset
+    line: 413
+    auth: true
+    service_method: AdminUserTallyManReset
+    service_line: 356
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserTallyManResetReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminUserTallyManReset"
+    notes: "重置理货员密码"
+
+  - method: POST
+    path: /admin/userTallyManSearch
+    handler: AdminUserTallyManSearch
+    line: 414
+    auth: true
+    service_method: AdminUserTallyManSearch
+    service_line: 361
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserTallyManSearchReq
+    response_type: proto.AdminUserTallyManSearchResp
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 20 (if ==0)
+    calls:
+      - "device_service.Admin.AdminUserTallyManSearch"
+    notes: "查询理货员"
+
+  # ==================== 投资商管理 ====================
+  - method: POST
+    path: /admin/userInvestorSave
+    handler: AdminUserInvestorSave
+    line: 415
+    auth: true
+    service_method: AdminUserInvestorSave
+    service_line: 366
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserInvestorSaveReq
+    response_type: proto.AdminUserInvestorSaveResp
+    calls:
+      - "device_service.Admin.AdminUserInvestorSave"
+    notes: "投资商新增、修改"
+
+  - method: POST
+    path: /admin/userInvestorSearch
+    handler: AdminUserInvestorSearch
+    line: 416
+    auth: true
+    service_method: AdminUserInvestorSearch
+    service_line: 371
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserInvestorSearchReq
+    response_type: proto.AdminUserInvestorSearchResp
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 20 (if ==0)
+    calls:
+      - "device_service.Admin.AdminUserInvestorSearch"
+    notes: "投资商查询"
+
+  - method: POST
+    path: /admin/userInvestorCommodity
+    handler: AdminUserInvestorCommodity
+    line: 431
+    auth: true
+    service_method: AdminUserInvestorCommodity
+    service_line: 549
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserInvestorCommodityReq
+    response_type: proto.AdminUserInvestorCommodityResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - "device_service.Admin.AdminUserInvestorCommodity"
+    notes: "投资商商品列表"
+
+  - method: POST
+    path: /admin/userInvestorCommodityUpdate
+    handler: AdminUserInvestorCommodityUpdate
+    line: 432
+    auth: true
+    service_method: AdminUserInvestorCommodityUpdate
+    service_line: 554
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserInvestorCommodityUpdateReq
+    response_type: proto.AdminSuccessResp
+    calls: []
+    notes: "投资商供应价格修改(当前已禁用,返回错误)"
+
+  - method: POST
+    path: /admin/userInvestorPasswordReset
+    handler: AdminUserInvestorPasswordReset
+    line: 477
+    auth: true
+    service_method: AdminUserInvestorPasswordReset
+    service_line: 877
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserInvestorPasswordResetReq
+    response_type: proto.AdminUserInvestorPasswordResetResp
+    calls:
+      - "device_service.Admin.AdminUserInvestorPasswordReset"
+    notes: "投资商重置密码"
+
+  # ==================== 点位管理 ====================
+  - method: POST
+    path: /admin/pointInfoSave
+    handler: AdminPointInfoSave
+    line: 417
+    auth: true
+    service_method: AdminPointInfoSave
+    service_line: 376
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointInfoSaveReq
+    response_type: proto.AdminPointInfoSaveResp
+    calls:
+      - "device_service.Admin.AdminPointInfoSave"
+    notes: "点位新增、修改(DeviceId强制置0)"
+
+  - method: POST
+    path: /admin/pointListSearch
+    handler: AdminPointListSearch
+    line: 418
+    auth: true
+    service_method: AdminPointListSearch
+    service_line: 384
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointListSearchReq
+    response_type: proto.AdminPointListSearchResp
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 20 (if ==0)
+    calls:
+      - "device_service.Admin.AdminPointListSearch"
+    notes: "点位批量查找"
+
+  - method: POST
+    path: /admin/pointInfoSearch
+    handler: AdminPointInfoSearch
+    line: 419
+    auth: true
+    service_method: AdminPointInfoSearch
+    service_line: 389
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointInfoSearchReq
+    response_type: proto.AdminPointInfoSearchResp
+    calls:
+      - "device_service.Admin.AdminPointInfoSearch"
+    notes: "点位根据点位id查找"
+
+  - method: POST
+    path: /admin/pointStatusUpdate
+    handler: AdminPointStatusUpdate
+    line: 420
+    auth: true
+    service_method: AdminPointStatusUpdate
+    service_line: 394
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointStatusUpdateReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminPointStatusUpdate"
+    notes: "点位状态修改"
+
+  - method: POST
+    path: /admin/pointCancelOrderModeTest
+    handler: AdminPointCancelOrderModeTest
+    line: 464
+    auth: true
+    service_method: AdminPointCancelOrderModeTest
+    service_line: 832
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointCancelOrderModeTestReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminPointCancelOrderModeTest"
+    notes: "点位取消测试下单模式"
+
+  - method: POST
+    path: /admin/pointDeviceWorkInfo
+    handler: AdminPointDeviceWorkInfo
+    line: 465
+    auth: true
+    service_method: AdminPointDeviceWorkInfo
+    service_line: 837
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointDeviceWorkInfoReq
+    response_type: proto.AdminPointDeviceWorkInfoResp
+    calls:
+      - "device_service.Admin.AdminPointDeviceWorkInfo"
+    notes: "点位设备工作详情"
+
+  - method: POST
+    path: /admin/pointDeviceMcuLog
+    handler: AdminPointDeviceMcuLog
+    line: 466
+    auth: true
+    service_method: AdminPointDeviceMcuLog
+    service_line: 842
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointDeviceMcuLogReq
+    response_type: proto.AdminPointDeviceMcuLogResp
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 10 (if ==0)
+    calls:
+      - "device_service.Admin.AdminPointDeviceMcuLog"
+    notes: "点位Mcu日志列表"
+
+  - method: POST
+    path: /tallyman/pointDeviceMcuLog
+    handler: AdminPointDeviceMcuLog
+    line: 467
+    auth: true
+    service_method: AdminPointDeviceMcuLog
+    service_line: 842
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointDeviceMcuLogReq
+    response_type: proto.AdminPointDeviceMcuLogResp
+    defaults:
+      Page: 1 (if ==0)
+      PageSize: 10 (if ==0)
+    calls:
+      - "device_service.Admin.AdminPointDeviceMcuLog"
+    notes: "点位Mcu日志列表(理货员入口)"
+
+  - method: POST
+    path: /admin/containerShelfByPoint
+    handler: AdminContainerShelfByPoint
+    line: 437
+    auth: true
+    service_method: AdminContainerShelfByPoint
+    service_line: 583
+    bind: ShouldBindJSON
+    request_type: proto.AdminContainerShelfByPointReq
+    response_type: proto.AdminContainerShelfByPointResp
+    calls:
+      - "device_service.Admin.AdminContainerShelfByPoint"
+    notes: "获取点位子柜货道数据"
+
+  - method: POST
+    path: /admin/getPointCommodityInventory
+    handler: AdminPointCommodityInventory
+    line: 443
+    auth: true
+    service_method: AdminPointCommodityInventory
+    service_line: 616
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointCommodityInventoryReq
+    response_type: proto.AdminPointCommodityInventoryResp
+    calls:
+      - "device_service.Admin.AdminPointCommodityInventory"
+    notes: "点位商品可售库查询"
+
+  - method: POST
+    path: /tallyman/getPointCommodityInventory
+    handler: AdminPointCommodityInventory
+    line: 444
+    auth: true
+    service_method: AdminPointCommodityInventory
+    service_line: 616
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointCommodityInventoryReq
+    response_type: proto.AdminPointCommodityInventoryResp
+    calls:
+      - "device_service.Admin.AdminPointCommodityInventory"
+    notes: "点位商品可售库查询(理货员入口)"
+
+  - method: POST
+    path: /admin/pointMonitorList
+    handler: AdminPointMonitorList
+    line: 506
+    auth: true
+    service_method: AdminPointMonitorList
+    service_line: 1412
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointMonitorListReq
+    response_type: proto.AdminPointMonitorListResp
+    calls:
+      - "device_service.Admin.AdminPointMonitorList"
+    notes: "点位监控列表"
+
+  - method: POST
+    path: /admin/pointExt
+    handler: AdminPointExt
+    line: 535
+    auth: true
+    service_method: AdminPointExt
+    service_line: 1547
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointExtReq
+    response_type: proto.AdminPointExtResp
+    calls:
+      - "device_service.Admin.AdminPointExt"
+    notes: "获取点位扩展信息"
+
+  - method: POST
+    path: /admin/pointExtSave
+    handler: AdminPointExtSave
+    line: 536
+    auth: true
+    service_method: AdminPointExtSave
+    service_line: 1552
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointExtSaveReq
+    response_type: proto.AdminPointExtSaveResp
+    calls:
+      - "device_service.Admin.AdminPointExtSave"
+    notes: "保存点位扩展信息"
+
+  - method: POST
+    path: /admin/pointDelete
+    handler: AdminPointDelete
+    line: 537
+    auth: true
+    service_method: AdminPointDelete
+    service_line: 1557
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointDeleteReq
+    response_type: proto.AdminPointDeleteResp
+    calls:
+      - "device_service.Admin.AdminPointDelete"
+    notes: "删除点位"
+
+  - method: POST
+    path: /admin/pointOpenStateUpdate
+    handler: AdminPointOpenStateUpdate
+    line: 551
+    auth: true
+    service_method: AdminPointOpenStateUpdate
+    service_line: 1628
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointOpenStateUpdateReq
+    response_type: proto.AdminPointOpenStateUpdateResp
+    calls:
+      - "device_service.Admin.AdminPointOpenStateUpdate"
+    notes: "更新点位开业状态"
+
+  - method: POST
+    path: /admin/pointShowInvestor
+    handler: AdminPointShowInvestor
+    line: 566
+    auth: true
+    service_method: AdminPointShowInvestor
+    service_line: 1698
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointShowInvestorReq
+    response_type: proto.AdminPointShowInvestorResp
+    calls:
+      - "device_service.Admin.AdminPointShowInvestor"
+    notes: "点位加入|移除推荐"
+
+  # ==================== 点位详情 ====================
+  - method: POST
+    path: /admin/pointBaseInfo
+    handler: AdminPointBaseInfo
+    line: 567
+    auth: true
+    service_method: AdminPointBaseInfo
+    service_line: 1703
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointBaseInfoReq
+    response_type: proto.AdminPointBaseInfoResp
+    calls:
+      - "device_service.Admin.AdminPointBaseInfo"
+    notes: "运营后台-点位详情-基础信息"
+
+  - method: POST
+    path: /admin/pointDeviceInfo
+    handler: AdminPointDeviceInfo
+    line: 568
+    auth: true
+    service_method: AdminPointDeviceInfo
+    service_line: 1708
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointDeviceInfoReq
+    response_type: proto.AdminPointDeviceInfoResp
+    calls:
+      - "device_service.Admin.AdminPointDeviceInfo"
+    notes: "运营后台-点位详情-设备信息"
+
+  - method: POST
+    path: /admin/pointRestockInfo
+    handler: AdminPointRestockInfo
+    line: 569
+    auth: true
+    service_method: AdminPointRestockInfo
+    service_line: 1713
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointRestockInfoReq
+    response_type: proto.AdminPointRestockInfoResp
+    calls:
+      - "device_service.Admin.AdminPointRestockInfo"
+    notes: "运营后台-点位详情-补货信息"
+
+  - method: POST
+    path: /admin/pointFinanceInfo
+    handler: AdminPointFinanceInfo
+    line: 570
+    auth: true
+    service_method: AdminPointFinanceInfo
+    service_line: 1718
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointFinanceInfoReq
+    response_type: proto.AdminPointFinanceInfoResp
+    calls:
+      - "device_service.Admin.AdminPointFinanceInfo"
+    notes: "运营后台-点位详情-财务信息"
+
+  - method: POST
+    path: /admin/pointLarkApprovalInfo
+    handler: AdminPointLarkApprovalInfo
+    line: 571
+    auth: true
+    service_method: AdminPointLarkApprovalInfo
+    service_line: 1723
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointLarkApprovalInfoReq
+    response_type: proto.AdminPointLarkApprovalInfoResp
+    calls:
+      - "device_service.Admin.AdminPointLarkApprovalInfo"
+    notes: "运营后台-点位详情-Lark审批信息"
+
+  - method: POST
+    path: /admin/pointRestockInfoSave
+    handler: AdminPointRestockInfoSave
+    line: 572
+    auth: true
+    service_method: AdminPointRestockInfoSave
+    service_line: 1728
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointRestockInfoSaveReq
+    response_type: proto.AdminPointRestockInfoSaveResp
+    calls:
+      - "device_service.Admin.AdminPointRestockInfoSave"
+    notes: "运营后台-点位详情-补货信息编辑"
+
+  - method: POST
+    path: /admin/pointDeviceInfoSave
+    handler: AdminPointDeviceInfoSave
+    line: 574
+    auth: true
+    service_method: AdminPointDeviceInfoSave
+    service_line: 1738
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointDeviceInfoSaveReq
+    response_type: proto.AdminPointDeviceInfoSaveResp
+    calls:
+      - "device_service.Admin.AdminPointDeviceInfoSave"
+    notes: "运营后台-点位详情-设备信息编辑"
+
+  - method: POST
+    path: /admin/pointMergeChildDelete
+    handler: AdminPointMergeChildDelete
+    line: 575
+    auth: true
+    service_method: AdminPointMergeChildDelete
+    service_line: 1743
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointMergeChildDeleteReq
+    response_type: proto.AdminPointMergeChildDeleteResp
+    calls:
+      - "device_service.Admin.AdminPointMergeChildDelete"
+    notes: "运营后台-点位详情-解除子点位"
+
+  - method: POST
+    path: /admin/pointListByTmpId
+    handler: AdminPointListByTmpId
+    line: 576
+    auth: true
+    service_method: AdminPointListByTmpId
+    service_line: 1748
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointListByTmpIdReq
+    response_type: proto.AdminPointListByTmpIdResp
+    calls:
+      - "device_service.Admin.AdminPointListByTmpId"
+    notes: "运营后台-获取使用模板的点位列表"
+
+  - method: POST
+    path: /admin/syncTmpToDevice
+    handler: AdminSyncTmpToDevice
+    line: 577
+    auth: true
+    service_method: AdminSyncTmpToDevice
+    service_line: 1753
+    bind: ShouldBindJSON
+    request_type: proto.AdminSyncTmpToDeviceReq
+    response_type: proto.AdminSyncTmpToDeviceResp
+    calls:
+      - "device_service.Admin.AdminSyncTmpToDevice"
+    notes: "运营后台-同步模板信息至设备"
+
+  - method: POST
+    path: /admin/passportTallymanList
+    handler: AdminDriverList
+    line: 573
+    auth: true
+    service_method: AdminDriverList
+    service_line: 1733
+    bind: ShouldBindJSON
+    request_type: proto.AdminDriverListReq
+    response_type: proto.AdminDriverListResp
+    calls:
+      - "device_service.Admin.AdminDriverList"
+    notes: "运营后台-获取司机列表"
+
+  # ==================== 补单 ====================
+  - method: POST
+    path: /admin/saveQuickRepeatOrder
+    handler: AdminQuickRepeatOrder
+    line: 445
+    auth: true
+    service_method: AdminQuickRepeatOrder
+    service_line: 622
+    bind: ShouldBindJSON
+    request_type: proto.AdminQuickRepeatOrderReq
+    response_type: proto.AdminQuickRepeatOrderResp
+    calls:
+      - "device_service.Admin.AdminQuickRepeatOrder"
+    notes: "补单，选择商品补发"
+
+  - method: POST
+    path: /tallyman/saveQuickRepeatOrder
+    handler: AdminQuickRepeatOrder
+    line: 446
+    auth: true
+    service_method: AdminQuickRepeatOrder
+    service_line: 622
+    bind: ShouldBindJSON
+    request_type: proto.AdminQuickRepeatOrderReq
+    response_type: proto.AdminQuickRepeatOrderResp
+    calls:
+      - "device_service.Admin.AdminQuickRepeatOrder"
+    notes: "补单，选择商品补发(理货员入口)"
+
+  # ==================== 温度管理 ====================
+  - method: POST
+    path: /admin/getTemperatureList
+    handler: AdminGetTemperatureList
+    line: 440
+    auth: true
+    service_method: AdminGetTemperatureList
+    service_line: 601
+    bind: ShouldBindJSON
+    request_type: proto.AdminGetTemperatureListReq
+    response_type: proto.AdminGetTemperatureListResp
+    calls:
+      - "device_service.Admin.AdminGetTemperatureList"
+    notes: "查询设备温度曲线"
+
+  - method: POST
+    path: /admin/getPointTemperatureAlarmList
+    handler: AdminGetPointTemperatureAlarmList
+    line: 441
+    auth: true
+    service_method: AdminGetPointTemperatureAlarmList
+    service_line: 606
+    bind: ShouldBindJSON
+    request_type: proto.AdminGetPointTemperatureAlarmListReq
+    response_type: proto.AdminGetPointTemperatureAlarmListResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - "device_service.Admin.AdminGetPointTemperatureAlarmList"
+    notes: "点位温度预警查询"
+
+  - method: POST
+    path: /admin/savePointTemperatureAlarm
+    handler: AdminSavePointTemperatureAlarm
+    line: 442
+    auth: true
+    service_method: AdminSavePointTemperatureAlarm
+    service_line: 611
+    bind: ShouldBindJSON
+    request_type: proto.AdminSavePointTemperatureAlarmReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSavePointTemperatureAlarm"
+    notes: "点位温度预警保存"
+
+  - method: POST
+    path: /admin/savePointTemperatureStateRepair
+    handler: AdminSavePointTemperatureRepair
+    line: 455
+    auth: true
+    service_method: AdminSavePointTemperatureRepair
+    service_line: 668
+    bind: ShouldBindJSON
+    request_type: proto.AdminSavePointTemperatureRepairReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSavePointTemperatureRepair"
+    notes: "点位温度超温停业后恢复"
+
+  # ==================== 物料告警 ====================
+  - method: POST
+    path: /admin/getPointAlarmList
+    handler: AdminGetPointAlarmList
+    line: 447
+    auth: true
+    service_method: AdminGetPointAlarmList
+    service_line: 628
+    bind: ShouldBindJSON
+    request_type: proto.AdminGetPointAlarmListReq
+    response_type: proto.AdminGetPointAlarmListResp
+    calls:
+      - "device_service.Admin.AdminGetPointAlarmList"
+    notes: "物料告警列表查询"
+
+  - method: POST
+    path: /admin/updatePointAlarm
+    handler: AdminUpdatePointAlarm
+    line: 448
+    auth: true
+    service_method: AdminUpdatePointAlarm
+    service_line: 633
+    bind: ShouldBindJSON
+    request_type: proto.AdminUpdatePointAlarmReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminUpdatePointAlarm"
+    notes: "物料告警下发"
+
+  - method: POST
+    path: /admin/getPointAlarmOperationList
+    handler: AdminGetPointAlarmOperationList
+    line: 449
+    auth: true
+    service_method: AdminGetPointAlarmOperationList
+    service_line: 638
+    bind: ShouldBindJSON
+    request_type: proto.AdminGetPointAlarmOperationListReq
+    response_type: proto.AdminGetPointAlarmOperationListResp
+    calls:
+      - "device_service.Admin.AdminGetPointAlarmOperationList"
+    notes: "物料告警操作记录"
+
+  - method: POST
+    path: /admin/pointAlertConfSave
+    handler: AdminPointAlertTimeSave
+    line: 541
+    auth: true
+    service_method: AdminPointAlertTimeSave
+    service_line: 1577
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointAlertTimeSaveReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Company.AdminPointAlertTimeSave"
+    notes: "点位告警配置时间保存"
+
+  - method: POST
+    path: /admin/pointAlertConfInfo
+    handler: AdminPointAlertTimeInfo
+    line: 542
+    auth: true
+    service_method: AdminPointAlertTimeInfo
+    service_line: 1583
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointAlertTimeInfoReq
+    response_type: proto.AdminPointAlertTimeInfoResp
+    calls:
+      - "device_service.Company.AdminPointAlertTimeInfo"
+    notes: "点位告警配置时间查询"
+
+  # ==================== 商户管理 ====================
+  - method: POST
+    path: /admin/getCompanyList
+    handler: AdminGetCompanyList
+    line: 450
+    auth: true
+    service_method: AdminGetCompanyList
+    service_line: 643
+    bind: ShouldBindJSON
+    request_type: proto.AdminGetCompanyListReq
+    response_type: proto.AdminGetCompanyListResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - "device_service.Admin.AdminGetCompanyList"
+    notes: "商户列表"
+
+  - method: POST
+    path: /admin/saveCompany
+    handler: AdminSaveCompany
+    line: 451
+    auth: true
+    service_method: AdminSaveCompany
+    service_line: 648
+    bind: ShouldBindJSON
+    request_type: proto.AdminSaveCompanyReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSaveCompany"
+    notes: "商户新增、更改"
+
+  # ==================== 炒制记录 ====================
+  - method: POST
+    path: /admin/deviceNewCookRecordList
+    handler: AdminCookRecordList
+    line: 452
+    auth: true
+    service_method: AdminCookRecordList
+    service_line: 653
+    bind: ShouldBindJSON
+    request_type: proto.AdminCookRecordListReq
+    response_type: proto.AdminCookRecordListResp
+    calls:
+      - "device_service.Admin.AdminCookRecordList"
+    notes: "查询炒制记录"
+
+  - method: POST
+    path: /admin/deviceNewCookRecordLog
+    handler: AdminCookRecordLog
+    line: 453
+    auth: true
+    service_method: AdminCookRecordLog
+    service_line: 658
+    bind: ShouldBindJSON
+    request_type: proto.AdminCookRecordLogReq
+    response_type: proto.AdminCookRecordLogResp
+    calls:
+      - "device_service.Admin.AdminCookRecordLog"
+    notes: "查询炒制记录监控明细"
+
+  - method: POST
+    path: /admin/deviceNewCookRecordListExport
+    handler: AdminCookRecordListExport
+    line: 462
+    auth: true
+    service_method: AdminCookRecordListExport
+    service_line: 826
+    bind: ShouldBindQuery
+    request_type: proto.AdminCookRecordListExportReq
+    response_type: proto.AdminCookRecordListExportResp
+    calls:
+      - "device_service.Admin.AdminCookRecordListExport"
+    notes: "导出炒制记录(POST)"
+
+  - method: GET
+    path: /admin/deviceNewCookRecordListExport
+    handler: AdminCookRecordListExport
+    line: 463
+    auth: true
+    service_method: AdminCookRecordListExport
+    service_line: 826
+    bind: ShouldBindQuery
+    request_type: proto.AdminCookRecordListExportReq
+    response_type: proto.AdminCookRecordListExportResp
+    calls:
+      - "device_service.Admin.AdminCookRecordListExport"
+    notes: "导出炒制记录(GET)"
+
+  - method: POST
+    path: /admin/searchChefCompanyList
+    handler: AdminSearchChefCompanyList
+    line: 454
+    auth: true
+    service_method: AdminSearchChefCompanyList
+    service_line: 663
+    bind: ShouldBindJSON
+    request_type: proto.AdminSearchChefCompanyListReq
+    response_type: proto.AdminSearchChefCompanyListResp
+    calls:
+      - "device_service.Admin.AdminSearchChefCompanyList"
+    notes: "查询厨师App商户列表"
+
+  # ==================== MQTT/设备控制 ====================
+  - method: POST
+    path: /admin/setMqttMsg
+    handler: AdminSetMqttMsg
+    line: 468
+    auth: true
+    service_method: AdminSetMqttMsg
+    service_line: 847
+    bind: ShouldBindJSON
+    request_type: proto.AdminSetMqttMsgReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSetMqttMsg"
+    notes: "mqtt消息推送"
+
+  - method: POST
+    path: /devicex/setMqttMsg
+    handler: AdminSetMqttMsg
+    line: 469
+    auth: true
+    service_method: AdminSetMqttMsg
+    service_line: 847
+    bind: ShouldBindJSON
+    request_type: proto.AdminSetMqttMsgReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSetMqttMsg"
+    notes: "mqtt消息推送(devicex入口)"
+
+  - method: POST
+    path: /admin/setDeviceMqttReset
+    handler: AdminSetDeviceMqttReset
+    line: 470
+    auth: true
+    service_method: AdminSetDeviceMqttReset
+    service_line: 852
+    bind: ShouldBindJSON
+    request_type: proto.AdminSetDeviceMqttResetReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSetDeviceMqttReset"
+    notes: "一体机远程复位"
+
+  # ==================== 点位二维码 ====================
+  - method: POST
+    path: /admin/pointImageQrList
+    handler: AdminPointImageQrList
+    line: 474
+    auth: true
+    service_method: AdminPointImageQrList
+    service_line: 862
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointImageQrListReq
+    response_type: proto.AdminPointImageQrListResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - "device_service.Admin.AdminPointImageQrList"
+    notes: "获取点位二维码列表"
+
+  - method: POST
+    path: /admin/savePointImageQr
+    handler: AdminSavePointImageQr
+    line: 475
+    auth: true
+    service_method: AdminSavePointImageQr
+    service_line: 867
+    bind: ShouldBindJSON
+    request_type: proto.AdminSavePointImageQrReq
+    response_type: proto.AdminSavePointImageQrResp
+    calls:
+      - "device_service.Admin.AdminSavePointImageQr"
+    notes: "保存点位二维码"
+
+  - method: POST
+    path: /admin/deletePointImageQr
+    handler: AdminDeletePointImageQr
+    line: 476
+    auth: true
+    service_method: AdminDeletePointImageQr
+    service_line: 872
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeletePointImageQrReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminDeletePointImageQr"
+    notes: "删除点位二维码"
+
+  # ==================== 智能订货 ====================
+  - method: POST
+    path: /admin/IntelligentOrdering/save
+    handler: AdminIntelligentOrderingSave
+    line: 478
+    auth: true
+    service_method: AdminIntelligentOrderingSave
+    service_line: 882
+    bind: ShouldBindJSON
+    request_type: proto.AdminIntelligentOrderingSaveReq
+    response_type: proto.AdminIntelligentOrderingSaveResp
+    calls:
+      - "device_service.Admin.AdminIntelligentOrderingSave"
+    notes: "智能订货config设置"
+
+  # ==================== 点位预约 ====================
+  - method: POST
+    path: /admin/pointBookedConfSave
+    handler: AdminPointBookedTimeSave
+    line: 480
+    auth: true
+    service_method: AdminPointBookedTimeSave
+    service_line: 893
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointBookedTimeSaveReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminPointBookedTimeSave"
+    notes: "点位预约时间保存"
+
+  - method: POST
+    path: /admin/pointBookedUpdate
+    handler: AdminPointBookedStatusUpdate
+    line: 481
+    auth: true
+    service_method: AdminPointBookedStatusUpdate
+    service_line: 899
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointBookedStatusUpdateReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminPointBookedStatusUpdate"
+    notes: "点位预约状态修改"
+
+  - method: POST
+    path: /admin/pointBookedTimesInfo
+    handler: AdminPointBookedTimeInfo
+    line: 482
+    auth: true
+    service_method: AdminPointBookedTimeInfo
+    service_line: 905
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointBookedTimeInfoReq
+    response_type: proto.AdminPointBookedTimeInfoResp
+    calls:
+      - "device_service.Admin.AdminPointBookedTimeInfo"
+    notes: "点位预约时间信息查询"
+
+  # ==================== 商户键值对 ====================
+  - method: POST
+    path: /admin/getMerchantKeyValueList
+    handler: AdminMerchantKeyValueList
+    line: 483
+    auth: true
+    service_method: AdminMerchantKeyValueList
+    service_line: 911
+    bind: ShouldBindJSON
+    request_type: proto.AdminMerchantKeyValueListReq
+    response_type: proto.AdminMerchantKeyValueListResp
+    calls:
+      - "device_service.Admin.AdminMerchantKeyValueList"
+    notes: "商户键值对信息查询"
+
+  - method: POST
+    path: /admin/saveMerchantKeyValue
+    handler: AdminSaveMerchantKeyValue
+    line: 484
+    auth: true
+    service_method: AdminSaveMerchantKeyValue
+    service_line: 917
+    bind: ShouldBindJSON
+    request_type: proto.AdminSaveMerchantKeyValueReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminSaveMerchantKeyValue"
+    notes: "商户键值对信息新增，修改"
+
+  - method: POST
+    path: /admin/deleteMerchantKeyValue
+    handler: AdminDeleteMerchantKeyValue
+    line: 485
+    auth: true
+    service_method: AdminDeleteMerchantKeyValue
+    service_line: 922
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeleteMerchantKeyValueReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "dao.AdminDao.DelMerchantKeyValueById"
+    notes: "商户键值对信息删除"
+
+  # ==================== Firebase测试 ====================
+  - method: POST
+    path: /admin/userTestFirebase
+    handler: AdminUserTestFirebase
+    line: 486
+    auth: true
+    service_method: AdminUserTestFirebase
+    service_line: 934
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserTestFirebaseReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminUserTestFirebase"
+    notes: "管理员测试firebase"
+
+  # ==================== App版本管理 ====================
+  - method: POST
+    path: admin/getAppVersionList
+    handler: GetAppVersionList
+    line: 487
+    auth: true
+    service_method: GetAppVersionList
+    service_line: 939
+    bind: ShouldBindJSON
+    request_type: proto.GetAppVersionListReq
+    response_type: proto.GetAppVersionListResp
+    calls:
+      - "device_service.Admin.GetAppVersionList"
+    notes: "app版本升级信息查询(注意path无前导/)"
+
+  - method: POST
+    path: admin/addAppVersion
+    handler: AddAppVersion
+    line: 488
+    auth: true
+    service_method: AddAppVersion
+    service_line: 950
+    bind: ShouldBindJSON
+    request_type: proto.AddAppVersionReq
+    response_type: proto.AddAppVersionResp
+    calls:
+      - "dao.AppDao.AddAppVersion"
+    notes: "app版本升级信息添加(注意path无前导/)"
+
+  - method: POST
+    path: admin/deleteAppVersion
+    handler: DeleteAppVersion
+    line: 489
+    auth: true
+    service_method: DeleteAppVersion
+    service_line: 1006
+    bind: ShouldBindJSON
+    request_type: proto.DeleteAppVersionReq
+    response_type: proto.DeleteAppVersionResp
+    calls:
+      - "dao.AppDao.DeleteAppVersion"
+    notes: "app版本升级信息删除(注意path无前导/)"
+
+  # ==================== 报表导出 ====================
+  - method: GET
+    path: /admin/commonReportExport
+    handler: AdminCommonReportExport
+    line: 495
+    auth: true
+    service_method: AdminCommonReportExport
+    service_line: 1041
+    bind: ShouldBindQuery
+    request_type: proto.AdminCommonReportExportReq
+    response_type: proto.AdminSuccessResp
+    params:
+      - { name: reportName, type: string, source: query }
+      - { name: limitType, type: int32, source: query, notes: "1:点位 2:设备" }
+      - { name: limitValue, type: int32, source: query, notes: "点位id或设备id" }
+      - { name: startTime, type: string, source: query }
+      - { name: endTime, type: string, source: query }
+      - { name: pointId, type: int32, source: query }
+      - { name: tokenStr, type: string, source: query }
+    calls:
+      - "dao.ReportDao.SearchScreenPointHourReportDiyByPoint"
+      - "dao.ReportDao.SearchAppPointHourReportDiyByPoint"
+      - "dao.ReportDao.SearchScreenPointReportDiyByDays"
+      - "dao.ReportDao.SearchScreenPointCommodityReportDiyByDays"
+      - "dao.ReportDao.SearchAppPointReportDiyByDays"
+      - "dao.Inventory.GetInventoryShelfByPointId"
+      - "dao.Commodity.GetByIds"
+      - "dao.AdminDao.SearchPointInfoById"
+      - "dao.GormDB(master_cli).Table(reportName)"
+      - "util.ExportCsv"
+    notes: "通用表导出(GET), 支持多种报表类型, tokenStr='Cooker123456'可跳过鉴权"
+
+  # ==================== 预热/节能计划 ====================
+  - method: POST
+    path: /admin/devicePreheatPlanUpdate
+    handler: AdminDevicePreheatPlanUpdate
+    line: 425
+    auth: true
+    service_method: AdminDevicePreheatPlanUpdate
+    service_line: 413
+    bind: ShouldBindJSON
+    request_type: proto.AdminDevicePreheatPlanUpdateReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminDevicePreheatPlanUpdate"
+    notes: "预热计划-新增、修改"
+
+  - method: POST
+    path: /admin/devicePreheatPlanSearch
+    handler: AdminDevicePreheatPlanSearch
+    line: 426
+    auth: true
+    service_method: AdminDevicePreheatPlanSearch
+    service_line: 418
+    bind: ShouldBindJSON
+    request_type: proto.AdminDevicePreheatPlanSearchReq
+    response_type: proto.AdminDevicePreheatPlanSearchResp
+    calls:
+      - "device_service.Admin.AdminDevicePreheatPlanSearch"
+    notes: "预热计划查看"
+
+  - method: POST
+    path: /admin/deviceLightPlanUpdate
+    handler: AdminDeviceLightPlanUpdate
+    line: 500
+    auth: true
+    service_method: AdminDeviceLightPlanUpdate
+    service_line: 1382
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceLightPlanUpdateReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminDeviceLightPlanUpdate"
+    notes: "节能计划-新增、修改"
+
+  - method: POST
+    path: /admin/deviceLightPlanSearch
+    handler: AdminDeviceLightPlanSearch
+    line: 501
+    auth: true
+    service_method: AdminDeviceLightPlanSearch
+    service_line: 1387
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceLightPlanSearchReq
+    response_type: proto.AdminDeviceLightPlanSearchResp
+    calls:
+      - "device_service.Admin.AdminDeviceLightPlanSearch"
+    notes: "节能计划查看"
+
+  # ==================== 货道覆盖 ====================
+  - method: POST
+    path: /admin/copyRoad
+    handler: AdminCopyRoadShelf
+    line: 504
+    auth: true
+    service_method: AdminCopyRoadShelf
+    service_line: 1402
+    bind: ShouldBindJSON
+    request_type: proto.AdminCopyRoadShelfReq
+    response_type: proto.AdminCopyRoadShelfResp
+    calls:
+      - "device_service.Admin.AdminCopyRoadShelf"
+    notes: "货道覆盖"
+
+  # ==================== 操作日志 ====================
+  - method: POST
+    path: /admin/searchAdminOperationLog
+    handler: AdminSearchAdminOperationLog
+    line: 505
+    auth: true
+    service_method: AdminSearchAdminOperationLog
+    service_line: 1407
+    bind: ShouldBindJSON
+    request_type: proto.AdminSearchAdminOperationLogReq
+    response_type: proto.AdminSearchAdminOperationLogResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - "device_service.Admin.AdminSearchAdminOperationLog"
+    notes: "接口日志查询"
+
+  # ==================== App热更新 ====================
+  - method: POST
+    path: admin/appHotUpgradeSearch
+    handler: AppHotUpgradeSearch
+    line: 507
+    auth: true
+    service_method: AppHotUpgradeSearch
+    service_line: 1417
+    bind: ShouldBindJSON
+    request_type: proto.AppHotUpgradeSearchReq
+    response_type: proto.AppHotUpgradeSearchResp
+    calls:
+      - "device_service.Admin.AppHotUpgradeSearch"
+    notes: "app热更版本列表查询(注意path无前导/)"
+
+  - method: POST
+    path: admin/appHotUpgradeDelete
+    handler: AppHotUpgradeDelete
+    line: 508
+    auth: true
+    service_method: AppHotUpgradeDelete
+    service_line: 1422
+    bind: ShouldBindJSON
+    request_type: proto.AppHotUpgradeDeleteReq
+    response_type: proto.AppHotUpgradeDeleteResp
+    calls:
+      - "device_service.Admin.AppHotUpgradeDelete"
+    notes: "app热更版本删除(注意path无前导/)"
+
+  - method: POST
+    path: admin/appHotUpgradeSave
+    handler: AppHotUpgradeSave
+    line: 509
+    auth: true
+    service_method: AppHotUpgradeSave
+    service_line: 1427
+    bind: ShouldBindJSON
+    request_type: proto.AppHotUpgradeSaveReq
+    response_type: proto.AppHotUpgradeSaveResp
+    calls:
+      - "device_service.Admin.AppHotUpgradeSave"
+    notes: "app热更版本保存(注意path无前导/)"
+
+  - method: POST
+    path: admin/appHotUpgradeLogSearch
+    handler: AppHotUpgradeLogSearch
+    line: 510
+    auth: true
+    service_method: AppHotUpgradeLogSearch
+    service_line: 1432
+    bind: ShouldBindJSON
+    request_type: proto.AppHotUpgradeLogSearchReq
+    response_type: proto.AppHotUpgradeLogSearchResp
+    calls:
+      - "device_service.Admin.AppHotUpgradeLogSearch"
+    notes: "app热更记录列表查询(注意path无前导/)"
+
+  # ==================== 角色管理 ====================
+  - method: POST
+    path: /admin/roleSearch
+    handler: AdminRoleSearch
+    line: 511
+    auth: true
+    service_method: AdminRoleSearch
+    service_line: 1437
+    bind: ShouldBindJSON
+    request_type: proto.AdminRoleSearchReq
+    response_type: proto.AdminRoleSearchResp
+    calls:
+      - "device_service.Admin.AdminRoleSearch"
+    notes: "搜索角色"
+
+  - method: POST
+    path: /admin/roleSave
+    handler: AdminRoleSave
+    line: 512
+    auth: true
+    service_method: AdminRoleSave
+    service_line: 1442
+    bind: ShouldBindJSON
+    request_type: proto.AdminRoleSaveReq
+    response_type: proto.AdminRoleSaveResp
+    calls:
+      - "device_service.Admin.AdminRoleSave"
+    notes: "新增、修改用户角色"
+
+  - method: POST
+    path: /admin/roleDelete
+    handler: AdminRoleDelete
+    line: 513
+    auth: true
+    service_method: AdminRoleDelete
+    service_line: 1447
+    bind: ShouldBindJSON
+    request_type: proto.AdminRoleDeleteReq
+    response_type: proto.AdminRoleDeleteResp
+    calls:
+      - "device_service.Admin.AdminRoleDelete"
+    notes: "删除角色"
+
+  - method: POST
+    path: /admin/userRoleSearch
+    handler: AdminUserRoleSearch
+    line: 514
+    auth: true
+    service_method: AdminUserRoleSearch
+    service_line: 1452
+    bind: ShouldBindJSON
+    request_type: proto.AdminUserRoleSearchReq
+    response_type: proto.AdminUserRoleSearchResp
+    calls:
+      - "device_service.Admin.AdminUserRoleSearch"
+    notes: "查询用户角色"
+
+  # ==================== 视频监控 ====================
+  - method: POST
+    path: /admin/pointVideoList
+    handler: AdminPointVideoList
+    line: 515
+    auth: true
+    service_method: AdminPointVideoList
+    service_line: 1457
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointVideoListReq
+    response_type: proto.AdminPointVideoListResp
+    calls:
+      - "device_service.Admin.AdminPointVideoList"
+    notes: "点位视频监控列表"
+
+  - method: POST
+    path: /admin/syncTodayPointVideoList
+    handler: SyncTodayPointVideoList
+    line: 516
+    auth: true
+    service_method: SyncTodayPointVideoList
+    service_line: 1462
+    bind: ShouldBindJSON
+    request_type: proto.SyncTodayPointVideoListReq
+    response_type: proto.SyncTodayPointVideoListResp
+    calls:
+      - "device_service.Admin.SyncTodayPointVideoList"
+    notes: "同步今日点位视频监控文件列表"
+
+  - method: POST
+    path: /admin/pointVideoConfig
+    handler: AdminPointVideoConfig
+    line: 517
+    auth: true
+    service_method: AdminPointVideoConfig
+    service_line: 1467
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointVideoConfigReq
+    response_type: proto.AdminPointVideoConfigResp
+    calls:
+      - "device_service.Admin.AdminPointVideoConfig"
+    notes: "点位视频监控配置"
+
+  - method: POST
+    path: /admin/pointVideoSave
+    handler: AdminPointVideoSave
+    line: 518
+    auth: true
+    service_method: AdminPointVideoSave
+    service_line: 1472
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointVideoSaveReq
+    response_type: proto.AdminPointVideoSaveResp
+    calls:
+      - "device_service.Admin.AdminPointVideoSave"
+    notes: "新增点位监控视频"
+
+  # ==================== 邮件管理 ====================
+  - method: POST
+    path: /admin/emailTemplateList
+    handler: AdminEmailTemplateList
+    line: 519
+    auth: true
+    service_method: AdminEmailTemplateList
+    service_line: 1477
+    bind: ShouldBindJSON
+    request_type: proto.AdminEmailTemplateListReq
+    response_type: proto.AdminEmailTemplateListResp
+    calls:
+      - "device_service.Admin.AdminEmailTemplateList"
+    notes: "邮件模板列表"
+
+  - method: POST
+    path: /admin/emailTemplateSave
+    handler: AdminEmailTemplateSave
+    line: 520
+    auth: true
+    service_method: AdminEmailTemplateSave
+    service_line: 1482
+    bind: ShouldBindJSON
+    request_type: proto.AdminEmailTemplateSaveReq
+    response_type: proto.AdminEmailTemplateSaveResp
+    calls:
+      - "device_service.Admin.AdminEmailTemplateSave"
+    notes: "保存邮件模板"
+
+  - method: POST
+    path: /admin/emailTemplateTest
+    handler: AdminEmailTemplateTest
+    line: 521
+    auth: true
+    service_method: AdminEmailTemplateTest
+    service_line: 1487
+    bind: ShouldBindJSON
+    request_type: proto.AdminEmailTemplateTestReq
+    response_type: proto.AdminEmailTemplateTestResp
+    calls:
+      - "device_service.Admin.AdminEmailTemplateTest"
+    notes: "测试邮件模板"
+
+  - method: POST
+    path: /admin/emailSendLogList
+    handler: AdminEmailSendLogList
+    line: 522
+    auth: true
+    service_method: AdminEmailSendLogList
+    service_line: 1492
+    bind: ShouldBindJSON
+    request_type: proto.AdminEmailSendLogListReq
+    response_type: proto.AdminEmailSendLogListResp
+    calls:
+      - "device_service.Admin.AdminEmailSendLogList"
+    notes: "邮件发送记录"
+
+  - method: POST
+    path: /admin/emailSendScheduleList
+    handler: AdminEmailSendScheduleList
+    line: 526
+    auth: true
+    service_method: AdminEmailSendScheduleList
+    service_line: 1512
+    bind: ShouldBindJSON
+    request_type: proto.AdminEmailSendScheduleListReq
+    response_type: proto.AdminEmailSendScheduleListResp
+    calls:
+      - "device_service.Admin.AdminEmailSendScheduleList"
+    notes: "邮件发送计划列表"
+
+  - method: POST
+    path: /admin/emailSendScheduleSave
+    handler: AdminEmailSendScheduleSave
+    line: 527
+    auth: true
+    service_method: AdminEmailSendScheduleSave
+    service_line: 1517
+    bind: ShouldBindJSON
+    request_type: proto.AdminEmailSendScheduleSaveReq
+    response_type: proto.AdminEmailSendScheduleSaveResp
+    calls:
+      - "device_service.Admin.AdminEmailSendScheduleSave"
+    notes: "保存邮件定时发送"
+
+  - method: POST
+    path: /admin/emailTemplateNameList
+    handler: AdminEmailTemplateNameList
+    line: 528
+    auth: true
+    service_method: AdminEmailTemplateNameList
+    service_line: 1522
+    bind: ShouldBindJSON
+    request_type: proto.AdminEmailTemplateNameListReq
+    response_type: proto.AdminEmailTemplateNameListResp
+    calls:
+      - "device_service.Admin.AdminEmailTemplateNameList"
+    notes: "邮件模板名称列表"
+
+  # ==================== 调料柜 ====================
+  - method: POST
+    path: /admin/pointSpiceCabinetStatusSave
+    handler: AdminPointSpiceCabinetStatusSave
+    line: 523
+    auth: true
+    service_method: AdminPointSpiceCabinetStatusSave
+    service_line: 1497
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointSpiceCabinetStatusSaveReq
+    response_type: proto.AdminPointSpiceCabinetStatusSaveResp
+    calls:
+      - "device_service.Admin.AdminPointSpiceCabinetStatusSave"
+    notes: "保存点位调料柜状态"
+
+  # ==================== APP Banner ====================
+  - method: POST
+    path: /admin/appBannerSave
+    handler: AdminAppBannerSave
+    line: 524
+    auth: true
+    service_method: AdminAppBannerSave
+    service_line: 1502
+    bind: ShouldBindJSON
+    request_type: proto.AdminAppBannerSaveReq
+    response_type: proto.AdminAppBannerSaveResp
+    calls:
+      - "device_service.Admin.AdminAppBannerSave"
+    notes: "APP-banner配置-保存"
+
+  - method: POST
+    path: /admin/appBannerSearch
+    handler: AdminAppBannerSearch
+    line: 525
+    auth: true
+    service_method: AdminAppBannerSearch
+    service_line: 1507
+    bind: ShouldBindJSON
+    request_type: proto.AdminAppBannerSearchReq
+    response_type: proto.AdminAppBannerSearchResp
+    calls:
+      - "device_service.Admin.AdminAppBannerSearch"
+    notes: "APP-banner配置-查询"
+
+  # ==================== 品牌动态 ====================
+  - method: POST
+    path: /admin/newsList
+    handler: AdminNewsList
+    line: 529
+    auth: true
+    service_method: AdminNewsList
+    service_line: 1527
+    bind: ShouldBindJSON
+    request_type: proto.AdminNewsListReq
+    response_type: proto.AdminNewsListResp
+    calls:
+      - "device_service.Admin.AdminNewsList"
+    notes: "品牌动态列表"
+
+  - method: POST
+    path: /adminInvestor/newsList
+    handler: AdminNewsList
+    line: 530
+    auth: true
+    service_method: AdminNewsList
+    service_line: 1527
+    bind: ShouldBindJSON
+    request_type: proto.AdminNewsListReq
+    response_type: proto.AdminNewsListResp
+    calls:
+      - "device_service.Admin.AdminNewsList"
+    notes: "品牌动态列表(投资商入口)"
+
+  - method: POST
+    path: /adminBrand/newsList
+    handler: AdminNewsList
+    line: 531
+    auth: true
+    service_method: AdminNewsList
+    service_line: 1527
+    bind: ShouldBindJSON
+    request_type: proto.AdminNewsListReq
+    response_type: proto.AdminNewsListResp
+    calls:
+      - "device_service.Admin.AdminNewsList"
+    notes: "品牌动态列表(品牌商入口)"
+
+  - method: POST
+    path: /admin/newsSave
+    handler: AdminNewsSave
+    line: 532
+    auth: true
+    service_method: AdminNewsSave
+    service_line: 1532
+    bind: ShouldBindJSON
+    request_type: proto.AdminNewsSaveReq
+    response_type: proto.AdminNewsSaveResp
+    calls:
+      - "device_service.Admin.AdminNewsSave"
+    notes: "品牌动态-新增|编辑"
+
+  - method: POST
+    path: /admin/newsDelete
+    handler: AdminNewsDelete
+    line: 533
+    auth: true
+    service_method: AdminNewsDelete
+    service_line: 1537
+    bind: ShouldBindJSON
+    request_type: proto.AdminNewsDeleteReq
+    response_type: proto.AdminNewsDeleteResp
+    calls:
+      - "device_service.Admin.AdminNewsDelete"
+    notes: "品牌动态-删除"
+
+  - method: POST
+    path: /admin/newsDeploy
+    handler: AdminNewsDeploy
+    line: 534
+    auth: true
+    service_method: AdminNewsDeploy
+    service_line: 1542
+    bind: ShouldBindJSON
+    request_type: proto.AdminNewsDeployReq
+    response_type: proto.AdminNewsDeployResp
+    calls:
+      - "device_service.Admin.AdminNewsDeploy"
+    notes: "品牌动态-上架|下架"
+
+  # ==================== 品牌管理 ====================
+  - method: POST
+    path: /admin/brandList
+    handler: AdminBrandList
+    line: 538
+    auth: true
+    service_method: AdminBrandList
+    service_line: 1562
+    bind: ShouldBindJSON
+    request_type: proto.AdminBrandListReq
+    response_type: proto.AdminBrandListResp
+    calls:
+      - "device_service.Admin.AdminBrandList"
+    notes: "商户信息-品牌管理-获取品牌列表"
+
+  - method: POST
+    path: /admin/brandSave
+    handler: AdminBrandSave
+    line: 539
+    auth: true
+    service_method: AdminBrandSave
+    service_line: 1567
+    bind: ShouldBindJSON
+    request_type: proto.AdminBrandSaveReq
+    response_type: proto.AdminBrandSaveResp
+    calls:
+      - "device_service.Admin.AdminBrandSave"
+    notes: "商户信息-品牌管理-新增|编辑品牌"
+
+  - method: POST
+    path: /admin/brandDelete
+    handler: AdminBrandDelete
+    line: 540
+    auth: true
+    service_method: AdminBrandDelete
+    service_line: 1572
+    bind: ShouldBindJSON
+    request_type: proto.AdminBrandDeleteReq
+    response_type: proto.AdminBrandDeleteResp
+    calls:
+      - "device_service.Admin.AdminBrandDelete"
+    notes: "商户信息-品牌管理-删除品牌"
+
+  - method: POST
+    path: /admin/brandUserList
+    handler: AdminBrandUserList
+    line: 565
+    auth: true
+    service_method: AdminBrandUserList
+    service_line: 1693
+    bind: ShouldBindJSON
+    request_type: proto.AdminBrandUserListReq
+    response_type: proto.AdminBrandUserListResp
+    calls:
+      - "device_service.Admin.AdminBrandUserList"
+    notes: "获取品牌商列表"
+
+  # ==================== 销售实时数据 ====================
+  - method: POST
+    path: /admin/pointSaleDataLog
+    handler: AdminPointSaleDataLog
+    line: 543
+    auth: true
+    service_method: AdminPointSaleDataLog
+    service_line: 1588
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointSaleDataLogReq
+    response_type: proto.AdminPointSaleDataLogResp
+    calls:
+      - "device_service.Admin.AdminPointSaleDataLog"
+    notes: "获取点位销售实时数据"
+
+  - method: POST
+    path: /admin/pointShutdownDataLog
+    handler: AdminPointShutdownDataLog
+    line: 544
+    auth: true
+    service_method: AdminPointShutdownDataLog
+    service_line: 1593
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointShutdownDataLogReq
+    response_type: proto.AdminPointShutdownDataLogResp
+    calls:
+      - "device_service.Admin.AdminPointShutdownDataLog"
+    notes: "获取点位停业明细记录"
+
+  - method: POST
+    path: /admin/pointAbnormalOrderDataLog
+    handler: AdminPointAbnormalOrderDataLog
+    line: 545
+    auth: true
+    service_method: AdminPointAbnormalOrderDataLog
+    service_line: 1598
+    bind: ShouldBindJSON
+    request_type: proto.AdminPointAbnormalOrderDataLogReq
+    response_type: proto.AdminPointAbnormalOrderDataLogResp
+    calls:
+      - "device_service.Admin.AdminPointAbnormalOrderDataLog"
+    notes: "获取点位异常订单记录"
+
+  # ==================== Lark集成 ====================
+  - method: POST
+    path: /admin/larkLogin
+    handler: AdminLarkLogin
+    line: 546
+    auth: false
+    service_method: AdminLarkLogin
+    service_line: 1603
+    bind: ShouldBindJSON
+    request_type: proto.AdminLarkLoginReq
+    response_type: proto.AdminUserLoginResp
+    calls:
+      - "device_service.Admin.AdminLarkLogin"
+    notes: "Lark扫码登录"
+
+  - method: POST
+    path: /admin/larkUserList
+    handler: AdminLarkUserList
+    line: 547
+    auth: true
+    service_method: AdminLarkUserList
+    service_line: 1608
+    bind: ShouldBindJSON
+    request_type: proto.AdminLarkUserListReq
+    response_type: proto.AdminLarkUserListResp
+    calls:
+      - "device_service.Admin.AdminLarkUserList"
+    notes: "获取Lark用户列表"
+
+  - method: POST
+    path: /admin/larkUserSync
+    handler: AdminLarkUserSync
+    line: 548
+    auth: true
+    service_method: AdminLarkUserSync
+    service_line: 1613
+    bind: ShouldBindJSON
+    request_type: proto.AdminLarkUserSyncReq
+    response_type: proto.AdminLarkUserSyncResp
+    calls:
+      - "device_service.Admin.AdminLarkUserSync"
+    notes: "同步Lark用户列表"
+
+  # ==================== 央厨/分拣监控 ====================
+  - method: POST
+    path: /admin/ckInventoryMonitor
+    handler: AdminCKInventoryMonitor
+    line: 549
+    auth: true
+    service_method: AdminCKInventoryMonitor
+    service_line: 1618
+    bind: ShouldBindJSON
+    request_type: proto.AdminCKInventoryMonitorReq
+    response_type: proto.AdminCKInventoryMonitorResp
+    calls:
+      - "device_service.Admin.AdminCKInventoryMonitor"
+    notes: "央厨库存监控"
+
+  - method: POST
+    path: /admin/carPickingMonitor
+    handler: AdminCarPickingMonitor
+    line: 550
+    auth: true
+    service_method: AdminCarPickingMonitor
+    service_line: 1623
+    bind: ShouldBindJSON
+    request_type: proto.AdminCarPickingMonitorReq
+    response_type: proto.AdminCarPickingMonitorResp
+    calls:
+      - "device_service.Admin.AdminCarPickingMonitor"
+    notes: "车辆分拣单监控"
+
+  # ==================== 商品激活/菜单管理 ====================
+  - method: POST
+    path: /admin/commodityPointBind
+    handler: AdminCommodityPointBind
+    line: 552
+    auth: true
+    service_method: AdminCommodityPointBind
+    service_line: 1633
+    bind: ShouldBindJSON
+    request_type: proto.AdminCommodityPointBindReq
+    response_type: proto.AdminCommodityPointBindResp
+    calls:
+      - "device_service.Admin.AdminCommodityPointBind"
+    notes: "激活商品-商品绑定到点位"
+
+  - method: POST
+    path: /admin/commodityMenuBind
+    handler: AdminCommodityMenuBind
+    line: 553
+    auth: true
+    service_method: AdminCommodityMenuBind
+    service_line: 1638
+    bind: ShouldBindJSON
+    request_type: proto.AdminCommodityMenuBindReq
+    response_type: proto.AdminCommodityMenuBindResp
+    calls:
+      - "device_service.Admin.AdminCommodityMenuBind"
+    notes: "激活商品-商品绑定到菜单"
+
+  - method: POST
+    path: /admin/commodityMenuUnbind
+    handler: AdminCommodityMenuUnbind
+    line: 554
+    auth: true
+    service_method: AdminCommodityMenuUnbind
+    service_line: 1643
+    bind: ShouldBindJSON
+    request_type: proto.AdminCommodityMenuUnbindReq
+    response_type: proto.AdminCommodityMenuUnbindResp
+    calls:
+      - "device_service.Admin.AdminCommodityMenuUnbind"
+    notes: "取消激活商品-商品解绑菜单"
+
+  - method: POST
+    path: /admin/commodityMenuList
+    handler: AdminCommodityMenuList
+    line: 561
+    auth: true
+    service_method: AdminCommodityMenuList
+    service_line: 1678
+    bind: ShouldBindJSON
+    request_type: proto.AdminCommodityMenuListReq
+    response_type: proto.AdminCommodityMenuListResp
+    calls:
+      - "device_service.Admin.AdminCommodityMenuList"
+    notes: "获取商品的菜单列表"
+
+  - method: POST
+    path: /admin/menuCommodityActiveList
+    handler: AdminMenuCommodityActiveList
+    line: 562
+    auth: true
+    service_method: AdminMenuCommodityActiveList
+    service_line: 1683
+    bind: ShouldBindJSON
+    request_type: proto.AdminMenuCommodityActiveListReq
+    response_type: proto.AdminMenuCommodityActiveListResp
+    calls:
+      - "device_service.Admin.AdminMenuCommodityActiveList"
+    notes: "获取菜单激活的商品列表"
+
+  - method: POST
+    path: /admin/commodityShelfTypeList
+    handler: AdminCommodityShelfTypeList
+    line: 563
+    auth: true
+    service_method: AdminCommodityShelfTypeList
+    service_line: 1688
+    bind: ShouldBindJSON
+    request_type: proto.AdminCommodityShelfTypeListReq
+    response_type: proto.AdminCommodityShelfTypeListResp
+    calls:
+      - "device_service.Admin.AdminCommodityShelfTypeList"
+    notes: "获取商品规格列表"
+
+  - method: POST
+    path: /tallyman/commodityShelfTypeList
+    handler: AdminCommodityShelfTypeList
+    line: 564
+    auth: true
+    service_method: AdminCommodityShelfTypeList
+    service_line: 1688
+    bind: ShouldBindJSON
+    request_type: proto.AdminCommodityShelfTypeListReq
+    response_type: proto.AdminCommodityShelfTypeListResp
+    calls:
+      - "device_service.Admin.AdminCommodityShelfTypeList"
+    notes: "获取商品规格列表(理货员入口)"
+
+  - method: POST
+    path: /admin/commodityShelfTypeConfig
+    handler: AdminCommodityShelfTypeConfig
+    line: 589
+    auth: true
+    service_method: AdminCommodityShelfTypeConfig
+    service_line: 1813
+    bind: ShouldBindJSON
+    request_type: proto.AdminCommodityShelfTypeConfigReq
+    response_type: proto.AdminCommodityShelfTypeConfigResp
+    calls:
+      - "device_service.Admin.AdminCommodityShelfTypeConfig"
+    notes: "获取商品上架类型配置(原始JSON)"
+
+  # ==================== 价格策略/菜单 ====================
+  - method: POST
+    path: /admin/priceStrategySave
+    handler: AdminPriceStrategySave
+    line: 555
+    auth: true
+    service_method: AdminPriceStrategySave
+    service_line: 1648
+    bind: ShouldBindJSON
+    request_type: proto.AdminPriceStrategySaveReq
+    response_type: proto.AdminPriceStrategySaveResp
+    calls:
+      - "device_service.Admin.AdminPriceStrategySave"
+    notes: "添加菜单价格策略"
+
+  - method: POST
+    path: /admin/priceStrategyList
+    handler: AdminPriceStrategyList
+    line: 556
+    auth: true
+    service_method: AdminPriceStrategyList
+    service_line: 1653
+    bind: ShouldBindJSON
+    request_type: proto.AdminPriceStrategyListReq
+    response_type: proto.AdminPriceStrategyListResp
+    calls:
+      - "device_service.Admin.AdminPriceStrategyList"
+    notes: "获取菜单价格策略列表"
+
+  - method: POST
+    path: /admin/menuCommodityList
+    handler: AdminMenuCommodityList
+    line: 557
+    auth: true
+    service_method: AdminMenuCommodityList
+    service_line: 1658
+    bind: ShouldBindJSON
+    request_type: proto.AdminMenuCommodityListReq
+    response_type: proto.AdminMenuCommodityListResp
+    calls:
+      - "device_service.Admin.AdminMenuCommodityList"
+    notes: "获取菜单商品列表"
+
+  - method: POST
+    path: /admin/menuPriceStrategyBind
+    handler: AdminMenuPriceStrategyBind
+    line: 558
+    auth: true
+    service_method: AdminMenuPriceStrategyBind
+    service_line: 1663
+    bind: ShouldBindJSON
+    request_type: proto.AdminMenuPriceStrategyBindReq
+    response_type: proto.AdminMenuPriceStrategyBindResp
+    calls:
+      - "device_service.Admin.AdminMenuPriceStrategyBind"
+    notes: "菜单绑定价格策略"
+
+  - method: POST
+    path: /admin/priceStrategyDelete
+    handler: AdminPriceStrategyDelete
+    line: 559
+    auth: true
+    service_method: AdminPriceStrategyDelete
+    service_line: 1668
+    bind: ShouldBindJSON
+    request_type: proto.AdminPriceStrategyDeleteReq
+    response_type: proto.AdminPriceStrategyDeleteResp
+    calls:
+      - "device_service.Admin.AdminPriceStrategyDelete"
+    notes: "删除菜单价格策略"
+
+  - method: POST
+    path: /admin/menuSave
+    handler: AdminMenuSave
+    line: 560
+    auth: true
+    service_method: AdminMenuSave
+    service_line: 1673
+    bind: ShouldBindJSON
+    request_type: proto.AdminMenuSaveReq
+    response_type: proto.AdminMenuSaveResp
+    calls:
+      - "device_service.Admin.AdminMenuSave"
+    notes: "保存菜单"
+
+  # ==================== 广告管理 ====================
+  - method: POST
+    path: /admin/adMaterialSave
+    handler: AdminAdMaterialSave
+    line: 434
+    auth: true
+    service_method: AdminAdMaterialSave
+    service_line: 568
+    bind: ShouldBindJSON
+    request_type: proto.AdminAdMaterialSaveReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminAdMaterialSave"
+    notes: "广告新增、编辑"
+
+  - method: POST
+    path: /admin/adMaterialSearch
+    handler: AdminAdMaterialSearch
+    line: 435
+    auth: true
+    service_method: AdminAdMaterialSearch
+    service_line: 573
+    bind: ShouldBindJSON
+    request_type: proto.AdminAdMaterialSearchReq
+    response_type: proto.AdminAdMaterialSearchResp
+    defaults:
+      Page: 1 (if <=1)
+      PageSize: 20 (if <=0)
+    calls:
+      - "device_service.Admin.AdminAdMaterialSearch"
+    notes: "广告列表查询"
+
+  - method: POST
+    path: /admin/adMaterialStatusUpdate
+    handler: AdminAdMaterialStatusUpdate
+    line: 436
+    auth: true
+    service_method: AdminAdMaterialStatusUpdate
+    service_line: 578
+    bind: ShouldBindJSON
+    request_type: proto.AdminAdMaterialStatusUpdateReq
+    response_type: proto.AdminSuccessResp
+    calls:
+      - "device_service.Admin.AdminAdMaterialStatusUpdate"
+    notes: "广告上下架"
+
+  # ==================== 标签管理 ====================
+  - method: POST
+    path: /admin/tagList
+    handler: AdminTagList
+    line: 578
+    auth: true
+    service_method: AdminTagList
+    service_line: 1758
+    bind: ShouldBindJSON
+    request_type: proto.AdminTagListReq
+    response_type: proto.AdminTagListResp
+    calls:
+      - "device_service.Admin.AdminTagList"
+    notes: "获取标签列表"
+
+  - method: POST
+    path: /admin/tagSave
+    handler: AdminTagSave
+    line: 579
+    auth: true
+    service_method: AdminTagSave
+    service_line: 1763
+    bind: ShouldBindJSON
+    request_type: proto.AdminTagSaveReq
+    response_type: proto.AdminTagSaveResp
+    calls:
+      - "device_service.Admin.AdminTagSave"
+    notes: "新增标签"
+
+  - method: POST
+    path: /admin/deviceTagSave
+    handler: AdminDeviceTagSave
+    line: 580
+    auth: true
+    service_method: AdminDeviceTagSave
+    service_line: 1768
+    bind: ShouldBindJSON
+    request_type: proto.AdminDeviceTagSaveReq
+    response_type: proto.AdminDeviceTagSaveResp
+    calls:
+      - "device_service.Admin.AdminDeviceTagSave"
+    notes: "新增|编辑设备标签"
+
+  # ==================== 菜单销售限制 ====================
+  - method: POST
+    path: /admin/menuRestrictionList
+    handler: AdminMenuRestrictionList
+    line: 581
+    auth: true
+    service_method: AdminMenuRestrictionList
+    service_line: 1773
+    bind: ShouldBindJSON
+    request_type: proto.AdminMenuRestrictionListReq
+    response_type: proto.AdminMenuRestrictionListResp
+    calls:
+      - "device_service.Admin.AdminMenuRestrictionList"
+    notes: "获取菜单销售限制列表"
+
+  - method: POST
+    path: /admin/menuRestrictionSave
+    handler: AdminMenuRestrictionSave
+    line: 582
+    auth: true
+    service_method: AdminMenuRestrictionSave
+    service_line: 1778
+    bind: ShouldBindJSON
+    request_type: proto.AdminMenuRestrictionSaveReq
+    response_type: proto.AdminMenuRestrictionSaveResp
+    calls:
+      - "device_service.Admin.AdminMenuRestrictionSave"
+    notes: "新增|编辑菜单销售限制"
+
+  # ==================== 加盟商赔付看板 ====================
+  - method: POST
+    path: /admin/investor/compensationList
+    handler: AdminInvestorCompensationList
+    line: 583
+    auth: true
+    service_method: AdminInvestorCompensationList
+    service_line: 1783
+    bind: ShouldBindJSON
+    request_type: proto.AdminInvestorCompensationListReq
+    response_type: proto.AdminInvestorCompensationListResp
+    calls:
+      - "device_service.Admin.AdminInvestorCompensationList"
+    notes: "加盟商赔付看板-点位汇总列表"
+
+  - method: POST
+    path: /admin/investor/compensationHourlyDetails
+    handler: AdminInvestorCompensationHourlyDetails
+    line: 584
+    auth: true
+    service_method: AdminInvestorCompensationHourlyDetails
+    service_line: 1788
+    bind: ShouldBindJSON
+    request_type: proto.AdminInvestorCompensationHourlyDetailsReq
+    response_type: proto.AdminInvestorCompensationHourlyDetailsResp
+    calls:
+      - "device_service.Admin.AdminInvestorCompensationHourlyDetails"
+    notes: "加盟商赔付看板-24小时详情"
+
+  - method: GET
+    path: /admin/investor/compensationExport
+    handler: AdminInvestorCompensationExport
+    line: 585
+    auth: true
+    service_method: AdminInvestorCompensationExport
+    service_line: 1793
+    bind: ShouldBindQuery
+    request_type: proto.AdminInvestorCompensationListReq
+    response_type: proto.AdminInvestorCompensationExportResp
+    calls:
+      - "device_service.Admin.AdminInvestorCompensationExport"
+    notes: "加盟商赔付看板-导出(GET)"
+
+  # ==================== 微波功率 ====================
+  - method: POST
+    path: /admin/getWavePowerParameter
+    handler: AdminGetWavePowerParameter
+    line: 590
+    auth: true
+    service_method: AdminGetWavePowerParameter
+    service_line: 1818
+    bind: ShouldBindJSON
+    request_type: proto.AdminGetWavePowerParameterReq
+    response_type: proto.AdminGetWavePowerParameterResp
+    calls:
+      - "device_service.Admin.AdminGetWavePowerParameter"
+    notes: "查询设备微波功率参数"
+
+# ==================== 统计摘要 ====================
+summary:
+  total_route_registrations: 148
+  unique_handlers: 119
+  duplicate_paths_different_prefix:
+    - { handler: AdminApplyRefund, paths: ["/admin/applyOrderRefund", "/tallyman/applyOrderRefund"] }
+    - { handler: AdminSearchOrderDetail, paths: ["/admin/searchOrderDetail", "/tallyman/searchOrderDetail"] }
+    - { handler: AdminDeviceContainerShelfUpdate, paths: ["/admin/deviceContainerShelfUpdate", "/tallyman/deviceContainerShelfUpdate"] }
+    - { handler: AdminPointCommodityInventory, paths: ["/admin/getPointCommodityInventory", "/tallyman/getPointCommodityInventory"] }
+    - { handler: AdminQuickRepeatOrder, paths: ["/admin/saveQuickRepeatOrder", "/tallyman/saveQuickRepeatOrder"] }
+    - { handler: AdminSolveErrorOrder, paths: ["/admin/solveErrorOrder", "/tallyman/solveErrorOrder"] }
+    - { handler: AdminOrderSetError, paths: ["/admin/orderSetError", "/tallyman/orderSetError"] }
+    - { handler: AdminOrderCancel, paths: ["/admin/orderCancel", "/tallyman/orderCancel"] }
+    - { handler: AdminPointDeviceMcuLog, paths: ["/admin/pointDeviceMcuLog", "/tallyman/pointDeviceMcuLog"] }
+    - { handler: AdminSetMqttMsg, paths: ["/admin/setMqttMsg", "/devicex/setMqttMsg"] }
+    - { handler: AdminDeviceScreenDelete, paths: ["/admin/deviceScreenDelete", "/devicex/deviceScreenDelete"] }
+    - { handler: AdminCommodityShelfTypeList, paths: ["/admin/commodityShelfTypeList", "/tallyman/commodityShelfTypeList"] }
+    - { handler: AdminNewsList, paths: ["/admin/newsList", "/adminInvestor/newsList", "/adminBrand/newsList"] }
+    - { handler: AdminTmpCreate, paths: ["/admin/tmpCreateSave", "/admin/tmpSyncSave"] }
+    - { handler: AdminCookRecordListExport, paths: ["/admin/deviceNewCookRecordListExport (POST)", "/admin/deviceNewCookRecordListExport (GET)"] }
+  paths_without_leading_slash:
+    - "admin/getAppVersionList"
+    - "admin/addAppVersion"
+    - "admin/deleteAppVersion"
+    - "admin/appHotUpgradeSearch"
+    - "admin/appHotUpgradeDelete"
+    - "admin/appHotUpgradeSave"
+    - "admin/appHotUpgradeLogSearch"
+  get_routes:
+    - "/admin/exportOrderProduct"
+    - "/admin/exportOrderList"
+    - "/admin/deviceNewCookRecordListExport"
+    - "/admin/exportUserList"
+    - "/admin/commonReportExport"
+    - "/admin/investor/compensationExport"
+    - "/admin/refundApplyListExport"
+  service_delegates_to_device_service_admin: 102
+  service_delegates_to_device_service_company: 2
+  service_delegates_to_device_service_order: 1
+  service_has_inline_logic: 15
+
+# ======================== 抽奖后台管理(从member迁入) ========================
+lucky_draw_admin_routes:
+  - method: POST
+    path: /admin/luckyDrawOverview
+    handler: AdminLuckyDrawOverview
+    line: 4071
+    summary: 抽奖活动运营Overview
+    service_method: AdminLuckyDrawOverview
+    bind: ShouldBindJSON
+    request_type: proto.AdminLuckyDrawOverviewReq
+    response_type: proto.AdminLuckyDrawOverviewResp
+    calls:
+      - device_service.LuckyDraw.AdminLuckyDrawOverview
+
+  - method: POST
+    path: /admin/luckyDrawCostStats
+    handler: AdminLuckyDrawCostStats
+    line: 4089
+    summary: 抽奖成本与预算统计
+    service_method: AdminLuckyDrawCostStats
+    bind: ShouldBindJSON
+    request_type: proto.AdminLuckyDrawCostStatsReq
+    response_type: proto.AdminLuckyDrawCostStatsResp
+    calls:
+      - device_service.LuckyDraw.AdminLuckyDrawCostStats
+
+  - method: POST
+    path: /admin/luckyDrawPrizeDispatchMonitoring
+    handler: AdminLuckyDrawPrizeDispatchMonitoring
+    line: 4107
+    summary: 抽奖奖品发放执行监控（按时间范围、按天x奖品）
+    service_method: AdminLuckyDrawPrizeDispatchMonitoring
+    bind: ShouldBindJSON
+    request_type: proto.AdminLuckyDrawPrizeDispatchMonitoringReq
+    response_type: proto.AdminLuckyDrawPrizeDispatchMonitoringResp
+    calls:
+      - device_service.LuckyDraw.AdminLuckyDrawPrizeDispatchMonitoring
+
+  - method: POST
+    path: /admin/luckyDrawPrizeRedemptionAnalysisByWeek
+    handler: AdminLuckyDrawPrizeRedemptionAnalysisByWeek
+    line: 4125
+    summary: 抽奖奖品核销分析（按周x奖品）
+    service_method: AdminLuckyDrawPrizeRedemptionAnalysisByWeek
+    bind: ShouldBindJSON
+    request_type: proto.AdminLuckyDrawPrizeRedemptionAnalysisByWeekReq
+    response_type: proto.AdminLuckyDrawPrizeRedemptionAnalysisByWeekResp
+    calls:
+      - device_service.LuckyDraw.AdminLuckyDrawPrizeRedemptionAnalysisByWeek
+
+  - method: POST
+    path: /admin/luckyDrawRecords
+    handler: AdminLuckyDrawRecords
+    line: 4143
+    summary: 中奖记录查询（多条件筛选+分页）
+    service_method: AdminLuckyDrawRecords
+    bind: ShouldBindJSON
+    request_type: proto.AdminLuckyDrawRecordsReq
+    response_type: proto.AdminLuckyDrawRecordsResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - device_service.LuckyDraw.AdminLuckyDrawRecords
+
+  - method: POST
+    path: /admin/luckyDrawRecordsExport
+    handler: AdminLuckyDrawRecordsExport
+    line: 4167
+    summary: 中奖记录导出Excel
+    service_method: AdminLuckyDrawRecordsExport
+    bind: ShouldBindJSON
+    request_type: proto.AdminLuckyDrawRecordsReq
+    response_type: proto.AdminLuckyDrawRecordsResp
+    calls:
+      - device_service.LuckyDraw.AdminLuckyDrawRecordsExport
+
+  - method: POST
+    path: /admin/luckyDrawUserSummary
+    handler: AdminLuckyDrawUserSummary
+    line: 4185
+    summary: 用户中奖汇总
+    service_method: AdminLuckyDrawUserSummary
+    bind: ShouldBindJSON
+    request_type: proto.AdminLuckyDrawUserSummaryReq
+    response_type: proto.AdminLuckyDrawUserSummaryResp
+    defaults:
+      Page: 1 (if <=0)
+      PageSize: 20 (if <=0)
+    calls:
+      - device_service.LuckyDraw.AdminLuckyDrawUserSummary

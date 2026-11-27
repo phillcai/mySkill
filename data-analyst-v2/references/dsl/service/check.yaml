@@ -1,0 +1,157 @@
+service_file: check.go
+package: device_service
+description: 点检服务，管理点位设备日常点检任务的创建、查看、提交及月报导出
+
+structs:
+  - name: CheckService
+    fields: []
+
+variables:
+  - name: Check
+    type: "*CheckService"
+
+methods:
+
+  - name: CheckAdminList
+    line: 27
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, req *proto.CheckAdminListReq]
+    returns: ["*proto.CheckAdminListResp", error]
+    logic: >
+      后台-点检列表。通过 middleware 获取 companyId，
+      分页查询 check_list 表，批量查 point 信息补充点位名称。
+      返回 ListId、PointId、PointName、DeviceId、Day、CheckUser、
+      PreCheckNum、FinishCheckNum、RemarkNum、CreateTime。
+    deps:
+      - middleware.GetCompanyId
+      - dao.CheckDao.SearchCheckList
+      - dao.AdminDao.SearchPointInfoByIds
+
+  - name: CheckAdminDetail
+    line: 67
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, req *proto.CheckAdminDetailReq]
+    returns: ["*proto.CheckAdminDetailResp", error]
+    logic: >
+      后台-点检明细。校验 ListId>0。
+      查 check_list 记录和点位信息，查对应 detail 列表和全部 wiki 知识库。
+      已生成任务的 wiki 从 detailList 取数据(DetailId/IsCheck/ImageList/Remark)；
+      未生成任务的 wiki 从上次完成记录(GetLastFinishCheckWikiByPoint)取历史数据，
+      标记 IsNeedOperation=0 且展示 LastCheckDay。
+      按 CheckModule(1:冷柜 2:副柜 3:深度清洁) 分组，
+      组内按 WikiId 升序、组间按 CheckModule 升序排序。
+      支持多语言(lang=en 时用 NameEn)。
+    validation: "ListId>0"
+    deps:
+      - dao.CheckDao.GetCheckListById
+      - dao.AdminDao.SearchPointInfoById
+      - dao.CheckDao.GetDetailByListId
+      - dao.CheckDao.GetAllCheckWiki
+      - dao.CheckDao.GetLastFinishCheckWikiByPoint
+
+  - name: TallymanGetCheckList
+    line: 172
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, req *proto.TallymanGetCheckListReq]
+    returns: ["*proto.TallymanGetCheckListResp", error]
+    logic: >
+      理货员-查询点检任务。校验 PointId>0，验证理货员身份。
+      查当天已有任务 → 存在则直接查 detail 列表。
+      不存在则自动创建：查设备信息，遍历全部 wiki，
+        CheckCycle=2(月4次): 本月已完成>=4 跳过，上次完成间隔<6天 跳过;
+        CheckCycle=3(月1次): 本月已完成 跳过，上次间隔<25天 跳过。
+      创建 check_list 和 detail 记录(CreateCheckListByPoint)。
+      按 CheckModule 分组排序返回。支持多语言。
+    validation: "PointId>0"
+    note: "CheckCycle: 1=每天1次, 2=每月4次(间隔6天), 3=每月1次(间隔25天)"
+    deps:
+      - middleware.GetUid
+      - dao.TallymanDao.SearchTallymanById
+      - dao.CheckDao.GetCheckListByPoint
+      - dao.CheckDao.GetAllCheckWiki
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.CheckDao.GetThisMonthFinishCheckWikiCount
+      - dao.CheckDao.GetLastFinishCheckWikiByPoint
+      - dao.CheckDao.CreateCheckListByPoint
+      - dao.CheckDao.GetDetailByListId
+
+  - name: TallymanSubmitCheckList
+    line: 285
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, req *proto.TallymanSubmitCheckListReq]
+    returns: ["*proto.TallymanSubmitCheckListResp", error]
+    logic: >
+      理货员-提交点检任务。校验 ListId>0，验证理货员身份。
+      合并提交数据与已有 detail，统计 finishNum(IsCheck=1) 和 remarkNum(Remark非空)。
+      更新 check_list 的 check_user/finish_check_num/remark_num，
+      逐条更新 detail 的 is_check/image_list/remark。
+    validation: "ListId>0"
+    deps:
+      - middleware.GetUid
+      - dao.TallymanDao.SearchTallymanById
+      - dao.CheckDao.GetDetailByListId
+      - dao.CheckDao.UpdateCheckListById
+      - dao.CheckDao.UpdateCheckDetailById
+
+  - name: CheckAdminListExport
+    line: 337
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, req *proto.CheckAdminListExportReq]
+    returns: ["*proto.CheckAdminListExportResp", error]
+    logic: >
+      后台-点检月报导出。校验 PointId>0 且 Month 非空。
+      查点位、设备信息，计算月份起止日期，查该月所有 check_list，
+      批量查 detail，按 WikiId 聚合，每天完成标记"√"。
+      支持多语言(zh/en)。调 doCheckDetailExportExcel 生成 Excel 文件。
+    validation: "PointId>0, Month非空"
+    deps:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - middleware.GetCompanyId
+      - dao.CheckDao.SearchCheckList
+      - dao.CheckDao.GetAllCheckWiki
+      - dao.CheckDao.BatchGetDetailByListIds
+      - s.doCheckDetailExportExcel
+
+  - name: getCheckCycle
+    line: 404
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, checkCycle int32]
+    returns: [string]
+    logic: >
+      检查周期枚举转文本。1=每天(language 107), 2="7", 3="30"。
+
+  - name: getCheckMethod
+    line: 418
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, checkMethod int32]
+    returns: [string]
+    logic: >
+      检查方式枚举转文本。1=手动(language 102), 其他=目测(language 101)。
+
+  - name: getCheckModule
+    line: 426
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, checkModule int32]
+    returns: [string]
+    logic: >
+      检查模块枚举转文本。1=冷柜(103), 2=副柜(104), 3=深度清洁(105), 其他=理货(106)。
+
+  - name: doCheckDetailExportExcel
+    line: 439
+    receiver: "*CheckService"
+    params: [ctx *qms.Context, detailList "[]map[string]string", pointInfo *model.Point, deviceInfo *model.AiDevice, month string]
+    returns: []
+    logic: >
+      生成点检月报 Excel 文件并通过 HTTP 响应下载。
+      使用 excelize 库创建 xlsx：
+      - 第1行: 标题(language 111)，合并 A-AJ 列
+      - 第2行: 月份
+      - 第3行: 设备ID、设备名称、点位名称
+      - 第4行: 表头(序号/模块/检查内容/方法/周期/1-31日)
+      - 数据行: wiki 信息 + 每日完成标记(√)
+      保存到 /tmp/ 目录，设置 Content-Disposition 下载头，响应后删除临时文件。
+      支持中英文表头。
+    deps:
+      - excelize.NewFile
+      - language.GetLanguage / GetStringById

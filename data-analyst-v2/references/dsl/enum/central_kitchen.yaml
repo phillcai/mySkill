@@ -1,0 +1,190 @@
+source_file: constant/central_kitchen.go
+line_count: 105
+constants:
+  - group: "CentralKitchenProductionProcess"
+    comment: "盒菜工艺: 0无(调料) 1电热 2电磁 3微波 4微波(二合一)"
+    line: 4
+    values:
+      - name: CentralKitchenProductionProcessNone
+        value: 0
+        comment: "无(调料)"
+      - name: CentralKitchenProductionProcessElectric
+        value: 1
+        comment: "电热"
+      - name: CentralKitchenProductionProcessElectromagnetic
+        value: 2
+        comment: "电磁"
+      - name: CentralKitchenProductionProcessMicrowave
+        value: 3
+        comment: "微波"
+      - name: CentralKitchenProductionProcessMicrowaveTwoInOne
+        value: 4
+        comment: "微波(二合一)"
+
+  - group: "CentralKitchenProduction"
+    comment: "是否央厨生产"
+    line: 31
+    values:
+      - name: CentralKitchenProductionYes
+        value: 1
+        comment: "是"
+      - name: CentralKitchenProductionNo
+        value: 0
+        comment: "否"
+
+  - group: "CentralKitchenInventoryType"
+    comment: "央厨库存类型"
+    line: 53
+    values:
+      - name: CentralKitchenInventoryTypeCK
+        value: 1
+        comment: "CK库存"
+      - name: CentralKitchenInventoryTypeWarehouse
+        value: 2
+        comment: "仓库库存"
+      - name: CentralKitchenInventoryTypeCar
+        value: 3
+        comment: "车辆库存"
+      - name: CentralKitchenInventoryTypeESG
+        value: 4
+        comment: "ESG库存"
+
+  - group: "CentralKitchenPickingTaskState"
+    comment: "分拣状态: -1已删除 1待分拣 2分拣中 3分拣完成 4装车完成"
+    line: 67
+    values:
+      - name: CentralKitchenPickingTaskStateDeleted
+        value: -1
+        comment: "已删除"
+      - name: CentralKitchenPickingTaskStatePending
+        value: 1
+        comment: "待分拣"
+      - name: CentralKitchenPickingTaskStatePicking
+        value: 2
+        comment: "分拣中"
+      - name: CentralKitchenPickingTaskStatePickingCompleted
+        value: 3
+        comment: "分拣完成"
+      - name: CentralKitchenPickingTaskStateCarCompleted
+        value: 4
+        comment: "装车完成"
+
+  - group: "CentralKitchenFlowType"
+    comment: "央厨流水类型 1:入库 2:出库到货架 4:损坏销货 5:过期销货 6:非测试点位出库 7:回库 8:其他销货 9:库存调平 10:库存销货"
+    line: 76
+    values:
+      - name: CentralKitchenFlowTypeInStock
+        value: 1
+        comment: "入库"
+      - name: CentralKitchenFlowTypeOutStock
+        value: 2
+        comment: "出库到货架"
+      - name: CentralKitchenFlowTypeDamageStock
+        value: 4
+        comment: "损坏销货"
+      - name: CentralKitchenFlowTypeExpiredStock
+        value: 5
+        comment: "过期销货"
+      - name: CentralKitchenFlowTypeOutStockPoint
+        value: 6
+        comment: "非测试点位出库"
+      - name: CentralKitchenFlowTypeCallBack
+        value: 7
+        comment: "回库"
+      - name: CentralKitchenFlowTypeOtherStock
+        value: 8
+        comment: "其他销货"
+      - name: CentralKitchenFlowTypeInventoryBalance
+        value: 9
+        comment: "库存调平"
+      - name: CentralKitchenFlowTypeInventoryOutStock
+        value: 10
+        comment: "库存销货"
+
+  - group: "CentralKitchenTaskType"
+    comment: "央厨任务类型 1:央厨分拣任务 2:车辆分拣任务"
+    line: 89
+    values:
+      - name: CentralKitchenTaskTypePicking
+        value: 1
+        comment: "央厨分拣任务"
+      - name: CentralKitchenTaskTypeCar
+        value: 2
+        comment: "车辆分拣任务"
+
+  - group: "CentralKitchenShiftNumber"
+    comment: "班次: 0所有班次 1早班 2晚班"
+    line: 95
+    values:
+      - name: CentralKitchenShiftNumberAll
+        value: 0
+        comment: "所有班次"
+      - name: CentralKitchenShiftNumberMorning
+        value: 1
+        comment: "早班"
+      - name: CentralKitchenShiftNumberEvening
+        value: 2
+        comment: "晚班"
+
+variables:
+  - name: CentralKitchenProductionProcessMap
+    type: "map[string]int32"
+    line: 12
+    entries:
+      "无": 0
+      "电热": 1
+      "电磁": 2
+      "微波": 3
+      "微波(二合一)": 4
+      "微波（二合一）": 4
+      "调料": 0
+
+  - name: CentralKitchenProductionProcessNameMap
+    type: "map[int32]string"
+    line: 22
+    entries:
+      0: "无"
+      1: "电热"
+      2: "电磁"
+      3: "微波"
+      4: "微波(二合一)"
+
+  - name: CommodityBoxTypeToProcessMap
+    type: "map[int32]int32"
+    comment: "餐盒类型到工艺映射"
+    line: 35
+    entries:
+      2: 2
+      0: 2
+      1: 3
+      3: 4
+
+  - name: CentralKitchenProductionIsNewMap
+    type: "map[string]int32"
+    line: 42
+    entries:
+      "是": 1
+      "否": 0
+
+  - name: CentralKitchenProductionIsNewNameMap
+    type: "map[int32]string"
+    line: 47
+    entries:
+      1: "是"
+      0: "否"
+
+  - name: CentralKitchenInventoryTypeNameMap
+    type: "map[int32]string"
+    line: 59
+    entries:
+      1: "CK库存"
+      2: "仓库库存"
+      3: "车辆库存"
+      4: "ESG库存"
+
+  - name: CentralKitchenShiftNumberNameMap
+    type: "map[int32]string"
+    line: 101
+    entries:
+      1: "早班"
+      2: "晚班"

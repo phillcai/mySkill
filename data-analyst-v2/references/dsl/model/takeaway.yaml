@@ -1,0 +1,35 @@
+source_file: app/internal/model/takeaway.go
+line_count: 43
+imports: []
+
+structs:
+  - name: TakeawayGrabAccount
+    table_name: takeaway_grab_account
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: StoreSuppliedId
+        type: string
+        column: store_supplied_id
+        json: store_supplied_id
+        comment: "外卖商户品牌映射id（该商户品牌下所有门店共享）商户提供的client_id，Grab平台名称-Partner client ID"
+      - name: StoreKey
+        type: string
+        column: store_key
+        json: store_key
+        comment: "外卖商户 secret（该商户品牌下所有门店共享）商户提供的client_secret，Grab平台名称-Partner client secret"
+      - name: DeveloperId
+        type: string
+        column: developer_id
+        json: developer_id
+        comment: "开发者id Grab提供的client_id （该商户品牌下所有门店共享）"
+      - name: SigningSecret
+        type: string
+        column: signing_secret
+        json: signing_secret
+        comment: "签名秘钥 Grab提供的client_secret （该商户品牌下所有门店共享）"
+
+# 注：文件中有被注释掉的 TakeawayCommodity 和 TakeawayCommodityBinding 结构体（已废弃）

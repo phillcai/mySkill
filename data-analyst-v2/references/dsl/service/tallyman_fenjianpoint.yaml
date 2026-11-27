@@ -1,0 +1,357 @@
+source_file: service/device_service/tallyman_fenjianpoint.go
+line_count: 2447
+methods:
+  - name: checkShelfCommodity
+    line: 35
+    receiver: ""
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: commodityCarList, type: "[]*model.CentralKitchenFrameInventory"}
+      - {name: inventoryShelf, type: "[]*model.InventoryShelf"}
+      - {name: commodityMap, type: "map[int32]*model.Commodity"}
+      - {name: pointInfo, type: "*model.Point"}
+    returns:
+      - {type: error}
+    logic: "检查小推车中的商品是否已绑定货道。对比推车库存和货架库存，找出未绑定货道的商品，发送Lark预警通知"
+    dao_calls: []
+    service_calls: [alert_notice.AlertNotice.CommonNoticeLarkUser]
+    post_process: ""
+    notes: "纯函数，非receiver方法"
+
+  - name: FenJianPointDrinkPre
+    line: 67
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: taskInfo, type: "*model.CentralKitchenCarTask"}
+      - {name: cabinetId, type: int32}
+    returns:
+      - {type: "map[int32]*proto.FenJianCarFrame"}
+      - {type: "[]*proto.FenJianCarFrame"}
+    logic: "饮料甜品预分拣。从taskInfo.DrinkExt解析饮料和甜品的分拣列表，按cabinetId过滤，生成分拣框架列表并填充商品名称"
+    dao_calls: [dao.Commodity.GetByIds]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: FenJianPointDrinkPreSubmit
+    line: 121
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: taskInfo, type: "*model.CentralKitchenCarTask"}
+      - {name: inventoryShelfs, type: "[]*model.InventoryShelf"}
+      - {name: inventoryCar, type: "[]*model.CentralKitchenFrameInventory"}
+      - {name: cabinetId, type: int32}
+    returns:
+      - {type: "[]*UpdateShelfByShelfIn"}
+      - {type: "map[int32]*proto.FenJianCarFrame"}
+    logic: "饮料甜品预分拣提交。解析DrinkExt数据，按cabinetId过滤，匹配货道和推车库存，计算上架数量，生成货道更新列表"
+    dao_calls: [dao.Commodity.GetByIds]
+    service_calls: []
+    post_process: "计算addAmount时考虑货道最大容量限制，扣减推车库存"
+    notes: ""
+
+  - name: FenJianPointPre
+    line: 228
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.FenJianPointPreReq"}
+    returns:
+      - {type: "*proto.FenJianPointPreResp"}
+      - {type: error}
+    logic: "点位预分拣（PreType:1冷柜/3外置调料柜/4内置调料柜）。校验carId、获取设备和点位信息，记录开始时间，获取推车和货架库存，按商品类型筛选推车库存，检查过期商品，执行多轮分配（绑定货道→空货道→饮料甜品新版→调料自动分配），生成分拣结果和货架状态列表"
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskById
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.FenJianCarDao.UpdateCentralKitchenCarTaskByPoint
+      - dao.FenJianCarDao.GetCentralKitchenFrameInventoryList
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetById
+      - dao.DeviceDao.GetContainerShelfByContainerId
+    service_calls:
+      - self.FenJianPointDrinkPre
+      - self.FenJianSeasoningChangeShelf
+      - checkShelfCommodity
+    post_process: "多轮分配算法：先匹配已绑定商品货道，再匹配空货道，按SortValue排序输出"
+    notes: "冷柜预分拣(PreType=1)有过期商品检查逻辑，调料柜异步检查货道绑定"
+
+  - name: CarDistributionCabinetInventoryShelfCalce
+    line: 718
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: deviceId, type: int32}
+      - {name: containerId, type: int32}
+      - {name: inventoryCarCommodityIdQpt, type: "map[int32]int32"}
+    returns:
+      - {type: "map[int32]int32"}
+      - {type: "[]*model.CentralKitchenFrameInventory"}
+      - {type: error}
+    logic: "返回未使用完的库存。获取货架列表并过滤过期商品（当日23点也计入），查询商品信息获取shelfType，调用DistributionCabinetInventoryShelf执行分配"
+    dao_calls:
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.Commodity.GetByIds
+    service_calls: [self.DistributionCabinetInventoryShelf]
+    post_process: "过期商品扣减：当日过期的在23点扣减，已过期直接扣减"
+    notes: ""
+
+  - name: DistributionCabinetInventoryShelf
+    line: 806
+    receiver: TallymanService
+    params:
+      - {name: inventoryShelfs, type: "[]*model.InventoryShelf"}
+      - {name: inventoryCarCommodityIdList, type: "[]*CarCommodityInfo"}
+    returns:
+      - {type: "map[int32]int32"}
+      - {type: "[]*model.CentralKitchenFrameInventory"}
+      - {type: error}
+    logic: "货道分配核心算法。按数量降序排列待分配商品，执行多轮分配：1)有货货道优先填充 2)分拣3个以内 3)分拣6个以内(递增步长3) 4)完全分拣。最后重排空货道的shelfId映射"
+    dao_calls: []
+    service_calls: []
+    post_process: "空货道按commodityId排序后重新分配lockShelfId，最终按lockShelfId排序"
+    notes: "纯计算方法，不涉及DAO调用"
+
+  - name: FenJianPointCheck
+    line: 1042
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: addBoxMap, type: "map[int32]int32"}
+      - {name: addSpicesMap, type: "map[int32]int32"}
+      - {name: pointId, type: int32}
+      - {name: shelfList, type: "[]*model.InventoryShelf"}
+    returns:
+      - {type: "[]*proto.FenJianPointNotEnoughList"}
+    logic: "检查调料是否充足。查询点位库存，叠加新增的盒菜和调料库存，计算每种盒菜搭配调料的需求量，与实际库存比较，返回不足的调料列表"
+    dao_calls:
+      - dao.Inventory.GetPointValidInventoryByPointId
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+    service_calls: []
+    post_process: "按commodityId排序结果"
+    notes: ""
+
+  - name: FenJianPointSumbit
+    line: 1108
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.FenJianPointSumbitReq"}
+    returns:
+      - {type: "*proto.FenJianPointSumbitResp"}
+      - {type: error}
+    logic: "点位预分拣上架提交。Redis防重复提交，校验用户/容器/设备，获取推车和货架库存，可选检查调料充足性，执行饮料甜品新版/调料自动分配，冷柜(PreType=1)按锁定货道上架，调料柜按商品绑定和空货道两轮上架，调用ApiShelfInByCarFenjian执行实际入库，完成任务并触发外卖库存同步"
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskById
+      - dao.AdminDao.SearchAdminUserTallymanById
+      - dao.DeviceDao.GetDeviceContainerById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+      - dao.FenJianCarDao.GetCentralKitchenFrameInventoryList
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetById
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.DeviceDao.GetContainerShelfByContainerId
+      - dao.FenJianCarDao.FinishShelfTask
+      - dao.AdminDao.GetAdminUserInvestorById
+    service_calls:
+      - self.FenJianPointDrinkPreSubmit
+      - self.FenJianSeasoningChangeShelf
+      - self.FenJianPointCheck
+      - Commodity.SyncCommodityPrice
+      - Inventory.ApiShelfInByCarFenjian
+      - self.TallymanOperationTemperature
+      - self.TaskLogAndDurationInTrafficUpdate
+      - Takeaway.TakeawayReferStock
+      - NewService().DeviceSyncShelfStock
+      - expo.SendMessageToMerchant
+    post_process: "异步记录日志、更新外卖库存、同步货架库存、通知投资商"
+    notes: "Redis 10分钟防重复锁"
+
+  - name: apiShelfInByCarFenjianLog
+    line: 1636
+    receiver: ""
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: deviceId, type: int32}
+      - {name: containerId, type: int32}
+      - {name: taskId, type: int32}
+      - {name: taskType, type: int32}
+      - {name: pointId, type: int32}
+      - {name: inventoryShelfOrgStr, type: string}
+    returns:
+      - {type: error}
+    logic: "入库后延迟1秒记录货架状态日志，用于对比入库前后货架变化"
+    dao_calls: [dao.Inventory.FindCabinetInventoryShelfList]
+    service_calls: []
+    post_process: ""
+    notes: "纯函数，通常异步调用"
+
+  - name: TaskLogAndDurationInTrafficUpdate
+    line: 1644
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: taskInfo, type: "*model.CentralKitchenCarTask"}
+    returns:
+      - {type: error}
+    logic: "任务完成后更新行程路线时长信息。当任务类型为装车(2)或分拣(4)且已完成时，从biExt解析点位列表，调用Google Maps计算各点位距离和行车时间，回写到任务日志"
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskById
+      - dao.FenJianCarDao.FindTaskLogByTask
+      - dao.PointDao.GetPointInfoById
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.FenJianCarDao.UpdateTaskLogById
+    service_calls: [google_map.GetDistanceMatrix]
+    post_process: ""
+    notes: ""
+
+  - name: FenJianPointFramePage
+    line: 1720
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.FenJianPointFramePageReq"}
+    returns:
+      - {type: "*proto.FenJianPointFramePageResp"}
+      - {type: error}
+    logic: "点位预分拣首页。获取点位、设备信息，查询设备暂停状态、打包袋数量、蜂巢标记、清理状态，获取推车库存统计(盒菜/调料/饮料/甜品)，查询各容器上架任务状态，处理过期废弃餐盒任务，处理餐具货道信息(内/外置调料柜)，埋点上架开始时间，获取其他任务列表，解析慈善活动信息"
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskById
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskExt
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+      - dao.Inventory.GetPointCabinetExpireInventoryByPointId
+      - dao.FenJianCarDao.GetCentralKitchenFrameInventoryToPoint
+      - dao.DeviceDao.GetContainerByDeviceId
+      - dao.FenJianCarDao.GetCentralKitchenPointShelfTasks
+      - dao.TallymanDao.GetAllIncompleteTasksList
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.Commodity.GetFreeTableWareId
+      - dao.FenJianCarDao.UpdateCentralKitchenCarTaskById
+      - dao.FenJianCarDao.CreateTaskStockLog
+      - dao.FenJianCarDao.GetCentralKitchenOtherTasksListByPoint
+      - dao.FenJianCarDao.GetCentralKitchenOtherTasksConfMap
+    service_calls: [self.getDiscardBoxList, cache.GetDevicePauseStatus, cache.GetDeviceMcuStop]
+    post_process: "聚合多来源数据为首页展示结构"
+    notes: ""
+
+  - name: GetMapLenAndValueStr
+    line: 2000
+    receiver: ""
+    params:
+      - {name: paramMap, type: "map[int32]int32"}
+    returns:
+      - {type: string}
+    logic: "统计map中正数项的数量和总和，返回格式'数量/总和'"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "工具函数"
+
+  - name: FenJianPointCheckStock
+    line: 2014
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.FenJianPointCheckStockReq"}
+    returns:
+      - {type: "*proto.FenJianPointCheckStockResp"}
+      - {type: error}
+    logic: "查询调料库存是否充足。获取设备信息和所有货架列表，调用FenJianPointCheck检查调料充足性"
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Inventory.FindInventoryShelfList
+    service_calls: [self.FenJianPointCheck]
+    post_process: ""
+    notes: ""
+
+  - name: FenJianSeasoningChangeShelf
+    line: 2042
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: biShelfMap, type: "map[int32]*proto.FenJianCarFrame"}
+      - {name: shelfList, type: "[]*model.InventoryShelf"}
+      - {name: inventoryCar, type: "[]*model.CentralKitchenFrameInventory"}
+    returns:
+      - {type: "map[int32]*proto.FenJianCarFrame"}
+      - {type: "[]*proto.FenJianCarFrame"}
+      - {type: "[]*UpdateShelfByShelfIn"}
+      - {type: "[]string"}
+    logic: "自动换绑调料货道。统计推车中的调料库存，按优先级排序（搭配>独立销售, 匹配货道少优先, 无剩余库存优先, 上架量多优先），三轮分配：1)已绑定的同商品货道 2)相邻空货道 3)其他空货道，最终按货道分配数量生成分拣框架和货道更新列表"
+    dao_calls: [dao.Commodity.GetByIds]
+    service_calls: []
+    post_process: "返回未分配完的商品的robotMessages提示信息"
+    notes: "复杂分配算法，考虑相邻货道优先"
+
+  - name: FenJianDrinkBindingShelf
+    line: 2297
+    receiver: TallymanService
+    params:
+      - {name: drinkExt, type: string}
+    returns:
+      - {type: "map[int32]*proto.FenJianCarFrame"}
+    logic: "解析饮料绑定的货道信息。从drinkExt JSON解析饮料和甜品列表，构建shelfId->分拣框架的映射"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: FenJianPointCharityCommoditySave
+    line: 2331
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.FenJianPointCharityCommoditySaveReq"}
+    returns:
+      - {type: "*proto.FenJianPointCharityCommoditySaveResp"}
+      - {type: error}
+    logic: "慈善活动商品保存。校验用户登录和参数，Redis防重复提交(12小时)，验证任务类型为慈善任务，从task.ext解析charity_activity_id，构建商品增量映射，保存到activity_charity_delivery_commodity表"
+    dao_calls:
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskById
+      - dao.FenJianCharitableDao.SaveCharityDeliveryCommodity
+    service_calls:
+      - self.checkCharityDeliveryCommodityByPointId
+      - self.setCharityDeliveryCommodityByPointId
+    post_process: ""
+    notes: ""
+
+  - name: checkCharityDeliveryCommodityByPointId
+    line: 2428
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "context.Context"}
+      - {name: taskId, type: int32}
+      - {name: pointId, type: int32}
+    returns:
+      - {type: bool}
+      - {type: error}
+    logic: "通过Redis检查该点位是否已保存过慈善回收数据，key格式charity_delivery_commodity:{task_id}:{point_id}"
+    dao_calls: []
+    service_calls: [cache.RedisCli().Get]
+    post_process: ""
+    notes: ""
+
+  - name: setCharityDeliveryCommodityByPointId
+    line: 2440
+    receiver: TallymanService
+    params:
+      - {name: ctx, type: "context.Context"}
+      - {name: taskId, type: int32}
+      - {name: pointId, type: int32}
+    returns:
+      - {type: error}
+    logic: "设置Redis标记表示该点位已保存慈善回收数据，12小时过期"
+    dao_calls: []
+    service_calls: [cache.RedisCli().Set]
+    post_process: ""
+    notes: ""

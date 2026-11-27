@@ -1,0 +1,464 @@
+dao_file: booked.go
+package: dao
+receiver_type: Booked
+singleton: BookedDao = Booked{}
+tables:
+  - booked_info (model.BookedInfo)
+  - booked_config (model.BookedConfig)
+  - booked_allot_train_log (model.BookedAllotTrainLog)
+  - booked_product_cooker_log (model.BookedProductCookerLog)
+  - order (model.Order, 事务内)
+
+methods:
+  - name: GetCanCookOrder
+    line: 27
+    receiver: "*Booked"
+    params: [ctx context.Context, bookedTimeBegin string]
+    returns: [ret []*model.BookedInfo, err error]
+    sql_type: SELECT
+    table: booked_info
+    sql: |
+      SELECT * FROM booked_info
+       WHERE (
+         (booked_time_begin <= ? AND status IN (0) AND booked_time_begin >= ?)
+         OR (status IN (-1, 2) AND booked_time_begin <= ? AND booked_time_begin >= ?) AND locked_time <= ?
+       )
+       OR (
+         booked_time_begin >= ? AND booked_time_begin < ? AND booked_time_id > 0
+         AND status IN (0, -1, 2) AND (locked_time = 0 OR locked_time <= ?)
+       )
+       LIMIT 50;
+    conditions:
+      - { field: booked_time_begin, op: "<=", param: bookedTimeBegin }
+      - { field: status, op: IN, value: "[BookedInfoStatusDefault=0]" }
+      - { field: booked_time_begin, op: ">=", value: "now - 2h" }
+      - { field: status, op: IN, value: "[BookedInfoStatusOrderError, BookedInfoStatusSending]" }
+      - { field: booked_time_begin, op: "<=", value: "now - 10s" }
+      - { field: locked_time, op: "<=", value: "now.Unix()" }
+      - { field: booked_time_begin, op: "<", value: "now + 1min" }
+      - { field: booked_time_id, op: ">", value: 0 }
+    notes: "获取到预约时间的订单开始做菜; lastTime=now-2h, bookedTimeBegin10s=now-10s, bookedTimeAfter5Min=now+1min(注释说5分钟改为1分钟); LIMIT 50"
+
+  - name: GetNoStockOrder
+    line: 40
+    receiver: "*Booked"
+    params: [ctx context.Context]
+    returns: [ret []*model.BookedInfo, err error]
+    sql_type: SELECT
+    table: booked_info
+    sql: |
+      SELECT * FROM booked_info
+       WHERE status = :BookedInfoStatusStockError AND booked_time_begin >= :lastTime
+       LIMIT 200;
+    conditions:
+      - { field: status, op: "=", value: "BookedInfoStatusStockError" }
+      - { field: booked_time_begin, op: ">=", value: "now - 1 day" }
+    notes: "查询库存异常订单; LIMIT 200"
+
+  - name: GetBookedByOrderNo
+    line: 50
+    receiver: "*Booked"
+    params: [ctx context.Context, orderNo string]
+    returns: [ret *model.BookedInfo, err error]
+    sql_type: SELECT
+    table: booked_info
+    sql: "SELECT * FROM booked_info WHERE order_no = ? ORDER BY id DESC LIMIT 1;"
+    conditions:
+      - { field: order_no, op: "=", param: orderNo }
+    notes: "用 First, 按 id DESC 取最新"
+
+  - name: GetBookedMapByOrderNos
+    line: 59
+    receiver: "*Booked"
+    params: [ctx context.Context, orderNos []string]
+    returns: [retMap map[string]*model.BookedInfo, err error]
+    sql_type: SELECT
+    table: booked_info
+    sql: "SELECT * FROM booked_info WHERE order_no IN (?) ORDER BY id DESC;"
+    conditions:
+      - { field: order_no, op: IN, param: orderNos }
+    notes: "Go 后处理: 按 order_no 转 map(后出现的会覆盖,但 ORDER BY id DESC 保证最新在前)"
+
+  - name: UpdateBookedStatus
+    line: 72
+    receiver: "*Booked"
+    params: [ctx context.Context, bookedId int, status int32]
+    returns: [err error]
+    sql_type: UPDATE
+    table: booked_info
+    sql: "UPDATE booked_info SET status=?, update_time=NOW() [, send_time=NOW(), locked_time=now+10] WHERE id=?;"
+    conditions:
+      - { field: id, op: "=", param: bookedId }
+    notes: "当 status == BookedInfoStatusSending 时额外设置 send_time 和 locked_time=now+10s; 调用 UpdateBookedDataById"
+
+  - name: UpdateBookedDataById
+    line: 82
+    receiver: "*Booked"
+    params: [ctx context.Context, bookedId int, mapData map[string]interface{}]
+    returns: [err error]
+    sql_type: UPDATE
+    table: booked_info
+    sql: "UPDATE booked_info SET <mapData>, update_time=NOW() WHERE id=?;"
+    conditions:
+      - { field: id, op: "=", param: bookedId }
+    notes: "自动追加 update_time"
+
+  - name: UpdateBookedDataByOrderNo
+    line: 91
+    receiver: "*Booked"
+    params: [ctx context.Context, orderNo string, mapData map[string]interface{}]
+    returns: [err error]
+    sql_type: UPDATE
+    table: booked_info
+    sql: "UPDATE booked_info SET <mapData> WHERE order_no=?;"
+    conditions:
+      - { field: order_no, op: "=", param: orderNo }
+    notes: "注意: 此方法不自动追加 update_time"
+
+  - name: UpdateBookedStatusByOrderNo
+    line: 99
+    receiver: "*Booked"
+    params: [ctx context.Context, orderNo string, status int32]
+    returns: [err error]
+    sql_type: UPDATE
+    table: booked_info
+    sql: "UPDATE booked_info SET status=?, update_time=NOW() WHERE order_no=?;"
+    conditions:
+      - { field: order_no, op: "=", param: orderNo }
+    notes: ~
+
+  - name: GetCurBookOrderTime
+    line: 106
+    receiver: "*Booked"
+    params: [curTime time.Time]
+    returns: [time.Time]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "纯 Go 计算: 根据当前时间算出当前预约时间段的起始时间(按 DaoBookedConfigTime 分段)"
+
+  - name: GetAllList
+    line: 114
+    receiver: "*Booked"
+    params: []
+    returns: [result []proto.OrderTimesData, firstId int32]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "纯 Go 计算: 生成今天剩余的所有预约时间段列表, 每段长度=DaoBookedConfigTime"
+
+  - name: GetTimeByBookedTimeId
+    line: 137
+    receiver: "*Booked"
+    params: [bookedTimeId int32]
+    returns: [time.Time]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "纯 Go 计算: 根据 bookedTimeId 计算预约开始烹饪时间(提前 DaoBookedConfigBeginTime 秒)"
+
+  - name: GetStartAndEndTimeByBookedTimeId
+    line: 146
+    receiver: "*Booked"
+    params: [bookedTimeId int32]
+    returns: [startTime int64, endTime int64]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "纯 Go 计算: 根据 bookedTimeId 计算时间段的起止 Unix 时间戳"
+
+  - name: GetOneTimeCookerNum
+    line: 154
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, seconds int64]
+    returns: [int32]
+    sql_type: SELECT
+    table: booked_config
+    sql: "SELECT * FROM booked_config WHERE device_id = ? LIMIT 1;"
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+    notes: "查设备配置后 Go 计算: floor(seconds/cookerTime) * cookerNum; 查不到返回 CookNumDefault"
+
+  - name: GetBookedListAfterNow
+    line: 163
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, bookedDay string, bookedTimeId int]
+    returns: [ret []*model.BookedInfo, err error]
+    sql_type: SELECT
+    table: booked_info
+    sql: |
+      SELECT * FROM booked_info
+       WHERE device_id = ? AND booked_day = ? AND booked_time_id >= ?
+             AND status IN (0, 3)
+    conditions:
+      - { field: device_id,      op: "=",  param: deviceId }
+      - { field: booked_day,     op: "=",  param: bookedDay }
+      - { field: booked_time_id, op: ">=", param: bookedTimeId }
+      - { field: status, op: IN, value: "[BookedInfoStatusDefault, BookedInfoStatusHasSend]" }
+    notes: ~
+
+  - name: GetBookedListNoReply
+    line: 172
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, sendTime string]
+    returns: [ret []*model.BookedInfo, err error]
+    sql_type: SELECT
+    table: booked_info
+    sql: |
+      SELECT * FROM booked_info
+       WHERE booked_time_begin >= ? AND send_time > '0000-00-00' AND send_time < ?
+             AND status = :BookedInfoStatusSending AND device_id = ?
+       LIMIT 200;
+    conditions:
+      - { field: booked_time_begin, op: ">=", value: "now - 2h" }
+      - { field: send_time, op: ">", value: "'0000-00-00'" }
+      - { field: send_time, op: "<", param: sendTime }
+      - { field: status, op: "=", value: "BookedInfoStatusSending" }
+      - { field: device_id, op: "=", param: deviceId }
+    notes: "发送订单超过20分钟未收到回复; LIMIT 200"
+
+  - name: UpdateBookedStatusInvalid
+    line: 183
+    receiver: "*Booked"
+    params: [ctx context.Context, bookedInfo *model.BookedInfo, order *model.Order]
+    returns: [err error]
+    sql_type: UPDATE (transaction)
+    table: "[`order`, booked_info]"
+    sql: |
+      BEGIN;
+      UPDATE `order` SET status=?, err_reason=?, update_time=NOW() [, error_time=NOW()] WHERE id=? AND status NOT IN (-1, -10);
+      UPDATE booked_info SET status=?, update_time=NOW() WHERE id=?;
+      COMMIT;
+    conditions:
+      - { field: "order.id", op: "=", param: order.Id }
+      - { field: "order.status", op: "NOT IN", value: "[-1, -10]" }
+      - { field: "booked_info.id", op: "=", param: bookedInfo.Id }
+    notes: "事务: 同时更新订单状态和预约状态; 当 order.Status == OrderStatusError 时额外设置 error_time"
+
+  - name: GetBookedListNoBegin
+    line: 208
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, sendTime string]
+    returns: [ret []*model.BookedInfo, err error]
+    sql_type: SELECT
+    table: booked_info
+    sql: |
+      SELECT * FROM booked_info
+       WHERE booked_time_begin >= ? AND send_time > '0000-00-00' AND send_time < ?
+             AND status = :BookedInfoStatusHasSend AND cooked_begin_time = '0000-00-00 00:00:00'
+             AND device_id = ?
+       LIMIT 200;
+    conditions:
+      - { field: booked_time_begin, op: ">=", value: "now - 24h" }
+      - { field: send_time, op: ">", value: "'0000-00-00'" }
+      - { field: send_time, op: "<", param: sendTime }
+      - { field: status, op: "=", value: "BookedInfoStatusHasSend" }
+      - { field: cooked_begin_time, op: "=", value: "'0000-00-00 00:00:00'" }
+      - { field: device_id, op: "=", param: deviceId }
+    notes: "履约后2小时未开始制作; LIMIT 200"
+
+  - name: GetBookedAllotByTime
+    line: 218
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, bookedDate int32, bookedTime int32, bookedTimeBegin time.Time]
+    returns: [ret []*model.BookedAllotTrainLog, err error]
+    sql_type: SELECT
+    table: booked_allot_train_log
+    sql: |
+      SELECT * FROM booked_allot_train_log
+       WHERE device_id = ?
+         AND (
+           (booked_date = ? AND booked_time = ?)
+           OR (
+             (start_time >= ? AND real_start_time <= '2005-12-01' AND start_time <= ?)
+             OR (real_start_time >= ? AND real_start_time <= ?)
+           )
+         );
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: booked_date, op: "=", param: bookedDate }
+      - { field: booked_time, op: "=", param: bookedTime }
+    notes: "bookedDate/bookedTime=0 时默认取当前日期; preTime=bookedTimeBegin+2h-30min, nextTime=bookedTimeBegin+2h"
+
+  - name: GetBookedAllotByTimeNew
+    line: 237
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, bookedDate int32, bookedTime int32, bookedTimeBegin time.Time, orderProductIds []int32]
+    returns: [ret []*model.BookedAllotTrainLog, err error]
+    sql_type: SELECT
+    table: booked_allot_train_log
+    sql: |
+      SELECT * FROM booked_allot_train_log
+       WHERE device_id = ? AND create_time > ?
+         AND (
+           (start_time >= ? AND real_start_time <= '2005-12-01' AND start_time <= ?)
+           OR (real_start_time >= ? AND real_start_time <= ?)
+         );
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: create_time, op: ">", value: "now - 13h" }
+    notes: "preTime=now-30min, nextTime=now+12h, createTime=now-13h"
+
+  - name: GetBookedAllotByTimeNewByIds
+    line: 257
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, orderProductIds []int32]
+    returns: [ret []*model.BookedAllotTrainLog, err error]
+    sql_type: SELECT
+    table: booked_allot_train_log
+    sql: |
+      SELECT * FROM booked_allot_train_log
+       WHERE device_id = ? AND create_time > ? AND order_product_id IN (?);
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: create_time, op: ">", value: "now - 13h" }
+      - { field: order_product_id, op: IN, param: orderProductIds }
+    notes: ~
+
+  - name: GetAllBookedAllotByTimeNew
+    line: 271
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32]
+    returns: [ret []*model.BookedAllotTrainLog, err error]
+    sql_type: SELECT
+    table: booked_allot_train_log
+    sql: |
+      SELECT * FROM booked_allot_train_log
+       WHERE device_id = ? AND create_time > ? AND start_time >= ? AND start_time <= ?
+       ORDER BY start_time ASC;
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: create_time, op: ">", value: "now - 12h" }
+      - { field: start_time, op: ">=", value: "now - 30min" }
+      - { field: start_time, op: "<=", value: "now + 13h" }
+    notes: ~
+
+  - name: GetBookedAllotByTimeLast
+    line: 285
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32]
+    returns: [ret []*model.BookedAllotTrainLog, err error]
+    sql_type: SELECT
+    table: booked_allot_train_log
+    sql: |
+      SELECT * FROM booked_allot_train_log
+       WHERE device_id = ? AND create_time > ?
+         AND (
+           (start_time >= ? AND real_start_time <= '2005-12-01' AND start_time <= ?)
+           OR (real_start_time >= ? AND real_start_time <= ?)
+         );
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: create_time, op: ">", value: "now - 24h" }
+    notes: "startTime=now-10min, endTime=now+2h"
+
+  - name: GetBookedAllotTrainInfoByProductId
+    line: 300
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, OrderProductId int32]
+    returns: [ret []*model.BookedAllotTrainLog, err error]
+    sql_type: SELECT
+    table: booked_allot_train_log
+    sql: "SELECT * FROM booked_allot_train_log WHERE device_id = ? AND order_product_id = ?;"
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: order_product_id, op: "=", param: OrderProductId }
+    notes: ~
+
+  - name: UpdateBookedAllotTrainRealTime
+    line: 308
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, OrderProductId int32, isOut int32, updateData map[string]interface{}]
+    returns: [err error]
+    sql_type: UPDATE
+    table: booked_allot_train_log
+    sql: "UPDATE booked_allot_train_log SET <updateData>, update_time=NOW() WHERE device_id=? AND order_product_id=? AND is_out=?;"
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: order_product_id, op: "=", param: OrderProductId }
+      - { field: is_out, op: "=", param: isOut }
+    notes: ~
+
+  - name: UpdateBookedAllotTrainRealTimeByIsOuts
+    line: 318
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, OrderProductId int32, isOuts []int32, updateData map[string]interface{}]
+    returns: [err error]
+    sql_type: UPDATE
+    table: booked_allot_train_log
+    sql: "UPDATE booked_allot_train_log SET <updateData>, update_time=NOW() WHERE device_id=? AND order_product_id=? AND is_out IN (?);"
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: order_product_id, op: "=", param: OrderProductId }
+      - { field: is_out, op: IN, param: isOuts }
+    notes: ~
+
+  - name: UpdateBookedAllotTrainShelfId
+    line: 329
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, OrderProductId int32, shelfId int32]
+    returns: [err error]
+    sql_type: UPDATE
+    table: booked_allot_train_log
+    sql: "UPDATE booked_allot_train_log SET real_shelf_id = ? WHERE device_id=? AND order_product_id=?;"
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: order_product_id, op: "=", param: OrderProductId }
+    notes: "仅更新 real_shelf_id, 不设 update_time"
+
+  - name: GetBookedAllotTrainCookerByIsOut
+    line: 341
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, isOut int32]
+    returns: [ret []*model.BookedAllotTrainLog, err error]
+    sql_type: SELECT
+    table: booked_allot_train_log
+    sql: |
+      SELECT * FROM booked_allot_train_log
+       WHERE device_id=? AND is_out=? AND create_time>=? AND create_time<=? AND start_time>=?;
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: is_out, op: "=", param: isOut }
+      - { field: create_time, op: ">=", value: "now - 13h" }
+      - { field: create_time, op: "<=", value: "now" }
+      - { field: start_time, op: ">=", value: "now - 20min" }
+    notes: ~
+
+  - name: GetHasBookedTimeList
+    line: 352
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32, startTime time.Time, endTime time.Time]
+    returns: [ret []*model.BookedProductCookerLog, err error]
+    sql_type: SELECT (aggregate)
+    table: booked_product_cooker_log
+    sql: |
+      SELECT booked_date, booked_time, cooker_type,
+             COUNT(DISTINCT order_product_id) as product_num,
+             SUM(CASE WHEN cooker_type=1 AND is_out=4 THEN craft_time
+                      WHEN cooker_type=2 AND is_out=1 THEN craft_time
+                      ELSE 0 END) as product_time
+        FROM booked_product_cooker_log
+       WHERE device_id = ?
+         AND ((booked_date=? AND booked_time>=? AND booked_time<=?)
+              OR (booked_date=? AND booked_time>=?) OR (booked_date=? AND booked_time<=?))
+       GROUP BY booked_date, booked_time, cooker_type;
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+    notes: "同天用 AND, 跨天用 OR; Select 聚合: product_num=去重商品数, product_time=按 cooker_type+is_out 条件求和 craft_time"
+
+  - name: GetTallymanRepeatBookedList
+    line: 367
+    receiver: "*Booked"
+    params: [ctx context.Context, deviceId int32]
+    returns: [ret []*model.BookedInfo, err error]
+    sql_type: SELECT
+    table: booked_info
+    sql: "SELECT * FROM booked_info WHERE device_id = ? AND status = :BookedInfoStatusTallyManRepeat;"
+    conditions:
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: status, op: "=", value: "BookedInfoStatusTallyManRepeat" }
+    notes: "获取24小时内运维人员补单的订单"

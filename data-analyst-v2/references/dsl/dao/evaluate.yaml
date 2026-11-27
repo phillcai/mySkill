@@ -1,0 +1,267 @@
+dao_file: evaluate.go
+package: dao
+receiver_type: Evaluate
+singleton: EvaluateDao = Evaluate{}
+tables:
+  - order_evaluate (model.OrderEvaluate)
+  - order_evaluate_new (model.OrderEvaluateNew)
+  - order_evaluate_commodity (model.OrderEvaluateCommodity)
+
+methods:
+  - name: InsertEvaluate
+    line: 22
+    receiver: "*Evaluate"
+    params: [ctx context.Context, param []*model.OrderEvaluate]
+    returns: [err error]
+    sql_type: INSERT (batch)
+    table: order_evaluate
+    sql: "INSERT INTO order_evaluate (...) VALUES (...), (...);"
+    conditions: []
+    notes: "Go 前处理: 按 commodity_id 去重合并 qty(同商品累加数量)后批量插入"
+
+  - name: UserSearchUnEvaluate
+    line: 39
+    receiver: "*Evaluate"
+    params: [ctx context.Context, userId int64, offset int, limit int]
+    returns: [ret []*model.OrderEvaluate, totalNum int64, err error]
+    sql_type: SELECT + COUNT
+    table: order_evaluate
+    sql: |
+      SELECT COUNT(*) FROM order_evaluate WHERE user_id=? AND status=:OrderEvaluateStatusUn;
+      SELECT * FROM order_evaluate WHERE user_id=? AND status=:OrderEvaluateStatusUn OFFSET ? LIMIT ?;
+    conditions:
+      - { field: user_id, op: "=", param: userId }
+      - { field: status, op: "=", value: "OrderEvaluateStatusUn" }
+    notes: "查询待评论订单, 带分页"
+
+  - name: AdminSearchUnEvaluate
+    line: 54
+    receiver: "*Evaluate"
+    params: [ctx context.Context, offset int, limit int, req *proto.AdminSearchEvaluateReq, userIds []int64]
+    returns: [ret []*model.OrderEvaluate, totalNum int64, err error]
+    sql_type: SELECT + COUNT
+    table: order_evaluate
+    sql: |
+      SELECT COUNT(*) FROM order_evaluate WHERE status=:OrderEvaluateStatusHas <dynamic_conditions>;
+      SELECT * FROM order_evaluate WHERE status=:OrderEvaluateStatusHas <dynamic_conditions> OFFSET ? LIMIT ?;
+    conditions:
+      - { field: status, op: "=", value: "OrderEvaluateStatusHas" }
+      - { field: user_id, op: IN, param: userIds, when: "len(userIds) > 0" }
+      - { field: point_id, op: "=", param: req.PointId, when: "PointId != 0" }
+      - { field: commodity_name, op: LIKE, param: "'%'+req.CommodityName+'%'", when: "CommodityName != ''" }
+      - { field: order_no, op: "=", param: req.OrderNo, when: "OrderNo != ''" }
+      - { field: evaluate_time, op: ">=", param: req.BeginTime, when: "BeginTime != ''" }
+      - { field: evaluate_time, op: "<=", param: req.EndTime, when: "EndTime != ''" }
+      - { field: star, op: "=", param: req.Star, when: "Star > 0" }
+      - { field: dish_size, op: "=", param: req.DishSize, when: "DishSize != 0" }
+    notes: "后台查询已评论列表; 注意 commodity_name 用 fmt.Sprintf 拼接 LIKE(潜在 SQL 注入风险)"
+
+  - name: GetEvaluateById
+    line: 92
+    receiver: "*Evaluate"
+    params: [ctx context.Context, evaluateId int64]
+    returns: [ret *model.OrderEvaluate, err error]
+    sql_type: SELECT
+    table: order_evaluate
+    sql: "SELECT * FROM order_evaluate WHERE id=? LIMIT 1;"
+    conditions:
+      - { field: id, op: "=", param: evaluateId }
+    notes: "用 First"
+
+  - name: UserSubmitEvaluate
+    line: 101
+    receiver: "*Evaluate"
+    params: [ctx context.Context, param *model.OrderEvaluate]
+    returns: [err error]
+    sql_type: UPDATE
+    table: order_evaluate
+    sql: "UPDATE order_evaluate SET status=?, update_time=NOW(), star=?, content=?, dish_size=?, evaluate_time=NOW() WHERE id=?;"
+    conditions:
+      - { field: id, op: "=", param: param.Id }
+    notes: "用户提交评论: 更新 status, star, content, dish_size, evaluate_time"
+
+  - name: GetCanEvaluateByOrderNo
+    line: 117
+    receiver: "*Evaluate"
+    params: [ctx context.Context, orderNoList []string]
+    returns: [resultMap map[string]*proto.WechatOrderCommentCtrl]
+    sql_type: SELECT
+    table: order_evaluate
+    sql: "SELECT * FROM order_evaluate WHERE order_no IN (?);"
+    conditions:
+      - { field: order_no, op: IN, param: orderNoList }
+    notes: |
+      Go 后处理: 按 order_no 分组, 判断每个订单的评论状态:
+      - status=OrderEvaluateStatusUn → CanComment=true
+      - status=OrderEvaluateStatusHas → HasCommented=true
+      错误时返回 nil 而非 error
+
+  - name: GetOrderEvaluateList
+    line: 141
+    receiver: "*Evaluate"
+    params: [ctx context.Context, orderNo string, status int32, userId int64]
+    returns: [ret []*model.OrderEvaluate, err error]
+    sql_type: SELECT
+    table: order_evaluate
+    sql: "SELECT * FROM order_evaluate WHERE order_no=? [AND status=?] [AND user_id=?];"
+    conditions:
+      - { field: order_no, op: "=", param: orderNo }
+      - { field: status, op: "=", param: status, when: "status > 0" }
+      - { field: user_id, op: "=", param: userId, when: "userId > 0" }
+    notes: ~
+
+  - name: SearchEvaluateByCommodityId
+    line: 157
+    receiver: "*Evaluate"
+    params: [ctx context.Context, offset int, limit int, commodityId int32, status int32]
+    returns: [ret []*model.OrderEvaluate, totalNum int64, err error]
+    sql_type: SELECT + COUNT
+    table: order_evaluate
+    sql: |
+      SELECT COUNT(*) FROM order_evaluate WHERE id>0 [AND commodity_id=?] [AND status=?];
+      SELECT * FROM order_evaluate WHERE id>0 [AND commodity_id=?] [AND status=?] ORDER BY id DESC OFFSET ? LIMIT ?;
+    conditions:
+      - { field: id, op: ">", value: 0 }
+      - { field: commodity_id, op: "=", param: commodityId, when: "commodityId > 0" }
+      - { field: status, op: "=", param: status, when: "status > 0" }
+    notes: "后台按商品ID查评论, 带分页; WHERE id>0 是占位条件"
+
+  - name: SearchOrderEvaluateByOrderNo
+    line: 178
+    receiver: "*Evaluate"
+    params: [ctx context.Context, orderNo string]
+    returns: [ret *model.OrderEvaluateNew, err error]
+    sql_type: SELECT
+    table: order_evaluate_new
+    sql: "SELECT * FROM order_evaluate_new WHERE order_no=?;"
+    conditions:
+      - { field: order_no, op: "=", param: orderNo }
+    notes: "新版评论; orderNo 为空时返回零值; 用 Find 而非 First"
+
+  - name: SearchOrderEvaluateMap
+    line: 190
+    receiver: "*Evaluate"
+    params: [ctx context.Context, orderNos []string]
+    returns: [result map[string]*model.OrderEvaluateNew, err error]
+    sql_type: SELECT
+    table: order_evaluate_new
+    sql: "SELECT * FROM order_evaluate_new WHERE order_no IN (?);"
+    conditions:
+      - { field: order_no, op: IN, param: orderNos }
+    notes: "Go 后处理: 按 order_no 转 map; orderNos 为空时返回 nil"
+
+  - name: CreateOrderEvaluateByOrderNo
+    line: 206
+    receiver: "*Evaluate"
+    params: [ctx context.Context, param *model.OrderEvaluateNew, list []*model.OrderEvaluateCommodity]
+    returns: [err error]
+    sql_type: INSERT (transaction)
+    table: "[order_evaluate_new, order_evaluate_commodity]"
+    sql: |
+      BEGIN;
+      INSERT INTO order_evaluate_new (...) VALUES (...);
+      INSERT INTO order_evaluate_commodity (...) VALUES (...), (...);
+      COMMIT;
+    conditions: []
+    notes: "事务: 同时插入订单评论和商品评论; list 为空时只插主表"
+
+  - name: AdminSearchEvaluateNew
+    line: 224
+    receiver: "*Evaluate"
+    params: [ctx context.Context, offset int, limit int, req *proto.AdminSearchEvaluateNewReq, userIds []int64]
+    returns: [ret []*model.OrderEvaluateNew, totalNum int64, err error]
+    sql_type: SELECT + COUNT
+    table: order_evaluate_new
+    sql: |
+      SELECT COUNT(*) FROM order_evaluate_new WHERE id > 0 <dynamic_conditions>;
+      SELECT * FROM order_evaluate_new WHERE id > 0 <dynamic_conditions> ORDER BY id DESC OFFSET ? LIMIT ?;
+    conditions:
+      - { field: id, op: ">", value: 0 }
+      - { field: user_id, op: IN, param: userIds, when: "len(userIds) > 0" }
+      - { field: point_id, op: "=", param: req.PointId, when: "PointId != 0" }
+      - { field: order_no, op: "=", param: req.OrderNo, when: "OrderNo != ''" }
+      - { field: create_time, op: ">=", param: req.BeginTime, when: "BeginTime != ''" }
+      - { field: create_time, op: "<=", param: req.EndTime, when: "EndTime != ''" }
+      - { field: food_star, op: "=", param: req.FoodStar, when: "FoodStar > 0" }
+      - { field: pickup_star, op: "=", param: req.PickupStar, when: "PickupStar > 0" }
+    notes: "后台查询新版评论(按订单级别分页); 注意正确使用 gormTmp = gormTmp.Where 重赋值"
+
+  - name: GetEvaluateCommodityByOrderNos
+    line: 259
+    receiver: "*Evaluate"
+    params: [ctx context.Context, orderNos []string]
+    returns: [result map[string][]*model.OrderEvaluateCommodity, err error]
+    sql_type: SELECT
+    table: order_evaluate_commodity
+    sql: "SELECT * FROM order_evaluate_commodity WHERE order_no IN (?);"
+    conditions:
+      - { field: order_no, op: IN, param: orderNos }
+    notes: "Go 后处理: 按 order_no 分组; orderNos 为空时返回空 map"
+
+  - name: GetPickupRatingsByDateRange
+    line: 275
+    receiver: "*Evaluate"
+    params: [ctx context.Context, startDate time.Time, endDate time.Time]
+    returns: [ret []*model.OrderEvaluateNew, err error]
+    sql_type: SELECT
+    table: order_evaluate_new
+    sql: |
+      SELECT * FROM order_evaluate_new
+       WHERE create_time >= ? AND create_time < ? AND pickup_star > 0;
+    conditions:
+      - { field: create_time, op: ">=", param: startDate }
+      - { field: create_time, op: "<",  param: endDate }
+      - { field: pickup_star, op: ">",  value: 0 }
+    notes: "取货评分查询"
+
+  - name: GetFoodRatingsByDateRange
+    line: 291
+    receiver: "*Evaluate"
+    params: [ctx context.Context, startDate time.Time, endDate time.Time]
+    returns: [ret []*model.OrderEvaluateCommodity, err error]
+    sql_type: SELECT
+    table: order_evaluate_commodity
+    sql: |
+      SELECT * FROM order_evaluate_commodity
+       WHERE create_time >= ? AND create_time < ? AND content != '';
+    conditions:
+      - { field: create_time, op: ">=", param: startDate }
+      - { field: create_time, op: "<",  param: endDate }
+      - { field: content, op: "!=", value: "''" }
+    notes: "食品评价(有内容的)"
+
+  - name: GetLowFoodRatingsByDateRange
+    line: 308
+    receiver: "*Evaluate"
+    params: [ctx context.Context, startDate time.Time, endDate time.Time, maxStar int32]
+    returns: [ret []*model.OrderEvaluateCommodity, err error]
+    sql_type: SELECT
+    table: order_evaluate_commodity
+    sql: |
+      SELECT * FROM order_evaluate_commodity
+       WHERE create_time >= ? AND create_time < ? AND food_star < ?;
+    conditions:
+      - { field: create_time, op: ">=", param: startDate }
+      - { field: create_time, op: "<",  param: endDate }
+      - { field: food_star, op: "<", param: maxStar }
+    notes: "食品安全预警: 低评分商品评价; 在 DB 层过滤减少数据传输"
+
+  - name: UpsertOrderReviewDailySummary
+    line: 325
+    receiver: "*Evaluate"
+    params: [ctx context.Context, record *model.OrderReviewDailySummary]
+    returns: [err error]
+    sql_type: UPSERT (FirstOrCreate + Assign)
+    table: order_review_daily_summary
+    sql: |
+      SELECT * FROM order_review_daily_summary
+       WHERE review_date = ? AND commodity_id = ? LIMIT 1;
+      -- 不存在则 INSERT，存在则 UPDATE:
+      UPDATE order_review_daily_summary SET
+        commodity_name=?, total_count=?, avg_food_star=?, avg_price_star=?,
+        llm_summary=?, updated_at=NOW()
+       WHERE review_date = ? AND commodity_id = ?;
+    conditions:
+      - { field: review_date, op: "=", param: record.ReviewDate }
+      - { field: commodity_id, op: "=", param: record.CommodityId }
+    notes: "以 (review_date, commodity_id) 为唯一键的 upsert; 用 gorm Assign + FirstOrCreate 实现"

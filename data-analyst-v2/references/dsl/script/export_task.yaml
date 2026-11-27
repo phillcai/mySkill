@@ -1,0 +1,11 @@
+file: app/subcmd/scripts/export_task.go
+package: scripts
+description: 导出任务批量执行
+
+functions:
+  - name: ExportTask
+    returns: error
+    comment: 批量执行导出订单和导出订单商品任务
+    logic:
+      - tasks.BatchRunExportOrder(ctx)
+      - tasks.BatchRunExportOrderCommodity(ctx)

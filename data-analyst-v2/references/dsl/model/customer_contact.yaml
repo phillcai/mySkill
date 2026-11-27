@@ -1,0 +1,112 @@
+source_file: app/internal/model/customer_contact.go
+line_count: 64
+imports:
+  - fmt
+  - git.geebento.com/go/smart-cooker/app/internal/constant
+  - github.com/spf13/cast
+  - strings
+  - time
+
+structs:
+  - name: CustomerContactRecord
+    comment: "客户联系记录"
+    table_name: customer_contact_record
+    methods:
+      - "LarkBitableToModel(recordId string, fields map[string]interface{})"
+      - "interfaceToString(v interface{}) string"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "客户名称"
+      - name: Email
+        type: string
+        column: email
+        json: email
+        comment: "邮箱"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "手机号"
+      - name: ZipCode
+        type: string
+        column: zip_code
+        json: zip_code
+        comment: "邮政编码"
+      - name: Address
+        type: string
+        column: address
+        json: address
+        comment: "地址"
+      - name: Comment
+        type: string
+        column: comment
+        json: comment
+        comment: "评论"
+      - name: IsDecisionMaker
+        type: int32
+        column: is_decision_maker
+        json: is_decision_maker
+        comment: "决策"
+      - name: IsIndividual
+        type: int32
+        column: is_individual
+        json: is_individual
+        comment: "个人"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: Source
+        type: int32
+        column: source
+        json: source
+        comment: "来源 1:客户扫码 2:手动添加"
+      - name: Operator
+        type: string
+        column: operator
+        json: operator
+        comment: "操作人"
+      - name: AppToken
+        type: string
+        column: app_token
+        json: app_token
+        comment: "多维表格唯一标识符"
+      - name: TableId
+        type: string
+        column: table_id
+        json: table_id
+        comment: "多维表格数据表的唯一标识符"
+      - name: RecordId
+        type: string
+        column: record_id
+        json: record_id
+        comment: "一条记录的唯一标识"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未联络 1:已联络,无意向 2:已联络,有意向 3:待签订合同 4:已合作"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注信息"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

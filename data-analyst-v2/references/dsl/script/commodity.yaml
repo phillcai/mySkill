@@ -1,0 +1,220 @@
+source_file: app/subcmd/scripts/commodity.go
+line_count: 1328
+functions:
+  - name: SyncCommodityCraftDishes
+    line: 31
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      定时同步商品工艺(1天一次)。
+      遍历所有公司，调用 device_service.Commodity.ReferCraft 同步工艺。
+      有Redis并发锁防止重复刷新。
+    dao_calls:
+      - dao.AdminDao.GetAllCompany
+    service_calls:
+      - device_service.Commodity.ReferCraft
+    notes: ""
+
+  - name: DoPointReportCommodityIdsAlarm
+    line: 51
+    receiver: null
+    params: []
+    returns: [error]
+    logic: |
+      点位库存预警入口。遍历所有监控点位，调用 DoPointReportCommodityIdsAlarmByPoint。
+    dao_calls:
+      - dao.AdminDao.GetAllPointListByMonitor
+    service_calls: []
+    notes: ""
+
+  - name: DoPointReportCommodityIdsAlarmByPoint
+    line: 64
+    receiver: null
+    params: ["ctx *qms.Context", "pointInfo *model.Point"]
+    returns: [error]
+    logic: |
+      单个点位库存预警。
+      1. 获取可售库存和预警配置
+      2. 当前库存 <= 预警阈值 && 当天未预警过 -> 触发
+      3. 已预警但有新补货(AddAmountTime > AlarmTime) -> 再次触发
+      4. 获取当日订单出库数
+      5. 更新预警时间
+      6. 发送Lark业务通知(中英文)
+    dao_calls:
+      - dao.Inventory.SearchPointGoodsSaleStock
+      - dao.PointDao.SearchPointCommodityInventoryAlarm
+      - dao.Inventory.GetInventoryCommodityIdStocks
+      - dao.Commodity.GetByIds
+      - dao.OrderDao.GetPointOrderProductOutNum
+      - dao.GormDB().Transaction
+    service_calls:
+      - alert_notice.AlertNotice.CommonNoticeLarkBusiness
+    notes: ""
+
+  - name: VirtualCommodityShowUv
+    line: 163
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    logic: |
+      统计虚拟商品UV。
+      1. 获取is_virtual=2且status=1的商品
+      2. 检查新客/老客是否都已售罄
+      3. 统计 commodity_virtual_events 的展示UV(event_id=1)
+      4. 新客UV达到 virtualUv*virtualNewCustomer/100 -> 新客售罄
+      5. 老客UV达到 virtualUv*(100-virtualNewCustomer)/100 -> 老客售罄
+      6. 新老都售罄 -> status=2(下架)
+    dao_calls:
+      - dao.GormDB().Where().Find
+      - dao.Commodity.SearchCommodityVirtualSoldout
+      - dao.Commodity.GetCommodityExtendByCommodityId
+      - dao.Commodity.UpdateField
+      - dao.GormDB().Create
+    service_calls: []
+    notes: ""
+
+  - name: RefreshCommodityMenuCategoryId
+    line: 233
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    logic: |
+      刷新商品的菜单分类信息(手动执行一次)。
+      1. 获取所有商品和菜单商品列表
+      2. 统计每个商品在各分类出现次数
+      3. 取出现最多的分类作为商品分类(默认Best Seller)
+      4. 更新 commodity.menu_category_id
+    dao_calls:
+      - dao.Commodity.GetAllCommodityMap
+      - dao.Commodity.GetAllMenuCommodityList
+      - dao.Commodity.GetMenuCategoryByName
+      - dao.Commodity.UpdateCommodityMenuCategoryId
+    service_calls: []
+    notes: "手动执行一次"
+
+  - name: SyncCommodityListToLarkBitable
+    line: 305
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      每小时同步商品列表到Lark多维表格。
+      1. 获取所有商品
+      2. 过滤套餐和打包袋
+      3. 对比已有数据判断是否需要更新
+      4. 有变化时: 清空旧数据 -> 按商品ID排序 -> 批量插入
+      5. 字段: 商品ID, 商品名称, 商品类型, 状态(在售/下架)
+    dao_calls:
+      - dao.Commodity.GetAllCommodityMap
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+    notes: "prd-sg/qa环境"
+
+  - name: UpdateCommodityShelfType
+    line: 402
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    logic: |
+      调料柜商品上架类型修改(需手动执行)。
+      从Lark表格读取商品ID和上架代号 -> 映射到ShelfType -> 更新商品。
+    dao_calls:
+      - dao.Commodity.GetCommodityShelfTypeConf
+      - dao.Commodity.GetById
+      - dao.Commodity.UpdateField
+    service_calls:
+      - lark.Lark.GetCommonNoticeClient
+      - lark.AlertNoticeDevelop
+    notes: "手动执行"
+
+  - name: InitDeviceTemplate
+    line: 665
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    logic: |
+      初始化配置设备模版(手动执行一次)。
+      1. 获取所有设备子柜、模板子柜、模版
+      2. 按 inventoryDeviceShelfConf 配置更新外置调料柜(4种类型)
+      3. 更新3层: admin_ai_template_container_shelf, ai_device_container_shelf, inventory_device_shelf
+      4. 按 xminiInventoryDeviceShelfConf 配置更新内置调料柜
+      5. QA环境保留已有ShelfType，追加新的
+      6. 每50次更新sleep 1秒
+    dao_calls:
+      - dao.DeviceDao.GetAllDeviceContainerMap
+      - dao.TmpDao.GetAllContainerMap
+      - dao.TmpDao.GetAllTmp
+      - dao.TmpDao.GetOpenShelfByContainerId
+      - dao.TmpDao.UpdateShelfById
+      - dao.DeviceDao.GetDeviceListBySpiceCabinetType
+      - dao.DeviceDao.GetContainerShelfByContainerId
+      - dao.DeviceDao.UpdateContainerShelfMap
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.Inventory.UpdateInventoryShelfByShelfId
+      - dao.DeviceDao.GetAllDeviceList
+    service_calls:
+      - lark.AlertNoticeDevelop
+    notes: "手动执行; inventoryDeviceShelfConf定义了4种调料柜类型共200+货道配置"
+
+  - name: CheckSpiceCabinetTemplate
+    line: 1034
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    logic: |
+      每日08:00执行: 调料柜模版校验预警。
+      1. 获取所有设备子柜和商品
+      2. 遍历每个设备的调料柜/内置调料柜
+      3. 检查每个货道上的商品ShelfType是否在货道ShelfTypes中
+      4. 不匹配时生成预警消息
+      5. 限流(5/秒)发送Lark通知给相关人员
+    dao_calls:
+      - dao.DeviceDao.GetAllDeviceContainerMap
+      - dao.Commodity.GetAllCommodity
+      - dao.DeviceDao.GetAllDeviceList
+      - dao.Commodity.GetCommodityShelfTypeConf
+      - dao.Inventory.FindCabinetInventoryShelfList
+      - dao.PointDao.GetPointInfoByDeviceId
+    service_calls:
+      - alert_notice.AlertNotice.CommonNoticeLarkUser
+    notes: "仅prd-sg环境; 使用ratelimit限流"
+
+  - name: CheckMenuCommodity
+    line: 1172
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    logic: |
+      每日09:30执行: 菜品校验预警。
+      检查清真点位(isHalal=1)是否激活了非清真商品(brand.isHalal!=1)。
+      有违规时发送Lark告警。
+    dao_calls:
+      - dao.Commodity.GetAllMenuMap
+      - dao.PointDao.SearchPointListAll
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.Commodity.GetAllCommodityMap
+      - dao.Commodity.GetMenuCommodityList
+    service_calls:
+      - lark.AlertNoticeDevelop
+    notes: "仅校验开业中/待开业的清真点位"
+
+  - name: AutoRemoveCommodityTag
+    line: 1254
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    logic: |
+      每日00:00执行: 自动移除商品的New Arrival标签(30天前)。
+      1. 获取所有 tagId=NewArrival 的商品
+      2. 获取最近一次tag_id变更记录
+      3. 变更时间超过30天 -> 移除标签(tagId=None)
+      4. 记录操作日志
+    dao_calls:
+      - dao.Commodity.GetAllCommodityMap
+      - dao.Commodity.GetLastCommodityUpdateLogList
+      - dao.Commodity.UpdateField
+      - dao.Commodity.SaveCommodityUpdateLog
+    service_calls:
+      - lark.AlertNoticeDevelop
+    notes: ""

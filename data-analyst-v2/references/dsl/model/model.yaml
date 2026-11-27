@@ -1,0 +1,2607 @@
+source_file: model/model.go
+line_count: 1435
+
+structs:
+  - name: AiDeviceAlarm
+    line: 17
+    fields:
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 18
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        line: 19
+      - name: PointName
+        type: string
+        column: point_name
+        json: point_name
+        line: 20
+      - name: ErrorCode
+        type: int32
+        column: error_code
+        json: error_code
+        comment: 异常码
+        line: 21
+      - name: AlarmEmail
+        type: string
+        column: alarm_email
+        json: alarm_email
+        comment: 点位报警邮箱
+        line: 22
+      - name: HeartbeatTime
+        type: time.Time
+        column: heartbeat_time
+        json: heartbeat_time
+        comment: 心跳时间
+        line: 23
+      - name: OrderNotifyEmail
+        type: string
+        column: order_notify_email
+        json: order_notify_email
+        comment: 订单通知邮箱
+        line: 24
+      - name: VersionCode
+        type: string
+        column: version_code
+        json: version_code
+        comment: 版本号
+        line: 25
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        line: 26
+  - name: AiDevice
+    table: ai_device
+    line: 28
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 29
+      - name: Name
+        type: string
+        column: name
+        json: name
+        line: 30
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 0未激活 1已激活（正常运行） -1异常
+        line: 31
+      - name: BindTime
+        type: time.Time
+        column: bind_time
+        json: bind_time
+        line: 32
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 33
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 34
+      - name: Imei
+        type: string
+        column: imei
+        json: imei
+        comment: 设备imei码
+        line: 35
+      - name: DeviceType
+        type: int32
+        column: device_type
+        json: device_type
+        comment: "设备类型；0:未知款 1:X系列 2:Y系列 5:Xmini 7:X1.5 8:饮料机 9:果昔机"
+        line: 36
+      - name: DeviceKey
+        type: string
+        column: device_key
+        json: device_key
+        comment: 设备密钥
+        line: 37
+      - name: TmpId
+        type: int32
+        column: tmp_id
+        json: tmp_id
+        comment: 绑定的模板id
+        line: 38
+      - name: DrinkTmpId
+        type: int32
+        column: drink_tmp_id
+        json: drink_tmp_id
+        comment: 饮料机模板id
+        line: 39
+      - name: SelfTmpId
+        type: int32
+        column: self_tmp_id
+        json: self_tmp_id
+        comment: 内置调料模板id
+        line: 40
+      - name: DeviceCode
+        type: string
+        column: device_code
+        json: device_code
+        comment: 设备编码
+        line: 41
+      - name: HeartbeatTime
+        type: time.Time
+        column: heartbeat_time
+        json: heartbeat_time
+        comment: 心跳时间
+        line: 42
+      - name: TempType
+        type: int32
+        column: temp_type
+        json: temp_type
+        comment: 温度档位 0：240 1：280
+        line: 43
+      - name: PackageType
+        type: int32
+        column: package_type
+        json: package_type
+        comment: "打包结构 0:不分包 1:2个一包不能两菜，2:2个一包任意"
+        line: 44
+      - name: HasMicrowave
+        type: int32
+        column: has_microwave
+        json: has_microwave
+        comment: 是否有使用微波仓
+        line: 45
+      - name: CookNum
+        type: int32
+        column: cook_num
+        json: cook_num
+        comment: 炒菜仓数量
+        line: 46
+      - name: WeiboNum
+        type: int32
+        column: weibo_num
+        json: weibo_num
+        comment: 微波仓数量
+        line: 47
+      - name: PackNum
+        type: int32
+        column: pack_num
+        json: pack_num
+        comment: 打包仓数
+        line: 48
+      - name: PutoutNum
+        type: int32
+        column: putout_num
+        json: putout_num
+        comment: "出餐口数 出餐口 类型 1:普通 2:滑道 3 滑道带检测 4:丰巢柜"
+        line: 49
+      - name: BufferNum
+        type: int32
+        column: buffer_num
+        json: buffer_num
+        comment: 缓冲仓数
+        line: 50
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 51
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        line: 52
+      - name: FirmwareVersion
+        type: string
+        column: firmware_version
+        json: firmware_version
+        comment: 炒菜固件版本号
+        line: 53
+      - name: VersionCode
+        type: string
+        column: version_code
+        json: version_code
+        comment: 版本号
+        line: 54
+      - name: SystemPassword
+        type: string
+        column: system_password
+        json: system_password
+        comment: 设备设置页面密码
+        line: 55
+      - name: ErrorCode
+        type: int32
+        column: error_code
+        json: error_code
+        comment: 异常码
+        line: 56
+      - name: ErrorTime
+        type: time.Time
+        column: error_time
+        json: error_time
+        comment: 异常发生时间
+        line: 57
+      - name: MainVersion
+        type: string
+        column: main_version
+        json: main_version
+        comment: 主控版本
+        line: 58
+      - name: DeviceVersion
+        type: string
+        column: device_version
+        json: device_version
+        comment: 设备版本
+        line: 59
+      - name: WechatQr
+        type: string
+        column: wechat_qr
+        json: wechat_qr
+        comment: 微信二维码
+        line: 60
+      - name: PaymentType
+        type: int32
+        column: payment_type
+        json: payment_type
+        comment: "支付方式 9:adyen 12:nets 14:ascan"
+        line: 61
+      - name: PayDevice
+        type: string
+        column: pay_device
+        json: pay_device
+        comment: 支付设备号
+        line: 62
+      - name: MagneticNum
+        type: int32
+        column: magnetic_num
+        json: magnetic_num
+        comment: 电磁仓数
+        line: 63
+      - name: OpenConfigSync
+        type: int32
+        column: open_config_sync
+        json: open_config_sync
+        comment: 是否开启配置同步
+        line: 64
+      - name: PackType
+        type: int32
+        column: pack_type
+        json: pack_type
+        comment: "打包仓类型 1弹簧装置,2电动装置"
+        line: 65
+      - name: SpiceCabinetType
+        type: int32
+        column: spice_cabinet_type
+        json: spice_cabinet_type
+        comment: "调料柜类型 1旧五易调料柜,2:赤普调料柜 3:伍易调料柜 4:赤普饮料柜 5:自研冷食柜"
+        line: 66
+      - name: PowerControl
+        type: int32
+        column: power_control
+        json: power_control
+        comment: "电流控制 0:单电源三相电 1:双电源双11A"
+        line: 67
+      - name: DeviceNumber
+        type: string
+        column: device_number
+        json: device_number
+        comment: 设备唯一码
+        line: 68
+      - name: TemporaryNum
+        type: int32
+        column: temporary_num
+        json: temporary_num
+        comment: 暂存仓数
+        line: 69
+      - name: OutputTablewareNum
+        type: int32
+        column: output_tableware_num
+        json: output_tableware_num
+        comment: 出餐具口数
+        line: 71
+      - name: SingleCabinetVersion
+        type: string
+        column: single_cabinet_version
+        json: single_cabinet_version
+        comment: 丰巢柜版本
+        line: 72
+      - name: SpiceCabinetVersion
+        type: string
+        column: spice_cabinet_version
+        json: spice_cabinet_version
+        comment: 调料柜版本
+        line: 73
+      - name: WaveType
+        type: int32
+        column: wave_type
+        json: wave_type
+        comment: "微波类型 1:固定功率 2:非固定功率"
+        line: 74
+      - name: IsMultiChannel
+        type: int32
+        column: is_multi_channel
+        json: is_multi_channel
+        comment: 是否双微波组合货道机器
+        line: 75
+      - name: LastIp
+        type: string
+        column: last_ip
+        json: last_ip
+        comment: 最后一次ip
+        line: 76
+      - name: ControlSystem
+        type: int32
+        column: control_system
+        json: control_system
+        comment: "控制系统 0:默认mcu控制 1:app控制"
+        line: 77
+      - name: ControlStock
+        type: int32
+        column: control_stock
+        json: control_stock
+        comment: "控制库存 0:默认服务端控制 1:app控制"
+        line: 78
+    methods:
+      - name: TableName
+        returns: string
+        value: ai_device
+        line: 81
+      - name: GetTmpName
+        returns: "(tmpName, devicemodelName string)"
+        line: 84
+      - name: GetDeviceModelName
+        returns: string
+        line: 117
+      - name: GetDeviceModel
+        returns: int32
+        line: 133
+  - name: AiDeviceContainer
+    table: ai_device_container
+    line: 173
+    comment: 子货柜
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 174
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 智能零售柜id
+        line: 175
+      - name: ContainerType
+        type: int32
+        column: container_type
+        json: container_type
+        comment: "子柜类型 1冷柜,3:外置调料柜 4:内置调料柜"
+        line: 176
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        line: 177
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 178
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 179
+      - name: ContainerName
+        type: string
+        column: container_name
+        json: container_name
+        line: 180
+    methods:
+      - name: TableName
+        returns: string
+        value: ai_device_container
+        line: 183
+  - name: AiDeviceContainerShelf
+    table: ai_device_container_shelf
+    line: 187
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 188
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 智能零售柜id
+        line: 189
+      - name: ContainerId
+        type: int32
+        column: container_id
+        json: container_id
+        comment: 子柜自增id
+        line: 190
+      - name: ShelfType
+        type: int32
+        column: shelf_type
+        json: shelf_type
+        comment: "货道类型 1:大盒 2:小盒 4餐具 3大料 5 中料 6小料"
+        line: 191
+      - name: ShelfTypes
+        type: string
+        column: shelf_types
+        json: shelf_types
+        comment: "上架货道规格 1:大盒(Z) 4:餐具(A) 8:花生，辣椒(B) 9:黑汁(C) 10:萝卜(D) 11:鸡胸肉(E) 12:莎莎酱(N) 13:水(F) 14:高瘦饮料(G) 15:高瘦碳酸饮料(H) 16:正常高饮料(I) 17:正常高碳酸饮料(J) 18:红牛(K) 19:甜品(L) 20:大福(M) 21:盒装高廋饮料(O)"
+        line: 192
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+        comment: 货道id(连续)
+        line: 193
+      - name: ChannelNum
+        type: int32
+        column: channel_num
+        json: channel_num
+        comment: 通道号(1-100 不连续)
+        line: 194
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 195
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 196
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 197
+      - name: LaneType
+        type: int32
+        column: lane_type
+        json: lane_type
+        comment: "0:弹簧 1推板"
+        line: 198
+    methods:
+      - name: TableName
+        returns: string
+        value: ai_device_container_shelf
+        line: 201
+  - name: BookedConfig
+    table: booked_config
+    line: 205
+    fields:
+      - name: Id
+        type: int
+        column: id
+        json: id
+        primary_key: true
+        line: 206
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 智能零售柜id
+        line: 207
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 208
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 209
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 210
+      - name: CookerNum
+        type: int32
+        column: cooker_num
+        json: cooker_num
+        line: 211
+      - name: CookerTime
+        type: int32
+        column: cooker_time
+        json: cooker_time
+        line: 212
+    methods:
+      - name: TableName
+        returns: string
+        value: booked_config
+        line: 215
+  - name: BookedInfo
+    table: booked_info
+    line: 219
+    fields:
+      - name: Id
+        type: int
+        column: id
+        json: id
+        primary_key: true
+        line: 220
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 221
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 智能零售柜id
+        line: 222
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 223
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 224
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 225
+      - name: BookedTimeId
+        type: int32
+        column: booked_time_id
+        json: booked_time_id
+        line: 226
+      - name: BookedTimeBegin
+        type: time.Time
+        column: booked_time_begin
+        json: booked_time_begin
+        line: 227
+      - name: BookedDay
+        type: string
+        column: booked_day
+        json: booked_day
+        line: 228
+      - name: BookedNum
+        type: int32
+        column: booked_num
+        json: booked_num
+        line: 229
+      - name: BookedTimeMark
+        type: string
+        column: booked_time_mark
+        json: booked_time_mark
+        line: 230
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 231
+      - name: SendTime
+        type: time.Time
+        column: send_time
+        json: send_time
+        comment: 发送履约时间
+        line: 232
+      - name: CookedBeginTime
+        type: time.Time
+        column: cooked_begin_time
+        json: cooked_begin_time
+        comment: 开始炒制时间
+        line: 233
+      - name: LockedTime
+        type: int64
+        column: locked_time
+        json: locked_time
+        comment: 锁定时间戳
+        line: 234
+      - name: OrderProductIds
+        type: string
+        column: order_product_ids
+        json: order_product_ids
+        comment: 重新推送的订单商品id
+        line: 235
+    methods:
+      - name: TableName
+        returns: string
+        value: booked_info
+        line: 238
+  - name: BookedAllotTrainLog
+    line: 271
+    comment: "CREATE TABLE `booked_allot_train_log` ( `id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'id', `device_id` int(11) NOT NULL DEFAULT '0' COMMENT '设备id', `booked_date` int(11) unsigned NOT NULL DEFAULT '20230102' COMMENT '预约日期', `booked_time` smallint(8) unsigned NOT NULL DEFAULT '1100' COMMENT '预约开始时间段每半小时分割', `order_product_id` int(11) NOT NULL DEFAULT '0' COMMENT '制作商品id', `order_no` varchar(64) COLLATE utf8_unicode_ci NOT NULL DEFAULT '0' COMMENT '计算天车的订单号', `take_package` varchar(64) COLLATE utf8_unicode_ci NOT NULL DEFAULT '0' COMMENT '订单包裹号', `craft_time` int(11) DEFAULT '0' COMMENT '工艺时长', `cooker_type` int(11) DEFAULT '0' COMMENT '1:F1 2:微波 3:冷菜', `is_out` tinyint(4) NOT NULL DEFAULT '0' COMMENT '0：冷柜取餐到缓存 1：出微波仓到暂存 2：出微波仓到打包 3：进微波仓 4 进发热仓 5:出发热仓到打包 6:出发热仓到暂存 7:暂存到打包 8:打包到出餐 9:副柜出冷菜', `start_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `end_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `shelf_id` int(11) NOT NULL DEFAULT '0' COMMENT '操作货架id或发热仓号', `real_start_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `real_end_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `real_shelf_id` int(11) NOT NULL DEFAULT '0' COMMENT '实际操作货架id或发热仓号', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', PRIMARY KEY (`id`), KEY `inx-create` (`create_time`), KEY `inx-reserve` (`booked_date`,`booked_time`), KEY `inx-device` (`device_id`), KEY `inx-order` (`order_no`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='预约天车使用排单表'; alter table booked_allot_train_logs add COLUMN  `org_start_time` timestamp NULL DEFAULT '0000-00-00 00:00:00' COMMENT '原始开始时间'; alter table booked_allot_train_logs add COLUMN   `org_end_time` timestamp NULL DEFAULT '0000-00-00 00:00:00' COMMENT '原始结束时间'; 预约天车使用排单表"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 272
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 智能零售柜id
+        line: 273
+      - name: BookedDate
+        type: int32
+        column: booked_date
+        json: booked_date
+        line: 274
+      - name: BookedTime
+        type: int32
+        column: booked_time
+        json: booked_time
+        line: 275
+      - name: OrderProductId
+        type: int32
+        column: order_product_id
+        json: order_product_id
+        line: 276
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 277
+      - name: TakePackage
+        type: string
+        column: take_package
+        json: take_package
+        line: 278
+      - name: CraftTime
+        type: int32
+        column: craft_time
+        json: craft_time
+        comment: 工艺时长
+        line: 279
+      - name: CookerType
+        type: int32
+        column: cooker_type
+        json: cooker_type
+        comment: "1:F1 2:微波 3:冷菜"
+        line: 280
+      - name: IsOut
+        type: int32
+        column: is_out
+        json: is_out
+        comment: "0：冷柜取餐到缓存 1：进微波仓 2：出微波仓到打包 3：出微波仓到暂存 4 进发热仓 5:出发热仓到打包 6:出发热仓到暂存 7:暂存到打包 8:打包到出餐 9:副柜出冷菜"
+        line: 281
+      - name: OpType
+        type: int32
+        column: op_type
+        json: op_type
+        comment: "操作位置 0:冷柜天车 1:副柜天车 2:打包台"
+        line: 282
+      - name: CaleTime
+        type: time.Time
+        column: cale_time
+        json: cale_time
+        comment: 计算
+        line: 283
+      - name: StartTime
+        type: time.Time
+        column: start_time
+        json: start_time
+        line: 284
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        line: 285
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+        line: 286
+      - name: RealStartTime
+        type: time.Time
+        column: real_start_time
+        json: real_start_time
+        line: 287
+      - name: RealEndTime
+        type: time.Time
+        column: real_end_time
+        json: real_end_time
+        line: 288
+      - name: RealShelfId
+        type: int32
+        column: real_shelf_id
+        json: real_shelf_id
+        line: 289
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 290
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 291
+      - name: OrgStartTime
+        type: time.Time
+        column: org_start_time
+        json: org_start_time
+        line: 292
+      - name: OrgEndTime
+        type: time.Time
+        column: org_end_time
+        json: org_end_time
+        line: 293
+      - name: BookedStartTime
+        type: int64
+        column: booked_start_time
+        json: booked_start_time
+        comment: 预约开始时间
+        line: 294
+  - name: BookedAllotTrainTimeInfo
+    line: 297
+    fields:
+      - name: StartTime1
+        type: int64
+        json: start_time_1
+        comment: 冷柜取盒时间
+        line: 298
+      - name: StartTime2
+        type: int64
+        json: start_time_2
+        comment: 副柜送盒时间
+        line: 299
+      - name: StartTime3
+        type: int64
+        json: start_time_3
+        comment: 副柜出盒时间
+        line: 300
+      - name: StartTime4
+        type: int64
+        json: start_time_4
+        comment: 打包台送盒时间
+        line: 301
+  - name: Order
+    table: "`order`"
+    line: 304
+    fields:
+      - name: Id
+        type: int
+        column: id
+        json: id
+        primary_key: true
+        line: 305
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 306
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 智能零售柜id
+        line: 307
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 308
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 309
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 310
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 311
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: 用户id
+        line: 312
+      - name: CancelTime
+        type: time.Time
+        column: cancel_time
+        json: cancel_time
+        line: 313
+      - name: CookNum
+        type: int32
+        column: cook_num
+        json: cook_num
+        comment: 剩余锁定打包袋个数
+        line: 314
+      - name: TotalPrice
+        type: int32
+        column: total_price
+        json: total_price
+        comment: 总金额-分(含税)
+        line: 315
+      - name: DiscountPrice
+        type: int32
+        column: discount_price
+        json: discount_price
+        comment: 优惠金额-分
+        line: 316
+      - name: PayPrice
+        type: int32
+        column: pay_price
+        json: pay_price
+        comment: 应付金额-分(含税)
+        line: 317
+      - name: RefundPrice
+        type: int32
+        column: refund_price
+        json: refund_price
+        comment: 已退金额-分
+        line: 318
+      - name: Source
+        type: int32
+        column: source
+        json: source
+        comment: 订单来源0：小程序，1：美团外卖
+        line: 319
+      - name: PackingAmount
+        type: int32
+        column: packing_amount
+        json: packing_amount
+        comment: 餐盒费-分
+        line: 320
+      - name: RefundStatus
+        type: int32
+        column: refund_status
+        json: refund_status
+        comment: 退款状态：0默认，1：退款中，2：退款成功，3：订单取消退款成功，4：退款申请中，-1：退款失败
+        line: 321
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: 手机号
+        line: 322
+      - name: Paid
+        type: int32
+        column: paid
+        json: paid
+        comment: 实付金额-分
+        line: 323
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: 备注
+        line: 324
+      - name: OpTake
+        type: string
+        column: op_take
+        json: op_take
+        comment: 外卖取餐号
+        line: 325
+      - name: OpOrderNo
+        type: string
+        column: op_order_no
+        json: op_order_no
+        comment: 外卖订单号
+        line: 326
+      - name: TakeCode
+        type: string
+        column: take_code
+        json: take_code
+        comment: 取餐号
+        line: 327
+      - name: LockStatus
+        type: int32
+        column: lock_status
+        json: lock_status
+        comment: "1:下单锁定库存，2:释放锁定"
+        line: 328
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        comment: 支付时间
+        line: 329
+      - name: IsFirstOrder
+        type: int32
+        column: is_first_order
+        json: is_first_order
+        comment: "是否首单1：首单，2:不是首单"
+        line: 330
+      - name: TakeTime
+        type: time.Time
+        column: take_time
+        json: take_time
+        comment: 取餐时间
+        line: 331
+      - name: CostPrice
+        type: int32
+        column: cost_price
+        json: cost_price
+        comment: 成本
+        line: 332
+      - name: ErrReason
+        type: string
+        column: err_reason
+        json: err_reason
+        comment: 异常原因
+        line: 333
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户
+        line: 334
+      - name: PaymentType
+        type: int32
+        column: payment_type
+        json: payment_type
+        comment: "0:刷卡 1：微信扫码"
+        line: 335
+      - name: ErrOperatorId
+        type: int32
+        column: err_operator_id
+        json: err_operator_id
+        comment: 异常处理人id
+        line: 336
+      - name: ErrOperatorTime
+        type: time.Time
+        column: err_operator_time
+        json: err_operator_time
+        comment: 异常处理时间
+        line: 337
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商id
+        line: 338
+      - name: OrderMode
+        type: int32
+        column: order_mode
+        json: order_mode
+        comment: "订单模式 1:正常模式 2:测试下单模式"
+        line: 339
+      - name: TicketPrice
+        type: int32
+        column: ticket_price
+        json: ticket_price
+        comment: 优惠券优惠价格
+        line: 340
+      - name: AppReceiveTime
+        type: time.Time
+        column: app_receive_time
+        json: app_receive_time
+        comment: app接单时间
+        line: 341
+      - name: GiftCardPrice
+        type: int32
+        column: gift_card_price
+        json: gift_card_price
+        comment: 礼品卡金额
+        line: 342
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        comment: 支付方式id
+        line: 343
+      - name: TaxPrice
+        type: int32
+        column: tax_price
+        json: tax_price
+        comment: 税费-分
+        line: 344
+      - name: ActivityPrice
+        type: int32
+        column: activity_price
+        json: activity_price
+        comment: 活动优惠-分
+        line: 345
+      - name: ErrorTime
+        type: time.Time
+        column: error_time
+        json: error_time
+        comment: 异常上报时间
+        line: 346
+      - name: FeePrice
+        type: int32
+        column: fee_price
+        json: fee_price
+        comment: 支付产生的手续费
+        line: 347
+      - name: PickupCode
+        type: int64
+        column: pickup_code
+        json: pickup_code
+        comment: 取餐码
+        line: 348
+      - name: ScreenId
+        type: int32
+        column: screen_id
+        json: screen_id
+        comment: 屏幕Id
+        line: 349
+      - name: GiftCardTax
+        type: int32
+        column: gift_card_tax
+        json: gift_card_tax
+        comment: 礼品卡税
+        line: 350
+    methods:
+      - name: TableName
+        returns: string
+        value: "`order`"
+        line: 360
+      - name: GetStatusMsg
+        returns: string
+        line: 363
+  - name: OrderProduct
+    table: order_product
+    line: 403
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 404
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 405
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        line: 406
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        line: 407
+      - name: SpuId
+        type: int64
+        column: spu_id
+        json: spu_id
+        line: 408
+      - name: SaveContainerId
+        type: int32
+        column: save_container_id
+        json: save_container_id
+        comment: 子柜自增id-商品存放
+        line: 409
+      - name: SaveShelfId
+        type: int32
+        column: save_shelf_id
+        json: save_shelf_id
+        comment: 货道id(连续)-商品存放
+        line: 410
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:等待付款，1：已付款-等待炒制,2炒制中,3:炒制完成,4放入存餐柜,5开始打包，6打包完成，7放入取餐口，8已取走 11:推送给设备 12:设备接收放入缓冲队列 13:移到缓存区"
+        line: 411
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 412
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 413
+      - name: TakeContainerId
+        type: int32
+        column: take_container_id
+        json: take_container_id
+        comment: 子柜自增id-取餐
+        line: 414
+      - name: TakeShelfId
+        type: int32
+        column: take_shelf_id
+        json: take_shelf_id
+        comment: 货道id(连续)-取餐
+        line: 415
+      - name: CookerType
+        type: int32
+        column: cooker_type
+        json: cooker_type
+        comment: 1炒菜机/2微波炉 3无需炒制
+        line: 416
+      - name: CommodityType
+        type: int32
+        column: commodity_type
+        json: commodity_type
+        comment: "1:盒菜货道 2:米饭货道 3调料货道 4餐具货道5 饮料货道"
+        line: 417
+      - name: NeedCook
+        type: int32
+        column: need_cook
+        json: need_cook
+        comment: 是否在一体机内
+        line: 418
+      - name: TakeCode
+        type: string
+        column: take_code
+        json: take_code
+        comment: 取餐号
+        line: 419
+      - name: TakeCodeNum
+        type: string
+        column: take_code_num
+        json: take_code_num
+        comment: 取餐序号
+        line: 420
+      - name: ProductPrice
+        type: int32
+        column: product_price
+        json: product_price
+        comment: 商品价格-分
+        line: 421
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: 商品名字
+        line: 422
+      - name: PackingAmount
+        type: int32
+        column: packing_amount
+        json: packing_amount
+        comment: 餐盒费-分
+        line: 423
+      - name: CommodityImage
+        type: string
+        column: commodity_image
+        json: commodity_image
+        comment: 下单时的图片
+        line: 424
+      - name: LockedTime
+        type: time.Time
+        column: locked_time
+        json: locked_time
+        comment: 商品标记货道的时间
+        line: 425
+      - name: IsWmsOut
+        type: int32
+        column: is_wms_out
+        json: is_wms_out
+        comment: wms是否出库0：未出库，1：已出库
+        line: 426
+      - name: ErrorNum
+        type: int32
+        column: error_num
+        json: error_num
+        comment: 错误次数
+        line: 427
+      - name: Source
+        type: int32
+        column: source
+        json: source
+        comment: "来源 0:订单 1:重新炒制"
+        line: 428
+      - name: CookedTime
+        type: int32
+        column: cooked_time
+        json: cooked_time
+        comment: 炒制完成后在发热仓逗留时间
+        line: 429
+      - name: DealPid
+        type: int32
+        column: deal_pid
+        json: deal_pid
+        comment: 重新炒制id
+        line: 430
+      - name: DealTime
+        type: time.Time
+        column: deal_time
+        json: deal_time
+        comment: 处理时间
+        line: 431
+      - name: ErrorTime
+        type: time.Time
+        column: error_time
+        json: error_time
+        comment: 异常时间
+        line: 432
+      - name: CookState
+        type: int32
+        column: cook_state
+        json: cook_state
+        comment: "硬件炒制的状态 1:prepareCook, 2:startCook, 3:finishCook"
+        line: 433
+      - name: MappingCode
+        type: int32
+        column: mapping_code
+        json: mapping_code
+        comment: 映射码
+        line: 434
+      - name: PriceUnit
+        type: int32
+        column: price_unit
+        json: price_unit
+        comment: 单位
+        line: 435
+      - name: CraftCode
+        type: string
+        column: craft_code
+        json: craft_code
+        comment: 工艺码
+        line: 436
+      - name: CraftTime
+        type: int32
+        column: craft_time
+        json: craft_time
+        comment: 工艺时长
+        line: 437
+      - name: SupplyPrice
+        type: int32
+        column: supply_price
+        json: supply_price
+        comment: 商品供应价格-分-投资商
+        line: 438
+      - name: SupplyPriceUnit
+        type: int32
+        column: supply_price_unit
+        json: supply_price_unit
+        comment: "单位 0:人民币 1:新元 2:美元"
+        line: 439
+      - name: LockedState
+        type: int32
+        column: locked_state
+        json: locked_state
+        comment: "1:锁定 2：解锁"
+        line: 440
+      - name: FromCommodityId
+        type: int32
+        column: from_commodity_id
+        json: from_commodity_id
+        comment: 调料关联商品id
+        line: 441
+      - name: DishesTime
+        type: int64
+        column: dishes_time
+        json: dishes_time
+        comment: 预计出仓时间
+        line: 442
+      - name: CookShelfId
+        type: int32
+        column: cook_shelf_id
+        json: cook_shelf_id
+        comment: 炒制仓位id
+        line: 443
+      - name: TicketPrice
+        type: int32
+        column: ticket_price
+        json: ticket_price
+        comment: 优惠券金额-分
+        line: 444
+      - name: PlatformSupplyPrice
+        type: int32
+        column: platform_supply_price
+        json: platform_supply_price
+        comment: 平台供应价格-分
+        line: 445
+      - name: HasAgreement
+        type: int32
+        column: has_agreement
+        json: has_agreement
+        comment: "是否履约 1:履约 2:未履约 用来标记异常订单"
+        line: 446
+      - name: MealId
+        type: int32
+        column: meal_id
+        json: meal_id
+        comment: 套餐id
+        line: 447
+      - name: GiftCardPrice
+        type: int32
+        column: gift_card_price
+        json: gift_card_price
+        comment: 礼品卡金额
+        line: 448
+      - name: DelayStatus
+        type: int32
+        column: delay_status
+        json: delay_status
+        comment: "滞留处理状态 0未处理,1已回库,2已废弃"
+        line: 449
+      - name: PayPrice
+        type: int32
+        column: pay_price
+        json: pay_price
+        comment: 在线应付金额-分(不含税)
+        line: 450
+      - name: ClearanceStatus
+        type: int32
+        column: clearance_status
+        json: clearance_status
+        comment: "清仓状态0:未清 1:清仓中,2已清-已履约,3:已清-废弃,4:已清-回库,5:丰巢清仓,-1失败"
+        line: 451
+      - name: TaxPrice
+        type: int32
+        column: tax_price
+        json: tax_price
+        comment: 分摊的税额
+        line: 452
+      - name: FreeType
+        type: int32
+        column: free_type
+        json: free_type
+        comment: "免费类型 1:会员免费 2第二个月半价 3:活动不计费"
+        line: 453
+      - name: TakeoutTime
+        type: time.Time
+        column: takeout_time
+        json: takeout_time
+        comment: 丰巢柜取出时间
+        line: 454
+      - name: TakeinTime
+        type: time.Time
+        column: takein_time
+        json: takein_time
+        comment: 丰巢柜放入时间
+        line: 455
+      - name: KitchenCosts
+        type: int32
+        column: kitchen_costs
+        json: kitchen_costs
+        comment: 厨房成本
+        line: 456
+      - name: ActivityPrice
+        type: int32
+        column: activity_price
+        json: activity_price
+        comment: 活动优惠金额
+        line: 457
+      - name: ExpiredAutoOut
+        type: int32
+        column: expired_auto_out
+        json: expired_auto_out
+        comment: "超时自动出 1:已自动出 2:已超时"
+        line: 458
+      - name: IsHelped
+        type: int32
+        column: is_helped
+        json: is_helped
+        comment: "是否协助出餐 1:已协助 0:未协助"
+        line: 459
+      - name: CommodityExpirationTime
+        type: string
+        column: commodity_expiration_time
+        json: commodity_expiration_time
+        line: 460
+      - name: GiftCardTax
+        type: int32
+        column: gift_card_tax
+        json: gift_card_tax
+        comment: 礼品卡税
+        line: 461
+      - name: TallyRecordId
+        type: int32
+        column: tally_record_id
+        json: tally_record_id
+        comment: 商品出库时的上架来源 tallyman_operation_record.id
+        line: 462
+    methods:
+      - name: TableName
+        returns: string
+        value: order_product
+        line: 466
+      - name: GetErrMsgByErrorNum
+        returns: string
+        params: errorNum int32
+        line: 470
+      - name: GetErrMsgByErrorNumByLang
+        returns: string
+        params: "errorNum int32, lang string"
+        line: 475
+      - name: GetErrMsg
+        returns: string
+        line: 731
+      - name: GetErrMsgByLang
+        returns: string
+        params: lang string
+        line: 736
+      - name: GetStatusMsg
+        returns: string
+        line: 740
+      - name: GetStatusMsgByLang
+        returns: string
+        params: lang string
+        line: 745
+      - name: GetStatusDesc
+        returns: string
+        line: 862
+      - name: GetStatusDescByLang
+        returns: string
+        params: lang string
+        line: 867
+  - name: AiTemplate
+    table: admin_ai_template
+    line: 927
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 928
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 929
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 930
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 931
+      - name: DeviceType
+        type: int32
+        column: device_type
+        json: device_type
+        comment: "设备类型 1:X系列 2:Y系列 5:xmini 7:x1.5 8:调料柜/饮料柜 9果昔机"
+        line: 932
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: 模板名称
+        line: 933
+      - name: DeviceDesc
+        type: string
+        column: device_desc
+        json: device_desc
+        comment: 设备型号
+        line: 934
+      - name: CookNum
+        type: int32
+        column: cook_num
+        json: cook_num
+        comment: 炒菜仓数量
+        line: 935
+      - name: WeiboNum
+        type: int32
+        column: weibo_num
+        json: weibo_num
+        comment: 微波仓数量
+        line: 936
+      - name: PackNum
+        type: int32
+        column: pack_num
+        json: pack_num
+        comment: 打包仓数
+        line: 937
+      - name: PutoutNum
+        type: int32
+        column: putout_num
+        json: putout_num
+        comment: 出餐口类型 1单出餐口，2、3电动滑道  4丰巢柜 5双出餐口
+        line: 938
+      - name: BufferNum
+        type: int32
+        column: buffer_num
+        json: buffer_num
+        comment: 缓存区
+        line: 939
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        line: 940
+      - name: MagneticNum
+        type: int32
+        column: magnetic_num
+        json: magnetic_num
+        comment: 电磁仓数
+        line: 941
+      - name: PackType
+        type: int32
+        column: pack_type
+        json: pack_type
+        comment: "打包仓类型 1弹簧装置,2电动装置"
+        line: 942
+      - name: SpiceCabinetType
+        type: int32
+        column: spice_cabinet_type
+        json: spice_cabinet_type
+        comment: "调料柜类型 1:旧五易调料柜,2:赤普调料柜 3:伍易调料柜 4:赤普饮料柜 5:自研冷食柜 6内置调料柜"
+        line: 943
+      - name: StorageNum
+        type: int32
+        column: storage_num
+        json: storage_num
+        comment: 丰巢柜数量
+        line: 944
+      - name: TemporaryNum
+        type: int32
+        column: temporary_num
+        json: temporary_num
+        comment: 暂存仓数
+        line: 945
+      - name: OutputTablewareNum
+        type: int32
+        column: output_tableware_num
+        json: output_tableware_num
+        comment: 出餐具口数
+        line: 947
+      - name: WaveType
+        type: int32
+        column: wave_type
+        json: wave_type
+        comment: "微波类型 1:固定功率 2:非固定功率"
+        line: 948
+    methods:
+      - name: TableName
+        returns: string
+        value: admin_ai_template
+        line: 951
+  - name: AiTemplateContainer
+    table: admin_ai_template_container
+    line: 955
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 956
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 957
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 958
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 959
+      - name: TmpId
+        type: int32
+        column: tmp_id
+        json: tmp_id
+        comment: 模板id
+        line: 960
+      - name: ContainerType
+        type: int32
+        column: container_type
+        json: container_type
+        comment: "子柜类型 1冷柜,2副柜 3:外置调料柜 4:内置调料柜"
+        line: 961
+      - name: ContainerName
+        type: string
+        column: container_name
+        json: container_name
+        line: 962
+    methods:
+      - name: TableName
+        returns: string
+        value: admin_ai_template_container
+        line: 965
+  - name: AiTemplateContainerShelf
+    table: admin_ai_template_container_shelf
+    line: 969
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 970
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 货道状态 0可用 1不可用
+        line: 971
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 972
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 973
+      - name: TmpId
+        type: int32
+        column: tmp_id
+        json: tmp_id
+        comment: 模板id
+        line: 974
+      - name: ContainerId
+        type: int32
+        column: container_id
+        json: container_id
+        comment: 子柜模板自增id
+        line: 975
+      - name: ShelfType
+        type: int32
+        column: shelf_type
+        json: shelf_type
+        comment: "货道类型（1:冷藏仓，2：炒菜仓，3：微波仓，4：存餐仓，5：打包仓，6：出餐口）"
+        line: 976
+      - name: ShelfTypes
+        type: string
+        column: shelf_types
+        json: shelf_types
+        comment: "上架货道规格 1:大盒(Z) 4:餐具(A) 8:花生，辣椒(B) 9:黑汁(C) 10:萝卜(D) 11:鸡胸肉(E) 12:莎莎酱(N) 13:水(F) 14:高瘦饮料(G) 15:高瘦碳酸饮料(H) 16:正常高饮料(I) 17:正常高碳酸饮料(J) 18:红牛(K) 19:甜品(L) 20:大福(M) 21:盒装高廋饮料(O)"
+        line: 977
+      - name: ShelfMax
+        type: int32
+        column: shelf_max
+        json: shelf_max
+        comment: 货道容量
+        line: 978
+      - name: ChannelNum
+        type: int32
+        column: channel_num
+        json: channel_num
+        comment: 通道号(1-100 不连续)
+        line: 979
+      - name: LaneType
+        type: int32
+        column: lane_type
+        json: lane_type
+        comment: "0:弹簧 1推板"
+        line: 980
+    methods:
+      - name: TableName
+        returns: string
+        value: admin_ai_template_container_shelf
+        line: 983
+  - name: CookMenu
+    table: cook_menu
+    line: 988
+    comment: 炒菜菜谱
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 989
+      - name: Version
+        type: string
+        column: version
+        json: version
+        comment: 版本号
+        line: 990
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 991
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 992
+      - name: Url
+        type: string
+        column: url
+        json: url
+        comment: 下载链接
+        line: 993
+      - name: DeviceType
+        type: int32
+        column: device_type
+        json: device_type
+        comment: 设备类型 0：f1炒菜机
+        line: 994
+    methods:
+      - name: TableName
+        returns: string
+        value: cook_menu
+        line: 997
+  - name: DevicexReportLog
+    table: devicex_report_log
+    line: 1002
+    comment: 上报日志表
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1003
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        line: 1004
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 1005
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: 订单号
+        line: 1008
+      - name: Request
+        type: string
+        column: request
+        json: request
+        comment: 请求
+        line: 1009
+      - name: Response
+        type: string
+        column: response
+        json: response
+        comment: 返回
+        line: 1010
+      - name: Errors
+        type: string
+        column: errors
+        json: errors
+        comment: 返回
+        line: 1011
+    methods:
+      - name: TableName
+        returns: string
+        value: devicex_report_log
+        line: 1014
+  - name: OrderPrepay
+    table: order_prepay
+    line: 1018
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1019
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: 订单号
+        line: 1020
+      - name: AppId
+        type: string
+        column: app_id
+        json: app_id
+        comment: 小程序ID
+        line: 1021
+      - name: TimeStamp
+        type: string
+        column: time_stamp
+        json: time_stamp
+        comment: 时间戳
+        line: 1022
+      - name: NonceStr
+        type: string
+        column: nonce_str
+        json: nonce_str
+        comment: 随机字符串
+        line: 1023
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 1024
+      - name: Package
+        type: string
+        column: package
+        json: package
+        comment: 数据包
+        line: 1027
+      - name: SignType
+        type: string
+        column: sign_type
+        json: sign_type
+        comment: 签名方式
+        line: 1028
+      - name: PaySign
+        type: string
+        column: pay_sign
+        json: pay_sign
+        comment: 签名
+        line: 1029
+    methods:
+      - name: TableName
+        returns: string
+        value: order_prepay
+        line: 1032
+  - name: DevicexCookReportLog
+    table: devicex_cook_report_log
+    line: 1037
+    comment: 上报炒制日志表
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1038
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: 订单号
+        line: 1039
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        line: 1040
+      - name: OrderProductId
+        type: int32
+        column: order_product_id
+        json: order_product_id
+        line: 1041
+      - name: SpuId
+        type: int64
+        column: spu_id
+        json: spu_id
+        line: 1042
+      - name: CookState
+        type: int32
+        column: cook_state
+        json: cook_state
+        line: 1043
+      - name: ShelfType
+        type: int32
+        column: shelf_type
+        json: shelf_type
+        line: 1044
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+        line: 1045
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 1046
+      - name: Step
+        type: int32
+        column: step
+        json: step
+        comment: 步骤
+        line: 1048
+      - name: ReportTime
+        type: time.Time
+        column: report_time
+        json: report_time
+        comment: 上报时间
+        line: 1049
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: 状态
+        line: 1050
+      - name: DeviceStatus
+        type: int32
+        column: device_status
+        json: device_status
+        comment: 状态
+        line: 1051
+    methods:
+      - name: TableName
+        returns: string
+        value: devicex_cook_report_log
+        line: 1054
+      - name: GetReportCookStateMsg
+        returns: string
+        line: 1058
+      - name: GetX15ReportCookStateMsg
+        returns: string
+        line: 1079
+      - name: getCookReportEmptyShelfMsg
+        returns: string
+        line: 1108
+      - name: GetXminiReportCookStateMsg
+        returns: string
+        line: 1125
+  - name: AiDeviceScreen
+    table: ai_device_screen
+    line: 1171
+    comment: ai_device_screen
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        comment: 自增id
+        line: 1172
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态0:正常运行，1：调试中 2：维护中 3：临时下线 4：下线（删除）"
+        line: 1173
+      - name: Imei
+        type: string
+        column: imei
+        json: imei
+        line: 1177
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 绑定的一体机设备id
+        line: 1178
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 1179
+      - name: VersionCode
+        type: string
+        column: version_code
+        json: version_code
+        comment: 当前版本号
+        line: 1180
+      - name: ScreenId
+        type: int32
+        column: screen_id
+        json: screen_id
+        comment: 设备屏幕id
+        line: 1181
+      - name: DeviceKey
+        type: string
+        column: device_key
+        json: device_key
+        comment: 设备密钥
+        line: 1182
+      - name: ScreenType
+        type: int32
+        column: screen_type
+        json: screen_type
+        comment: "屏幕1:广告屏，2：点餐屏"
+        line: 1183
+      - name: HeartbeatTime
+        type: time.Time
+        column: heartbeat_time
+        json: heartbeat_time
+        comment: 心跳时间
+        line: 1184
+      - name: IsDefault
+        type: int32
+        column: is_default
+        json: is_default
+        comment: 是否默认屏幕
+        line: 1185
+    methods:
+      - name: TableName
+        returns: string
+        value: ai_device_screen
+        line: 1188
+  - name: CookFirmware
+    line: 1193
+    comment: 炒菜工艺普
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1194
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 1195
+      - name: Version
+        type: string
+        column: version
+        json: version
+        comment: 版本
+        line: 1198
+      - name: Url
+        type: string
+        column: url
+        json: url
+        comment: 下载链接
+        line: 1199
+      - name: DeviceType
+        type: int32
+        column: device_type
+        json: device_type
+        comment: 设备类型 7：f1炒菜机
+        line: 1200
+  - name: AiDeviceContainerTemperature
+    line: 1208
+    comment: 智能零售柜-子柜温度记录
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1209
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 1210
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 智能零售柜id
+        line: 1213
+      - name: ContainerType
+        type: int32
+        column: container_type
+        json: container_type
+        comment: "子柜类型 1冷柜,2:调料柜"
+        line: 1214
+      - name: Temperature
+        type: float32
+        column: temperature
+        json: temperature
+        comment: 温度
+        line: 1216
+      - name: ContainerId
+        type: int32
+        column: container_id
+        json: container_id
+        comment: 子柜id
+        line: 1217
+      - name: EventType
+        type: int32
+        column: event_type
+        json: event_type
+        comment: "事件1:常规 2:开关门，3:上架,4:销货，5:调平"
+        line: 1218
+      - name: IsDefrost
+        type: int32
+        column: is_defrost
+        json: is_defrost
+        line: 1219
+      - name: EvaporatorTemp
+        type: float32
+        column: evaporator_temp
+        json: evaporator_temp
+        line: 1220
+      - name: TempNtc
+        type: float32
+        column: temp_ntc
+        json: temp_ntc
+        comment: NTC温度
+        line: 1221
+  - name: PointTemperatureAlarm
+    line: 1257
+    comment: 点位温度告警
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 1258
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 1259
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 1262
+      - name: AlarmEmail
+        type: string
+        column: alarm_email
+        json: alarm_email
+        comment: 接收的邮箱
+        line: 1263
+      - name: TemperatureOne
+        type: float32
+        column: temperature_one
+        json: temperature_one
+        comment: 冷藏柜一的预警温度
+        line: 1264
+      - name: TemperatureTwo
+        type: float32
+        column: temperature_two
+        json: temperature_two
+        comment: 冷藏柜二的预警温度
+        line: 1265
+      - name: TempLimitOne
+        type: float32
+        column: temp_limit_one
+        json: temp_limit_one
+        comment: 冷柜停业温度
+        line: 1266
+      - name: TempLimitTwo
+        type: float32
+        column: temp_limit_two
+        json: temp_limit_two
+        comment: 调料柜停业温度
+        line: 1267
+      - name: TempLimitOneTime
+        type: int64
+        column: temp_limit_one_time
+        json: temp_limit_one_time
+        comment: 冷柜1 超温时间
+        line: 1268
+      - name: TempLimitTwoTime
+        type: int64
+        column: temp_limit_two_time
+        json: temp_limit_two_time
+        comment: 冷柜2 超温时间
+        line: 1269
+      - name: TempOneRepair
+        type: float32
+        column: temp_one_repair
+        json: temp_one_repair
+        comment: 冷柜1 修正值
+        line: 1270
+      - name: TempTwoRepair
+        type: float32
+        column: temp_two_repair
+        json: temp_two_repair
+        comment: 冷柜2 修正值
+        line: 1271
+      - name: TempOneStatus
+        type: int32
+        column: temp_one_status
+        json: temp_one_status
+        comment: "启动状态1:未启动,2:启动"
+        line: 1272
+      - name: TempTwoStatus
+        type: int32
+        column: temp_two_status
+        json: temp_two_status
+        comment: "启动状态1:未启动,2:启动"
+        line: 1273
+      - name: TempOneShow
+        type: int32
+        column: temp_one_show
+        json: temp_one_show
+        comment: "是否显示1:显示,2:不显示"
+        line: 1274
+      - name: TempTwoShow
+        type: int32
+        column: temp_two_show
+        json: temp_two_show
+        comment: "是否显示1:显示,2:不显示"
+        line: 1275
+      - name: EvaporatorOneLimit
+        type: int32
+        column: evaporator_one_limit
+        json: evaporator_one_limit
+        comment: 蒸发器温度下限
+        line: 1278
+      - name: EvaporatorTwoLimit
+        type: int32
+        column: evaporator_two_limit
+        json: evaporator_two_limit
+        comment: 蒸发器温度下限
+        line: 1279
+      - name: CloseOneStatus
+        type: int32
+        column: close_one_status
+        json: close_one_status
+        comment: "冷柜停业状态：0正常,1食安停业"
+        line: 1280
+      - name: CloseTwoStatus
+        type: int32
+        column: close_two_status
+        json: close_two_status
+        comment: "外部柜停业状态：0正常,1食安停业"
+        line: 1281
+      - name: FoodSafetyTag
+        type: int32
+        column: food_safety_tag
+        json: food_safety_tag
+        comment: "食安标签：0无,1有"
+        line: 1282
+      - name: CloseSource
+        type: string
+        column: close_source
+        json: close_source
+        comment: 停业触发来源(告警码)
+        line: 1283
+  - name: DevicePreheatPlanLog
+    line: 1291
+    comment: 预热计划执行日志
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1292
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态：1发送中，2已接收
+        line: 1293
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 设备id
+        line: 1296
+      - name: PlanTime
+        type: string
+        column: plan_time
+        json: plan_time
+        comment: 计划时间
+        line: 1297
+      - name: CookNum
+        type: int32
+        column: cook_num
+        json: cook_num
+        comment: 炒菜仓数量
+        line: 1298
+      - name: CurDay
+        type: string
+        column: cur_day
+        json: cur_day
+        comment: 日期
+        line: 1299
+      - name: SendNum
+        type: int32
+        column: send_num
+        json: send_num
+        comment: 发送次数
+        line: 1300
+  - name: AllotTrainLog
+    line: 1307
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 1308
+      - name: StartTime
+        type: time.Time
+        column: start_time
+        json: start_time
+        comment: //开始使用副柜天车时间
+        line: 1309
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        comment: 结束使用副柜天车时间
+        line: 1310
+      - name: OrderProductId
+        type: int32
+        column: order_product_id
+        json: order_product_id
+        comment: 炒制商品唯一id
+        line: 1311
+      - name: IsOut
+        type: int32
+        column: is_out
+        json: is_out
+        comment: "0：副柜出冷菜 1：出微波仓，2：进微波仓 3 进发热仓 4:出发热仓"
+        line: 1312
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: 订单号
+        line: 1313
+      - name: CraftTime
+        type: int32
+        column: craft_time
+        json: craft_time
+        comment: 工艺时长
+        line: 1315
+      - name: CookerType
+        type: int32
+        column: cooker_type
+        json: cooker_type
+        comment: "1:F1 2:微波 3：冷菜"
+        line: 1316
+  - name: PointTakeaway
+    line: 1323
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 1324
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id Grab名称-PartnerMerchantID
+        line: 1325
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 1326
+      - name: PlatformType
+        type: int32
+        column: platform_type
+        json: platform_type
+        comment: "平台类型 1:doordash,2:uber,3:grab"
+        line: 1329
+      - name: StoreName
+        type: string
+        column: store_name
+        json: store_name
+        comment: 外卖门店名称
+        line: 1330
+      - name: StoreId
+        type: string
+        column: store_id
+        json: store_id
+        comment: 外卖门店id Grab名称-MerchantID
+        line: 1331
+      - name: FinStoreId
+        type: string
+        column: fin_store_id
+        json: fin_store_id
+        comment: Grab Finance Store ID
+        line: 1332
+      - name: AdvertiserId
+        type: string
+        column: advertiser_id
+        json: advertiser_id
+        comment: Grab广告主ID
+        line: 1333
+      - name: StoreKey
+        type: string
+        column: store_key
+        json: store_key
+        comment: 外卖门店key
+        line: 1334
+      - name: DeveloperId
+        type: string
+        column: developer_id
+        json: developer_id
+        comment: 开发者id
+        line: 1335
+      - name: SigningSecret
+        type: string
+        column: signing_secret
+        json: signing_secret
+        comment: 签名秘钥
+        line: 1336
+      - name: MenuId
+        type: int32
+        column: menu_id
+        json: menu_id
+        comment: 菜单id menu表id
+        line: 1337
+      - name: StoreMenuUuid
+        type: string
+        column: store_menu_uuid
+        json: store_menu_uuid
+        comment: 外卖门店菜单uuid
+        line: 1338
+      - name: StoreSuppliedId
+        type: string
+        column: store_supplied_id
+        json: store_supplied_id
+        comment: 外卖门店映射id
+        line: 1339
+      - name: SyncTime
+        type: time.Time
+        column: sync_time
+        json: sync_time
+        comment: 菜单同步时间
+        line: 1340
+      - name: StoreStockSnapshot
+        type: string
+        column: store_stock_snapshot
+        json: store_stock_snapshot
+        comment: 上次更新grab门店库存后的快照
+        line: 1341
+      - name: CommissionRate
+        type: float64
+        column: commission_rate
+        json: commission_rate
+        comment: 外卖门店的目前的平台佣金抽成百分比
+        line: 1342
+  - name: BookedProductCookerLog
+    line: 1351
+    comment: "Select booked_date,booked_time,cooker_type,count(distinct order_product_id) as product_num,sum(case when cooker_type=1 and is_out=4 then craft_time when cooker_type=2 and is_out=1 then craft_time else 0 end) as product_time"
+    fields:
+      - name: BookedDate
+        type: int32
+        column: booked_date
+        json: booked_date
+        comment: 预定日期
+        line: 1352
+      - name: BookedTime
+        type: int32
+        column: booked_time
+        json: booked_time
+        comment: 预定时间
+        line: 1353
+      - name: CookerType
+        type: int32
+        column: cooker_type
+        json: cooker_type
+        comment: "1:F1 2:微波 3：冷菜"
+        line: 1354
+      - name: ProductNum
+        type: int32
+        column: product_num
+        json: product_num
+        comment: 制作数量
+        line: 1355
+      - name: ProductTime
+        type: int32
+        column: product_time
+        json: product_time
+        comment: 制作时长
+        line: 1356
+  - name: DeviceMotorConfig
+    line: 1376
+    comment: "CREATE TABLE `device_motor_config` ( `id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'id', `cate_id` int(11) NOT NULL DEFAULT '0' COMMENT '分组id', `title` varchar(64) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '电机名称', `code_list` varchar(5000) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '电机操作信令', `instruction_type` int(11) DEFAULT '0' COMMENT '对应mcu指令id 5:单控 6双控', `device_type` int(11) DEFAULT '0' COMMENT '设备类型 0:主控 1:发热仓 2:出餐柜', `device_addr` int(11) DEFAULT '0' COMMENT '设备地址0x00 – 0x0f', `control_num` int(11) DEFAULT NULL, `repeat_by_device` int(11) DEFAULT '0' COMMENT '设备关联0:不关联，1:关联发热仓 2：关联微波仓 3:蜂巢柜', `status` int(11) DEFAULT '1' COMMENT '状态 1:启用 2:禁用', `sort` int(11) DEFAULT '0' COMMENT '排序', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), KEY `idx-cate_id` (`cate_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1955 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='设备电机配置';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 1377
+      - name: CateId
+        type: int32
+        column: cate_id
+        json: cate_id
+        comment: 分组id
+        line: 1378
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: 电机名称
+        line: 1379
+      - name: CodeList
+        type: string
+        column: code_list
+        json: code_list
+        comment: 电机操作信令
+        line: 1380
+      - name: InstructionType
+        type: int32
+        column: instruction_type
+        json: instruction_type
+        comment: 对应mcu指令id
+        line: 1381
+      - name: DeviceType
+        type: int32
+        column: device_type
+        json: device_type
+        comment: "设备类型 0:主控 1:发热仓 2:出餐柜"
+        line: 1382
+      - name: DeviceAddr
+        type: int32
+        column: device_addr
+        json: device_addr
+        comment: 设备地址0x00 – 0x0f
+        line: 1383
+      - name: ControlNum
+        type: int32
+        column: control_num
+        json: control_num
+        line: 1384
+      - name: RepeatByDevice
+        type: int32
+        column: repeat_by_device
+        json: repeat_by_device
+        comment: "设备关联0:不关联，1:关联地址"
+        line: 1403
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:启用 2:禁用"
+        line: 1404
+      - name: Sort
+        type: int32
+        column: sort
+        json: sort
+        comment: 排序
+        line: 1405
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 1406
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 1407
+  - name: DeviceMotorCate
+    line: 1423
+    comment: "CREATE TABLE `device_motor_cate` ( `id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'id', `cate_title` varchar(64) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '分类名称', `status` int(11) DEFAULT '1' COMMENT '状态 1:启用 2:禁用', `sort` int(11) DEFAULT '0' COMMENT '排序', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci  COMMENT='设备电机分类';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 1424
+      - name: CateTitle
+        type: string
+        column: cate_title
+        json: cate_title
+        comment: 分类名称
+        line: 1425
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:启用 2:禁用"
+        line: 1426
+      - name: Sort
+        type: int32
+        column: sort
+        json: sort
+        comment: 排序
+        line: 1427
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 1428
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 1429

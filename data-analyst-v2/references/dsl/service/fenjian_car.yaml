@@ -1,0 +1,415 @@
+source_file: app/service/fenjian/car.go
+line_count: 6184
+package: fenjian
+struct: CarService
+singleton: "Car = &CarService{}"
+
+methods:
+  - name: FenJianCarList
+    line: 46
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarListReq"
+    returns: "*proto.FenJianCarListResp, error"
+    logic: "获取车辆列表(支持分页/筛选) → 批量获取理货员/点位/SKU/库存 → from=1时加载额外点位信息(pointExt/deliveryRestrictions/无车点位) → 组装响应含任务状态/排序"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarListWithFilter, dao.FenJianCarDao.GetCentralKitchenCarTallymanList, dao.FenJianCarDao.GetCentralKitchenCarPointList, dao.AdminDao.BatchAdminUserTallymanByIds, dao.PointDao.SearchPointListByIds, dao.ReportDao.GetPointCanSaleSkus, dao.TallymanDao.GetPointsLastShelfTime, dao.PointDao.GetPointExtMapInfo, dao.BIDao.GetDeliveryPointRestrictionsDetail]
+    notes: "车辆列表;from=1为司机端含完整库存和任务状态"
+
+  - name: FenJianCarSave
+    line: 290
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarSaveReq"
+    returns: "*proto.FenJianCarSaveResp, error"
+    logic: "carId>0更新:diff新旧点位→新增点位补任务→删除点位废弃任务;carId=0新建车辆"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarById, dao.FenJianCarDao.UpdateCentralKitchenCarById, dao.FenJianCarDao.UpdateCentralKitchenCarTallyman, dao.FenJianCarDao.UpdateCentralKitchenCarPoint, dao.FenJianCarDao.CreateCentralKitchenCar]
+    notes: "虚拟车修改时删除装车任务"
+
+  - name: FenJianCarDriverStockInCar
+    line: 384
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverStockInCarReq"
+    returns: "*proto.FenJianCarDriverStockInCarResp, error"
+    logic: "获取车辆/货架 → 虚拟车合并子车 → 获取库存 → 按商品类型/货架/层分组 → 计算新旧/过期 → 组装CommodityTypeList → 合并5/6类型 → 查询过期库存"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarById, dao.FenJianCarDao.GetCentralKitchenCarFrameByCarId, dao.FenJianCarDao.GetCentralKitchenFrameStockListNew, dao.FenJianCarDao.GetCentralKitchenFrameMap, dao.Commodity.GetByIds, dao.FenJianCarDao.GetCentralKitchenCarPointExpiredStockByType]
+    notes: "司机车上实时库存;from=0车上/from=1央厨"
+
+  - name: FenJianCarDriverIndex
+    line: 813
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverIndexReq"
+    returns: "*proto.FenJianCarDriverIndexResp, error"
+    logic: "获取车辆/虚拟车 → 计算车上库存(盒菜/调料/餐具/饮料/甜品) → 查过期 → 获取任务列表(排序) → 按任务类型构建(回库/装车/点位/慈善/交班/盘点) → 点位任务含距离/维修/补货时间/联系人"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarById, dao.FenJianCarDao.GetCentralKitchenVirtualCarById, dao.FenJianCarDao.GetCentralKitchenCarTasksIndexList, dao.FenJianCarDao.GetCentralKitchenWarehouseMap, dao.PointDao.BatchGetPointHandleLog, dao.FenJianCarDao.GetPointRestockTimeByBiNew, dao.AdminDao.GetAllLarkUserList, dao.PointDao.GetPointInfoById, dao.PointDao.GetPointExtInfo, dao.DeviceDao.GetDeviceInfoByPointId, dao.FenJianCharitableDao.GetCharityDeliveryCompletedQty]
+    notes: "司机首页;核心入口;任务类型:1过期 2装车 3饮料装车 4点位 8回库 9交班 10盘点 11慈善"
+
+  - name: FenJianCarDriverExpireDispose
+    line: 1286
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverExpireDisposeReq"
+    returns: "*proto.FenJianCarDriverExpireDisposeResp, error"
+    logic: "防重 → 获取任务 → CentralKitchenCarExpireDispose销货"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarTaskById, dao.FenJianCarDao.CentralKitchenCarExpireDispose]
+
+  - name: FenJianCarDriverReturnStockOld
+    line: 1304
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverReturnStockReq"
+    returns: "*proto.FenJianCarDriverReturnStockResp, error"
+    logic: "获取车/理货员/任务 → 锁 → 获取货架库存/过期 → 虚拟车/物理车分别回库 → 获取甜品饮料 → 更新任务 → 清空甜品 → 记录日志 → 废弃剩余点位任务 → 判断下批次(饮料→装车)"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarById, dao.FenJianCarDao.GetCentralKitchenCarFrameByCarIdAndBatchNo, dao.FenJianCarDao.CentralKitchenDriverReturnStockOld]
+    notes: "旧版回库;transferState=0时使用"
+
+  - name: FenJianCarCreateAddBoxTask
+    line: 1442
+    receiver: "*CarService"
+    params: "ctx *qms.Context, carInfo *model.CentralKitchenCar, isNeedDrink bool"
+    returns: "error"
+    logic: "检查无待处理装车任务 → 创建装车任务 → 物理车batchNo=-taskId → 需饮料则创建饮料任务"
+    dao_calls: [dao.FenJianCarDao.GetLastCarAddBoxTasksDefault, dao.FenJianCarDao.CreateCentralKitchenCarTasks, dao.FenJianCarDao.GetLastLoadingTask, dao.FenJianCarDao.DriverAddCarDrinkTask]
+
+  - name: FenJianVirtualCarCreateAddBoxTask
+    line: 1471
+    receiver: "*CarService"
+    params: "ctx *qms.Context, carInfo *model.CentralKitchenCar, isNeedDrink bool, virtualFatherCar *model.CentralKitchenCar"
+    returns: "error"
+    logic: "获取分拣单 → 创建虚拟车任务 → 需饮料则创建父车饮料任务"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenPickingTaskFirst, dao.FenJianCarDao.CreateCentralKitchenVirtualCarTasks, dao.FenJianCarDao.DriverAddCarDrinkTask]
+
+  - name: FenJianCarDriverReturnStock
+    line: 1488
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverReturnStockReq"
+    returns: "*proto.FenJianCarDriverReturnStockResp, error"
+    logic: "transferState=0走旧版 → 锁 → 获取货架/库存 → 回库 → 更新任务(含图片/过期处理) → 记录日志 → 废弃任务 → 处理班次"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarById, dao.FenJianCarDao.CentralKitchenDriverReturnStock, dao.FenJianCarDao.UpdateCentralKitchenCarTaskById]
+    notes: "新版回库;支持transferState"
+
+  - name: FenJianCarDriverFrameTaskDrink
+    line: 1589
+    receiver: "*CarService"
+    params: "ctx *qms.Context, taskInfo *model.CentralKitchenCarTask, tallymanInfo *model.AdminUserTallyman"
+    returns: "*proto.FenJianCarDriverFrameTaskResp, error"
+    logic: "opState<1或ext空时重新计算饮料甜品 → 解析ext → 获取商品/ERP信息 → 组装frame列表 → 记录日志"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarDrinkExt, dao.Commodity.GetByIds, erp.SearchCommodityInfo]
+
+  - name: FenJianCarDriverFrameTask
+    line: 1667
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverFrameTaskReq"
+    returns: "*proto.FenJianCarDriverFrameTaskResp, error"
+    logic: "获取任务 → 饮料任务走FenJianCarDriverFrameTaskDrink → 获取货架库存 → 按货架/商品分组 → 计算新旧过期 → 记录日志"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarTaskById, dao.FenJianCarDao.GetCentralKitchenFrameMap]
+    service_calls: [s.FenJianCarDriverFrameTaskInfo]
+    notes: "司机货架分拣任务"
+
+  - name: FenJianCarDriverFrameTaskInfo
+    line: 1838
+    receiver: "*CarService"
+    params: "ctx *qms.Context, taskInfo *model.CentralKitchenCarTask"
+    returns: "map[int32][]*model.CentralKitchenFrameInventory, map[int32]*model.Commodity"
+    logic: "查询预检单货架 → 获取库存 → 获取商品信息"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarFrameByCarIdPre, dao.FenJianCarDao.GetCentralKitchenFrameStockList, dao.Commodity.GetByIds]
+
+  - name: FenJianCarDriverFrameTaskComplete
+    line: 1856
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverFrameTaskCompleteReq"
+    returns: "*proto.FenJianCarDriverFrameTaskCompleteResp, error"
+    logic: |
+      锁 → 装车:检查车上无货架→无回库任务→货架状态变更→更新分拣单→计算下个点位→初始化所有点位任务
+      饮料:CentralKitchenDriverDrinkAddCarCompleteV2 → 记录日志
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarTaskById, dao.FenJianCarDao.CentralKitchenDriverAddCarComplete, dao.FenJianCarDao.CentralKitchenDriverDrinkAddCarCompleteV2]
+    service_calls: [s.GetNextPoint, s.GoogleRouteLog]
+    notes: "分拣装车完成;计算下个点位路由"
+
+  - name: GoogleRouteLog
+    line: 2011
+    receiver: "*CarService"
+    params: "ctx *qms.Context, taskInfo *model.CentralKitchenCarTask, carId int32, nextPointId int32, longitude float64, latitude float64, subPointIds []int32, totalNum int32, skuCnt int32"
+    returns: "int32, []int32, string"
+    logic: "计算eventType → 获取车上库存 → HTTP调用delivery/getNextPoint → 解析返回的点位列表"
+    notes: "调用BI路由服务获取下个点位"
+
+  - name: FenJianCarDriverPointSorting
+    line: 2127
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverPointSortingReq"
+    returns: "*proto.FenJianCarDriverPointSortingResp, error"
+    logic: |
+      opState>=1已分拣:解析ext展示 → opState=0:同步BI→获取BI推荐→车上库存→
+      计算锁定货道→调料需求→饮料甜品→组装分拣单→保存ext→记录日志
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarTaskById, dao.FenJianCarDao.PointAddCommodityByBi, dao.FenJianCarDao.SyncCarStockToBi, dao.Inventory.GetPointValidInventoryByPointId]
+    service_calls: [device_service.Tallyman.CarDistributionCabinetInventoryShelfCalce, cookapi.DeliveryClient.GetSortingListByDelivery, cookapi.DeliveryClient.GetDrinkSortingListPoint]
+    notes: "核心分拣单生成;BI推荐→货道分配→调料计算→饮料"
+
+  - name: PointCanSortingAll
+    line: 2813
+    receiver: "*CarService"
+    params: "ctx *qms.Context, pointId int32, carId int32, boxStock map[int32]int32"
+    returns: "bool"
+    logic: "库存<106 → BI判断能否补满 → 模拟货道分配验证"
+
+  - name: FenJianCarDriverPointSortingSort
+    line: 2854
+    receiver: "*CarService"
+    params: "ctx *qms.Context, carInfo *model.CentralKitchenCar, taskId int32, list []*proto.FenJianCarDriverPointSortingCommodity"
+    returns: "[]*proto.FenJianCarDriverPointSortingCommodity"
+    logic: "盒菜按货架/层聚合CommodityFloor → 排序 → 空货道重新分配 → 缓存排序map"
+
+  - name: FenJianCarDriverPointSortingComplete
+    line: 2940
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverPointSortingCompleteReq"
+    returns: "*proto.FenJianCarDriverPointSortingCompleteResp, error"
+    logic: |
+      锁 → 检查无其他未完成上架 → 解析ext → 清空推车 → 移动商品到推车 →
+      更新op_state=2 → 计算回库判定(库存/SKU阈值) → 计算下个点位 → 记录日志
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarPointTasks, dao.FenJianCarDao.MoveCommodityFrameToTuiche, dao.FenJianCarDao.CentralKitchenDriverAddCarPointTask]
+    service_calls: [s.GetNextPoint]
+    notes: "分拣完成;核心路由决策;含回库判定"
+
+  - name: FenJianCarDriverExpireStockInCar
+    line: 3340
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverStockInCarReq"
+    returns: "*proto.FenJianCarDriverStockInCarResp, error"
+    logic: "获取过期库存(从任务ext或实时查询) → 获取商品/品牌信息 → 组装"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarById, dao.FenJianCarDao.GetCentralKitchenCarPointExpiredStockByType]
+
+  - name: FenJianCarDriverHistoryTask
+    line: 3415
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverHistoryTaskReq"
+    returns: "*proto.FenJianCarDriverHistoryTaskResp, error"
+    logic: "获取车辆(含虚拟子车) → 获取完成任务列表 → 批量获取设备/包装/点位/库存信息 → 组装"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarPointFinishTasks, dao.DeviceDao.GetDeviceMapByPointId, dao.Inventory.BatchPointInventoryByPointIds]
+
+  - name: FenJianCarDriverPointSortingStart
+    line: 3506
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverPointSortingStartReq"
+    returns: "*proto.FenJianCarDriverPointSortingCompleteResp, error"
+    logic: "验证 → 点位任务检查无其他未完成 → sortValue<0或state=-1不允许 → 锁 → 更新op_state=1 → 记录日志 → 点位任务创建库存快照"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarTaskById, dao.FenJianCarDao.UpdateCentralKitchenCarTaskById]
+
+  - name: FenJianCarDriverPointSortingJump
+    line: 3579
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverPointSortingStartReq"
+    returns: "*proto.FenJianCarDriverPointSortingCompleteResp, error"
+    logic: "opState>=1不允许跳 → sortValue<0不允许 → 锁 → 检查子任务 → 计算下个点位 → 生成新任务 → 标记is_jump=1,sort_value=-1 → 记录日志"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarTaskById, dao.FenJianCarDao.GetCentralKitchenCarSubtaskByBatchNo, dao.FenJianCarDao.CentralKitchenDriverAddCarPointTask]
+    service_calls: [s.GetNextPoint]
+    notes: "跳过点位;重新路由"
+
+  - name: FenJianCarDriverStockOperation
+    line: 3737
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverStockOperationReq"
+    returns: "*proto.FenJianCarDriverStockOperationResp, error"
+    logic: "获取车辆/商品/货架库存 → 按层分组 → 入库:分配到货道(检查满载) → 出库:按批次FIFO扣减 → 记录过期/flow日志 → 批量更新"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarById, dao.FenJianCarDao.GetCentralKitchenFrameInventoryList, dao.Commodity.GetByIds]
+    notes: "调整车上库存;入库/出库;车厢特殊处理"
+
+  - name: FenJianCarTaskList
+    line: 4047
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarTaskListReq"
+    returns: "*proto.FenJianCarTaskListResp, error"
+    logic: "管理端任务列表"
+
+  - name: FenJianCarTaskPinToTop
+    line: 4266
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarTaskPinToTopReq"
+    returns: "*proto.FenJianCarTaskPinToTopResp, error"
+    logic: "置顶任务;设置sort_value为时间戳"
+
+  - name: FenJianCarTaskManagerFinish
+    line: 4313
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarTaskManagerFinishReq"
+    returns: "*proto.FenJianCarTaskManagerFinishResp, error"
+    logic: "管理端完成任务"
+
+  - name: FenJianCarTaskManagerStart
+    line: 4390
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarTaskManagerStartReq"
+    returns: "*proto.FenJianCarTaskManagerStartResp, error"
+    logic: "管理端开始任务"
+
+  - name: GetLastPointId
+    line: 4428
+    receiver: "*CarService"
+    params: "ctx *qms.Context, carId int32, noPointId int32, boxStock map[int32]int32, latitude float32, longitude float32"
+    returns: "int32"
+    logic: "获取最后一个点位(距离最近且能补满)"
+
+  - name: GetCarIdByHeader
+    line: 4459
+    receiver: "*CarService"
+    params: "ctx *qms.Context, uid int64"
+    returns: "int32"
+    logic: "从header获取carId或通过理货员关联查找"
+
+  - name: FenJianCarDriverCarList
+    line: 4478
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverCarListReq"
+    returns: "*proto.FenJianCarDriverCarListResp, error"
+    logic: "司机端车辆列表"
+
+  - name: GetCarRouteBiGoogleMap
+    line: 4498
+    receiver: "*CarService"
+    params: "ctx *qms.Context, carId int32, longitude float64, latitude float64, subPointIds []int32, taskId int32, nextPoint int32"
+    returns: "int32, []int32, string, int32"
+    logic: "BI+GoogleMap路由;获取BI推荐点位→GoogleMap计算距离→排序"
+
+  - name: FenJianCarDriverOpenHandover
+    line: 4722
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverOpenHandoverReq"
+    returns: "*proto.FenJianCarDriverOpenHandoverResp, error"
+    logic: "开启交接班"
+
+  - name: CheckCarNearRoute
+    line: 4919
+    receiver: "*CarService"
+    params: "carInfo *model.CentralKitchenCar"
+    returns: "bool"
+    logic: "检查是否环线车(RouteType=2且在时间段内)"
+
+  - name: CheckCarCanHandover
+    line: 4934
+    receiver: "*CarService"
+    params: "carInfo *model.CentralKitchenCar"
+    returns: "int32"
+    logic: "检查是否可交接班(maxShiftNumber>1且在时间段内)"
+
+  - name: FenJianCarDriverLocation
+    line: 4950
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverLocationReq"
+    returns: "*proto.FenJianCarDriverLocationResp, error"
+    logic: "获取司机位置信息"
+
+  - name: FenJianCarDriverLocationCallback
+    line: 5015
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverLocationCallbackReq"
+    returns: "*proto.FenJianCarDriverLocationCallbackResp, error"
+    logic: "司机位置回调"
+
+  - name: FenJianCarDriverTime
+    line: 5072
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverTimeReq"
+    returns: "*proto.FenJianCarDriverTimeResp, error"
+    logic: "获取司机时间线(出发/到达/距离/GoogleMap)"
+
+  - name: GetCarRouteByNearTime
+    line: 5227
+    receiver: "*CarService"
+    params: "ctx *qms.Context, taskInfo *model.CentralKitchenCarTask, longitude float64, latitude float64"
+    returns: "int32, []int32, string, string"
+    logic: "按时间段计算顺路点位"
+
+  - name: FenJianCarDriverHistoryDetail
+    line: 5779
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarDriverHistoryDetailReq"
+    returns: "*proto.FenJianCarDriverHistoryDetailResp, error"
+    logic: "历史任务详情"
+
+  - name: FenJianCarAddPointTaskSave
+    line: 5827
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarAddPointTaskSaveReq"
+    returns: "*proto.FenJianCarAddPointTaskSaveResp, error"
+    logic: "手动添加点位任务"
+
+  - name: FenJianCarExtSave
+    line: 5867
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarExtSaveReq"
+    returns: "*proto.FenJianCarExtSaveResp, error"
+    logic: "保存车辆扩展信息(路线/交接)"
+
+  - name: FenJianFinishPointReturn
+    line: 5894
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianFinishPointReturnReq"
+    returns: "*proto.FenJianFinishPointReturnResp, error"
+    logic: "完成点位后退回(推车库存回货架)"
+
+  - name: CheckFinishPointCanReturn
+    line: 5935
+    receiver: "*CarService"
+    params: "ctx *qms.Context, taskInfo *model.CentralKitchenCarTask"
+    returns: "bool"
+    logic: "检查完成的点位是否可退回"
+
+  - name: FenJianOtherTaskConfigList
+    line: 5959
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianOtherTaskConfigListReq"
+    returns: "*proto.FenJianOtherTaskConfigListResp, error"
+    logic: "其他任务配置列表"
+
+  - name: FenJianOtherTaskConfigSave
+    line: 6008
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianOtherTaskConfigListItem"
+    returns: "*proto.FenJianOtherTaskConfigSaveResp, error"
+    logic: "保存其他任务配置"
+
+  - name: FenJianOtherTaskConfigDelete
+    line: 6053
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianOtherTaskConfigDeleteReq"
+    returns: "*proto.FenJianOtherTaskConfigSaveResp, error"
+    logic: "删除其他任务配置"
+
+  - name: FenJianOtherTaskUpdateStatus
+    line: 6067
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianOtherTaskUpdateStatusReq"
+    returns: "*proto.FenJianOtherTaskConfigSaveResp, error"
+    logic: "更新其他任务状态"
+
+  - name: GetNextPoint
+    line: 6097
+    receiver: "*CarService"
+    params: "ctx *qms.Context, taskInfo *model.CentralKitchenCarTask, longitude float64, latitude float64"
+    returns: "nextPoint int32, returnPointIds []int32, biExt string, carExt string, pointDist int32, isHelpPoint int32, addRemark string, sortValue int64"
+    logic: "综合路由:GoogleRouteLog→BI路由→近距离→救援→fallback"
+    notes: "核心路由决策方法"
+
+  - name: FenJianTaskCompleteTally
+    line: 6162
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianTaskCompleteTallyReq"
+    returns: "*proto.FenJianTaskCompleteTallyResp, error"
+    logic: "完成上架任务"
+
+  - name: GetMapLenAndValueStr
+    line: 1824
+    receiver: ""
+    params: "paramMap map[int32]int32"
+    returns: "string"
+    logic: "返回'SKU数/总数量'格式字符串"
+
+  - name: doGet
+    line: 2100
+    receiver: ""
+    params: "uri string"
+    returns: "string, error"
+    logic: "HTTP GET请求(120s超时)"
+
+  - name: intSliceToString
+    line: 3246
+    receiver: ""
+    params: "list []int32"
+    returns: "string"
+    logic: "int32切片转逗号分隔字符串"

@@ -1,0 +1,114 @@
+file: app/subcmd/scripts/point_gto.go
+package: scripts
+description: GTO（Gross Turnover）提成报表生成与邮件发送
+receiver_struct: PointGtoReport / SendReport
+
+structs:
+  - name: DailyGtoEntry
+    fields:
+      - { name: Day, type: string }
+      - { name: C9SF, type: int32, comment: "计算值（分）" }
+      - { name: R2FPay, type: int32, comment: "营业额（分），Mode 1 时有值" }
+      - { name: R2FBox, type: int32, comment: "盒菜数，Mode 2 时有值" }
+
+  - name: GtoEmailConfig
+    comment: 从 Lark 多维表格读取的邮件配置
+    fields:
+      - { name: Email, type: string, comment: "Report Email To 收件人" }
+      - { name: Bcc, type: string, comment: "BCC to BD Email 密送BD" }
+
+  - name: PointGtoReport
+    fields: []
+
+functions:
+  - name: SendGtoReport
+    receiver: "*SendReport"
+    params:
+      - { name: month, type: string }
+      - { name: pointId, type: int32 }
+    returns: error
+    comment: GTO 报表发送入口（供 cron 调用）
+    logic: 委托给 PointGtoReport.SendReport
+
+  - name: getGtoEmailConfigMap
+    receiver: "*PointGtoReport"
+    returns: "map[int32]*GtoEmailConfig"
+    comment: 从 Lark 多维表格读取 GTO 邮件配置
+    logic:
+      - appToken = FVy4bWgnAaYf5KskNG7lB2krg3b, tableId = tblVvTmTa0o7D4IS
+      - 使用 DevelopClient 读取
+      - 解析 "Point ID", "Report Email to?"(对象取text), "BCC to BD Email"
+
+  - name: SendReport
+    receiver: "*PointGtoReport"
+    params:
+      - { name: month, type: string }
+      - { name: pointId, type: int32 }
+    returns: error
+    comment: 发送所有有 GTO 配置点位的报表
+    steps:
+      - dao.PointDao.GetAllPointGto 获取 GTO 配置列表
+      - 从 Lark 读取邮件配置
+      - 指定 pointId 时只发该点位
+      - 否则遍历所有 GTO 配置调用 executeReport
+
+  - name: isEmptyAmountTiers
+    params:
+      - { name: tiers, type: "[]*model.PointGtoAmountTiers" }
+    returns: bool
+    comment: 判断 amount_tiers 是否为空配置
+
+  - name: executeReport
+    receiver: "*PointGtoReport"
+    params:
+      - { name: gto, type: "*model.PointGto" }
+      - { name: month, type: string }
+      - { name: emailConfigMap, type: "map[int32]*GtoEmailConfig" }
+    returns: error
+    comment: 执行单点位 GTO 报表发送
+    steps:
+      - GtoMode=1 且 amount_tiers 无效 → 跳过
+      - 从 emailConfigMap 获取收件人
+      - 获取点位信息、扩展信息（BDSales）
+      - 获取 BD Sales 企业邮箱
+      - dao.ReportDao.GetReportPointMonthV6ListByPoint 获取月度数据
+      - dao.ReportDao.GetReportPointDayV6GtoDataList 获取每日销售数据
+      - calcDailyGto 计算每日 C9SF
+      - generateHTML 生成 HTML 邮件
+      - infobip.SendEmailAndBcc 发送
+
+  - name: calcDailyGto
+    receiver: "*PointGtoReport"
+    params:
+      - { name: gto, type: "*model.PointGto" }
+      - { name: dailyRaw, type: "[]*dao.DayGtoData" }
+      - { name: monthly, type: "*model.ReportPointMonthV6" }
+    returns: "[]*DailyGtoEntry"
+    comment: "按 GTO 规则计算每日提成（参考 OnePointV6DayToMonth 逻辑）"
+    logic:
+      - "Mode 1: 用月度总 R2FPay 匹配 amount_tiers 分层比例 → 每日 R2FPay * tierRate"
+      - "Mode 2: 每日 R2FBox * BoxPrice"
+      - 最低保证金为月度兜底，不参与每日计算
+
+  - name: generateHTML
+    receiver: "*PointGtoReport"
+    params:
+      - { name: gto, type: "*model.PointGto" }
+      - { name: dailyEntries, type: "[]*DailyGtoEntry" }
+      - { name: monthly, type: "*model.ReportPointMonthV6" }
+      - { name: pointName, type: string }
+      - { name: month, type: string }
+    returns: string
+    comment: 生成 GTO 报表 HTML 邮件内容
+    logic:
+      - Monthly Summary（总 GTO Commission = monthly.C9SF/100，天数）
+      - Daily GTO Trend 柱状图
+      - Daily Breakdown 表（Mode 1 显示 Revenue + Commission，Mode 2 显示 Box Count + Commission）
+      - Disclaimer
+
+  - name: generateBarChart
+    receiver: "*PointGtoReport"
+    params:
+      - { name: dailyEntries, type: "[]*DailyGtoEntry" }
+    returns: string
+    comment: 生成每日 GTO 柱状图（HTML table 实现）

@@ -1,0 +1,276 @@
+source_file: app/internal/model/evaluate.go
+line_count: 80
+imports:
+  - time
+
+structs:
+  - name: OrderEvaluate
+    comment: "订单评价表"
+    table_name: order_evaluate
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:未评价，1：已评价"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: PointId
+        type: int64
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: "商品名字"
+      - name: SpuId
+        type: int64
+        column: spu_id
+        json: spu_id
+        comment: "标准商品id"
+      - name: Star
+        type: int32
+        column: star
+        json: star
+        comment: "星级"
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "评价"
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: "商品数量"
+      - name: DishSize
+        type: int32
+        column: dish_size
+        json: dish_size
+        comment: "菜品份量0：默认，1:偏少，2：够量"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: EvaluateTime
+        type: time.Time
+        column: evaluate_time
+        json: evaluate_time
+        comment: "评价时间"
+      - name: CommodityImage
+        type: string
+        column: commodity_image
+        json: commodity_image
+        comment: "下单时商品图片"
+
+  - name: UsersEvaluate
+    comment: "订单评价表"
+    table_name: users_evaluate
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:未评价，1：已评价"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "评价"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+
+  - name: OrderEvaluateNew
+    comment: "订单评价表"
+    table_name: order_evaluate_new
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "评价"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+      - name: FoodStar
+        type: int32
+        column: food_star
+        json: food_star
+      - name: PickupStar
+        type: int32
+        column: pickup_star
+        json: pickup_star
+      - name: Images
+        type: string
+        column: images
+        json: images
+        comment: "评价图片，多个逗号分割"
+
+  - name: OrderEvaluateCommodity
+    comment: "订单评价商品表"
+    table_name: order_evaluate_commodity
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+      - name: FoodStar
+        type: int32
+        column: food_star
+        json: food_star
+        comment: "food星级"
+      - name: PriceStar
+        type: int32
+        column: price_star
+        json: price_star
+        comment: "price星级"
+      - name: RecommendStar
+        type: int32
+        column: recommend_star
+        json: recommend_star
+        comment: "recommend星级"
+      - name: Content
+        type: string
+        column: content
+        json: content
+
+  - name: OrderReviewDailySummary
+    comment: "每日食品评价汇总"
+    table_name: order_review_daily_summary
+    ddl_file: docs/sql/2026/0319_order_review_daily_summary.sql
+    unique_key: "(review_date, commodity_id)"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        gorm_extra: "primary_key"
+      - name: ReviewDate
+        type: string
+        column: review_date
+        comment: "DATE，格式 2006-01-02，汇总日期"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        comment: "SKU ID"
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        comment: "SKU名称"
+      - name: TotalCount
+        type: int
+        column: total_count
+        comment: "原始评价总数"
+      - name: AvgFoodStar
+        type: "*float64"
+        column: avg_food_star
+        comment: "食品评分均值 DECIMAL(3,2)"
+      - name: AvgPriceStar
+        type: "*float64"
+        column: avg_price_star
+        comment: "价格评分均值 DECIMAL(3,2)"
+      - name: LlmSummary
+        type: string
+        column: llm_summary
+        comment: "LLM生成的评价摘要 TEXT"
+      - name: CreatedAt
+        type: time.Time
+        column: created_at
+      - name: UpdatedAt
+        type: time.Time
+        column: updated_at

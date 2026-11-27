@@ -1,0 +1,2239 @@
+source_file: dao/report.go
+line_count: 5782
+receiver_type: "*Report"
+methods:
+
+  # ============================================================
+  # 1. UpdateOldErrDatePointReport - 更新旧的异常数据
+  # ============================================================
+  - name: UpdateOldErrDatePointReport
+    line: 33
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: beginTime, type: string}, {name: endTime, type: string}]
+    returns: [{type: error}]
+    sql_type: SELECT
+    table: "`order` as a"
+    sql: |
+      SELECT a.point_id, a.company_id, b.investor_id,
+             FROM_UNIXTIME(UNIX_TIMESTAMP(a.create_time), '%Y-%m-%d') as day,
+             count(a.id) as err_order_num,
+             sum(a.paid) as err_order_amount
+      FROM `order` as a
+      Left JOIN point as b ON a.point_id=b.id
+      WHERE a.create_time >= ? AND a.create_time <= ?
+        AND a.status IN (-1, -10)
+        AND a.pay_time > '2020-01-01'
+      GROUP BY a.point_id
+    conditions:
+      - {field: a.create_time, op: ">=", param: beginTime}
+      - {field: a.create_time, op: "<=", param: endTime}
+      - {field: a.status, op: IN, param: "[-1, -10]"}
+      - {field: a.pay_time, op: ">", param: "'2020-01-01'"}
+    notes: "查询异常订单后逐条更新report_point_day表的err_order_num和err_order_amount"
+
+  - name: UpdateOldErrDatePointReport_sub1
+    line: 43
+    receiver: "*Report"
+    params: []
+    returns: []
+    sql_type: SELECT
+    table: report_point_day
+    sql: |
+      SELECT * FROM report_point_day WHERE point_id=? AND day=?
+    notes: "循环内查询旧数据"
+
+  - name: UpdateOldErrDatePointReport_sub2
+    line: 51
+    receiver: "*Report"
+    params: []
+    returns: []
+    sql_type: UPDATE
+    table: report_point_day
+    sql: |
+      UPDATE report_point_day SET err_order_num=?, err_order_amount=? WHERE id=?
+    notes: "循环内更新异常数据"
+
+  # ============================================================
+  # 2. CreateDatePointReport - 每天凌晨统计数据
+  # ============================================================
+  - name: CreateDatePointReport
+    line: 62
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: beginTime, type: string}, {name: endTime, type: string}, {name: day, type: string}]
+    returns: [{type: error}]
+    sql_type: DELETE+INSERT
+    table: report_point_day
+    sql: |
+      -- Transaction:
+      DELETE FROM report_point_day WHERE day IN (?)
+      -- then:
+      INSERT INTO report_point_day (...) VALUES (...)
+    notes: "调用GetDatePointReportGlobal获取数据后，事务内先删再插"
+
+  # ============================================================
+  # 3. GetDateCommodityReportToday - 不包含餐具调料和补单
+  # ============================================================
+  - name: GetDateCommodityReportToday
+    line: 99
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: beginTime, type: string}, {name: endTime, type: string}, {name: pointIds, type: "[]int32"}]
+    returns: [{type: "[]*model.ReportCommodityDay"}, {type: error}]
+    sql_type: SELECT
+    table: "`order` as o"
+    sql: |
+      SELECT op.commodity_id, op.commodity_name, o.company_id, count(op.id) as sale_num
+      FROM `order` as o
+      INNER JOIN order_product as op ON o.order_no=op.order_no
+      WHERE o.create_time >= ? AND o.create_time <= ?
+        AND o.status NOT IN (0, -3, -4)
+        AND o.pay_time > '2020-01-01'
+        AND o.point_id IN (?)
+        AND op.from_commodity_id = 0
+        AND op.source = 0
+        AND op.product_price > 0
+      GROUP BY op.commodity_id
+    conditions:
+      - {field: o.create_time, op: ">=", param: beginTime}
+      - {field: o.create_time, op: "<=", param: endTime}
+      - {field: o.status, op: NOT IN, param: "[0,-3,-4]"}
+      - {field: o.pay_time, op: ">", param: "'2020-01-01'"}
+      - {field: o.point_id, op: IN, param: pointIds}
+      - {field: op.from_commodity_id, op: "=", param: 0}
+      - {field: op.source, op: "=", param: 0}
+      - {field: op.product_price, op: ">", param: 0}
+
+  # ============================================================
+  # 4. CreateDateCommodityReport - 昨天的商品销售数据
+  # ============================================================
+  - name: CreateDateCommodityReport
+    line: 113
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: day, type: string}, {name: beginTime, type: string}, {name: endTime, type: string}, {name: pointList, type: "[]*model.Point"}]
+    returns: [{type: error}]
+    sql_type: SELECT
+    table: "`order` as o"
+    sql: |
+      -- SQL1: 订单内商品统计
+      SELECT o.point_id, op.commodity_id, op.commodity_name, o.company_id,
+             count(op.id) as sale_num,
+             sum(case when (op.cook_state in (14,15,16) or op.has_agreement=1) then 1 else 0 end) as investor_sale_num,
+             sum(op.product_price-op.ticket_price) as total_sale,
+             sum(case when (op.cook_state in (14,15,16) or op.has_agreement=1) then op.product_price-op.ticket_price else 0 end) as total_investor_sale
+      FROM `order` as o
+      INNER JOIN order_product as op ON o.order_no=op.order_no
+      WHERE o.create_time >= ? AND o.create_time <= ?
+        AND o.status NOT IN (0, -3, -4)
+        AND o.pay_time > '2020-12-01'
+        AND op.from_commodity_id = 0 AND op.source = 0 AND op.product_price > 0
+        AND point_id IN (?)
+      GROUP BY o.point_id, op.commodity_id
+    notes: "还包含inventory_flow复杂JOIN查询库存流水+inventory_point剩余库存查询，最后事务DELETE+INSERT report_commodity_day"
+
+  - name: CreateDateCommodityReport_inventory
+    line: 163
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_flow as a
+    sql: |
+      SELECT a.point_id, a.commodity_id, b.name as commodity_name, a.company_id,
+        sum(case when a.inventory_type=2 then a.amount else 0 end) as total_storage,
+        sum(case when a.inventory_type=2 then a.amount*e.supply_price else 0 end) as total_storage_price,
+        sum(case when (a.sub_type=1 OR (a.sub_type=2 AND a.reason_type=4)) then a.amount else 0 end) as investor_storage,
+        sum(case when (a.sub_type=1 OR (a.sub_type=2 AND a.reason_type=4)) then a.amount*e.supply_price else 0 end) as investor_storage_price,
+        sum(case when a.sub_type=2 AND a.reason_type in (1,2,3,5) then ABS(a.amount) else 0 end) as platform_storage,
+        sum(case when a.sub_type=5 AND (f.cook_state in (14,15,16) or f.status=100) AND h.order_mode in (1,3) AND f.source=0 then ABS(a.amount) when sub_type=4 and reason_type=6 then ABS(a.amount) else 0 end) as investor_out,
+        sum(case when a.sub_type=5 AND (f.cook_state not in (14,15,16) and f.has_agreement!=1) AND h.order_mode in (1,3) then ABS(a.amount) when a.sub_type=5 AND h.order_mode=2 then ABS(a.amount) when a.sub_type=5 AND f.source=1 then ABS(a.amount) when a.sub_type=4 and a.reason_type in (7,9) then ABS(a.amount) when a.sub_type=3 then ABS(a.amount) else 0 end) as platform_out,
+        sum(case when a.sub_type=4 AND a.reason_type=6 then ABS(a.amount) when a.sub_type=5 AND (f.cook_state in (14,15,16) or f.has_agreement=1) AND h.order_mode=3 AND f.source=0 then ABS(a.amount) else 0 end) as expire_num,
+        sum(case when a.sub_type=5 AND (f.cook_state in (14,15,16) or f.has_agreement=1) AND h.order_mode=1 and f.source=0 then ABS(a.amount)*(f.product_price-f.ticket_price) else 0 end) as total_investor_sale,
+        sum(case when a.sub_type=5 AND (f.cook_state in (14,15,16) or f.has_agreement=1) AND h.order_mode=1 and f.source=0 then f.fee_price_investor else 0 end) as fee_price_investor,
+        sum(case when a.sub_type=5 AND h.order_mode=1 and f.source=0 then ABS(a.amount)*(f.product_price-f.ticket_price) else 0 end) as total_sale,
+        sum(case when a.sub_type=4 AND a.reason_type=6 then ABS(a.amount)*e.supply_price when a.sub_type=5 AND (f.cook_state in (14,15,16) or f.has_agreement=1) AND h.order_mode in (1,3) AND f.source=0 then ABS(a.amount)*f.supply_price else 0 end) as total_investor_cost,
+        sum(case when a.sub_type=1 then ABS(a.amount)*e.supply_price when a.sub_type=3 AND a.reason_type=4 then 0-ABS(a.amount)*e.supply_price else 0 end) as total_platform_cost
+      FROM inventory_flow as a
+      LEFT JOIN commodity as b ON a.commodity_id=b.id
+      LEFT JOIN `order` as h ON a.op_order_no=h.order_no and a.sub_type=5 and h.create_time>=? and h.create_time<=?
+      LEFT JOIN (select order_product.*,order_product_ext.fee_price_investor from order_product left join order_product_ext on order_product.id=order_product_ext.order_product_id) as f ON a.op_order_no=f.order_no AND a.commodity_id=f.commodity_id and a.cabinet_id=f.save_container_id and a.shelf_id=f.save_shelf_id and a.sub_type=5 and f.id=a.operator_id and f.create_time>=? and f.create_time<=?
+      LEFT JOIN tallyman_operation_record_detail as e ON a.op_order_no=e.record_id and a.sub_type in (1,2,3,4) and e.create_time>=? and e.create_time<=? and a.shelf_id=e.shelf_id
+      WHERE a.point_id IN (?) AND a.create_time >= ? AND a.create_time <= ? AND b.is_sale IN (1,3)
+      GROUP BY a.point_id, a.commodity_id
+    notes: "库存流水复杂JOIN查询"
+
+  - name: CreateDateCommodityReport_inventoryPoint
+    line: 222
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_point
+    sql: |
+      SELECT * FROM inventory_point WHERE point_id IN (?) AND amount > 0
+
+  - name: CreateDateCommodityReport_transaction
+    line: 239
+    receiver: "*Report"
+    sql_type: DELETE+INSERT
+    table: report_commodity_day
+    sql: |
+      DELETE FROM report_commodity_day WHERE day = ?;
+      INSERT INTO report_commodity_day (...) VALUES (...);
+
+  # ============================================================
+  # 5. CreateMonthPointReport - 统计月报
+  # ============================================================
+  - name: CreateMonthPointReport
+    line: 252
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: month, type: string}, {name: beginTime, type: string}, {name: endTime, type: string}]
+    returns: [{type: error}]
+    sql_type: SELECT
+    table: report_point_day
+    sql: |
+      SELECT min(`day`) as begin_time, max(`day`) as end_time,
+             point_id, company_id, investor_id,
+             sum(sale_order_amount) as sale_order_amount,
+             sum(refund_amount) as refund_amount,
+             sum(wms_putin_cost) as wms_putin_cost,
+             sum(err_order_amount) as err_order_amount,
+             sum(agreement_product_amount) as agreement_product_amount,
+             sum(supply_gift_card_amount) as gift_card_amount,
+             sum(supply_activity_amount) as activity_amount,
+             sum(supply_stock_out_cost+supply_wms_dispose_cost+supply_sale_product_cost+supply_activity_amount) as total_cost
+      FROM report_point_day
+      WHERE `day` >= ? AND `day` < ?
+      GROUP BY point_id, company_id, investor_id
+    notes: "查询后事务DELETE report_point_month WHERE month=? + INSERT"
+
+  # ============================================================
+  # 6. CreateWeekPointReport - 统计周报
+  # ============================================================
+  - name: CreateWeekPointReport
+    line: 285
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: beginTime, type: time.Time}, {name: endTime, type: time.Time}]
+    returns: [{type: error}]
+    sql_type: SELECT
+    table: report_point_day
+    sql: |
+      SELECT point_id, company_id, investor_id,
+             sum(agreement_product_amount) as agreement_product_amount,
+             sum(supply_gift_card_amount) as gift_card_amount,
+             sum(supply_activity_amount) as activity_amount,
+             sum(supply_stock_out_cost+supply_wms_dispose_cost+supply_sale_product_cost+supply_activity_amount) as total_cost
+      FROM report_point_day
+      WHERE `day` >= ? AND `day` <= ?
+      GROUP BY point_id, company_id, investor_id
+    notes: "事务DELETE report_point_week WHERE begin_time=? + INSERT"
+
+  # ============================================================
+  # 7. SearchPointReport - 查找统计数据(汇总)
+  # ============================================================
+  - name: SearchPointReport
+    line: 319
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: companyId, type: int32}, {name: investorId, type: int32}, {name: pointId, type: int32}, {name: beginTime, type: string}, {name: endTime, type: string}]
+    returns: [{type: "*model.ReportPointDay"}, {type: error}]
+    sql_type: SELECT
+    table: report_point_day
+    sql: |
+      SELECT max(create_time) as create_time,
+             sum(sale_order_num) as sale_order_num, sum(sale_order_amount) as sale_order_amount,
+             sum(sale_product_num) as sale_product_num, sum(sale_product_cost) as sale_product_cost,
+             sum(sale_profit) as sale_profit, sum(putin_product_num) as putin_product_num,
+             sum(putin_product_cost) as putin_product_cost, sum(wms_putin_num) as wms_putin_num,
+             sum(wms_putin_cost) as wms_putin_cost, sum(wms_sale_num) as wms_sale_num,
+             sum(wms_dispose_num) as wms_dispose_num, sum(wms_balance_num) as wms_balance_num,
+             sum(wms_remain_num) as wms_remain_num, sum(refund_order_num) as refund_order_num,
+             sum(refund_amount) as refund_amount, sum(err_order_num) as err_order_num,
+             sum(err_order_amount) as err_order_amount, sum(test_order_num) as test_order_num,
+             sum(test_product_num) as test_product_num, sum(test_product_cost) as test_product_cost,
+             sum(sale_bu_product_num) as sale_bu_product_num, sum(sale_bu_product_cost) as sale_bu_product_cost,
+             sum(refund_product_num) as refund_product_num, sum(wms_balance_num_out) as wms_balance_num_out,
+             sum(wms_replenish_out) as wms_replenish_out, sum(wms_test_out) as wms_test_out,
+             sum(agreement_product_amount) as agreement_product_amount,
+             sum(stock_out_cost) as stock_out_cost, sum(supply_stock_out_cost) as supply_stock_out_cost,
+             sum(stock_out_num) as stock_out_num, sum(wms_dispose_cost) as wms_dispose_cost,
+             sum(supply_wms_dispose_cost) as supply_wms_dispose_cost,
+             sum(supply_sale_product_cost) as supply_sale_product_cost,
+             sum(supply_putin_product_cost) as supply_putin_product_cost,
+             sum(supply_wms_putin_cost) as supply_wms_putin_cost,
+             sum(err_product_num) as err_product_num,
+             sum(supply_test_product_cost) as supply_test_product_cost,
+             sum(supply_sale_bu_product_cost) as supply_sale_bu_product_cost,
+             sum(inventory_balance_out_cost) as inventory_balance_out_cost,
+             sum(supply_inventory_balance_out_cost) as supply_inventory_balance_out_cost,
+             sum(supply_activity_amount) as supply_activity_amount
+      FROM report_point_day
+      WHERE 1=1
+        [AND company_id=?]
+        [AND investor_id=?]
+        [AND point_id=?]
+        [AND day >=?]
+        [AND day <=?]
+    conditions:
+      - {field: company_id, op: "=", param: companyId, dynamic: true}
+      - {field: investor_id, op: "=", param: investorId, dynamic: true}
+      - {field: point_id, op: "=", param: pointId, dynamic: true}
+      - {field: day, op: ">=", param: beginTime, dynamic: true}
+      - {field: day, op: "<=", param: endTime, dynamic: true}
+
+  # ============================================================
+  # 8-11. SearchScreenPointReportDiyByDays 及系列 - 点餐屏漏斗分析
+  # ============================================================
+  - name: SearchScreenPointReportDiyByDays
+    line: 386
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: startDay, type: string}, {name: endDay, type: string}]
+    returns: [{type: "[]map[string]interface{}"}, {type: error}]
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      -- 10个独立查询(show_uv, show_detail_uv, add_cart_uv, confirm_order_click_uv, confirm_order_show_uv, confirm_order_submit_uv, pay_show_uv, diy_wake_up_uv, diy_pay_success_uv, diy_call_server_success_uv)
+      -- 示例(show_uv):
+      SELECT day, point_id, count(distinct uid) as show_uv
+      FROM api_state_log
+      WHERE ((`event`='p1a0e000' AND `action`='show') OR (`event`='p1a3e002' AND `action`='click'))
+        AND `day` BETWEEN ? AND ? AND point_id IN (?) AND os=3
+      GROUP BY point_id, day ORDER BY point_id ASC, day ASC
+    notes: "使用master_cli连接，分10个查询合并结果"
+
+  - name: SearchScreenPointCommodityReportDiyByDays
+    line: 513
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: startDay, type: string}, {name: endDay, type: string}]
+    returns: [{type: "[]map[string]interface{}"}, {type: error}]
+    sql_type: SELECT
+    table: point as p
+    sql: |
+      SELECT a.day, p.point_name, co.name as commodity_name, a.commodity_id,
+             count(distinct a.uid) as show_uv, count(distinct c.uid) as show_detail_uv,
+             count(distinct d.uid) as add_to_card_uv, count(distinct f.uid) as add_to_order_uv,
+             count(distinct g.uid) as add_to_pay_uv, count(distinct i.uid) as diy_pay_success_uv
+      FROM point as p
+      LEFT JOIN (...) as a ON p.id=a.point_id  -- 多个LEFT JOIN api_state_log子查询
+      WHERE p.is_monitor=1
+      GROUP BY a.point_id, a.commodity_id, a.day
+    notes: "商品维度点餐屏漏斗，master_cli"
+
+  - name: SearchAppPointReportDiyByDays
+    line: 542
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: startDay, type: string}, {name: endDay, type: string}]
+    returns: [{type: "[]map[string]interface{}"}, {type: error}]
+    sql_type: SELECT
+    table: point as p
+    sql: |
+      SELECT p.id as point_id, p.point_name, a.day, a.is_old, a.version_code,
+             count(distinct a.uid) as show_uv, count(distinct c.uid) as add_cart_uv,
+             count(distinct m.uid) as show_detail_uv, count(distinct d.uid) as confirm_order_click_uv,
+             count(distinct e.uid) as confirm_order_show_uv, count(distinct f.uid) as confirm_order_submit_uv,
+             count(distinct g.uid) as pay_show_uv, count(distinct j.uid) as pay_success_show_uv,
+             count(distinct k.uid) as pay_success_uv
+      FROM point as p
+      LEFT JOIN (...) as a ON p.id=a.point_id  -- 含新老用户判断、多个LEFT JOIN
+      WHERE p.is_monitor=1
+      GROUP BY p.id, a.version_code, a.day, a.is_old
+    notes: "APP漏斗分析，os in (1,2)，master_cli"
+
+  - name: SearchPointReportDiyByTimeV4
+    line: 573
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: pointId, type: int32}, {name: beginTime, type: string}, {name: endTime, type: string}]
+    returns: [{type: "[]*model.ReportPointDiyV4"}, {type: error}]
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      -- 4个查询合并: menu_uv, add_car_uv, submit_order_uv, finish_pay_uv(screen), finish_pay_uv(app order)
+      -- 按 order_source(5=screen/9=app) 和 is_new_user 分组
+      SELECT count(a.uid) as menu_uv,
+             case when a.os in(1,2) then 9 else 5 end as order_source,
+             case when (b.date is null or b.date>=?) then 1 else 0 end as is_new_user
+      FROM (select uid,os from api_state_log where ... group by uid) as a
+      LEFT JOIN report_new_user_pay_log as b ON a.uid=b.user_id
+      GROUP BY order_source, is_new_user
+    notes: "V4版漏斗，按来源+新老用户拆分，master_cli"
+
+  # ============================================================
+  # 12-14. SearchPointReportDiyByDay 系列 - 单日漏斗
+  # ============================================================
+  - name: SearchPointReportDiyByDay
+    line: 662
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: day, type: string}, {name: pointIds, type: "[]int32"}]
+    returns: [{type: "map[int32]*model.ReportPointDiy"}, {type: error}]
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      -- 9个查询: show_uv, add_cart_uv, confirm_order_click_uv, confirm_order_show_uv,
+      --   confirm_order_submit_uv, pay_show_uv, diy_wake_up_uv, diy_pay_success_uv, diy_call_server_success_uv
+      SELECT point_id, count(distinct uid) as show_uv
+      FROM api_state_log
+      WHERE ((`event`='p1a0e000' AND `action`='show') OR (`event`='p1a3e002' AND `action`='click'))
+        AND `day`=? AND point_id IN (?) AND os=3
+      GROUP BY point_id
+    notes: "点餐屏单日漏斗，master_cli"
+
+  - name: SearchScreenPointHourReportDiyByPoint
+    line: 766
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: pointId, type: int32}, {name: day, type: string}]
+    returns: [{type: "map[string]map[string]interface{}"}, {type: error}]
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      -- 5个按小时分组查询
+      SELECT point_id, date_format(create_time,'%H') as date_hour, count(distinct uid) as show_uv
+      FROM api_state_log
+      WHERE ... AND `day`=? AND point_id=? AND os=3
+      GROUP BY date_format(create_time,'%H')
+    notes: "点餐屏小时漏斗，master_cli"
+
+  - name: SearchAppPointHourReportDiyByPoint
+    line: 838
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: pointId, type: int32}, {name: day, type: string}]
+    returns: [{type: "map[string]map[string]interface{}"}, {type: error}]
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      -- 5个按小时分组查询，os in (1,2)
+      SELECT point_id, date_format(create_time,'%H') as date_hour, count(distinct uid) as show_uv
+      FROM api_state_log WHERE ... AND os in (1,2)
+      GROUP BY date_format(create_time,'%H')
+    notes: "APP小时漏斗，master_cli"
+
+  - name: SearchPointReportDiyByDayNew
+    line: 909
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: day, type: string}, {name: pointIds, type: "[]int32"}]
+    returns: [{type: "map[int32]*model.ReportPointDiy"}, {type: error}]
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      -- 5个查询: show_uv, add_cart_uv, confirm_order_show_uv, pay_show_uv, diy_pay_success_uv
+      -- 与SearchPointReportDiyByDay类似但diy_pay_success_uv用p5a0e000
+    notes: "新版点餐屏单日漏斗，master_cli"
+
+  - name: SearchAppPointReportDiyByDayNew
+    line: 971
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: day, type: string}, {name: pointIds, type: "[]int32"}]
+    returns: [{type: "map[int32]*model.ReportPointDiy"}, {type: error}]
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      -- 5个查询，os in (1,2)，add_cart包含p1a4e003
+    notes: "新版APP单日漏斗，master_cli"
+
+  # ============================================================
+  # 15. SearchPointReportCloseByDay - 停业数据
+  # ============================================================
+  - name: SearchPointReportCloseByDay
+    line: 1040
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: day, type: string}, {name: pointIds, type: "[]int32"}]
+    returns: [{type: "map[int32]*ReportPointCloseLog"}, {type: error}]
+    sql_type: SELECT
+    table: point_close_log
+    sql: |
+      SELECT point_id, count(id) as close_num,
+             sum(case when status=-1 then TIMESTAMPDIFF(SECOND,create_time,update_time)
+                      else TIMESTAMPDIFF(SECOND,create_time,now()) end) as close_times
+      FROM point_close_log
+      WHERE create_time >= ? AND create_time <= ? AND point_id IN (?)
+      GROUP BY point_id
+
+  # ============================================================
+  # 16. SearchPointReportTotalByDay - 某天全部统计数据
+  # ============================================================
+  - name: SearchPointReportTotalByDay
+    line: 1056
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: day, type: string}, {name: pointIds, type: "[]int32"}]
+    returns: [{type: "map[int32]*model.ReportPointDay"}, {type: error}]
+    sql_type: SELECT
+    table: report_point_day
+    sql: |
+      SELECT point_id, sum(sale_order_num) as sale_order_num, sum(sale_order_amount) as sale_order_amount,
+             sum(sale_product_num) as sale_product_num, ... (24 columns aggregated)
+      FROM report_point_day
+      WHERE day=? AND point_id IN (?)
+      GROUP BY point_id
+
+  # ============================================================
+  # 17-18. SearchCommodityReport / SearchCommodityReportList
+  # ============================================================
+  - name: SearchCommodityReport
+    line: 1071
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: companyId, type: int32}, {name: investorId, type: int32}, {name: pointId, type: int32}, {name: beginTime, type: string}, {name: endTime, type: string}]
+    returns: [{type: "[]*model.ReportCommodityDay"}, {type: error}]
+    sql_type: SELECT
+    table: report_commodity_day
+    sql: |
+      SELECT commodity_id, commodity_name, sum(sale_num) as sale_num
+      FROM report_commodity_day
+      WHERE 1=1 [AND point_id=?] [AND company_id=?] [AND investor_id=?] [AND day>=?] [AND day<=?]
+      GROUP BY commodity_id ORDER BY sale_num desc LIMIT 40
+
+  - name: SearchCommodityReportList
+    line: 1097
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: investorId, type: int32}, {name: pointId, type: int32}, {name: beginTime, type: string}, {name: endTime, type: string}, {name: companyId, type: int32}]
+    returns: [{type: "[]*model.ReportCommodityDay"}, {type: error}]
+    sql_type: SELECT
+    table: report_commodity_day
+    sql: |
+      SELECT * FROM report_commodity_day
+      WHERE commodity_id > 0 [AND investor_id=?] [AND company_id=?] [AND point_id=?] [AND day>=?] [AND day<=?]
+      ORDER BY sale_num desc LIMIT 3000
+
+  # ============================================================
+  # 19-24. 月度配置系列
+  # ============================================================
+  - name: SearchPointMonthListByCompanyId
+    line: 1122
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_company_month_config
+    sql: |
+      SELECT * FROM report_company_month_config WHERE company_id=? ORDER BY month desc LIMIT ?
+
+  - name: CheckPointMonthListByCompanyId
+    line: 1131
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_company_month_config
+    sql: |
+      SELECT * FROM report_company_month_config
+      WHERE company_id=? AND month<=? AND actual_logistics_cost>0 AND maintenance_cost>0
+      ORDER BY month DESC LIMIT 1
+    notes: "找不到则INSERT新记录"
+
+  - name: AddReportCompanyMonthConfig
+    line: 1146
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_company_month_config
+    sql: |
+      INSERT INTO report_company_month_config (...) VALUES (...)
+
+  - name: UpdatePointMonthListById
+    line: 1155
+    receiver: "*Report"
+    sql_type: UPDATE
+    table: report_company_month_config
+    sql: |
+      UPDATE report_company_month_config SET ...param, update_time=NOW() WHERE id=?
+
+  - name: GetReportCompanyMonthConfigList
+    line: 1163
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_company_month_config
+    sql: |
+      SELECT * FROM report_company_month_config WHERE company_id=?
+
+  # ============================================================
+  # 25-26. 月报查询
+  # ============================================================
+  - name: SearchPointMonthList
+    line: 1176
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month
+    sql: |
+      SELECT * FROM report_point_month
+      WHERE investor_id=? [AND point_id IN (?)] [AND month>=?] [AND month<=?]
+      ORDER BY id desc LIMIT ? OFFSET ?
+    notes: "含COUNT分页"
+
+  - name: SearchPointMonthDetail
+    line: 1200
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month
+    sql: |
+      SELECT * FROM report_point_month WHERE bill_no=?
+
+  # ============================================================
+  # 27. GetDatePointReportGlobal/GetDatePointReportGlobalNew - 核心日报统计
+  # ============================================================
+  - name: GetDatePointReportGlobal
+    line: 1210
+    receiver: "*Report"
+    notes: "委托给GetDatePointReportGlobalNew"
+
+  - name: GetDatePointReportGlobalNew
+    line: 1408
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: beginTime, type: string}, {name: endTime, type: string}, {name: day, type: string}, {name: allPoint, type: "[]*model.Point"}]
+    returns: [{type: "[]*model.ReportPointDay"}, {type: error}]
+    sql_type: SELECT
+    table: "`order`"
+    sql: |
+      -- SQL1: 订单数+金额(环境判断)
+      -- prd-sg环境:
+      SELECT point_id,
+             sum(case when order_mode=1 then 1 else 0 end) as sale_order_num,
+             sum(paid-tax_price) as sale_order_amount,
+             sum(case when order_mode in (1,3) and status in (-1,-10) then 1 else 0 end) as err_order_num,
+             sum(case when order_mode in (1,3) and status in (-1,-10) then paid-tax_price else 0 end) as err_order_amount,
+             sum(case when order_mode=2 then 1 else 0 end) as test_order_num
+      FROM `order`
+      WHERE create_time >= ? AND create_time <= ? AND pay_time > '2020-01-01' AND point_id IN (?)
+      GROUP BY point_id
+
+      -- qa/prd环境: sum(paid+gift_card_price-tax_price) as sale_order_amount
+
+      -- SQL2: 商品统计(sale_product_cost, sale_product_num, ...)
+      SELECT a.point_id, ... (15+ CASE WHEN aggregations)
+      FROM `order` as a
+      LEFT JOIN order_product as b ON a.order_no=b.order_no
+      LEFT JOIN order_product_ext as c ON b.id=c.order_product_id
+      WHERE a.create_time >= ? AND a.create_time <= ? AND a.pay_time > '2020-01-01' AND a.point_id IN (?)
+      GROUP BY a.point_id
+
+      -- SQL3: 上架库存统计
+      SELECT b.point_id, sum(...) as putin_product_num, ...
+      FROM tallyman_operation_record_detail as a
+      LEFT JOIN tallyman_operation_record as b ON a.record_id=b.id
+      WHERE b.create_time >= ? AND b.create_time <= ? AND b.op_type=1 AND b.point_id IN (?)
+      GROUP BY b.point_id
+
+      -- SQL4: 库存流水
+      SELECT a.point_id, sum(case when a.sub_type=4 then 0-a.amount else 0 end) as wms_dispose_num, ...
+      FROM inventory_flow as a
+      LEFT JOIN commodity as b ON a.commodity_id=b.id
+      LEFT JOIN tallyman_operation_record_detail as e ON ...
+      WHERE a.create_time >= ? AND a.create_time <= ? AND a.commodity_id>0 AND a.point_id IN (?) AND a.sub_type IN (2,3,4)
+      GROUP BY a.point_id
+
+      -- SQL5: 剩余库存
+      SELECT point_id, sum(amount) as wms_remain_num FROM inventory_point
+      WHERE point_id IN (?) AND commodity_id IN (select id from commodity where commodity_type in(1,2))
+      GROUP BY point_id
+
+      -- SQL6: 退款记录
+      SELECT a.point_id, count(a.order_no) as refund_order_num,
+             sum(a.refund_price) as refund_amount, sum(b.packing_amount) as refund_product_num
+      FROM order_refund a
+      LEFT JOIN `order` as b ON a.order_no=b.order_no
+      WHERE a.create_time >= ? AND a.create_time <= ? AND a.status IN (1,2) AND a.point_id IN (?)
+      GROUP BY a.point_id
+    notes: "核心日报，6个大查询合并。prd-sg用sum(paid-tax_price)，qa/prd用sum(paid+gift_card_price-tax_price)"
+
+  # ============================================================
+  # 28-29. GetOrderNumReport 系列
+  # ============================================================
+  - name: GetOrderNumReport
+    line: 1669
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order`"
+    sql: |
+      SELECT source, count(*) as order_num,
+             sum(case when pay_time>'2020-01-01' then 1 else 0 end) pay_num
+      FROM `order`
+      WHERE point_id=? AND create_time>=? AND create_time<=? AND order_mode=1
+      GROUP BY source
+
+  - name: GetOrderNumReportAll
+    line: 1679
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order`"
+    sql: |
+      SELECT source, count(*) as order_num,
+             sum(case when pay_time>'2020-01-01' then 1 else 0 end) pay_num
+      FROM `order`
+      WHERE point_id IN (?) AND create_time>=? AND create_time<=? AND order_mode=1
+      GROUP BY source
+
+  # ============================================================
+  # 30. GetDatePointRuningStatus/New - 运营状态(超长方法)
+  # ============================================================
+  - name: GetDatePointRuningStatus
+    line: 1689
+    receiver: "*Report"
+    notes: "委托给GetDatePointRuningStatusNew(isDay=1)"
+
+  - name: GetDatePointRuningStatusNew
+    line: 1695
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: beginTime, type: string}, {name: endTime, type: string}, {name: day, type: string}, {name: allPoint, type: "[]*model.Point"}, {name: isDay, type: int32}]
+    returns: [{type: "map[int32]*model.ReportPointRunIngDay"}, {type: error}]
+    sql_type: SELECT
+    table: order_product / order / api_state_log / device_error_log
+    sql: |
+      -- SQL1: 商品制作统计(avg_make_time等)
+      SELECT b.point_id, count(distinct a.id)/count(distinct a.order_no) as avg_order_product_num,
+             count(distinct case when a.cooker_type=1 then a.id end) as heat_product_num,
+             avg(case when a.cooker_type=1 then unix_timestamp(c.create_time)-unix_timestamp(d.create_time) end) as avg_make_time, ...
+      FROM order_product as a
+      LEFT JOIN `order` as b ON a.order_no=b.order_no
+      LEFT JOIN devicex_cook_report_log as c ON ... cook_state=14
+      LEFT JOIN devicex_cook_report_log as d ON ... cook_state=1
+      LEFT JOIN chef_craft_dishes as e ON ...
+      WHERE b.create_time>=? AND b.create_time<=? AND b.point_id IN (?) AND b.order_mode=1 AND b.pay_time>'2020-01-01' AND b.status IN (7,8) AND a.commodity_type IN (1,2)
+      GROUP BY b.point_id
+
+      -- SQL2: 订单统计
+      SELECT point_id, count(*) as order_num, sum(case when pay_time>'2020-01-01' then 1 end) as pay_num,
+             Avg(case when paid>0 then unix_timestamp(pay_time)-unix_timestamp(create_time) end) as avg_pay_time
+      FROM `order` WHERE ... AND order_mode=1 GROUP BY point_id
+
+      -- SQL3-8: api_state_log漏斗(screen/app), device_error_log异常, order出餐时间
+      -- SQL9+: 逐点位详细商品制作时间(14个LEFT JOIN devicex_cook_report_log), 导出Excel
+    notes: "超长方法(~460行)，包含制作时间、漏斗UV、异常、出餐、库存统计，并导出Excel到OSS"
+
+  # ============================================================
+  # 31-34. 商品报表查询
+  # ============================================================
+  - name: GetCommoditySaleReport
+    line: 2155
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_day
+    sql: |
+      SELECT * FROM report_commodity_day
+      WHERE commodity_id > 0 AND point_id=? [AND day>=?] [AND day<=?]
+      ORDER BY day ASC
+
+  - name: GetCommoditySaleReportFinish
+    line: 2172
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_day
+    sql: |
+      SELECT commodity_id, commodity_name,
+             sum(total_investor_cost) as total_investor_cost, sum(investor_storage) as investor_storage,
+             sum(total_sale) as total_sale, sum(total_platform_cost) as total_platform_cost,
+             sum(investor_sale_num) as investor_sale_num, sum(platform_storage) as platform_storage,
+             sum(investor_out) as investor_out, sum(expire_num) as expire_num,
+             sum(total_investor_sale) as total_investor_sale, sum(investor_storage_price) as investor_storage_price,
+             sum(fee_price_investor) as fee_price_investor
+      FROM report_commodity_day
+      WHERE commodity_id > 0 AND point_id=? [AND day>=?] [AND day<=?]
+      GROUP BY commodity_id
+
+  - name: GetCommoditySaleReportFirstNum
+    line: 2190
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_point_flow
+    sql: |
+      SELECT commodity_id, after_amount FROM inventory_point_flow
+      WHERE point_id=? AND commodity_id=? AND create_time<=? AND create_time>=?
+      ORDER BY id desc LIMIT 1
+
+  # ============================================================
+  # 35-36. 周报查询
+  # ============================================================
+  - name: SearchPointWeekList
+    line: 2227
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_week
+    sql: |
+      SELECT * FROM report_point_week
+      WHERE investor_id=? [AND point_id=?] [AND begin_time>=?] [AND end_time<=?]
+      ORDER BY id desc LIMIT ? OFFSET ?
+    notes: "含COUNT分页"
+
+  # ============================================================
+  # 37-40. V2报表系列
+  # ============================================================
+  - name: SearchPointReportDayV2
+    line: 2251
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v2
+    sql: |
+      SELECT max(create_time) as create_time,
+             sum(sale_order_num) as sale_order_num, sum(sale_product_num) as sale_product_num,
+             sum(sale_pay_amount) as sale_pay_amount, sum(sale_gift_card_amount) as sale_gift_card_amount,
+             sum(sale_ticket_amount) as sale_ticket_amount, sum(total_product_cost) as total_product_cost,
+             sum(sale_product_cost) as sale_product_cost, sum(expired_product_cost) as expired_product_cost,
+             sum(dispose_product_cost) as dispose_product_cost, sum(impending_product_cost) as impending_product_cost,
+             sum(total_profit) as total_profit, sum(sale_profit) as sale_profit,
+             sum(company_subsidy) as company_subsidy, sum(company_activity) as company_activity,
+             sum(company_ticket) as company_ticket, sum(company_gift_card) as company_gift_card,
+             sum(supply_activity) as supply_activity, sum(supply_ticket) as supply_ticket,
+             sum(supply_gift_card) as supply_gift_card, sum(tax_price) as tax_price,
+             sum(fee_price_investor) as fee_price_investor
+      FROM report_point_day_v2
+      WHERE 1=1 [AND company_id=?] [AND investor_id=?] [AND point_id IN(?)] [AND day>=?] [AND day<=?]
+
+  - name: SearchPointReportDayV2List
+    line: 2502
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v2
+    sql: |
+      SELECT * FROM report_point_day_v2
+      WHERE 1=1 [AND company_id=?] [AND investor_id=?] [AND point_id IN(?)] [AND day>=?] [AND day<=?]
+
+  - name: SearchPointReportWeekV2
+    line: 2551
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v2
+    sql: |
+      SELECT bill_no, min(day) as begin_time, max(day) as end_time, point_id,
+             sum(sale_pay_amount) as sale_pay_amount, sum(sale_gift_card_amount) as sale_gift_card_amount,
+             sum(total_product_cost) as total_product_cost, sum(company_subsidy) as company_subsidy,
+             sum(supply_activity+supply_ticket+supply_gift_card) as supply_total,
+             sum(fee_price_investor) as fee_price_investor
+      FROM report_point_day_v2
+      WHERE 1=1 [filters...]
+      GROUP BY bill_no ORDER BY begin_time LIMIT ? OFFSET ?
+
+  - name: SearchReportCommodityDayV2
+    line: 2580
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_day_v2
+    sql: |
+      SELECT commodity_id, commodity_name, sum(sale_num) as sale_num, sum(expire_num) as expire_num
+      FROM report_commodity_day_v2
+      WHERE 1=1 [filters...]
+      GROUP BY commodity_id ORDER BY sale_num desc
+
+  - name: SearchCommodityReportListV2
+    line: 2632
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_day_v2
+    sql: |
+      SELECT * FROM report_commodity_day_v2 WHERE commodity_id > 0 [filters...] ORDER BY sale_num desc LIMIT 3000
+
+  # ============================================================
+  # 41-48. V5报表系列
+  # ============================================================
+  - name: SearchPointReportDayV5
+    line: 2277
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v5
+    sql: |
+      SELECT max(create_time) as create_time, sum(sale_order_total) as sale_order_total,
+             sum(sale_order_screen) as sale_order_screen, sum(sale_order_app) as sale_order_app,
+             ... (50+ columns aggregated with SUM)
+      FROM report_point_day_v5
+      WHERE 1=1 [AND company_id=?] [AND investor_id=?] [AND point_id IN(?)] [AND day>=?] [AND day<=?]
+    notes: "大量字段聚合，含各渠道订单数、商品数、金额、成本等"
+
+  - name: SearchPointReportDayV5V2
+    line: 2308
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v5
+    sql: |
+      -- 同V5但强制investor_id条件(即使为0也加)
+    notes: "与SearchPointReportDayV5区别：investor_id始终作为条件"
+
+  - name: SearchPointReportDayV5Month
+    line: 2337
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v5
+    sql: |
+      SELECT ... (70+ columns aggregated), point_id, investor_id
+      FROM report_point_month_v5
+      WHERE 1=1 [AND company_id=?] [AND investor_id=?] [AND point_id IN(?)] [AND month IN(?)]
+      GROUP BY {groupBy, default: point_id}
+
+  - name: SearchPointReportDayV5MonthOnePoint
+    line: 2373
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v5
+    sql: |
+      SELECT * FROM report_point_month_v5 WHERE point_id=? AND month IN (?) ORDER BY month asc
+
+  - name: SearchPointReportDayV5MonthMorePoint
+    line: 2388
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v5
+    sql: |
+      SELECT * FROM report_point_month_v5 WHERE month=? AND point_id IN (?) ORDER BY point_id asc
+
+  - name: SearchPointReportDayV5OneMonthList
+    line: 2399
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v5
+    sql: |
+      SELECT * FROM report_point_month_v5 WHERE 1=1 [AND company_id=?] [AND month=?]
+
+  - name: SearchRefPointReportDayV5
+    line: 2415
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v5
+    sql: |
+      SELECT point_id, max(create_time) AS create_time, sum(sale_order_total) AS sale_order_total, ...
+      FROM report_point_day_v5
+      WHERE day>=? AND day<=? AND sale_order_total > 0
+      GROUP BY point_id ORDER BY sale_order_total desc LIMIT ?
+    notes: "取Top N点位的平均值作为参考"
+
+  - name: SearchPointReportDayV5List
+    line: 2526
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v5
+    sql: |
+      SELECT * FROM report_point_day_v5 WHERE 1=1 [filters...]
+
+  - name: SearchReportCommodityDayV5
+    line: 2606
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_day_v5
+    sql: |
+      SELECT commodity_id, commodity_name, sum(sale_num) as sale_num, sum(expire_num) as expire_num,
+             sum(pay_price) AS pay_price, sum(supply_price) AS supply_price
+      FROM report_commodity_day_v5 WHERE 1=1 [filters...]
+      GROUP BY commodity_id ORDER BY sale_num desc, commodity_id desc
+
+  - name: SearchCommodityReportListV5
+    line: 2657
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_day_v5
+    sql: |
+      SELECT * FROM report_commodity_day_v5 WHERE commodity_id > 0 [filters...] ORDER BY sale_num desc LIMIT 20000
+
+  # ============================================================
+  # 49-55. DELETE系列
+  # ============================================================
+  - name: DeletePointReportDayV2
+    line: 2682
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_day_v2 / report_commodity_day_v2
+    sql: |
+      DELETE FROM report_point_day_v2 WHERE day=?;
+      DELETE FROM report_commodity_day_v2 WHERE day=?;
+
+  - name: DeletePointReportDayV5
+    line: 2693
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_day_v5 / report_commodity_day_v5
+    sql: |
+      DELETE FROM report_point_day_v5 WHERE day=?;
+      DELETE FROM report_commodity_day_v5 WHERE day=?;
+
+  - name: DeletePointReportDayV6
+    line: 2704
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_day_v6
+    sql: |
+      DELETE FROM report_point_day_v6 WHERE day=? [AND point_id=?]
+
+  - name: DeletePointReportDayV5ByPointId
+    line: 2716
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_day_v5 / report_commodity_day_v5
+    sql: |
+      DELETE FROM report_point_day_v5 WHERE day=? AND point_id=?;
+      DELETE FROM report_commodity_day_v5 WHERE day=? AND point_id=?;
+
+  - name: DeletePointReportDayV5Point
+    line: 2727
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_day_v5 / report_commodity_day_v5
+    sql: |
+      DELETE FROM report_point_day_v5 WHERE day=? AND point_id=?;
+      DELETE FROM report_commodity_day_v5 WHERE day=? AND point_id=?;
+
+  # ============================================================
+  # 56-60. INSERT系列
+  # ============================================================
+  - name: InsertPointReportDayV2
+    line: 2738
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_point_day_v2
+    sql: |
+      INSERT INTO report_point_day_v2 (...) VALUES (...)
+
+  - name: InsertReportCommodityDayV2
+    line: 2745
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_commodity_day_v2
+    sql: |
+      INSERT INTO report_commodity_day_v2 (...) VALUES (...)
+
+  - name: GetAllReportPointDayV2
+    line: 2756
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v2
+    sql: |
+      SELECT * FROM report_point_day_v2 WHERE id > 0
+
+  - name: UpdateReportBillNoById
+    line: 2765
+    receiver: "*Report"
+    sql_type: UPDATE
+    table: report_point_day_v2
+    sql: |
+      UPDATE report_point_day_v2 SET bill_no=? WHERE id=?
+
+  # ============================================================
+  # 61-65. 用户订单统计
+  # ============================================================
+  - name: GetReportUserOrders
+    line: 2776
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order`"
+    sql: |
+      SELECT user_id, max(id) as last_order_id, min(id) as first_order_id,
+             count(id) as total_order_num, sum(pay_price) as total_pay_price
+      FROM `order`
+      WHERE user_id IN (?) AND company_id=? AND status NOT IN (0,-3,-4)
+      GROUP BY user_id
+    notes: "还查询last_order的详情"
+
+  - name: GetReportUserBuyProductNum
+    line: 2809
+    receiver: "*Report"
+    sql_type: SELECT
+    table: order_product as b
+    sql: |
+      SELECT count(*) FROM order_product as b
+      LEFT JOIN `order` as a ON a.order_no=b.order_no
+      WHERE a.company_id=? AND a.status NOT IN (0,-3,-4) AND b.source=0 AND b.product_price>0 AND a.user_id=?
+
+  - name: GetReportUserBuyProductNumList
+    line: 2825
+    receiver: "*Report"
+    sql_type: SELECT
+    table: order_product as b
+    sql: |
+      SELECT b.commodity_id, b.commodity_name, count(b.id) as num
+      FROM order_product as b
+      LEFT JOIN `order` as a ON a.order_no=b.order_no
+      WHERE a.company_id=? AND a.status NOT IN (0,-3,-4) AND b.source=0 AND b.product_price>0 AND a.user_id=?
+      GROUP BY b.commodity_id ORDER BY num desc
+
+  - name: GetReportNewPayInfo
+    line: 2834
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_new_user_pay_log
+    sql: |
+      SELECT * FROM report_new_user_pay_log WHERE user_id=?
+
+  - name: GetReportNewUserCommodityInfo
+    line: 2842
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_new_user_commodity_pay_log
+    sql: |
+      SELECT * FROM report_new_user_commodity_pay_log WHERE user_id=? AND commodity_id=?
+
+  - name: GetReportPayInfo
+    line: 2850
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_user_pay_log
+    sql: |
+      SELECT * FROM report_user_pay_log WHERE date=? AND user_id=?
+
+  # ============================================================
+  # 66. GetReportPayOrderByPointId - V3实时数据
+  # ============================================================
+  - name: GetReportPayOrderByPointId
+    line: 2859
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order`"
+    sql: |
+      -- SQL1: 订单数据
+      SELECT count(order_no) as order_num, sum(paid-tax_price) as pay_amount,
+             sum(gift_card_price) as gift_card_amount, sum(ticket_price) as ticket_amount,
+             sum(activity_price) as activity_amount
+      FROM `order`
+      WHERE point_id=? AND pay_time>'2020-01-01' AND create_time>? AND create_time<? AND order_mode=1
+
+      -- SQL2: 商品数
+      SELECT count(op.id) as product_num
+      FROM `order` as o INNER JOIN order_product as op ON o.order_no=op.order_no
+      WHERE o.point_id=? AND o.pay_time>'2020-01-01' AND o.create_time>? AND o.create_time<? AND op.product_price>0
+
+      -- SQL3: 退款
+      SELECT sum(refund_price-refund_tax_price) as refund_amount
+      FROM order_refund
+      WHERE point_id=? AND status=2 AND create_time>? AND create_time<?
+    notes: "报表V3核心口径: pay_amount=sum(paid-tax_price), refund=sum(refund_price-refund_tax_price) status=2"
+
+  # ============================================================
+  # 67-70. V3 CRUD
+  # ============================================================
+  - name: DeletePointReportDayV3
+    line: 2881
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_day_v3
+    sql: |
+      DELETE FROM report_point_day_v3 WHERE day=?
+
+  - name: InsertPointReportDayV3
+    line: 2889
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_point_day_v3
+
+  - name: SearchPointReportDayV3
+    line: 2897
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v3
+    sql: |
+      SELECT max(create_time) as create_time,
+             sum(order_num) as order_num, sum(product_num) as product_num,
+             sum(sale_out_product_num) as sale_out_product_num, sum(bu_out_product_num) as bu_out_product_num,
+             sum(total_income) as total_income, sum(pay_amount) as pay_amount,
+             sum(normal_income) as normal_income, sum(error_income) as error_income,
+             sum(refund_amount) as refund_amount, sum(total_product_cost) as total_product_cost,
+             sum(sale_out_product_cost) as sale_out_product_cost, sum(bu_out_product_cost) as bu_out_product_cost,
+             sum(test_product_cost) as test_product_cost, sum(expired_product_cost) as expired_product_cost,
+             sum(worn_product_cost) as worn_product_cost, sum(impending_product_cost) as impending_product_cost,
+             sum(gross_profit) as gross_profit, sum(gift_card_amount) as gift_card_amount,
+             sum(ticket_amount) as ticket_amount, sum(activity_amount) as activity_amount,
+             sum(supply_total_product_cost) as supply_total_product_cost,
+             sum(supply_sale_out_product_cost) as supply_sale_out_product_cost,
+             sum(supply_expired_product_cost) as supply_expired_product_cost,
+             sum(supply_impending_product_cost) as supply_impending_product_cost,
+             sum(supply_gross_profit) as supply_gross_profit,
+             sum(company_activity) as company_activity, sum(company_ticket) as company_ticket,
+             sum(company_gift_card) as company_gift_card, sum(base_scores) as base_scores,
+             sum(member_scores) as member_scores, sum(fee_price_investor) as fee_price_investor
+      FROM report_point_day_v3
+      WHERE 1=1 [AND company_id=?] [AND point_id=?] [AND day>=?] [AND day<=?]
+
+  - name: SearchPointReportDayV3List
+    line: 2951
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v3
+    sql: |
+      SELECT * FROM report_point_day_v3 WHERE 1=1 [filters...]
+
+  # ============================================================
+  # 71-74. V3 Action报表
+  # ============================================================
+  - name: InsertPointReportDayActionV3
+    line: 2978
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_point_day_action_v3
+
+  - name: DeletePointReportDayActionV3
+    line: 2989
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_day_action_v3
+    sql: |
+      DELETE FROM report_point_day_action_v3 WHERE day=?
+
+  - name: SearchPointReportDayActionV3
+    line: 2997
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_action_v3
+    sql: |
+      SELECT max(create_time) as create_time, max(max_exception_time) as max_exception_time,
+             sum(one_pack_num) as one_pack_num, avg(avg_pay_time) as avg_pay_time,
+             avg(avg_cook_time) as avg_cook_time, max(max_cook_time) as max_cook_time,
+             sum(exception_num) as exception_num, avg(avg_exception_time) as avg_exception_time,
+             sum(err_order_num) as err_order_num, sum(last_err_order_num) as last_err_order_num,
+             sum(err_product_num) as err_product_num, sum(err_order_amount) as err_order_amount,
+             sum(order_num) as order_num, sum(pay_num) as pay_num,
+             sum(screen_order_num) as screen_order_num, sum(app_order_num) as app_order_num,
+             avg(avg_order_product_num) as avg_order_product_num, sum(one_box_num) as one_box_num,
+             sum(heat_product_num) as heat_product_num, sum(microwave_product_num) as microwave_product_num,
+             sum(show_uv) as show_uv, sum(add_cart_uv) as add_cart_uv,
+             sum(confirm_order_click_uv) as confirm_order_click_uv, sum(pay_show_uv) as pay_show_uv,
+             sum(wechat_order_num) as wechat_order_num, sum(takeaway_order_num) as takeaway_order_num,
+             sum(diy_call_server_success_uv) as diy_call_server_success_uv
+      FROM report_point_day_action_v3 WHERE 1=1 [filters...]
+
+  - name: SearchPointReportDayActionV3List
+    line: 3046
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_action_v3
+    sql: |
+      SELECT * FROM report_point_day_action_v3 WHERE 1=1 [filters...]
+
+  - name: SearchPointReportDayV3ListByPoints
+    line: 3069
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v3
+    sql: |
+      SELECT * FROM report_point_day_v3 WHERE point_id IN (?) AND day=?
+
+  - name: SearchPointReportDayActionV3ListByPoints
+    line: 3093
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_action_v3
+    sql: |
+      SELECT * FROM report_point_day_action_v3 WHERE point_id IN (?) AND day=?
+
+  # ============================================================
+  # 75-77. 上下架记录 / 订单出库
+  # ============================================================
+  - name: SearchTallymanOperationRecordDetail
+    line: 3117
+    receiver: "*Report"
+    sql_type: SELECT
+    table: tallyman_operation_record_detail as a
+    sql: |
+      SELECT a.* FROM tallyman_operation_record_detail as a
+      LEFT JOIN tallyman_operation_record as b ON a.record_id=b.id
+      WHERE b.create_time>=? AND b.create_time<=? AND b.point_id=?
+
+  - name: GetOrderProductWmsOut
+    line: 3127
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order` as o"
+    sql: |
+      SELECT op.* FROM `order` as o
+      LEFT JOIN order_product as op ON o.order_no=op.order_no
+      WHERE o.create_time>=? AND o.create_time<=? AND o.point_id=?
+        AND o.order_mode=1 AND o.status NOT IN (0,-3,-4) AND o.pay_time>?
+
+  - name: GetProductTotalWmsOut
+    line: 3147
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_point_flow
+    sql: |
+      SELECT * FROM inventory_point_flow
+      WHERE inventory_type=1 AND point_id=? AND create_time>? AND create_time<? AND commodity_id>0
+
+  # ============================================================
+  # 78-80. 分表管理
+  # ============================================================
+  - name: CheckTableExists
+    line: 3160
+    receiver: "*Report"
+    sql_type: SELECT
+    table: information_schema
+    notes: "委托给CheckTableExists通用方法"
+
+  - name: CreateReportPointHourTable
+    line: 3165
+    receiver: "*Report"
+    sql_type: DDL
+    table: "report_point_hour_{yearMonth}"
+    sql: |
+      CREATE TABLE report_point_hour_{yearMonth} (
+        id bigint(20) NOT NULL AUTO_INCREMENT,
+        create_time datetime, update_time timestamp, status int, point_id int,
+        investor_id int, company_id int, day varchar(20), hour int,
+        initial_stock int, putin_stock int, sale_out_stock int,
+        other_out_stock int, locked_stock int, remain_stock int, commodity_id int,
+        PRIMARY KEY (id), ...
+      )
+
+  - name: EnsureReportPointHourTable
+    line: 3215
+    receiver: "*Report"
+    notes: "委托给CreateReportPointHourTable"
+
+  # ============================================================
+  # 81-85. 小时报表 CRUD
+  # ============================================================
+  - name: CreateReportPointHour
+    line: 3220
+    receiver: "*Report"
+    sql_type: INSERT
+    table: "report_point_hour_{YYYYMM}"
+    sql: |
+      INSERT INTO report_point_hour_{YYYYMM} (...) VALUES (...)
+
+  - name: DeleteReportPointHour
+    line: 3235
+    receiver: "*Report"
+    sql_type: DELETE
+    table: "report_point_hour_{YYYYMM}"
+    sql: |
+      DELETE FROM report_point_hour_{YYYYMM} WHERE day=? AND point_id=? AND hour=?
+
+  - name: GetReportPointHour
+    line: 3246
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "report_point_hour_{dynamic}"
+    sql: |
+      SELECT commodity_id, hour, sum(remain_stock) as remain_stock
+      FROM report_point_hour_* WHERE 1=1 [filters...]
+      GROUP BY commodity_id, hour
+    notes: "动态表名未在此体现，由调用方确定"
+
+  - name: CreateHourExcel
+    line: 3270
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_hour
+    sql: |
+      SELECT * FROM report_point_hour WHERE day=?
+    notes: "查询后生成Excel导出到OSS，非纯DB操作"
+
+  # ============================================================
+  # 86-87. POS错误日志
+  # ============================================================
+  - name: GetPosErrorLog
+    line: 3376
+    receiver: "*Report"
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      SELECT point_id, day, uid, order_no FROM api_state_log
+      WHERE day=? AND point_id IN (?) AND os=3
+        AND ((`event`='p0a1e103' AND CAST(json_extract(event_extra,'$.code') AS SIGNED)!=200)
+             OR (`event`='p0a1e099' AND CAST(json_extract(event_extra,'$.code') AS SIGNED)!=1)
+             OR (`event`='p0a1e100' AND CAST(json_extract(event_extra,'$.code') AS SIGNED)=100020))
+      GROUP BY point_id, day, uid, order_no
+    notes: "含循环内二次查询验证"
+
+  # ============================================================
+  # 88-89. SKU库存
+  # ============================================================
+  - name: GetPointCanSaleSkus
+    line: 3419
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_device_shelf as a
+    sql: |
+      SELECT a.point_id,
+             count(distinct case when b.commodity_type=1 then a.commodity_id else null end) as boxed_cnt,
+             count(distinct case when b.commodity_type=5 then a.commodity_id else null end) as drink_cnt,
+             count(distinct case when b.commodity_type=6 then a.commodity_id else null end) as dessert_cnt,
+             sum(case when b.commodity_type=1 then a.amount-a.lock_amount else 0 end) as boxed_stock,
+             sum(case when b.commodity_type=5 then a.amount-a.lock_amount else 0 end) as drink_stock,
+             sum(case when b.commodity_type=6 then a.amount-a.lock_amount else 0 end) as dessert_stock
+      FROM inventory_device_shelf as a
+      LEFT JOIN commodity as b ON a.commodity_id=b.id
+      WHERE a.point_id IN (?) AND a.amount-a.lock_amount>0 AND a.amount>0
+      GROUP BY a.point_id
+    notes: "master_cli"
+
+  - name: GetPointCanSaleSkusTotalShelf
+    line: 3432
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_device_shelf as a
+    sql: |
+      -- 同上但不过滤amount>0
+      SELECT ... FROM inventory_device_shelf as a LEFT JOIN commodity as b ON ...
+      WHERE a.point_id IN (?)
+      GROUP BY a.point_id
+    notes: "总SKU含库存0，master_cli"
+
+  # ============================================================
+  # 90-91. 缺货率
+  # ============================================================
+  - name: GetOverallStockShortageRateByCache
+    line: 3444
+    receiver: "*Report"
+    sql_type: NONE
+    table: ""
+    notes: "从缓存获取缺货率，缓存未命中则调用GetOverallStockShortageRate"
+
+  - name: SetOverallStockShortageRateByCache
+    line: 3457
+    receiver: "*Report"
+    sql_type: NONE
+    table: ""
+    notes: "写入缓存，重试5次"
+
+  - name: GetOverallStockShortageRate
+    line: 3472
+    receiver: "*Report"
+    sql_type: SELECT
+    table: point_session_log / point_ext / commodity / ai_device
+    sql: |
+      WITH raw_items AS (
+        SELECT psl.point_id, psl.session_id, jt.id AS commodity_id, jt.qty AS qty
+        FROM smart_cooker_sg.point_session_log AS psl
+        JOIN JSON_TABLE(psl.commodity_list, '$[*]' COLUMNS (id INT PATH '$.id', qty INT PATH '$.qty')) AS jt
+        WHERE psl.create_time >= TIMESTAMP(CURDATE()) AND psl.create_time < CURRENT_TIMESTAMP AND jt.qty > 0
+          AND psl.point_id NOT IN (SELECT DISTINCT point_id FROM smart_cooker_sg.ai_device WHERE device_type=8 AND point_id<>0)
+      ),
+      valid_items AS (...),
+      session_online AS (...),
+      point_full AS (...),
+      session_kpi AS (...)
+      SELECT CONCAT(ROUND((1 - SUM(session_dish_cnt) / SUM(full_session_dish_cnt)) * 100, 2), '%') AS overall_stock_shortage_rate
+      FROM session_kpi
+    notes: "使用LongBiDb连接(ADB数仓)，CTE+JSON_TABLE"
+
+  # ============================================================
+  # 92. GetReportPayOrderV4ByPointId - V4数据
+  # ============================================================
+  - name: GetReportPayOrderV4ByPointId
+    line: 3549
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order`"
+    sql: |
+      -- SQL1: 按source+is_new_user分组
+      SELECT count(order_no) as order_num, sum(paid) as pay_amount,
+             source as order_source, (case when is_first_order=1 then 1 else 0 end) as is_new_user
+      FROM `order` WHERE point_id=? AND pay_time>'2020-01-01' AND create_time>? AND create_time<? AND order_mode=1
+      GROUP BY order_source, is_new_user
+
+      -- SQL2: 商品数
+      SELECT count(op.id) as product_num, o.source as order_source, ...
+      FROM `order` as o INNER JOIN order_product as op ON ...
+      GROUP BY order_source, is_new_user
+
+      -- SQL3: 退款
+      SELECT sum(r.refund_price) as refund_amount, o.source as order_source, ...
+      FROM `order` as o INNER JOIN order_refund as r ON ...
+      GROUP BY order_source, is_new_user
+
+      -- SQL4: 履约数据
+      SELECT count(DISTINCT o.order_no) as agreement_order_num, sum(op.pay_price) as agreement_income, ...
+      WHERE ... AND (op.cook_state IN (14,15,16) OR op.has_agreement=1)
+      GROUP BY order_source, is_new_user
+
+      -- SQL5: 异常商品数
+      SELECT count(op.id) as error_product_num, ...
+      WHERE ... AND op.error_num != 0
+      GROUP BY order_source, is_new_user
+    notes: "5个查询合并，按渠道+新老用户拆分"
+
+  # ============================================================
+  # 93-97. V4 CRUD
+  # ============================================================
+  - name: InsertPointReportHourV4
+    line: 3639
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_point_hour_v4
+
+  - name: DeletePointReportHourV4
+    line: 3650
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_hour_v4 / report_commodity_hour_v4
+    sql: |
+      DELETE FROM report_point_hour_v4 WHERE day=? AND hour=?;
+      DELETE FROM report_commodity_hour_v4 WHERE day=? AND hour=?;
+
+  - name: DeletePointReportDayV4
+    line: 3661
+    receiver: "*Report"
+    sql_type: DELETE
+    table: report_point_day_v4
+    sql: |
+      DELETE FROM report_point_day_v4 WHERE day=?
+
+  - name: InsertReportCommodityHourV4
+    line: 3669
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_commodity_hour_v4
+
+  - name: InsertPointReportDayV4
+    line: 3680
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_point_day_v4
+
+  # ============================================================
+  # 98-104. V4查询系列
+  # ============================================================
+  - name: SearchPointReportDayV4
+    line: 3691
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v4
+    sql: |
+      SELECT day, order_source, sum(order_num) as order_num, sum(pay_amount) as pay_amount,
+             sum(refund_amount) as refund_amount, sum(product_num) as product_num,
+             sum(agreement_order_num) as agreement_order_num, sum(agreement_product_num) as agreement_product_num,
+             sum(agreement_income) as agreement_income, sum(add_car_uv) as add_car_uv,
+             sum(menu_uv) as menu_uv, sum(submit_order_uv) as submit_order_uv,
+             sum(finish_pay_uv) as finish_pay_uv
+      FROM report_point_day_v4
+      WHERE 1=1 [filters...] GROUP BY day, order_source
+
+  - name: SearchPointReportCommodityDayV4
+    line: 3730
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_hour_v4
+    sql: |
+      SELECT day, reason_type, sum(amount) as amount
+      FROM report_commodity_hour_v4 WHERE 1=1 [filters...]
+      GROUP BY day, reason_type
+
+  - name: SearchPointReportCommoditySortV4
+    line: 3762
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_hour_v4
+    sql: |
+      SELECT commodity_id, commodity_name, order_source, sum(amount) as amount
+      FROM report_commodity_hour_v4 WHERE 1=1 [filters...]
+      GROUP BY commodity_id, order_source
+
+  - name: SearchPointReportCloseV4
+    line: 3800
+    receiver: "*Report"
+    sql_type: SELECT
+    table: point_close_log
+    sql: |
+      SELECT LEFT(create_time,10) as create_day, op_type,
+             sum(case when status=-1 then TIMESTAMPDIFF(SECOND,create_time,update_time)
+                      else TIMESTAMPDIFF(SECOND,create_time,now()) end) as close_times
+      FROM point_close_log
+      WHERE create_time>=? AND create_time<=? AND point_id IN (?) AND op_type>0
+      GROUP BY create_day, op_type
+
+  - name: SearchPointReportHourV4
+    line: 3815
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_hour_v4
+    sql: |
+      SELECT hour, order_source, sum(order_num) as order_num, sum(pay_amount) as pay_amount, ...
+      FROM report_point_hour_v4 WHERE 1=1 [filters...]
+      GROUP BY hour, order_source
+
+  - name: SearchPointReportHourAndDayV4
+    line: 3854
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_hour_v4
+    sql: |
+      SELECT day, point_id, hour, order_source, is_new_user, sum(order_num) as order_num, ...
+      FROM report_point_hour_v4 WHERE 1=1 [filters...]
+      GROUP BY day, point_id, hour, order_source, is_new_user
+
+  - name: SearchPointReportCommodityOutHourV4
+    line: 3893
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_hour_v4
+    sql: |
+      SELECT commodity_id, commodity_name, hour, sum(amount) as amount
+      FROM report_commodity_hour_v4 WHERE 1=1 [filters...]
+      GROUP BY commodity_id, hour
+
+  - name: SearchPointReportCloseHourV4
+    line: 3931
+    receiver: "*Report"
+    sql_type: SELECT
+    table: point_close_log
+    sql: |
+      SELECT HOUR(create_time) as create_hour, op_type,
+             sum(case when status=-1 then TIMESTAMPDIFF(SECOND,create_time,update_time) else TIMESTAMPDIFF(SECOND,create_time,now()) end) as close_times
+      FROM point_close_log WHERE create_time>=? AND create_time<=? AND point_id IN (?) AND op_type>0
+      GROUP BY create_hour, op_type
+
+  - name: SearchPointReportCloseDayHourV4
+    line: 3955
+    receiver: "*Report"
+    sql_type: SELECT
+    table: point_close_log
+    sql: |
+      SELECT point_id, LEFT(create_time,10) as create_day, HOUR(create_time) as create_hour, op_type,
+             sum(...) as close_times
+      FROM point_close_log WHERE ... GROUP BY point_id, create_day, create_hour, op_type
+
+  - name: SearchPointReportOneCommodityOutHourV4
+    line: 3970
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_hour_v4
+    sql: |
+      SELECT commodity_id, commodity_name, hour, order_source, sum(amount) as amount
+      FROM report_commodity_hour_v4 WHERE 1=1 [filters...]
+      GROUP BY commodity_id, hour, order_source
+
+  - name: SearchPointReportCommodityListV4
+    line: 4006
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_hour_v4
+    sql: |
+      SELECT commodity_id, commodity_name FROM report_commodity_hour_v4
+      WHERE 1=1 [filters...] GROUP BY commodity_id
+
+  - name: SearchPointReportCommodityListOriginV4
+    line: 4041
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_commodity_hour_v4
+    sql: |
+      SELECT * FROM report_commodity_hour_v4 WHERE 1=1 [filters...] LIMIT ?
+
+  - name: SearchPointReportHourExportV4
+    line: 4072
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_hour_v4
+    sql: |
+      SELECT day, hour, point_id, order_source, is_new_user, sum(order_num) as order_num, ...
+      FROM report_point_hour_v4 WHERE 1=1 [filters...]
+      GROUP BY day, hour, point_id, order_source, is_new_user
+
+  # ============================================================
+  # 105-106. 调料缺货
+  # ============================================================
+  - name: GetLackCommoditySpices
+    line: 4127
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_device_shelf as a
+    sql: |
+      SELECT a.point_id, a.commodity_id, a.shelf_type, sum(a.amount) as amount
+      FROM inventory_device_shelf as a
+      WHERE a.point_id IN (?) AND amount>0
+      GROUP BY a.point_id, a.commodity_id
+
+      -- 还查commodity_spices表
+    notes: "计算调料需求量 vs 库存量，返回缺货信息"
+
+  # ============================================================
+  # 107. GetStockToday - 今日库存
+  # ============================================================
+  - name: GetStockToday
+    line: 4213
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_hour
+    sql: |
+      SELECT min(id) as id, sum(putin_stock) as putin_stock, commodity_id
+      FROM report_point_hour
+      WHERE point_id=? AND day=?
+      GROUP BY commodity_id
+
+  # ============================================================
+  # 108-109. 投资商订单商品导出
+  # ============================================================
+  - name: SearchInvestorOrderProduct
+    line: 4243
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order` as a"
+    sql: |
+      SELECT a.payment_type, a.point_id, a.order_no, a.create_time, a.total_price as order_total_price,
+             a.discount_price as order_discount_price, a.paid as order_paid,
+             a.refund_price as order_refund_price, b.commodity_id, b.commodity_name,
+             b.free_type, b.supply_price, b.commodity_type, b.product_price, b.pay_price, c.*,
+             a.source, a.take_time, b.platform_supply_price, b.kitchen_costs, c.activity_id,
+             a.investor_id, b.source as product_source, b.tax_price, b.is_wms_out
+      FROM `order` as a
+      LEFT JOIN order_product as b ON a.order_no=b.order_no
+      LEFT JOIN order_product_ext as c ON b.id=c.order_product_id
+      WHERE a.status NOT IN (0,-2,-3,-4) AND a.pay_time>'2020-01-01' AND a.order_mode=1 AND b.source=0
+        [AND a.investor_id=?] [AND a.create_time>=?] [AND a.create_time<=?]
+        [AND a.point_id IN (?)] [AND b.device_id IN (?)] [AND a.order_no=?]
+      ORDER BY a.id desc LIMIT ? OFFSET ?
+
+  - name: SearchInvestorOrderProductV6
+    line: 4282
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order` as a"
+    sql: |
+      -- 同上但额外JOIN commodity as d, 添加is_first_order, kitchen_costs计算逻辑不同
+      SELECT ...,
+             (case when d.commodity_type in (1,2) or b.kitchen_costs=0 then round(d.price*0.6) else b.kitchen_costs end) as kitchen_costs,
+             a.is_first_order
+      FROM `order` as a
+      LEFT JOIN order_product as b ON a.order_no=b.order_no
+      LEFT JOIN order_product_ext as c ON b.id=c.order_product_id
+      LEFT JOIN commodity as d ON d.id=b.commodity_id
+      WHERE ... AND a.order_mode=1
+        [AND b.free_type=0 AND (c.is_refund=0 OR c.is_refund IS NULL) AND b.source=0]  -- notFree filter
+    notes: "V6版，kitchen_costs改用commodity.price*0.6兜底"
+
+  # ============================================================
+  # 110-114. V5/V6 INSERT/UPDATE
+  # ============================================================
+  - name: InsertPointReportDayV5
+    line: 4367
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_point_day_v5
+
+  - name: InsertPointReportDayV6
+    line: 4375
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_point_day_v6
+
+  - name: UpdatePointReportDayV6
+    line: 4383
+    receiver: "*Report"
+    sql_type: UPDATE
+    table: report_point_day_v6
+    sql: |
+      UPDATE report_point_day_v6 SET ... WHERE point_id=? AND day=?
+
+  - name: InsertPointReportMonthV6
+    line: 4391
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_point_month_v6
+
+  - name: InsertReportCommodityDayV5
+    line: 4401
+    receiver: "*Report"
+    sql_type: INSERT
+    table: report_commodity_day_v5
+
+  # ============================================================
+  # 115. GetPointInvestorDataV5 - V5投资商日数据(Go后处理)
+  # ============================================================
+  - name: GetPointInvestorDataV5
+    line: 4412
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: point, type: "*model.Point"}, {name: startTime, type: string}, {name: endTime, type: string}, {name: pointIds, type: "[]int32"}]
+    returns: [{type: "*model.ReportPointDayV5"}, {type: "[]*model.ReportCommodityDayV5"}]
+    sql_type: NONE
+    table: ""
+    notes: "调用SearchInvestorOrderProduct获取原始数据，Go内逐条计算V5各字段。含渠道/商品类型拆分、grab外卖*0.72、权益商品/退款/免费餐具过滤逻辑"
+
+  # ============================================================
+  # 116. GetInvestorAnalysisDataFromBI - BI投资商分析
+  # ============================================================
+  - name: GetInvestorAnalysisDataFromBI
+    line: 4654
+    receiver: "*Report"
+    sql_type: SELECT
+    table: t_franchisee_analysis_data
+    sql: |
+      -- 5个查询(repurchase_rate, exposure_conversion, user_profile, member_users)
+      SELECT source, ROUND(AVG(value1),3) as value1
+      FROM (SELECT point_id, source, ROUND(SUM(target_value1)/SUM(target_value2),3) as value1
+            FROM t_franchisee_analysis_data
+            WHERE target_name=? AND point_id IN (?) AND dt BETWEEN ? AND ?
+            GROUP BY point_id, source) as a
+      GROUP BY source
+    notes: "使用master_bi连接，仅prd-sg/qa环境"
+
+  # ============================================================
+  # 117-120. 月度点位配置
+  # ============================================================
+  - name: GetReportPointMonthConfig
+    line: 4751
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_config
+    sql: |
+      SELECT * FROM report_point_month_config
+      WHERE month=? AND company_id=? AND point_id=? [AND investor_id=?]
+    notes: "找不到则从point/point_ext读取默认值后INSERT"
+
+  - name: GetReportPointMonthConfigV2
+    line: 4797
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_config
+    sql: |
+      SELECT * FROM report_point_month_config
+      WHERE month=? AND company_id=? AND point_id=? AND investor_id=?
+    notes: "V2版，investor_id始终作条件。找不到则查上月配置继承运营成本"
+
+  - name: BatchGetReportPointMonthConfig
+    line: 4852
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_config
+    sql: |
+      SELECT * FROM report_point_month_config
+      WHERE month IN (?) AND company_id=? AND point_id IN (?)
+
+  - name: GetReportPointMonthConfigById
+    line: 4867
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_config
+    sql: |
+      SELECT * FROM report_point_month_config WHERE id=?
+
+  - name: UpdateReportPointMonthConfigById
+    line: 4876
+    receiver: "*Report"
+    sql_type: UPDATE
+    table: report_point_month_config
+    sql: |
+      UPDATE report_point_month_config SET ..., update_time=NOW() WHERE id=?
+
+  # ============================================================
+  # 121. GetSpiceCabinetCookReportLogList
+  # ============================================================
+  - name: GetSpiceCabinetCookReportLogList
+    line: 4885
+    receiver: "*Report"
+    sql_type: SELECT
+    table: devicex_cook_report_log AS a
+    sql: |
+      SELECT a.order_no, a.device_id,
+             min(a.report_time) AS min_report_time, max(a.report_time) AS max_report_time,
+             min(a.create_time) AS min_create_time, max(a.create_time) AS max_create_time,
+             count(a.id) AS count
+      FROM devicex_cook_report_log AS a
+      LEFT JOIN order_product AS b ON a.order_product_id = b.id
+      WHERE a.create_time>=? AND a.create_time<=? AND a.device_id IN (?)
+        AND b.commodity_type>=? AND a.cook_state=1 AND b.source=0
+      GROUP BY a.order_no, a.device_id
+
+  # ============================================================
+  # 122. GetCommodityShowUv - 商品曝光UV
+  # ============================================================
+  - name: GetCommodityShowUv
+    line: 4902
+    receiver: "*Report"
+    sql_type: SELECT
+    table: api_state_log
+    sql: |
+      -- 按天循环查询(APP+Screen)
+      SELECT commodity_id, count(distinct session_id) as show_uv
+      FROM api_state_log
+      WHERE event='p1a0e001' AND os IN (1,2) AND day=? AND json_extract(event_extra,'$.has')=true
+        AND (json_extract(event_extra,'$.point_status') IS NULL OR json_extract(event_extra,'$.point_status')=1)
+        AND point_id IN (?)
+      GROUP BY commodity_id
+    notes: "master_cli，按天循环"
+
+  # ============================================================
+  # 123. BatchGetOrderRefund - 退款列表
+  # ============================================================
+  - name: BatchGetOrderRefund
+    line: 4948
+    receiver: "*Report"
+    sql_type: SELECT
+    table: order_refund as a
+    sql: |
+      SELECT a.*, b.paid, b.phone, b.point_id, b.user_id, b.ticket_price, b.activity_price, b.device_id, b.payment_type
+      FROM order_refund as a
+      LEFT JOIN `order` as b ON a.order_no=b.order_no
+      WHERE b.company_id=? [AND b.order_no=?] [AND a.create_time>=?] [AND a.create_time<=?]
+        [AND b.phone=?] [AND b.point_id=?]
+      ORDER BY a.id desc LIMIT ? OFFSET ?
+    notes: "含COUNT分页"
+
+  # ============================================================
+  # 124. GetReportPointInvestorId
+  # ============================================================
+  - name: GetReportPointInvestorId
+    line: 4979
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v5
+    sql: |
+      SELECT * FROM report_point_day_v5 WHERE point_id=? AND month=?
+    notes: "Go后处理提取distinct investor_id列表"
+
+  # ============================================================
+  # 125. GetReportKitchenInventory - 央厨库存
+  # ============================================================
+  - name: GetReportKitchenInventory
+    line: 5002
+    receiver: "*Report"
+    sql_type: SELECT
+    table: central_kitchen_inventory
+    sql: |
+      SELECT sum(qty) as qty, sum(lock_qty) as lock_qty, commodity_id
+      FROM central_kitchen_inventory
+      WHERE expired_date >= ? AND qty > 0 [AND type=?]
+      GROUP BY commodity_id
+
+  # ============================================================
+  # 126. GetPointInvestorDataV6 - V6投资商日数据(Go后处理，核心)
+  # ============================================================
+  - name: GetPointInvestorDataV6
+    line: 5016
+    receiver: "*Report"
+    params: [{name: ctx, type: context.Context}, {name: point, type: "*model.Point"}, {name: startTime, type: string}, {name: endTime, type: string}, {name: pointIds, type: "[]int32"}, {name: r9SP, type: int32}]
+    returns: [{type: "*model.ReportPointDayV6"}]
+    sql_type: NONE
+    table: ""
+    notes: |
+      调用SearchInvestorOrderProductV6获取原始数据，Go内逐条计算V6各字段。
+      核心逻辑: R1_S=sum(product_price), R2_F=非权益非退款非补发的product_price,
+      C1_SP=出库的kitchen_costs, R5_S_T=市场推广成本, R9_SP_T=会员补贴,
+      Grab外卖*0.72(截止1761055640), 团餐补贴R18_S, 还调用:
+      - GetKitchenCosts(货损成本C3_SP)
+      - GetKitchenCostsByOrder(测试订单成本C4_SP)
+      - GetPointFaultCloseTime(故障时间)
+      - GetPointShortageHours(缺货时间)
+
+  # ============================================================
+  # 127. GetProductSource - 商品来源
+  # ============================================================
+  - name: GetProductSource
+    line: 5319
+    receiver: "*Report"
+    sql_type: NONE
+    table: ""
+    notes: "纯Go逻辑：品牌id=1→CK(1), 特定id列表→OEM(2), 其他→ESG(3)"
+
+  # ============================================================
+  # 128. GetMemberIncome - 会员收入
+  # ============================================================
+  - name: GetMemberIncome
+    line: 5335
+    receiver: "*Report"
+    sql_type: SELECT
+    table: member_orders as a
+    sql: |
+      SELECT sum(a.amount) as amount, c.point_id as point_id
+      FROM member_orders as a
+      LEFT JOIN member_users as b ON a.user_id=b.user_id
+      LEFT JOIN `order` as c ON b.free_order_no=c.order_no AND b.free_order_no != ''
+      WHERE a.create_time>? AND a.create_time<? AND a.status=1
+      GROUP BY c.point_id
+    notes: "master_cli, 结果amount/1.09四舍五入"
+
+  # ============================================================
+  # 129-132. KitchenCosts系列
+  # ============================================================
+  - name: GetKitchenCosts
+    line: 5352
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_flow as a
+    sql: |
+      SELECT sum(case when b.commodity_type in (1,2) then round(b.price*0.6)
+                      when b.kitchen_costs>0 then b.kitchen_costs
+                      else round(b.price*0.6) end * (0-a.amount)) as kitchen_costs
+      FROM inventory_flow as a
+      LEFT JOIN commodity as b ON a.commodity_id=b.id
+      WHERE a.inventory_type=1 AND a.sub_type=4 AND a.reason_type!=9
+        AND a.create_time>? AND a.create_time<? AND a.point_id=?
+    notes: "货损成本，master_cli"
+
+  - name: GetKitchenCostsByOrder
+    line: 5362
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order` as a"
+    sql: |
+      SELECT sum(case when c.commodity_type in (1,2) then round(c.price*0.6)
+                      when b.kitchen_costs>0 then b.kitchen_costs
+                      else round(c.price*0.6) end) as kitchen_costs
+      FROM `order` as a
+      LEFT JOIN order_product as b ON a.order_no=b.order_no
+      LEFT JOIN commodity as c ON b.commodity_id=c.id
+      WHERE a.create_time>? AND a.create_time<? AND a.point_id=?
+        AND a.pay_time>'2020-01-01' AND b.is_wms_out=1 AND a.order_mode>1
+    notes: "测试订单成本，master_cli"
+
+  - name: GetKitchenCostsOther
+    line: 5372
+    receiver: "*Report"
+    sql_type: SELECT
+    table: inventory_flow as a
+    sql: |
+      -- 同GetKitchenCosts但限 b.commodity_type IN (3,5,6) (调料/饮料/甜品)
+    notes: "其他类型货损成本，master_cli"
+
+  - name: GetKitchenCostsByOrderOther
+    line: 5382
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order` as a"
+    sql: |
+      -- 同GetKitchenCostsByOrder但限 c.commodity_type IN (3,5,6)
+    notes: "其他类型测试订单成本，master_cli"
+
+  # ============================================================
+  # 133. SumReportPointDayV6 - V6日数据按investor汇总
+  # ============================================================
+  - name: SumReportPointDayV6
+    line: 5392
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v6
+    sql: |
+      SELECT investor_id, count(id) as id,
+             sum(R1_S) as R1_S, sum(R1_S_paid) as R1_S_paid, sum(R1_S_box) as R1_S_box,
+             sum(R2_F) as R2_F, sum(R2_F_paid) as R2_F_paid, sum(R2_F_box) as R2_F_box,
+             sum(R3_P) as R3_P, ... (60+ fields aggregated),
+             sum(restocking_num) as restocking_num,
+             sum(case when outstock_num>=4 then 1 else 0 end) as outstock_num,
+             sum(case when outstock_num<4 and peak_failure_time>30 then peak_failure_time-30 else 0 end) as peak_failure_time,
+             sum(case when outstock_num<4 and normal_fault_time>30 then normal_fault_time-30 else 0 end) as normal_fault_time
+      FROM report_point_day_v6
+      WHERE 1=1 [AND R1_S>0] [AND company_id=?] [AND point_id IN(?)] [AND day>=?] [AND day<=?]
+      GROUP BY investor_id
+
+  # ============================================================
+  # 134-136. V6月度汇总
+  # ============================================================
+  - name: SumReportPointMonthV6
+    line: 5431
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v6
+    sql: |
+      SELECT sum(R1_S) as R1_S, ... (50+ fields), point_id, investor_id, bd_sales, R_S_day
+      FROM report_point_month_v6
+      WHERE month=? AND company_id=?
+      GROUP BY point_id, investor_id
+
+  - name: SumReportPointMonthV6Total
+    line: 5447
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v6
+    sql: |
+      SELECT sum(R1_S) as R1_S, ... (60+ fields), point_id
+      FROM report_point_month_v6
+      WHERE month=? AND company_id=?
+    notes: "不分组，全公司汇总"
+
+  - name: SumReportPointMonthV6TotalGroupInvestor
+    line: 5465
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v6 as a
+    sql: |
+      SELECT sum(a.R1_S) as R1_S, ... (60+ fields),
+             case when b.investor_type=1 then 1 else 0 end as investor_id
+      FROM report_point_month_v6 as a
+      LEFT JOIN admin_user_investor as b ON a.investor_id=b.id
+      WHERE a.month=? AND a.company_id=?
+      GROUP BY b.investor_type
+    notes: "按投资商类型分组，master_cli"
+
+  # ============================================================
+  # 137-139. V6月度CRUD
+  # ============================================================
+  - name: GetReportPointMonthV6ByInvestorId
+    line: 5484
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v6
+    sql: |
+      SELECT * FROM report_point_month_v6
+      WHERE investor_id=? [AND id=?] [AND month=?] [AND point_id=?]
+
+  - name: UpdateReportPointMonthV6
+    line: 5503
+    receiver: "*Report"
+    sql_type: UPDATE
+    table: report_point_month_v6
+    sql: |
+      UPDATE report_point_month_v6 SET ..., update_time=NOW() WHERE id=?
+
+  - name: GetReportPointMonthV6List
+    line: 5512
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v6
+    sql: |
+      SELECT * FROM report_point_month_v6 WHERE month=? AND company_id=?
+
+  - name: GetReportPointMonthV6ListByPoint
+    line: 5522
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_month_v6
+    sql: |
+      SELECT * FROM report_point_month_v6 WHERE point_id=? AND month>=? AND month<=?
+
+  # ============================================================
+  # 140. GetMonthReportRestockingNum - 月度补货次数
+  # ============================================================
+  - name: GetMonthReportRestockingNum
+    line: 5532
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v6 as a
+    sql: |
+      SELECT sum(case when b.device_type in (8,9) then restocking_num*2/3 else restocking_num end) as restocking_num
+      FROM report_point_day_v6 as a
+      LEFT JOIN ai_device as b ON a.point_id=b.point_id
+      WHERE a.day>=? AND a.day<? AND a.point_id IN (?)
+    notes: "master_cli, 结果*100"
+
+  # ============================================================
+  # 141. GetPointCountByOrder - 有订单的点位数
+  # ============================================================
+  - name: GetPointCountByOrder
+    line: 5542
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order`"
+    sql: |
+      SELECT COUNT(DISTINCT point_id) FROM `order`
+      WHERE create_time>? AND create_time<? AND status NOT IN (0,-3,-4)
+
+  # ============================================================
+  # 142. GetInvestorPointDayRange - 投资商点位有效范围
+  # ============================================================
+  - name: GetInvestorPointDayRange
+    line: 5552
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v6
+    sql: |
+      SELECT min(`day`) as min_day, max(`day`) as max_day, point_id
+      FROM report_point_day_v6
+      WHERE investor_id=? AND `day`>=? AND `day`<=? [AND point_id IN (?)]
+      GROUP BY point_id
+
+  # ============================================================
+  # 143. GetReportPointDayV6ByPointIds - 多点位月赔付
+  # ============================================================
+  - name: GetReportPointDayV6ByPointIds
+    line: 5565
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v6
+    sql: |
+      SELECT sum(R13_F) as R13_F, sum(R14_F) as R14_F, point_id
+      FROM report_point_day_v6
+      WHERE point_id IN (?) AND month=?
+      GROUP BY point_id
+
+  # ============================================================
+  # 144. GetReportPointDayV6ByDayInvestorId - V6分页查询
+  # ============================================================
+  - name: GetReportPointDayV6ByDayInvestorId
+    line: 5574
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v6
+    sql: |
+      SELECT * FROM report_point_day_v6
+      WHERE investor_id=? AND day>=? AND day<=?
+        [AND point_id IN (?)] [AND outstock_num>=?]
+      ORDER BY day desc LIMIT ? OFFSET ?
+    notes: "含COUNT分页"
+
+  # ============================================================
+  # 145. GetReportPointGroupCommodityList - 团餐商品
+  # ============================================================
+  - name: GetReportPointGroupCommodityList
+    line: 5594
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_group_commodity
+    sql: |
+      SELECT * FROM report_point_group_commodity WHERE point_id=?
+
+  # ============================================================
+  # 146. GetXminiOrderProductRate - Xmini商品比例
+  # ============================================================
+  - name: GetXminiOrderProductRate
+    line: 5615
+    receiver: "*Report"
+    sql_type: SELECT
+    table: order_product as a
+    sql: |
+      SELECT SUM(CASE WHEN b.order_mode=1 AND c.device_type=5 AND a.source=0 THEN 1 ELSE 0 END) AS sale_xmini_cnt,
+             SUM(CASE WHEN b.order_mode=1 AND a.source=0 THEN 1 ELSE 0 END) AS sale_cnt
+      FROM order_product as a
+      LEFT JOIN `order` as b ON a.order_no=b.order_no
+      LEFT JOIN ai_device AS c ON a.device_id=c.id
+      WHERE b.create_time>=? AND b.create_time<? AND b.pay_time>'2025-01-01'
+        AND a.is_wms_out=1 AND b.company_id=? AND a.commodity_type=1
+    notes: "master_cli, 含Redis缓存3h"
+
+  # ============================================================
+  # 147. GetSmsCountByMonth - 短信统计
+  # ============================================================
+  - name: GetSmsCountByMonth
+    line: 5655
+    receiver: "*Report"
+    sql_type: SELECT
+    table: sms_send_log
+    sql: |
+      SELECT COUNT(*) FROM sms_send_log
+      WHERE date>=? AND date<? AND send_status=1
+    notes: "master_cli, date为int格式YYYYMMDD"
+
+  # ============================================================
+  # 148. GetPointInvestorDataV6ByDay
+  # ============================================================
+  - name: GetPointInvestorDataV6ByDay
+    line: 5679
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v6
+    sql: |
+      SELECT * FROM report_point_day_v6 WHERE point_id=? AND day=?
+
+  # ============================================================
+  # 149. GetReportPointDayV6GtoDataList - GTO日数据
+  # ============================================================
+  - name: GetReportPointDayV6GtoDataList
+    line: 5706
+    receiver: "*Report"
+    sql_type: SELECT
+    table: report_point_day_v6
+    sql: |
+      SELECT DATE_FORMAT(day, '%Y-%m-%d') as day, R2_F_pay, R2_F_box
+      FROM report_point_day_v6
+      WHERE point_id=? AND month=?
+      ORDER BY day ASC
+
+  # ============================================================
+  # 150. SearchGtoReportOrderList - GTO订单列表
+  # ============================================================
+  - name: SearchGtoReportOrderList
+    line: 5718
+    receiver: "*Report"
+    sql_type: SELECT
+    table: "`order` as o"
+    sql: |
+      SELECT o.order_no, o.create_time, ocp.commodity_name, ocp.product_price as paid_amount,
+             ocp.commodity_type, ocp.qty
+      FROM `order` as o
+      INNER JOIN order_create_product as ocp ON o.order_no=ocp.order_no
+      WHERE o.point_id=? AND o.create_time>=? AND o.create_time<=?
+        AND o.status>0 AND ocp.commodity_type!=4
+        AND NOT EXISTS (SELECT 1 FROM order_product_ext ope WHERE ope.order_product_id=ocp.id AND ope.is_refund=1)
+        AND ocp.delay_status=0
+      ORDER BY o.create_time DESC, o.order_no
+
+  # ============================================================
+  # 151. GetConsumableDailyStat - 耗材日统计
+  # ============================================================
+  - name: GetConsumableDailyStat
+    line: 5754
+    receiver: "*Report"
+    sql_type: SELECT
+    table: order_product AS a
+    sql: |
+      SELECT DATE(a.create_time) AS stat_date,
+             SUM(CASE WHEN a.commodity_type=1 AND a.cooker_type=1 THEN 1 ELSE 0 END) AS aluminum_foil_box,
+             SUM(CASE WHEN a.commodity_type=1 AND a.cooker_type=2 AND c.box_type=3 THEN 1 ELSE 0 END) AS multi_microwave_box,
+             SUM(CASE WHEN a.commodity_type=1 AND a.cooker_type=2 AND c.box_type!=3 THEN 1 ELSE 0 END) AS single_microwave_box,
+             COUNT(DISTINCT CASE WHEN a.commodity_type=1 AND d.device_type IN (1,7) THEN CONCAT(a.order_no,a.mapping_code) ELSE NULL END) AS paper_bag,
+             COUNT(DISTINCT CASE WHEN a.commodity_type=1 AND d.device_type=5 THEN CONCAT(a.order_no,a.mapping_code) ELSE NULL END) AS mesh_bag,
+             SUM(CASE WHEN a.commodity_type=4 AND d.device_type IN (5,7) THEN 1 ELSE 0 END) AS xmini_cutlery,
+             SUM(CASE WHEN a.commodity_type=4 AND d.device_type NOT IN (5,7) THEN 1 ELSE 0 END) AS x13_cutlery
+      FROM order_product AS a
+      LEFT JOIN `order` AS b ON a.order_no=b.order_no
+      LEFT JOIN commodity AS c ON a.commodity_id=c.id
+      LEFT JOIN ai_device AS d ON a.device_id=d.id
+      WHERE a.create_time>=? AND a.create_time<? AND b.pay_time>'2020-01-01'
+        AND b.point_id IN (SELECT id FROM point WHERE open_status IN (4,5))
+        AND a.is_wms_out=1
+      GROUP BY DATE(a.create_time) ORDER BY stat_date ASC
+    notes: "master_cli, 使用Raw SQL（Load+WithContext绕过QMS限制）"

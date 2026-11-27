@@ -1,0 +1,136 @@
+dao_file: inventory_shelf.go
+receiver: InventoryDao
+struct_var: ~
+notes_global: 所有方法都在事务内执行（GormTx），挂在 InventoryDao receiver 上
+methods:
+
+  - name: FindInventoryShelfInfoTx
+    line: 12
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32, cabinetId int32, shelfId int32]
+    returns: [*model.InventoryShelf, error]
+    sql_type: select
+    table: inventory_shelf
+    sql: "SELECT * FROM inventory_shelf WHERE device_id = ? AND cabinet_id = ? AND shelf_id = ? LIMIT 1"
+    conditions:
+      - device_id = ?
+      - cabinet_id = ?
+      - shelf_id = ?
+    notes: 事务内，使用 First()
+
+  - name: FindAlternativeShelfTx
+    line: 27
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32, cabinetId int32, commodityId int32, excludeShelfId int32, needAmount int]
+    returns: [*model.InventoryShelf, error]
+    sql_type: select
+    table: inventory_shelf
+    sql: >
+      SELECT * FROM inventory_shelf
+      WHERE device_id = ? AND cabinet_id = ? AND commodity_id = ?
+        AND shelf_id <> ? AND shelf_status = 0 AND amount - lock_amount >= ?
+      ORDER BY shelf_id ASC LIMIT 1
+    conditions:
+      - device_id = ?
+      - cabinet_id = ?
+      - commodity_id = ?
+      - shelf_id <> ? (排除当前货道)
+      - shelf_status = 0
+      - amount - lock_amount >= needAmount
+    notes: 事务内，查找替代货道，按 shelf_id 升序取第一个
+
+  - name: FindCandidateShelvesForReplacementTx
+    line: 45
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32, cabinetId int32, commodityId int32, excludeShelfId int32]
+    returns: ["[]*model.InventoryShelf", error]
+    sql_type: select
+    table: inventory_shelf
+    sql: >
+      SELECT * FROM inventory_shelf
+      WHERE device_id = ? AND cabinet_id = ? AND commodity_id = ?
+        AND shelf_id <> ? AND shelf_status = 0 AND amount - lock_amount > 0
+    conditions:
+      - device_id = ?
+      - cabinet_id = ?
+      - commodity_id = ?
+      - shelf_id <> ?
+      - shelf_status = 0
+      - amount - lock_amount > 0
+    notes: 事务内，查找所有可用候选替代货道
+
+  - name: AddInventoryShelfLockAmountByIdTx
+    line: 61
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, id int32, add int, now time.Time]
+    returns: [int64, error]
+    sql_type: update
+    table: inventory_shelf
+    sql: "UPDATE inventory_shelf SET lock_amount = lock_amount + ?, update_time = ? WHERE id = ? AND amount - lock_amount >= ?"
+    conditions:
+      - id = ?
+      - amount - lock_amount >= add
+    notes: 事务内，原子锁定库存，返回影响行数
+
+  - name: SubInventoryShelfLockAmountByIdTx
+    line: 72
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, id int32, sub int, now time.Time]
+    returns: [int64, error]
+    sql_type: update
+    table: inventory_shelf
+    sql: "UPDATE inventory_shelf SET lock_amount = lock_amount - ?, update_time = ? WHERE id = ? AND lock_amount >= ?"
+    conditions:
+      - id = ?
+      - lock_amount >= sub
+    notes: 事务内，按 ID 解锁库存
+
+  - name: SubInventoryShelfLockAmountTx
+    line: 83
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, deviceId int32, cabinetId int32, shelfId int32, sub int, now time.Time]
+    returns: [int64, error]
+    sql_type: update
+    table: inventory_shelf
+    sql: "UPDATE inventory_shelf SET lock_amount = lock_amount - ?, update_time = ? WHERE device_id = ? AND cabinet_id = ? AND shelf_id = ? AND lock_amount >= ?"
+    conditions:
+      - device_id = ?
+      - cabinet_id = ?
+      - shelf_id = ?
+      - lock_amount >= sub
+    notes: 事务内，按设备+货柜+货道解锁库存
+
+  - name: SetInventoryShelfLockAmountToAmountTx
+    line: 95
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, id int32, amount int32, now time.Time]
+    returns: [int64, error]
+    sql_type: update
+    table: inventory_shelf
+    sql: "UPDATE inventory_shelf SET lock_amount = ?, update_time = ? WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: 事务内，将 lock_amount 直接设为 amount（用于禁用货道）
+
+  - name: UpdateInventoryShelfStatusByIdTx
+    line: 106
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, id int32, shelfStatus int32, now time.Time]
+    returns: [error]
+    sql_type: update
+    table: inventory_shelf
+    sql: "UPDATE inventory_shelf SET shelf_status = ?, update_time = ? WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: 事务内，更新货道状态
+
+  - name: CreateInventoryFlowTx
+    line: 117
+    receiver: "*InventoryDao"
+    params: [ctx context.Context, flow *model.InventoryFlow]
+    returns: [error]
+    sql_type: insert
+    table: inventory_flow
+    sql: "INSERT INTO inventory_flow (...) VALUES (...)"
+    conditions: []
+    notes: 事务内，写入库存流水

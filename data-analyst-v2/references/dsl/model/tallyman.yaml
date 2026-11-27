@@ -1,0 +1,279 @@
+source_file: app/internal/model/tallyman.go
+line_count: 89
+imports:
+  - time
+
+structs:
+  - name: TallymanTasksRecord
+    table_name: tallyman_tasks_record
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态0:有效，1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: TallymanId
+        type: int32
+        column: tallyman_id
+        json: tallyman_id
+        comment: "理货员id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: "投资商id"
+      - name: CheckTime
+        type: time.Time
+        column: check_time
+        json: check_time
+
+  - name: CustomerAssistRecord
+    table_name: customer_assist_record
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: PhoneRegion
+        type: string
+        column: phone_region
+        json: phone_region
+        comment: "手机号区号"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "手机号"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "状态 1:已发起协助 2:顾客已接受协助 3:已完成协助，待输入手机号 4:完成，已输入手机号 5:完成，未输入手机号 6:手动取消 7:超时取消"
+      - name: AdminId
+        type: int32
+        column: admin_id
+        json: admin_id
+        comment: "操作人id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: CustomerAssistLog
+    table_name: customer_assist_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: RecordId
+        type: int32
+        column: record_id
+        json: record_id
+        comment: "记录id"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "状态 1:已发起协助 2:顾客已接受协助 3:已完成协助，待输入手机号 4:完成，已输入手机号 5:完成，未输入手机号 6:手动取消 7:超时取消"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: TallymanTasks
+    table_name: tallyman_tasks
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: TaskType
+        type: int32
+        column: task_type
+        json: task_type
+        comment: "任务类型 1:废弃餐盒任务 2:货道解禁任务 3:调料餐具补充任务"
+      - name: TaskValue
+        type: int32
+        column: task_value
+        json: task_value
+        comment: "task_type=2:货道号"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:创建 1:进行中 2:完成"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: OpType
+        type: int32
+        column: op_type
+        json: op_type
+        comment: "操作人 0:理货员，1:管理员 2:c端用户"
+      - name: OpId
+        type: int32
+        column: op_id
+        json: op_id
+        comment: "操作人id"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: RepairTime
+        type: time.Time
+        column: repair_time
+        json: repair_time
+        comment: "完成时间"
+      - name: CouponId
+        type: int32
+        column: coupon_id
+        json: coupon_id
+        comment: "优惠券id"
+      - name: CouponState
+        type: int32
+        column: coupon_state
+        json: coupon_state
+        comment: "优惠券状态 0:未发放 1:已发放"
+
+  - name: DeviceIssue
+    table_name: device_issue
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "设备id"
+      - name: IssueType
+        type: int32
+        column: issue_type
+        json: issue_type
+        comment: "问题类型 1:冷柜 2:副柜 3:门锁 4:调料|饮料柜 5:其他"
+      - name: IssueDesc
+        type: string
+        column: issue_desc
+        json: issue_desc
+        comment: "问题描述"
+      - name: IssueImages
+        type: string
+        column: issue_images
+        json: issue_images
+        comment: "问题图片"
+      - name: RepairDesc
+        type: string
+        column: repair_desc
+        json: repair_desc
+        comment: "处理说明"
+      - name: RepairTime
+        type: time.Time
+        column: repair_time
+        json: repair_time
+        comment: "处理时间"
+      - name: RepairUid
+        type: int32
+        column: repair_uid
+        json: repair_uid
+        comment: "处理人"
+      - name: RepairImages
+        type: string
+        column: repair_images
+        json: repair_images
+        comment: "处理的图片"
+      - name: CreateUid
+        type: int32
+        column: create_uid
+        json: create_uid
+        comment: "创建人"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "状态 1:未处理 2:已处理"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

@@ -1,0 +1,160 @@
+source_file: app/internal/model/luckydraw.go
+line_count: 50
+imports:
+  - time
+
+structs:
+  - name: MemberLuckyDrawRecord
+    comment: "用户抽奖记录表，记录用户每日抽奖次数、抽奖结果以及奖品信息"
+    table_name: member_lucky_draw_record
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "抽奖业务单号"
+      - name: Uid
+        type: int64
+        column: uid
+        json: uid
+        comment: "用户ID"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "用户手机号快照"
+      - name: DrawType
+        type: int32
+        column: draw_type
+        json: draw_type
+        comment: "抽奖类型 1:用户主动抽奖"
+      - name: ResultPrizeId
+        type: int32
+        column: result_prize_id
+        json: result_prize_id
+        comment: "luckydraw 奖品ID"
+      - name: PrizeType
+        type: int32
+        column: prize_type
+        json: prize_type
+        comment: "奖品类型 0:未中奖 1:积分 2:优惠券"
+      - name: PrizePoints
+        type: int32
+        column: prize_points
+        json: prize_points
+        comment: "积分奖的积分数"
+      - name: PrizeTicketConfId
+        type: int32
+        column: prize_ticket_conf_id
+        json: prize_ticket_conf_id
+        comment: "优惠券奖对应的券配置ID"
+      - name: Cost
+        type: int32
+        column: cost
+        json: cost
+        comment: "单次抽奖成本，单位：分"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "抽奖状态 0:未抽 1:已抽"
+      - name: DrawDate
+        type: string
+        column: draw_date
+        json: draw_date
+        comment: "抽奖所属日期 YYYY-MM-DD"
+      - name: Segment
+        type: int8
+        column: segment
+        json: segment
+        comment: "用户分群 0:Kiosk 1:KioskAppNew 2:First 3:Losing 4:LowFrequency 5:HighFrequency"
+      - name: Expired
+        type: int32
+        column: expired
+        json: expired
+        comment: "是否过期 0:未过期 1:已过期"
+      - name: OverLimit
+        type: int32
+        column: over_limit
+        json: over_limit
+        comment: "超限标记 0:正常 1:超限（当日总抽奖人数超过上限，仅发1积分，不计入统计）"
+      - name: OrderSource
+        type: int32
+        column: order_source
+        json: order_source
+        comment: "订单来源（冗余 order.source）9=App 5=Kiosk"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: DrawTime
+        type: time.Time
+        column: draw_time
+        json: draw_time
+        comment: "抽奖时间"
+      - name: ExpiredAt
+        type: time.Time
+        column: expired_at
+        json: expired_at
+        comment: "过期时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: MemberLuckyDrawStateHourly
+    comment: "抽奖每小时统计状态，将全局与分群的中奖次数聚合到每小时一行，便于按时间窗口读取并构建 luckydraw.State"
+    table_name: member_lucky_draw_state_hourly
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: StatTime
+        type: string
+        column: stat_time
+        json: stat_time
+        comment: "统计时间 YYYY-MM-DD HH:00:00"
+      - name: OrderSource
+        type: int32
+        column: order_source
+        json: order_source
+        comment: "渠道标识 0=混合(老数据) 9=App 5=Kiosk"
+      - name: GlobalTotal
+        type: int64
+        column: global_total
+        json: global_total
+        comment: "全局总抽奖次数"
+      - name: GlobalCount
+        type: string
+        column: global_count
+        json: global_count
+        comment: "各奖品全局次数 JSON: map[prize_id]int64"
+      - name: SegmentTotal
+        type: string
+        column: segment_total
+        json: segment_total
+        comment: "各分群总次数 JSON: map[segment]int64"
+      - name: SegmentCount
+        type: string
+        column: segment_count
+        json: segment_count
+        comment: "各分群各奖品次数 JSON: map[segment]map[prize_id]int64"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

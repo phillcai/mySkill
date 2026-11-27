@@ -1,0 +1,612 @@
+file: ticket.go
+package: dao
+receiver: Ticket
+lines: 927
+
+types:
+  - name: GetAllTicketUserReportResp
+    line: 894
+    fields:
+      - TicketConfId: int32
+      - SendNum: int32
+      - UseNum: int32
+      - ExpireNum: int32
+      - AppNum: int32
+      - AppUseNum: int32
+      - AppExpireNum: int32
+      - OfflineNum: int32
+      - OfflineUseNum: int32
+      - OfflineExpireNum: int32
+
+methods:
+  - name: InsertTicketConf
+    line: 25
+    receiver: "*Ticket"
+    params: [ctx context.Context, "param *model.TicketConfig", "ticketPoint []*model.TicketConfigPoint"]
+    returns: [error]
+    sql_type: INSERT
+    table: ticket_config, ticket_config_point
+    sql: |
+      BEGIN TRANSACTION
+        INSERT INTO ticket_config (...) VALUES (...)
+        -- ticketPoint[i].TicketConfId = param.Id
+        INSERT INTO ticket_config_point (...) VALUES (...)
+      COMMIT
+
+  - name: InsertTicketUser
+    line: 44
+    receiver: "*Ticket"
+    params: [ctx context.Context, "param []*model.TicketUser", addNum int32, "confIds []int32"]
+    returns: [error]
+    sql_type: INSERT+UPDATE
+    table: ticket_user, ticket_config
+    sql: |
+      BEGIN TRANSACTION
+        INSERT INTO ticket_user (...) VALUES (...)  -- if len(param) > 0
+        UPDATE ticket_config SET update_time = NOW(), send_num = send_num + ? WHERE id IN (?)  -- if len(confIds) > 0
+      COMMIT
+    notes: 插入优惠券用户记录并更新配置发送数量。事务提交后调用 AppDao.UsersAddTicketAddPop
+
+  - name: CreateTicketUserFromConfig
+    line: 80
+    receiver: "*Ticket"
+    params: [ctx context.Context, ticketConfId int32, userId int64, ticketPrice int32, comeFrom string, opName string]
+    returns: ["*model.TicketUser", error]
+    sql_type: COMPOSITE
+    table: ticket_config, ticket_user
+    notes: |
+      根据优惠券配置创建并保存优惠券给用户。
+      1. GetTicketConfById 获取配置
+      2. 检查数量是否足够 (initNum < sendNum+1)
+      3. 创建 TicketUser 并设置有效期
+      4. 调用 InsertTicketUser 保存
+
+  - name: InitTicketUser
+    line: 146
+    receiver: "*Ticket"
+    params: [ctx context.Context, "param []*model.TicketUser", addNum int32, confId int32]
+    returns: [error]
+    sql_type: INSERT+UPDATE
+    table: ticket_user, ticket_config
+    sql: |
+      BEGIN TRANSACTION
+        INSERT INTO ticket_user (...) VALUES (...)
+        UPDATE ticket_config SET update_time = NOW(), send_num = send_num + ? WHERE id = ?
+      COMMIT
+
+  - name: UpdateTicketConf
+    line: 169
+    receiver: "*Ticket"
+    params: [ctx context.Context, id int32, "param *model.TicketConfig", "ticketPoint []*model.TicketConfigPoint"]
+    returns: [error]
+    sql_type: UPDATE+DELETE+INSERT
+    table: ticket_config, ticket_config_point
+    sql: |
+      BEGIN TRANSACTION
+        UPDATE ticket_config SET ... WHERE id = ?
+        DELETE FROM ticket_config_point WHERE ticket_conf_id = ?
+        INSERT INTO ticket_config_point (...) VALUES (...)
+      COMMIT
+
+  - name: UpdateTicketConfMap
+    line: 188
+    receiver: "*Ticket"
+    params: [ctx context.Context, id int32, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: ticket_config
+    sql: "UPDATE ticket_config SET ... WHERE id = ?"
+
+  - name: GetTicketConfById
+    line: 196
+    receiver: "*Ticket"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.TicketConfig", error]
+    sql_type: SELECT
+    table: ticket_config
+    sql: "SELECT * FROM ticket_config WHERE id = ?"
+
+  - name: GetTicketConfAutoNum
+    line: 205
+    receiver: "*Ticket"
+    params: [ctx context.Context]
+    returns: [int]
+    sql_type: SELECT
+    table: ticket_config
+    sql: "SELECT * FROM ticket_config WHERE get_method = ?"
+    notes: 获取动态总数（get_method = constconfig.TicketGetMethodMoreCode），返回 len(ret)
+
+  - name: GetTicketConfByIds
+    line: 213
+    receiver: "*Ticket"
+    params: [ctx context.Context, "ids []int32"]
+    returns: ["[]*model.TicketConfig", error]
+    sql_type: SELECT
+    table: ticket_config
+    sql: "SELECT * FROM ticket_config WHERE id IN (?)"
+
+  - name: GetTicketConfMapByIds
+    line: 220
+    receiver: "*Ticket"
+    params: [ctx context.Context, "ids []int32"]
+    returns: ["map[int32]*model.TicketConfig", error]
+    sql_type: SELECT
+    table: ticket_config
+    sql: "SELECT * FROM ticket_config WHERE id IN (?)"
+    notes: 返回 map[id] -> TicketConfig
+
+  - name: GetTicketConfMapByCodes
+    line: 235
+    receiver: "*Ticket"
+    params: [ctx context.Context, "codes []string"]
+    returns: ["map[string]*model.TicketConfig", error]
+    sql_type: SELECT
+    table: ticket_config
+    sql: "SELECT * FROM ticket_config WHERE ticket_code IN (?)"
+    notes: 返回 map[ticketCode] -> TicketConfig
+
+  - name: GetTicketConfByCode
+    line: 249
+    receiver: "*Ticket"
+    params: [ctx context.Context, code string]
+    returns: ["*model.TicketConfig", error]
+    sql_type: SELECT
+    table: ticket_config
+    sql: "SELECT * FROM ticket_config WHERE ticket_code = ?"
+
+  - name: GetTicketSearch
+    line: 263
+    receiver: "*Ticket"
+    params: [ctx context.Context, "req *proto.AdminTicketBaseConfListReq", companyId int32]
+    returns: ["[]*model.TicketConfig", int64, error]
+    sql_type: SELECT
+    table: ticket_config as a
+    join:
+      - "LEFT JOIN ticket_config_point as b ON a.id = b.ticket_conf_id"
+    sql: |
+      SELECT COUNT(*) FROM ticket_config as a
+      LEFT JOIN ticket_config_point as b ON a.id = b.ticket_conf_id
+      WHERE a.id > 0
+        [AND a.ticket_code = ?]
+        [AND a.company_id = ?]
+        [AND a.ticket_type = ?]  -- if != AllSelectType(99)
+        [AND a.ticket_way = ?]
+        [AND a.get_method = ?]
+        [AND a.status = ? AND a.ticket_issue_start <= NOW() AND a.ticket_issue_finish >= NOW()]  -- status=Open
+        [AND a.status = ?]  -- status=Close
+        [AND a.status = ? AND a.ticket_issue_finish <= NOW()]  -- status=Finish
+        [AND a.status = ? AND a.ticket_issue_start >= NOW()]  -- status=NotBegin
+        [AND a.ticket_use_source = ?]  -- if != AllSelectType(99)
+        [AND a.ticket_issue_user = ?]  -- if != AllSelectType(99)
+        [AND a.title LIKE ?]
+        [AND b.point_id IN (0, ?)]
+
+      SELECT a.* ... ORDER BY a.id DESC LIMIT ? OFFSET ?
+
+  - name: GetTicketUserByIds
+    line: 316
+    receiver: "*Ticket"
+    params: [ctx context.Context, "ids []int64"]
+    returns: ["[]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE id IN (?)"
+
+  - name: GetTicketUserByConfId
+    line: 327
+    receiver: "*Ticket"
+    params: [ctx context.Context, confId int32]
+    returns: ["[]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE ticket_conf_id = ?"
+
+  - name: CheckTicketUserByConfIdAndUser
+    line: 336
+    receiver: "*Ticket"
+    params: [ctx context.Context, confId int32, userId int64]
+    returns: [bool]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE ticket_conf_id = ? AND user_id = ? AND create_user > ?"
+    notes: 查询用户今天是否已发券。beginTime = 今天 00:00:00
+
+  - name: GetTicketUserSearch
+    line: 347
+    receiver: "*Ticket"
+    params: [ctx context.Context, "tickConfIds []int32", userId int64, status int32, pageSize int32, currentPage int32, isNeedTotal bool, productMinPrice int32, companyId int32, usePointId int32, "beginTime string", "endTime string", "useBeginTime string", "useEndTime string"]
+    returns: ["[]*model.TicketUser", int64, error]
+    sql_type: SELECT
+    table: ticket_user as a
+    join:
+      - "LEFT JOIN ticket_config_point as b ON a.ticket_conf_id = b.ticket_conf_id  -- if usePointId > 0"
+    sql: |
+      SELECT a.* FROM ticket_user as a
+      [LEFT JOIN ticket_config_point as b ON a.ticket_conf_id = b.ticket_conf_id]
+      WHERE a.id > 0
+        [AND a.ticket_conf_id IN (?)]
+        [AND a.company_id = ?]
+        [AND a.create_time >= ? 00:00:00]
+        [AND a.create_time <= ? 23:59:59]
+        [AND a.use_time >= ? 00:00:00]
+        [AND a.use_time <= ? 23:59:59]
+        [AND a.user_id = ?]
+        [AND status conditions based on switch]
+        [AND a.product_min_price <= ?]
+        [AND b.point_id IN (0, ?)]
+      ORDER BY a.id DESC LIMIT ? OFFSET ?
+
+  - name: GetTicketUserSearchList
+    line: 404
+    receiver: "*Ticket"
+    params: [ctx context.Context, "tickConfIds []int32", userId int64, status int32, pageSize int32, currentPage int32, productMinPrice int32, companyId int32, usePointId int32, "beginTime string", "endTime string", "useBeginTime string", "useEndTime string"]
+    returns: ["[]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user as a
+    notes: 与 GetTicketUserSearch 相同查询逻辑，但不返回总数
+
+  - name: GetTicketUserCanUser
+    line: 456
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, pageSize int32, currentPage int32]
+    returns: ["[]*model.TicketUser", int64, error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: |
+      SELECT * FROM ticket_user
+      WHERE id > 0 [AND user_id = ?]
+        AND status = 0 AND ticket_valid_end_time >= NOW()
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    notes: 获取用户还未使用的优惠券
+
+  - name: GetTicketUserBest
+    line: 482
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, productMinPrice int32, companyId int32, pointId int32]
+    returns: ["*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user as a
+    join:
+      - "LEFT JOIN ticket_config_point as b ON a.ticket_conf_id = b.ticket_conf_id  -- if pointId > 0"
+    sql: |
+      SELECT a.* FROM ticket_user as a
+      [LEFT JOIN ticket_config_point as b ON a.ticket_conf_id = b.ticket_conf_id]
+      WHERE a.user_id = ? AND a.status = 0
+        AND a.ticket_valid_begin_time <= NOW() AND a.ticket_valid_end_time >= NOW()
+        AND a.product_min_price <= ? AND a.company_id = ?
+        [AND b.point_id IN (0, ?)]
+      ORDER BY a.ticket_price DESC
+      LIMIT 1
+    notes: 获取最优优惠券（金额最大）
+
+  - name: GetTicketUserNumByConf
+    line: 496
+    receiver: "*Ticket"
+    params: [ctx context.Context, confId int32]
+    returns: [int64]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT COUNT(*) FROM ticket_user WHERE ticket_conf_id = ? AND status = 1"
+    notes: 查询已使用的数量
+
+  - name: GetTicketUserByFrom
+    line: 505
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, comeFrom string]
+    returns: ["*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE user_id = ? AND come_from = ? ORDER BY id DESC LIMIT 1"
+
+  - name: GetTicketUserNumByFrom
+    line: 514
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, comeFrom string]
+    returns: [int32, int32, "*model.TicketUser"]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE user_id = ? AND come_from = ? AND create_time > ? ORDER BY id DESC"
+    notes: 获取用户最近60天的优惠券，Go后处理统计 canUseNum 和 vaildNum
+
+  - name: GetTicketUserBestByPoint
+    line: 535
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, companyId int32, pointId int32, activityId int32]
+    returns: ["[]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user as a
+    join:
+      - "LEFT JOIN ticket_config_point as b ON a.ticket_conf_id = b.ticket_conf_id  -- if pointId > 0"
+    sql: |
+      SELECT a.* FROM ticket_user as a
+      [LEFT JOIN ticket_config_point as b ON a.ticket_conf_id = b.ticket_conf_id]
+      WHERE a.user_id = ? AND a.status = 0
+        AND a.ticket_valid_begin_time <= NOW() AND a.ticket_valid_end_time >= NOW()
+        AND a.company_id = ?
+        [AND a.use_type != constconfig.TicketUseTypeNoActivity]  -- if activityId > 0
+        [AND b.point_id IN (0, ?)]
+      ORDER BY a.product_min_price ASC
+
+  - name: GetTicketUserMax
+    line: 552
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64]
+    returns: ["*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: |
+      SELECT * FROM ticket_user
+      WHERE user_id = ? AND status = 0
+        AND ticket_valid_begin_time <= NOW() AND ticket_valid_end_time >= NOW()
+      ORDER BY ticket_price DESC LIMIT 1
+
+  - name: GetUserValidTicketList
+    line: 563
+    receiver: "*Ticket"
+    params: [ctx context.Context, day string]
+    returns: ["[]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: |
+      SELECT * FROM ticket_user
+      WHERE status = 0 AND DATE_FORMAT(ticket_valid_end_time, '%Y-%m-%d') = ?
+      ORDER BY id ASC
+    notes: 获取用户快过期的优惠券
+
+  - name: GetUserValidTicketNum
+    line: 572
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64]
+    returns: [int64]
+    sql_type: SELECT
+    table: ticket_user
+    sql: |
+      SELECT COUNT(*) FROM ticket_user
+      WHERE user_id = ? AND status = 0
+        AND ticket_valid_begin_time <= NOW() AND ticket_valid_end_time >= NOW()
+
+  - name: GetUserTicketById
+    line: 585
+    receiver: "*Ticket"
+    params: [ctx context.Context, id int64]
+    returns: ["*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE id = ?"
+
+  - name: GetUserTicketBySecretCode
+    line: 592
+    receiver: "*Ticket"
+    params: [ctx context.Context, secretCode string]
+    returns: ["*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE secret_code = ?"
+
+  - name: CheckUserTicketPoint
+    line: 601
+    receiver: "*Ticket"
+    params: [ctx context.Context, "ticketUser *model.TicketUser", pointId int32]
+    returns: [bool]
+    sql_type: SELECT
+    table: ticket_config_point
+    sql: "SELECT * FROM ticket_config_point WHERE ticket_conf_id = ?"
+    notes: 判断优惠券是否满足当前点位。Go后处理检查 pointId==0 || pointId==target
+
+  - name: GetUserTicketByOrderNo
+    line: 618
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, orderNo string]
+    returns: ["*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE user_id = ? AND order_no = ?"
+
+  - name: RefundUserTicketByOrderNo
+    line: 627
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, orderNo string]
+    returns: [string, error]
+    sql_type: COMPOSITE
+    table: ticket_user
+    notes: |
+      对订单进行退优惠券:
+      1. GetUserTicketByOrderNo 查询
+      2. 如果 status=1(已使用) 则 UpdateUserTicketMap 设 status=0, order_no=''
+      3. 返回优惠券标题
+
+  - name: GetIssueUserAllTicketConf
+    line: 650
+    receiver: "*Ticket"
+    params: [ctx context.Context]
+    returns: ["[]*model.TicketConfig", error]
+    sql_type: SELECT
+    table: ticket_config
+    sql: |
+      SELECT * FROM ticket_config
+      WHERE ticket_issue_user = ? AND ticket_issue_start <= NOW()
+        AND ticket_issue_finish >= NOW() AND status = ?
+      ORDER BY id DESC LIMIT 10
+    notes: 查询发行给全部用户的优惠券配置
+
+  - name: GetTicketConfByKeys
+    line: 658
+    receiver: "*Ticket"
+    params: [ctx context.Context, configKey string]
+    returns: ["*model.TicketConfig", error]
+    sql_type: COMPOSITE
+    table: ticket_config, admin_config
+    notes: |
+      先查缓存，缓存未命中则:
+      1. AdminDao.GetAdminConfigValue(ctx, configKey) 获取 ticketConfId
+      2. GetTicketConfById 查询配置
+      3. 写入缓存（TTL 600秒）
+      4. 检查 initNum <= sendNum 和发行时间
+
+  - name: CheckUserHasByTicketConfId
+    line: 695
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, ticketConfId int32]
+    returns: ["*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE user_id = ? AND ticket_conf_id = ?"
+
+  - name: CheckOrderHasSendTicket
+    line: 704
+    receiver: "*Ticket"
+    params: [ctx context.Context, orderNo string]
+    returns: [bool]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE come_from = ?"
+    notes: 查询订单是否已经赔付过券
+
+  - name: GetTicketByFromOrderNo
+    line: 719
+    receiver: "*Ticket"
+    params: [ctx context.Context, orderNo string]
+    returns: ["*model.TicketUser"]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE come_from = ?"
+
+  - name: BatchGetTicketByFromOrderNo
+    line: 731
+    receiver: "*Ticket"
+    params: [ctx context.Context, orderNo string]
+    returns: ["[]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE come_from = ?"
+
+  - name: BatchGetTicketByFromOrderNos
+    line: 743
+    receiver: "*Ticket"
+    params: [ctx context.Context, "orderNos []string"]
+    returns: ["map[string]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE come_from IN (?)"
+    notes: 返回 map[comeFrom] -> TicketUser
+
+  - name: BatchGetTicketByOrderNos
+    line: 758
+    receiver: "*Ticket"
+    params: [ctx context.Context, "orderNos []string"]
+    returns: ["[]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE order_no IN (?)"
+
+  - name: CheckUserHasByTicketConfIds
+    line: 770
+    receiver: "*Ticket"
+    params: [ctx context.Context, userId int64, "ticketConfIds []int32"]
+    returns: ["map[int32]*model.TicketUser", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT * FROM ticket_user WHERE user_id = ? AND ticket_conf_id IN (?)"
+    notes: 返回 map[ticketConfId] -> TicketUser
+
+  - name: UpdateUserTicketMap
+    line: 783
+    receiver: "*Ticket"
+    params: [ctx context.Context, id int64, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: ticket_user
+    sql: "UPDATE ticket_user SET ... WHERE id = ?"
+
+  - name: GetTicketNumByUserIds
+    line: 791
+    receiver: "*Ticket"
+    params: [ctx context.Context, "userIds []int64"]
+    returns: ["map[int64]*model.UserReportNum", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: "SELECT user_id, COUNT(id) as num FROM ticket_user WHERE user_id IN (?) GROUP BY user_id"
+    notes: 获取用户优惠券数量，返回 map[userId] -> UserReportNum
+
+  - name: GetTicketPointByTicketId
+    line: 804
+    receiver: "*Ticket"
+    params: [ctx context.Context, TicketConfigId int32]
+    returns: ["[]int32", error]
+    sql_type: SELECT
+    table: ticket_config_point
+    sql: "SELECT * FROM ticket_config_point WHERE ticket_conf_id = ?"
+    notes: 返回 pointId 列表，排除 pointId=0
+
+  - name: BatchGetTicketPointByTicketId
+    line: 820
+    receiver: "*Ticket"
+    params: [ctx context.Context, "TicketConfigIds []int32"]
+    returns: ["map[int32][]int32", "[]int32", error]
+    sql_type: SELECT
+    table: ticket_config_point
+    sql: "SELECT * FROM ticket_config_point WHERE ticket_conf_id IN (?)"
+    notes: 返回 map[ticketConfId] -> []pointId 和 全部 pointId 列表，排除 pointId=0
+
+  - name: NewGetTicketPointByTicketId
+    line: 844
+    receiver: "*Ticket"
+    params: [ctx context.Context, "TicketConfigIds []int32"]
+    returns: ["map[int32][]int32", "[]int32", error]
+    sql_type: SELECT
+    table: ticket_config_point
+    sql: "SELECT * FROM ticket_config_point WHERE ticket_conf_id IN (?)"
+    notes: 与 BatchGetTicketPointByTicketId 相同但不排除 pointId=0
+
+  - name: GetStatus
+    line: 864
+    receiver: "*Ticket"
+    params: [status int32, "ticketIssueStart time.Time", "ticketIssueFinish time.Time"]
+    returns: [int32]
+    sql_type: NONE
+    notes: |
+      纯 Go 逻辑：判断优惠券配置状态
+      status=Open 且 now < start -> NotBegin
+      status=Open 且 now > finish -> Finish
+      否则返回原 status
+
+  - name: GetOrderProductPayPrice
+    line: 878
+    receiver: "*Ticket"
+    params: [supplyPrice int32, payPrice int32, taxPrice int32]
+    returns: [int32, int32]
+    sql_type: NONE
+    notes: 纯 Go 逻辑：分摊供应商对于买一送一的订单的成本和价格
+
+  - name: GetAllTicketSearch
+    line: 886
+    receiver: "*Ticket"
+    params: [ctx context.Context, companyId int32, pageSize int]
+    returns: ["[]*model.TicketConfig", error]
+    sql_type: SELECT
+    table: ticket_config
+    sql: "SELECT * FROM ticket_config WHERE company_id = ? ORDER BY id DESC LIMIT ?"
+
+  - name: GetAllTicketUserReport
+    line: 907
+    receiver: "*Ticket"
+    params: [ctx context.Context, "confIds []int32"]
+    returns: ["map[int32]*GetAllTicketUserReportResp", error]
+    sql_type: SELECT
+    table: ticket_user
+    sql: |
+      SELECT
+        COUNT(id) as send_num,
+        SUM(CASE WHEN `status` = 1 THEN 1 ELSE 0 END) as use_num,
+        SUM(CASE WHEN `status` = 0 AND ticket_valid_end_time < NOW() THEN 1 ELSE 0 END) as expire_num,
+        SUM(CASE WHEN `come_from` != '' THEN 1 ELSE 0 END) as app_num,
+        SUM(CASE WHEN `come_from` != '' AND `status` = 1 THEN 1 ELSE 0 END) as app_use_num,
+        SUM(CASE WHEN `come_from` != '' AND `status` = 0 AND ticket_valid_end_time < NOW() THEN 1 ELSE 0 END) as app_expire_num,
+        SUM(CASE WHEN `come_from` = '' THEN 1 ELSE 0 END) as offline_num,
+        SUM(CASE WHEN `come_from` = '' AND `status` = 1 THEN 1 ELSE 0 END) as offline_use_num,
+        SUM(CASE WHEN `come_from` = '' AND `status` = 0 AND ticket_valid_end_time < NOW() THEN 1 ELSE 0 END) as offline_expire_num,
+        ticket_conf_id
+      FROM ticket_user
+      WHERE ticket_conf_id IN (?)
+      GROUP BY ticket_conf_id
+    notes: 返回 map[ticketConfId] -> GetAllTicketUserReportResp

@@ -1,0 +1,102 @@
+dao_file: car_temperature.go
+receiver: CarTemperatureDao
+struct_var: CarTemperature
+methods:
+
+  - name: BatchInsertCarTemperature
+    line: 18
+    receiver: "*CarTemperatureDao"
+    params: [ctx context.Context, temperatures "[]*model.CarTemperature"]
+    returns: [error]
+    sql_type: insert
+    table: car_temperature
+    sql: "INSERT IGNORE INTO car_temperature (...) VALUES (...)"
+    conditions: []
+    notes: >
+      批量插入，每批100条。使用 INSERT IGNORE 跳过重复。
+      唯一索引 idx_car_time (car_no, imei, time)。
+      自动设置 create_time。记录插入/跳过数量。
+
+  - name: GetLatestTemperatureByCarNo
+    line: 54
+    receiver: "*CarTemperatureDao"
+    params: [ctx context.Context, carNo string]
+    returns: [*model.CarTemperature, error]
+    sql_type: select
+    table: car_temperature
+    sql: "SELECT * FROM car_temperature WHERE car_no = ? ORDER BY time DESC LIMIT 1"
+    conditions:
+      - car_no = ?
+    notes: ""
+
+  - name: GetTemperaturesByCarNoAndTimeRange
+    line: 65
+    receiver: "*CarTemperatureDao"
+    params: [ctx context.Context, carNo string, startTime int64, endTime int64]
+    returns: ["[]*model.CarTemperature", error]
+    sql_type: select
+    table: car_temperature
+    sql: "SELECT * FROM car_temperature WHERE car_no = ? AND time >= ? AND time <= ? ORDER BY time ASC"
+    conditions:
+      - car_no = ?
+      - time >= ?
+      - time <= ?
+    notes: time 字段是 int64 unix 时间戳
+
+  - name: GetTemperaturesByTimeRange
+    line: 78
+    receiver: "*CarTemperatureDao"
+    params: [ctx context.Context, startTime int64, endTime int64]
+    returns: ["[]*model.CarTemperature", error]
+    sql_type: select
+    table: car_temperature
+    sql: "SELECT * FROM car_temperature WHERE time >= ? AND time <= ? ORDER BY time ASC, car_no ASC"
+    conditions:
+      - time >= ?
+      - time <= ?
+    notes: 查询所有车辆
+
+  - name: DeleteOldTemperatureRecords
+    line: 91
+    receiver: "*CarTemperatureDao"
+    params: [ctx context.Context, daysToKeep int]
+    returns: [error]
+    sql_type: delete
+    table: car_temperature
+    sql: "DELETE FROM car_temperature WHERE time < ?"
+    conditions:
+      - time < cutoffTime (NOW() - daysToKeep 天的 unix 时间戳)
+    notes: 清理过期记录
+
+  - name: CountCarTemperature
+    line: 105
+    receiver: "*CarTemperatureDao"
+    params: [ctx context.Context, carNo string, imei string, startTime int64, endTime int64]
+    returns: [int32, error]
+    sql_type: select
+    table: car_temperature
+    sql: "SELECT COUNT(*) FROM car_temperature WHERE time >= ? AND time <= ? [AND car_no = ?] [AND imei = ?]"
+    conditions:
+      - time >= ?
+      - time <= ?
+      - "[可选] car_no = ?"
+      - "[可选] imei = ?"
+    notes: ""
+
+  - name: QueryCarTemperature
+    line: 130
+    receiver: "*CarTemperatureDao"
+    params: [ctx context.Context, carNo string, imei string, startTime int64, endTime int64, page int32, pageSize int32]
+    returns: ["[]*model.CarTemperature", error]
+    sql_type: select
+    table: car_temperature
+    sql: >
+      SELECT * FROM car_temperature
+      WHERE time >= ? AND time <= ? [AND car_no = ?] [AND imei = ?]
+      ORDER BY time DESC LIMIT ?, ?
+    conditions:
+      - time >= ?
+      - time <= ?
+      - "[可选] car_no = ?"
+      - "[可选] imei = ?"
+    notes: 分页查询，按时间倒序

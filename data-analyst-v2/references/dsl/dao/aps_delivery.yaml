@@ -1,0 +1,178 @@
+dao: ApsDelivery
+receiver: "*ApsDelivery"
+var: "ApsDao = ApsDelivery{}"
+source_file: app/internal/dao/aps_delivery.go
+source_lines: 449
+
+methods:
+  - name: DoCreateApsDelivery
+    line: 22
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, orderNo string]
+    returns: [error]
+    sql_type: logic
+    tables: []
+    notes: 重试10次调用createApsDelivery，每次间隔1秒
+
+  - name: createApsDelivery
+    line: 33
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, orderNo string]
+    returns: [error]
+    sql_type: transaction
+    tables: [aps_order_delivery_status, aps_order_delivery, aps_order_delivery_products]
+    sql: |
+      -- 检查是否已创建
+      SELECT * FROM aps_order_delivery_status WHERE order_no=?
+      -- 事务内：
+      INSERT INTO aps_order_delivery_status (order_no, state=1, create_time)
+      -- 按take_code分组，每组创建一条delivery：
+      INSERT INTO aps_order_delivery (date, order_no, order_type, type=1, order_user, point_id, device_id, take_code, op_take_code, need_user_cooker, take_time, create_time, update_time)
+      INSERT INTO aps_order_delivery_products (delivery_id, order_no, commodity_name, commodity_image, commodity_id, sku_id, num, cooker_num=0, create_time, update_time, cooker_type, cooker_status=1)
+    conditions: [order_no=?]
+    notes: >
+      创建排产记录。先查aps_order_delivery_status判断是否已创建。
+      调用OrderDao.GetOrderByOrderNo和GetOrderProductList获取订单信息。
+      按take_code分组order_product，每组创建一个delivery+products。
+      order_user取手机号后4位(source==0)或"快捷下单"。
+      need_user_cooker=1当有cooker_type==2的商品。
+      take_time=now+600秒。op_take_code仅source为1/2/3时设置。
+
+  - name: MakeOne
+    line: 161
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, orderProductList "[]*model.OrderProduct"]
+    returns: [error]
+    sql_type: transaction
+    tables: [aps_order_delivery_products, aps_order_delivery, order_product]
+    sql: |
+      -- 对每个status为2/3/7的order_product：
+      SELECT * FROM aps_order_delivery_products WHERE order_no=? AND commodity_id=? LIMIT 1
+      SELECT * FROM aps_order_delivery WHERE id=? LIMIT 1
+      -- 事务内：
+      UPDATE aps_order_delivery_products SET cooker_status=2/3, cooker_num=?, update_time WHERE id=?
+      UPDATE aps_order_delivery SET type=2, update_time WHERE id=? AND type=1
+      -- status=7时判断逻辑：
+      SELECT SUM(CASE WHEN status NOT IN (7,8) THEN 1 ELSE 0 END) AS no_cnt,
+             SUM(CASE WHEN status IN (7,8) THEN 1 ELSE 0 END) AS has_cnt
+      FROM order_product WHERE order_no=? AND commodity_id=?
+    conditions: ["order_no=?", "commodity_id=?", "status IN (2,3,7)"]
+    notes: >
+      炒制上报。遍历orderProductList，仅处理status=2/3/7的。
+      status=2或3: cooker_status=2。
+      status=7: 如果num<=1直接cooker_status=3；否则查order_product统计no_cnt/has_cnt，
+      no_cnt==0则cooker_status=3，否则更新cooker_num。
+      cooker_status=3时如果delivery.type==1且need_user_cooker==0，则delivery.type改为2。
+
+  - name: GetMakeList
+    line: 231
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, pointId int64, cType int32]
+    returns: ["[]*model.ApsOrderDelivery", error]
+    sql_type: select
+    table: aps_order_delivery
+    sql: >
+      SELECT * FROM aps_order_delivery
+      WHERE date=? AND point_id=? AND type=?
+      [AND need_user_cooker=1 (当cType==1)]
+      ORDER BY take_code ASC [或DESC当cType==3]
+    conditions: ["date=今日(YYYYMMDD)", "point_id=?", "type=?", "need_user_cooker=1(cType==1时)"]
+    notes: 查询排产订单。date为当日数字格式。cType=1额外过滤need_user_cooker=1，cType=3降序排列
+
+  - name: GetApsInfo
+    line: 249
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, id int64]
+    returns: ["*model.ApsOrderDelivery", error]
+    sql_type: select
+    table: aps_order_delivery
+    sql: "SELECT * FROM aps_order_delivery WHERE id=?"
+    conditions: [id=?]
+    notes: 按ID查排产订单
+
+  - name: CancelApsOrder
+    line: 259
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, orderNo string]
+    returns: [error]
+    sql_type: update
+    table: aps_order_delivery
+    sql: "UPDATE aps_order_delivery SET type=4, update_time=NOW() WHERE order_no=? AND type IN (1,2,3)"
+    conditions: ["order_no=?", "type IN (1,2,3)"]
+    notes: 取消订单时排产中订单取消，type设为4
+
+  - name: GetMakeProductList
+    line: 267
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, deliveryIds "[]int64"]
+    returns: ["[]*model.ApsOrderDeliveryProducts", error]
+    sql_type: select
+    table: aps_order_delivery_products
+    sql: "SELECT * FROM aps_order_delivery_products WHERE delivery_id IN (?)"
+    conditions: ["delivery_id IN (?)"]
+    notes: 查询排产订单商品列表
+
+  - name: ApsMakeFinish
+    line: 316
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, deliveryId int64]
+    returns: [error]
+    sql_type: transaction
+    tables: [aps_order_delivery, order_product, "`order`"]
+    sql: |
+      -- 先查询
+      SELECT * FROM aps_order_delivery WHERE id=?
+      -- 事务内：
+      UPDATE aps_order_delivery SET type=3, update_time=NOW() WHERE id=? AND type=2
+      UPDATE order_product SET status=7, update_time=NOW() WHERE order_no=? AND status!=7
+      UPDATE `order` SET status=7, update_time=NOW() WHERE order_no=?
+    conditions: ["id=? AND type=2"]
+    notes: >
+      排产完成。事务内：delivery.type从2改为3（RowsAffected==0报错"请勿重复操作"），
+      order_product和order的status都改为7。
+
+  - name: GetOrderProductItemByTakeOutItems
+    line: 342
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, pointId int64, outItemsData "*proto.OutTakeOrderRequestData"]
+    returns: ["[]*proto.OrderCreateProductItem", error]
+    sql_type: logic
+    tables: []
+    notes: >
+      外卖商品映射为自有商品。调用GetTakeOutItemsMap获取映射关系，
+      遍历外卖items匹配名称，未匹配到且生产环境则报错发通知。
+      跳过"无需餐具x"和"需要餐具v"。非生产环境用默认commodity_id=247。
+
+  - name: GetTakeOutItems
+    line: 401
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, pointId int64, source int32]
+    returns: ["[]*model.TakeOutMapItems", error]
+    sql_type: select
+    table: take_out_map_items
+    sql: "SELECT * FROM take_out_map_items WHERE point_id=? AND source=? AND status=1 ORDER BY create_time DESC"
+    conditions: ["point_id=?", "source=?", "status=1"]
+    notes: 查询外卖商品映射配置
+
+  - name: GetTakeOutItemsMap
+    line: 409
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, pointId int64, source int32]
+    returns: ["map[string][]*model.TakeOutMapItems", error]
+    sql_type: logic
+    tables: []
+    notes: 调用GetTakeOutItems后按name分组为map
+
+  - name: OutTakeItemsAdd
+    line: 421
+    receiver: "*ApsDelivery"
+    params: [ctx context.Context, req "*proto.OutTakeItemsAddRequest"]
+    returns: [error]
+    sql_type: transaction
+    table: take_out_map_items
+    sql: |
+      -- 事务内：
+      DELETE FROM take_out_map_items WHERE point_id=? AND source=? AND name=?
+      INSERT INTO take_out_map_items (point_id, source, name, sku_id, commodity_name, commodity_id, count, create_time, update_time, status=1)
+    conditions: ["point_id=?", "source=?", "name=?"]
+    notes: 新增外卖商品映射。事务内先删除同名旧记录，再批量插入新配置

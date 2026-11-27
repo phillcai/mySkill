@@ -1,0 +1,52 @@
+file: app/subcmd/scripts/storage.go
+package: scripts
+description: 丰巢柜相关脚本（过期处理、存餐超时提醒、自动出仓）
+receiver_struct: SendOrder
+
+functions:
+  - name: StorageBoxExpired
+    receiver: "*SendOrder"
+    returns: error
+    comment: "丰巢柜过期脚本（过期时间 StorageBoxExpiredSeconds）"
+    steps:
+      - dao.DeviceDao.GetDeviceStorageBoxExpired 获取过期列表
+      - 去重锁 6 小时
+      - MQTT 下发 Storage_TimeOut 指令
+      - GetOrderExpire 判断订单是否全部过期
+      - 剩余存餐位 <=3 → 发消息告警（1 小时锁）
+
+  - name: StorageBoxSaveTooLong
+    receiver: "*SendOrder"
+    returns: error
+    comment: "获取存餐超过 5 分钟(300s) 的餐包，发短信提醒"
+    logic:
+      - 存储 > 90 分钟(5400s) → 发 App 内通知（3 小时锁）
+      - 5~10 分钟 → CookFinish15Mins 短信
+      - 10~15 分钟 → CookFinish30Mins 短信
+      - > 15 分钟 → 不发推送
+
+  - name: StorageBoxAutoPutOut
+    receiver: "*SendOrder"
+    returns: error
+    comment: "存仓超过 15 分钟(900s) 自动出仓"
+    logic:
+      - 获取各设备存餐数量
+      - 出餐口拥堵的跳过
+      - 存餐 >= 4 个的设备
+      - 每个设备只出 1 个
+      - 低于 3 个不自动出
+      - 5 分钟去重锁
+      - 标记 expired_auto_out=1
+      - MQTT 下发 Storage_Put_Out
+
+  - name: GetOrderExpire
+    receiver: "*SendOrder"
+    params:
+      - { name: ctx, type: context.Context }
+      - { name: orderNo, type: string }
+    returns: error
+    comment: "判断订单是否全部过期（已废弃，函数体 return nil 在前）"
+    logic:
+      - 检查所有订单商品
+      - 在存仓柜 + 已过期 → 标记已完成 + error_num
+      - 全部过期 → 订单设为已完成

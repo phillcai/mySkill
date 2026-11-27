@@ -1,0 +1,164 @@
+file: app/subcmd/scripts/point_power.go
+package: scripts
+description: 查询点位月电量并发送邮件
+receiver_struct: PointPower
+
+structs:
+  - name: PointPower
+    fields: []
+
+  - name: AdminPointDetailRestockContactItem
+    fields:
+      - name: Name
+        type: string
+        json: "name,omitempty"
+        comment: 联系人名称
+      - name: Phone
+        type: string
+        json: "phone,omitempty"
+        comment: 联系人电话
+      - name: Email
+        type: string
+        json: "email,omitempty"
+        comment: 联系人邮箱
+
+functions:
+  - name: NewPointPower
+    receiver: null
+    returns: "*PointPower"
+    logic: 返回新的 PointPower 实例
+
+  - name: Command
+    receiver: "*PointPower"
+    returns: cli.Command
+    cli:
+      name: point_power
+      usage: 查询点位月电量并发送邮件
+    flags:
+      - name: pointId
+        type: int
+        usage: 点位ID
+      - name: month
+        type: string
+        usage: "月份 (YYYY-MM)"
+      - name: c
+        type: string
+    action: 调用 cmd.SendEmailV2(month)
+
+  - name: Flags
+    receiver: "*PointPower"
+    returns: "[]cli.Flag"
+    logic: 返回 pointId(int), month(string), c(string) 三个 flag
+
+  - name: SendEmail
+    receiver: "*PointPower"
+    params:
+      - name: monthStr
+        type: string
+    returns: error
+    comment: "发送邮件 12月份（V1 版本，已被 V2 替代）"
+    logic:
+      - 硬编码 pointIds = [284, 346, 351, 375, 406, 420]
+      - 遍历 pointIds 调用 cmd.Execute(pointId, monthStr)
+
+  - name: Execute
+    receiver: "*PointPower"
+    params:
+      - name: pointId
+        type: int
+      - name: monthStr
+        type: string
+    returns: error
+    comment: "V1 单点位电量邮件发送（SVG 图表 + 模板邮件）"
+    steps:
+      - 获取点位信息 dao.AdminDao.SearchPointInfoById
+      - 获取设备信息 dao.DeviceDao.GetDeviceInfoByPointId
+      - 获取点位扩展信息 dao.PointDao.GetPointExtInfo
+      - 确定 bcc 收件人：默认 xupinhui@chefgenie.com，若 pointExt.BDSales 有值则查 Lark 用户邮箱
+      - 解析月份 time.ParseInLocation("2006-01", monthStr)，计算 startDate/endDate
+      - 获取每日电量 dao.DeviceDao.GetDevicePowerUsageDailyList
+      - 获取月总电量 dao.DeviceDao.GetDevicePowerUsageTotal
+      - 生成 SVG 图表 cmd.generateSVG
+      - 上传 OSS appHttp.UploadFile
+      - 获取邮件模板 dao.EmailDao.GetEmailTemplateByCode(templateId="115000000000823")
+      - 解析补货联系人邮箱 pointExt.RestockContacts
+      - 发送邮件 infobip.SendEmailAndBcc，cc 从 admin_config("finance_email_config") 获取，默认 sgfingroup@chefgenie.com
+
+  - name: generateSVG
+    receiver: "*PointPower"
+    params:
+      - name: dailyUsage
+        type: "[]struct{Date, Usage string}"
+      - name: totalUsage
+        type: string
+      - name: month
+        type: string
+    returns: "[]byte"
+    comment: 生成每日电量折线图 SVG
+    logic:
+      - 画布 800x400，padding 50
+      - 计算 maxUsage，向上取整
+      - 绘制标题、XY 坐标轴、折线、数据点小圆圈
+      - X 轴每隔 5 天显示刻度，Y 轴分 5 份
+
+  - name: SendEmailV2
+    receiver: "*PointPower"
+    params:
+      - name: monthStr
+        type: string
+    returns: error
+    comment: "V2 版本入口，发送 HTML 格式电量邮件"
+    logic:
+      - 硬编码 pointIds = [284, 346, 351, 375, 406, 420]
+      - 遍历调用 cmd.ExecuteV2(pointId, monthStr)
+
+  - name: ExecuteV2
+    receiver: "*PointPower"
+    params:
+      - name: pointId
+        type: int
+      - name: monthStr
+        type: string
+    returns: error
+    comment: "V2 单点位 HTML 格式电量邮件发送（与 GTO 报表格式一致）"
+    steps:
+      - 获取点位信息、设备信息、点位扩展信息（同 V1）
+      - 确定 bcc 收件人（同 V1）
+      - 解析月份、获取每日/月总电量（同 V1）
+      - 生成 HTML 邮件内容 cmd.generatePowerHTML
+      - 收件人列表默认含 zhangtao@chefgenie.com + 补货联系人邮箱
+      - pointId=351 额外加 K_Rajendran@schools.gov.sg
+      - 发送邮件 infobip.SendEmailAndBcc
+
+  - name: generatePowerHTML
+    receiver: "*PointPower"
+    params:
+      - name: dailyUsage
+        type: "[]struct{Date, Usage string}"
+      - name: totalUsage
+        type: string
+      - name: pointName
+        type: string
+      - name: pointId
+        type: int
+      - name: month
+        type: string
+    returns: string
+    comment: 生成电量报表 HTML 邮件内容（与 GTO 报表格式一致）
+    logic:
+      - 计算日均电量 avgUsage
+      - Monthly Summary 区块（总电量、天数、日均）
+      - Daily Power Usage Trend 柱状图（调用 generatePowerBarChart）
+      - Daily Breakdown 明细表
+      - Disclaimer 免责声明
+
+  - name: generatePowerBarChart
+    receiver: "*PointPower"
+    params:
+      - name: dailyUsage
+        type: "[]struct{Date, Usage string}"
+    returns: string
+    comment: 生成每日电量柱状图（HTML table 实现，兼容邮件客户端）
+    logic:
+      - 找 maxVal，柱子最大高度 120px
+      - 柱子行 + 日期标签行

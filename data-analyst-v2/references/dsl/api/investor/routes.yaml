@@ -1,0 +1,313 @@
+source_files:
+  - app/api/investor/route.go (625 lines)
+  - app/api/investor/service.go (157 lines)
+package: investor
+proto_source: investor.proto
+tags: Investor
+
+service_delegates:
+  - service: investor.Investor
+    methods:
+      - InvestorCompensationHomePage
+      - InvestorCompensationHistory
+      - InvestorLogin
+      - InvestorChangePassword
+      - InvestorPointList
+      - InvestorHome
+      - InvestorRecommendPointList
+      - InvestorRecommendPointDetail
+      - InvestorFinanceOverview  # 注意: service 层传了额外参数 true
+      - InvestorFinanceStatement
+      - InvestorFinanceStatementConfirm
+      - InvestorMenu
+      - InvestorMenuUpdatePrice
+      - InvestorOrderDetail
+      - InvestorInventoryRestockingRecord
+      - InvestorRegister
+      - InvestorDelete
+      - InvestorList
+      - InvestorSwitchInvestor
+      - InvestorUpdateExpoToken
+      - InvestorPowerOutageList
+      - InvestorPowerOutageSave
+      - InvestorPowerOutageDelete
+      - InvestorFullRestockOrderList
+      - InvestorFullRestockOrderSave
+      - InvestorFullRestockOrderDelete
+      - InvestorMyPointList
+      - InvestorMyPointDetail
+
+routes:
+  # ===== 赔付 =====
+  - path: /investor/compensationHomePage
+    method: POST
+    handler: InvestorCompensationHomePage
+    summary: 投资商V2-赔付页面
+    request_type: proto.InvestorCompensationHomePageReq
+    response_type: proto.InvestorCompensationHomePageResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorCompensationHomePage
+
+  - path: /investor/compensationHistory
+    method: POST
+    handler: InvestorCompensationHistory
+    summary: 投资商V2-赔付页面-查询记录
+    request_type: proto.InvestorCompensationHistoryReq
+    response_type: proto.InvestorCompensationHistoryResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorCompensationHistory
+    defaults:
+      page: 1
+      page_size: 20
+
+  # ===== 登录/认证 =====
+  - path: /investor/login
+    method: POST
+    handler: InvestorLogin
+    summary: 投资商V2-登录
+    request_type: proto.InvestorLoginReq
+    response_type: proto.InvestorLoginResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorLogin
+
+  - path: /investor/changePassword
+    method: POST
+    handler: InvestorChangePassword
+    summary: 投资商V2-修改密码
+    request_type: proto.InvestorChangePasswordReq
+    response_type: proto.InvestorChangePasswordResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorChangePassword
+
+  - path: /investor/register
+    method: POST
+    handler: InvestorRegister
+    summary: 投资商V2-注册
+    request_type: proto.InvestorRegisterReq
+    response_type: proto.InvestorRegisterResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorRegister
+
+  - path: /investor/delete
+    method: POST
+    handler: InvestorDelete
+    summary: 投资商V2-注销
+    request_type: proto.InvestorDeleteReq
+    response_type: proto.InvestorDeleteResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorDelete
+
+  # ===== 首页/点位 =====
+  - path: /investor/home
+    method: POST
+    handler: InvestorHome
+    summary: 投资商V2-首页
+    request_type: proto.InvestorHomeReq
+    response_type: proto.InvestorHomeResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorHome
+
+  - path: /investor/pointList
+    method: POST
+    handler: InvestorPointList
+    summary: 投资商V2-查询点位列表
+    request_type: proto.InvestorPointListReq
+    response_type: proto.InvestorPointListResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorPointList
+
+  - path: /investor/recommendPointList
+    method: POST
+    handler: InvestorRecommendPointList
+    summary: 投资商V2-推荐点位列表
+    request_type: proto.InvestorRecommendPointListReq
+    response_type: proto.InvestorRecommendPointListResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorRecommendPointList
+
+  - path: /investor/recommendPointDetail
+    method: POST
+    handler: InvestorRecommendPointDetail
+    summary: 投资商V2-推荐点位详情
+    request_type: proto.InvestorRecommendPointDetailReq
+    response_type: proto.InvestorRecommendPointDetailResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorRecommendPointDetail
+
+  - path: /investor/myPointList
+    method: POST
+    handler: InvestorMyPointList
+    summary: 投资商V2-我的点位列表
+    request_type: proto.InvestorMyPointListReq
+    response_type: proto.InvestorMyPointListResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorMyPointList
+
+  - path: /investor/myPointDetail
+    method: POST
+    handler: InvestorMyPointDetail
+    summary: 投资商V2-我的点位详情
+    request_type: proto.InvestorMyPointDetailReq
+    response_type: proto.InvestorMyPointDetailResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorMyPointDetail
+
+  # ===== 财务 =====
+  - path: /investor/financeOverview
+    method: POST
+    handler: InvestorFinanceOverview
+    summary: 投资商V2-finance-overview
+    request_type: proto.InvestorFinanceOverviewReq
+    response_type: proto.InvestorFinanceOverviewResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorFinanceOverview
+    notes: service 层调用时传了额外 bool 参数 true
+
+  - path: /investor/financeStatement
+    method: POST
+    handler: InvestorFinanceStatement
+    summary: 投资商V2-finance-statement
+    request_type: proto.InvestorFinanceStatementReq
+    response_type: proto.InvestorFinanceStatementResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorFinanceStatement
+
+  - path: /investor/financeStatementConfirm
+    method: POST
+    handler: InvestorFinanceStatementConfirm
+    summary: 投资商V2-finance-statement-confirm
+    request_type: proto.InvestorFinanceStatementConfirmReq
+    response_type: proto.InvestorFinanceStatementConfirmResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorFinanceStatementConfirm
+
+  # ===== 菜单 =====
+  - path: /investor/menu
+    method: POST
+    handler: InvestorMenu
+    summary: 投资商V2-菜单
+    request_type: proto.InvestorMenuReq
+    response_type: proto.InvestorMenuResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorMenu
+
+  - path: /investor/menuUpdatePrice
+    method: POST
+    handler: InvestorMenuUpdatePrice
+    summary: 投资商V2-菜单-修改价格
+    request_type: proto.InvestorMenuUpdatePriceReq
+    response_type: proto.InvestorMenuUpdatePriceResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorMenuUpdatePrice
+
+  # ===== 订单 =====
+  - path: /investor/orderDetail
+    method: POST
+    handler: InvestorOrderDetail
+    summary: 投资订单详情
+    request_type: proto.InvestorOrderDetailReq
+    response_type: proto.InvestorOrderDetailResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorOrderDetail
+
+  # ===== 补货 =====
+  - path: /investor/inventoryRestockingRecord
+    method: POST
+    handler: InvestorInventoryRestockingRecord
+    summary: 投资商V2-补货记录
+    request_type: proto.InvestorInventoryRestockingRecordReq
+    response_type: proto.InvestorInventoryRestockingRecordResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorInventoryRestockingRecord
+
+  # ===== 投资商管理 =====
+  - path: /investor/investorList
+    method: POST
+    handler: InvestorList
+    summary: 投资商V2-获取投资商列表
+    request_type: proto.InvestorListReq
+    response_type: proto.InvestorListResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorList
+
+  - path: /investor/switchInvestor
+    method: POST
+    handler: InvestorSwitchInvestor
+    summary: 投资商V2-切换投资商
+    request_type: proto.InvestorSwitchInvestorReq
+    response_type: proto.InvestorSwitchInvestorResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorSwitchInvestor
+
+  - path: /investor/updateExpoToken
+    method: POST
+    handler: InvestorUpdateExpoToken
+    summary: 投资商V2-更新ExpoToken
+    request_type: proto.InvestorUpdateExpoTokenReq
+    response_type: proto.InvestorUpdateExpoTokenResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorUpdateExpoToken
+
+  # ===== 停电管理 =====
+  - path: /investor/powerOutageList
+    method: POST
+    handler: InvestorPowerOutageList
+    summary: 投资商V2-获取停电列表
+    request_type: proto.InvestorPowerOutageListReq
+    response_type: proto.InvestorPowerOutageListResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorPowerOutageList
+
+  - path: /investor/powerOutageSave
+    method: POST
+    handler: InvestorPowerOutageSave
+    summary: 投资商V2-保存停电记录
+    request_type: proto.InvestorPowerOutageSaveReq
+    response_type: proto.InvestorPowerOutageSaveResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorPowerOutageSave
+
+  - path: /investor/powerOutageDelete
+    method: POST
+    handler: InvestorPowerOutageDelete
+    summary: 投资商V2-删除停电记录
+    request_type: proto.InvestorPowerOutageDeleteReq
+    response_type: proto.InvestorPowerOutageDeleteResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorPowerOutageDelete
+
+  # ===== 补满货 =====
+  - path: /investor/fullRestockOrderList
+    method: POST
+    handler: InvestorFullRestockOrderList
+    summary: 投资商V2-获取补满货记录
+    request_type: proto.InvestorFullRestockOrderListReq
+    response_type: proto.InvestorFullRestockOrderListResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorFullRestockOrderList
+
+  - path: /investor/fullRestockOrderSave
+    method: POST
+    handler: InvestorFullRestockOrderSave
+    summary: 投资商V2-保存补满货记录
+    request_type: proto.InvestorFullRestockOrderSaveReq
+    response_type: proto.InvestorFullRestockOrderSaveResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorFullRestockOrderSave
+
+  - path: /investor/fullRestockOrderDelete
+    method: POST
+    handler: InvestorFullRestockOrderDelete
+    summary: 投资商V2-删除补满货记录
+    request_type: proto.InvestorFullRestockOrderDeleteReq
+    response_type: proto.InvestorFullRestockOrderDeleteResp
+    bind: ShouldBindJSON
+    delegate: investor.Investor.InvestorFullRestockOrderDelete
+
+handlers_with_pagination:
+  - handler: InvestorCompensationHistory
+    page_default: 1
+    page_size_default: 20
+    condition: "page == 0 / pageSize == 0"
+
+route_count: 28

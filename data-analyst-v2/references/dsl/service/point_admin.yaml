@@ -1,0 +1,23 @@
+service_file: point_admin.go
+package: device_service
+receiver: PointService
+description: 点位管理后台服务，含食安停业恢复
+
+methods:
+
+  - name: AdminRecoverFoodSafety
+    line: 13
+    receiver: "*PointService"
+    params: [ctx *qms.Context, req *proto.AdminRecoverFoodSafetyReq]
+    returns: ["*proto.AdminRecoverFoodSafetyResp", error]
+    logic: >
+      恢复食安停业。校验 PointId>0。查点位信息（不存在报错）。
+      查食安告警记录（GetPointTemperatureAlarm），FoodSafetyTag!=1 报错"未处于食安停业状态"。
+      清除食安停业状态：close_one_status=0, close_two_status=0, food_safety_tag=0, close_source=""。
+      恢复点位营业状态：调 UpdatePointStatus(status=Open, opType=PointCloseAdmin)，
+      closeLog.OpName="admin"。
+    deps:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PointDao.GetPointTemperatureAlarm
+      - dao.PointDao.UpdatePointTemperatureAlarm
+      - Point.UpdatePointStatus

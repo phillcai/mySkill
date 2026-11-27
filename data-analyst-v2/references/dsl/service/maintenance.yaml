@@ -1,0 +1,43 @@
+service_file: maintenance.go
+package: device_service
+receiver: MaintenanceService
+struct_var: Maintenance
+description: 运维工具服务，含电机配置列表获取和异常告警处理
+
+methods:
+
+  - name: TallymanGetMotorConfigList
+    line: 24
+    receiver: "*MaintenanceService"
+    params: [ctx *qms.Context, req *proto.TallymanGetMotorConfigListReq]
+    returns: ["*proto.TallymanGetMotorConfigListResp", error]
+    logic: >
+      运维工具-获取电机配置。查设备信息、电机配置列表、电机分类列表。
+      遍历电机配置：
+      - DeviceType=1/5：按设备发热仓数(CookNum)或电磁仓数(MagneticNum)重复，
+        标题格式化为 "X号发热仓"/"X号电磁仓"。
+      - RepeatByDevice=1 且 WeiboNum=0 → 跳过。
+      - DeviceAddr 按重复序号递增。
+      排序：CateId → DeviceType/Sort → DeviceAddr → Sort。
+      为每个配置项生成控制码：
+        普通(InstructionType!=999)：字节序列 [0x5A,0x00,0x05,InstructionType,DeviceType,DeviceAddr,ControlNum,CodeType] + CRC16 + 0x2A → Base64。
+        MQTT(InstructionType=999)：直接使用 MqttType 字符串。
+      InstructionType=6 额外生成停止码（CodeType=0x00）。
+      按 CateId 分组为分类列表。
+    deps:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDeviceMotorConfig
+      - dao.DeviceDao.GetDeviceMotorCate
+      - util.Crc16Client.GetCrc16
+
+  - name: TallymanDealALertLog
+    line: 158
+    receiver: "*MaintenanceService"
+    params: [ctx *qms.Context, req *proto.TallymanDealALertLogReq]
+    returns: ["*proto.TallymanDealALertLogResp", error]
+    logic: >
+      运维处理异常告警。校验用户已登录和 PointId>0。
+      当前实现为空操作（告警处理逻辑已注释）。
+      原逻辑（注释中）：查未处理告警 → 批量更新 alert_status=1, deal_uid, deal_time。
+    deps:
+      - middleware.GetUid

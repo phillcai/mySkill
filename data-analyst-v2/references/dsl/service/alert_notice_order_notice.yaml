@@ -1,0 +1,25 @@
+source_file: app/service/alert_notice/order_notice.go
+line_count: 114
+package: alert_notice
+
+methods:
+  - name: OrderWaitTakeNotice
+    line: 24
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, name string, order *model.Order, args []interface{}"
+    returns: "error"
+    logic: |
+      注意:函数开头直接return,后续代码不会执行(已禁用)
+      原逻辑:防并发 → 重试次数>1跳过 → 获取配置 → 构建记录 →
+      解析手机号(仅65/1) → infobip.SendVoice → 保存记录 → 加入结果查询队列
+    dao_calls:
+      - dao.AlertNoticeDao.GetAlertNoticeConfigByKey
+      - dao.AlertNoticeDao.CreatAlertNoticeRecord
+    notes: "订单未取通知(已禁用);目前只发美国和新加坡英文"
+
+  - name: GetVoiceInfo
+    line: 108
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, messageId string"
+    returns: "*infobip.VoiceCallRespModel, error"
+    logic: "调用infobip.GetVoiceInfo查询语音通话结果"

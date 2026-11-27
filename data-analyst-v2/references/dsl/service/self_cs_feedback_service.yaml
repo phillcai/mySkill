@@ -1,0 +1,38 @@
+source_file: app/service/self_cs/feedback_service.go
+line_count: 331
+package: self_cs
+
+methods:
+  - name: boolPtr
+    line: 24
+    receiver: ""
+    params: "v bool"
+    returns: "*bool"
+    logic: "返回bool指针"
+
+  - name: WechatSubmitFeedback
+    line: 27
+    receiver: ""
+    params: "ctx *qms.Context, req *proto.WechatSubmitFeedbackReq"
+    returns: "*proto.WechatSubmitFeedbackResp, error"
+    logic: |
+      验证(feedbackType 2-3/reason/content<=500/media<=9) → 获取uid →
+      序列化mediaUrls → 生成feedbackNo(FDB-日期-随机) → 创建WechatFeedbackSubmission →
+      获取自动回复 → 获取分类映射 → 构建FeedbackIngestionDTO(ForceCreateZendeskTicket=true) →
+      获取订单关联设备/点位 → IngestFeedback → 保存submission → 创建收到通知
+    dao_calls: [dao.OrderDao.GetOrderByOrderNo, dao.Notification.InsertWechatFeedbackSubmission]
+    service_calls: [notification.Notification.GetAutoReply, GetFeedbackCategoryMapping, feedback.Feedback.IngestFeedback, notification.Notification.CreateFeedbackReceivedNotification]
+    notes: "App内反馈统一强制建Zendesk工单"
+
+  - name: WechatSubmitFeedbackH5
+    line: 166
+    receiver: ""
+    params: "ctx *qms.Context, req *proto.WechatSubmitFeedbackH5Req"
+    returns: "*proto.WechatSubmitFeedbackResp, error"
+    logic: |
+      验证(含手机号/邮箱/格式/频率限制) → 通过手机号/邮箱查找用户 →
+      创建submission → 获取自动回复/分类映射 → 构建DTO(H5渠道/ForceCreateZendeskTicket) →
+      IngestFeedback → 保存 → 非临时用户创建通知(临时用户由Zendesk邮件回复)
+    dao_calls: [dao.UserDao.OnlyGetUserByPhone, dao.UserDao.OnlyGetUserByEmail, dao.OrderDao.GetOrderByOrderNo, dao.Notification.InsertWechatFeedbackSubmission]
+    service_calls: [notification.Notification.GetAutoReply, GetFeedbackCategoryMapping, feedback.Feedback.IngestFeedback, notification.Notification.CreateFeedbackReceivedNotification]
+    notes: "H5无登录反馈;通过手机号/邮箱匹配用户;临时用户不创建App通知"

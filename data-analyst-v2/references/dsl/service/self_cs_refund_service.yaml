@@ -1,0 +1,50 @@
+source_file: app/service/self_cs/refund_service.go
+line_count: 226
+package: self_cs
+
+methods:
+  - name: GetRefundReasonMapping
+    line: 20
+    receiver: ""
+    params: "ctx *qms.Context"
+    returns: "map[int32]FeedbackCategoryMapping, error"
+    logic: "调用GetAllRefundReasonMappings"
+
+  - name: CalculateRefundSeverity
+    line: 25
+    receiver: ""
+    params: "apply *model.OrderRefundApply"
+    returns: "int"
+    logic: "返回FeedbackSeverityMedium(原有条件已注释)"
+    notes: "严重度计算(当前统一返回Medium)"
+
+  - name: CreateFeedbackFromRefundApply
+    line: 44
+    receiver: ""
+    params: "ctx *qms.Context, apply *model.OrderRefundApply, order *model.Order, initialTicketStatus int"
+    returns: ""
+    logic: |
+      获取退款原因映射 → 获取分类 → 解析apply.ApplyImage为mediaUrls →
+      从order_product_ids获取commodity_id/名称 → 食品安全(120)用LLM细分(120/123/124) →
+      计算严重度 → 构建DTO(FeedbackSourceChannelRefundApply) → IngestFeedback
+    dao_calls: [dao.OrderDao.GetOrderProductByIds]
+    service_calls: [GetRefundReasonMapping, classifyFoodSafetySubCategory, feedback.Feedback.IngestFeedback]
+    notes: "退款申请→反馈记录;同步执行确保后续状态同步;食品安全用Gemini LLM细分"
+
+  - name: classifyFoodSafetySubCategory
+    line: 153
+    receiver: ""
+    params: "ctx context.Context, content string, commodityName string"
+    returns: "int"
+    logic: "Gemini LLM分类:ForeignObjectInFood(120)/FoodTasteSour(123)/OtherFoodSafety(124)"
+    service_calls: [gemini.GetClient, geminiClient.GenerateContent]
+    notes: "LLM食品安全细分;失败默认OtherFoodSafety"
+
+  - name: SyncRefundFeedbackStatus
+    line: 221
+    receiver: ""
+    params: "ctx *qms.Context, applyNo string, ticketStatus int, comment string"
+    returns: ""
+    logic: "构建sourceId → SyncFeedbackTicketStatusBySourceId"
+    service_calls: [feedback.Feedback.SyncFeedbackTicketStatusBySourceId]
+    notes: "退款状态变更同步到反馈系统"

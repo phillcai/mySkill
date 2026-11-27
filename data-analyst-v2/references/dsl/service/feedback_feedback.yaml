@@ -1,0 +1,103 @@
+source_file: app/service/feedback/feedback.go
+line_count: 936
+package: feedback
+struct: FeedbackService
+singleton: "Feedback = &FeedbackService{}"
+
+methods:
+  - name: IngestFeedback
+    line: 26
+    receiver: "*FeedbackService"
+    params: "ctx *qms.Context, dto *model.FeedbackIngestionDTO, skipImmediateLLM bool"
+    returns: "int64, bool, error"
+    logic: "IngestFeedbackBatch的单条包装"
+    service_calls: [s.IngestFeedbackBatch]
+
+  - name: IngestFeedbackOld
+    line: 44
+    receiver: "*FeedbackService"
+    params: "ctx *qms.Context, dto *model.FeedbackIngestionDTO, skipImmediateLLM bool"
+    returns: "int64, bool, error"
+    logic: |
+      幂等检查(source_channel+source_id) → Zendesk检查ticket_id去重 →
+      查找/创建用户 → 分类:预分类→直接用 / 非skip→即时LLM / skip→默认 →
+      构建FeedbackItem+Ext → 设routing/departments → 插入DB →
+      已分类则异步路由(Lark+Zendesk+通知)
+    dao_calls: [dao.FeedbackDao.GetFeedbackItemBySource, dao.FeedbackDao.GetFeedbackItemByTicketId, dao.FeedbackDao.InsertFeedbackItem]
+    service_calls: [feedbackComp.NewUserHandler, feedbackComp.NewLLMClassifier, feedbackComp.GetRoutingDecision, feedbackComp.NewFeedbackRouter]
+    notes: "原始实现(保留参考);单条入口"
+
+  - name: SearchFeedback
+    line: 336
+    receiver: "*FeedbackService"
+    params: "ctx *qms.Context, filters map[string]interface{}, page int, pageSize int"
+    returns: "[]*model.FeedbackItem, int64, error"
+    logic: "计算offset → dao.FeedbackDao.SearchFeedback"
+    dao_calls: [dao.FeedbackDao.SearchFeedback]
+
+  - name: GetFeedbackDetail
+    line: 354
+    receiver: "*FeedbackService"
+    params: "ctx context.Context, feedbackId int64"
+    returns: "*model.FeedbackItemFull, error"
+    dao_calls: [dao.FeedbackDao.GetFeedbackItemFull]
+
+  - name: UpdateClassification
+    line: 365
+    receiver: "*FeedbackService"
+    params: "ctx context.Context, feedbackId int64, primaryCategory int, secondaryCategory int, severity int"
+    returns: "error"
+    logic: "验证secondary属于primary → UpdateFeedbackClassification"
+    dao_calls: [dao.FeedbackDao.UpdateFeedbackClassification]
+
+  - name: IngestFeedbackBatch
+    line: 386
+    receiver: "*FeedbackService"
+    params: "ctx *qms.Context, dtos []*model.FeedbackIngestionDTO, skipImmediateLLM bool"
+    returns: "[]model.IngestResult, error"
+    logic: |
+      STEP1:批量幂等检查(BatchGetFeedbackBySource) →
+      STEP2:批量用户查找(去重phone/email) →
+      STEP3:构建items+exts(预分类/默认分类) →
+      STEP4:skipLLM→批量插入→异步路由(override项单独/普通项批量) →
+      STEP5:非skip→LLM分类(跳过预分类项) →
+      STEP6:应用LLM结果+routing →
+      STEP7:批量插入 →
+      STEP8:填充results →
+      STEP9:异步路由
+    dao_calls: [dao.FeedbackDao.BatchGetFeedbackBySource, dao.FeedbackDao.BatchInsertFeedbackItems]
+    service_calls: [feedbackComp.NewUserHandler, feedbackComp.NewLLMClassifier, feedbackComp.GetRoutingDecision, feedbackComp.NewFeedbackRouter]
+    notes: "批量入口;减少DB开销;支持ForceCreateZendeskTicket override"
+
+  - name: boolToInt
+    line: 864
+    receiver: ""
+    params: "b bool"
+    returns: "int"
+    logic: "true→1, false→0"
+
+  - name: SyncFeedbackTicketStatus
+    line: 873
+    receiver: "*FeedbackService"
+    params: "ctx *qms.Context, feedbackId int64, newTicketStatus int, comment string"
+    returns: "error"
+    logic: "获取ext → 更新DB ticket status → 有ticket_id则异步同步Zendesk"
+    dao_calls: [dao.FeedbackDao.GetFeedbackItemExtById, dao.FeedbackDao.UpdateTicketStatus]
+    service_calls: [go s.updateZendeskTicketStatusAsync]
+
+  - name: SyncFeedbackTicketStatusBySourceId
+    line: 905
+    receiver: "*FeedbackService"
+    params: "ctx *qms.Context, sourceChannel int, sourceId string, newTicketStatus int, comment string"
+    returns: "error"
+    logic: "按sourceId查找feedback → SyncFeedbackTicketStatus"
+    dao_calls: [dao.FeedbackDao.GetFeedbackBySourceId]
+    service_calls: [s.SyncFeedbackTicketStatus]
+
+  - name: updateZendeskTicketStatusAsync
+    line: 921
+    receiver: "*FeedbackService"
+    params: "ticketId string, zendeskStatus string, comment string"
+    returns: ""
+    logic: "创建Zendesk client → UpdateTicketStatus"
+    service_calls: [zendesk.NewClient, zendeskClient.UpdateTicketStatus]

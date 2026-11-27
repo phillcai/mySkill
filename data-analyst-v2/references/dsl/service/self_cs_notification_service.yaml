@@ -1,0 +1,42 @@
+source_file: app/service/self_cs/notification_service.go
+line_count: 345
+package: self_cs
+
+methods:
+  - name: WechatGetNotifications
+    line: 22
+    receiver: ""
+    params: "ctx *qms.Context, req *proto.WechatGetNotificationsReq, wechatGetRefundApplyFunc func(...)"
+    returns: "*proto.WechatGetNotificationsResp, error"
+    logic: |
+      获取uid → 分页参数 → 查询30天通知(limit 1000) → 获取未读数 →
+      获取语言偏好 → 手动分页 → 遍历:解析feedback详情/退款详情/订单take_code →
+      模板生成通知内容 → 构建NavigateTo → 组装响应
+    dao_calls: [dao.Notification.GetCustomerNotificationsByUserId, dao.Notification.GetUnreadNotificationCount, dao.Notification.GetWechatFeedbackSubmissionById, dao.OrderDao.GetOrderByOrderNo, dao.PointDao.GetPointInfoById, dao.AdminDao.GetAdminConfigValue]
+    service_calls: [notification_template.GenerateNotificationContent, wechatGetRefundApplyFunc]
+    notes: "通知中心;支持多类型(反馈/退款);按语言返回"
+
+  - name: WechatMarkNotificationRead
+    line: 258
+    receiver: ""
+    params: "ctx *qms.Context, req *proto.WechatMarkNotificationReadReq"
+    returns: "*proto.WechatMarkNotificationReadResp, error"
+    logic: "获取uid → 验证notificationId → MarkNotificationAsRead"
+    dao_calls: [dao.Notification.MarkNotificationAsRead]
+
+  - name: WechatMarkAllNotificationsRead
+    line: 282
+    receiver: ""
+    params: "ctx *qms.Context, req *proto.WechatMarkAllNotificationsReadReq"
+    returns: "*proto.WechatMarkAllNotificationsReadResp, error"
+    logic: "获取uid → MarkAllNotificationsAsRead"
+    dao_calls: [dao.Notification.MarkAllNotificationsAsRead]
+
+  - name: WechatGetUnreadCount
+    line: 302
+    receiver: ""
+    params: "ctx *qms.Context, req *proto.WechatGetUnreadCountReq"
+    returns: "*proto.WechatGetUnreadCountResp, error"
+    logic: "获取uid → prd-usa环境返回0 → GetUnreadNotificationCount"
+    dao_calls: [dao.Notification.GetUnreadNotificationCount]
+    notes: "prd-usa环境禁用通知"

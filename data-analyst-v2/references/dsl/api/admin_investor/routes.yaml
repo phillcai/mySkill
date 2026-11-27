@@ -1,0 +1,589 @@
+source_files:
+  - app/api/admin_investor/route.go (966 lines)
+  - app/api/admin_investor/service.go (216 lines)
+package: admin_investor
+proto_source: admin_investor.proto
+tags: Admin_Investor
+
+service_delegates:
+  - service: device_service.Admin
+    methods:
+      - AdminInvestorSearchOrder
+      - AdminOrderRefundList
+      - AdminInvestorTallymanRecord
+      - AdminInvestorCommodityList
+      - AdminInvestorCommodityDetail
+      - AdminInvestorReportManage
+      - AdminInvestorPointList
+      - AdminInvestorReportMonth
+      - AdminInvestorReportMonthDetail
+      - AdminInvestorDownloadCommodity
+      - AdminImportRefundOrderExcel
+      - AdminInvestorReportWeekList
+      - AdminInvestorReportManageV2
+      - AdminInvestorReportWeekListV2
+      - AdminInvestorDownloadReportManageV2
+      - AdminInvestorDownloadCommodityV2
+      - AdminInvestorSearchSupplyInfo
+      - AdminInvestorOrderRefundListExport
+      - AdminInvestorExportOrderProduct
+      - AdminInvestorReportManageV5
+      - AdminInvestorDownloadCommodityV5
+      - AdminInvestorLoginPhoneSendCode
+      - AdminInvestorLoginPhoneVerifyCode
+      - AdminInvestorHome
+      - AdminInvestorPointDataOverview
+      - AdminInvestorPointDataItemsSalesRanking
+      - AdminInvestorStatementList
+      - AdminInvestorStatementDetail
+      - AdminInvestorStatementDetailExport
+      - AdminInvestorPointDataAnalysis
+      - AdminInvestorInventoryRestockingRecord
+      - AdminInvestorNewPointSave
+      - AdminInvestorNewPointList
+      - AdminBrandHome
+      - AdminBrandPointDataOverview
+      - AdminBrandPointList
+      - AdminInvestorSelectablePointList
+      - AdminInvestorSelectablePointDetail
+      - AdminInvestorCollectPoint
+      - AdminBrandSwitchList
+
+routes:
+  # ===== 订单相关 =====
+  - path: /adminInvestor/searchOrderList
+    method: POST
+    handler: AdminInvestorSearchOrder
+    summary: 订单搜索
+    request_type: proto.AdminInvestorSearchOrderReq
+    response_type: proto.AdminInvestorSearchOrderResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorSearchOrder
+    defaults:
+      page: 1
+      page_size: 20
+
+  - path: /investor/searchOrderList
+    method: POST
+    handler: AdminInvestorSearchOrder
+    summary: 订单搜索(投资商端复用)
+    request_type: proto.AdminInvestorSearchOrderReq
+    response_type: proto.AdminInvestorSearchOrderResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorSearchOrder
+    defaults:
+      page: 1
+      page_size: 20
+    notes: 与 /adminInvestor/searchOrderList 共用同一 handler
+
+  - path: /adminInvestor/orderRefundList
+    method: POST
+    handler: AdminOrderRefundList
+    summary: 退款列表
+    request_type: proto.AdminInvestorSearchOrderReq
+    response_type: proto.AdminOrderRefundListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminOrderRefundList
+    defaults:
+      page: 1
+      page_size: 20
+
+  # ===== 理货员 =====
+  - path: /adminInvestor/tallymanRecord
+    method: POST
+    handler: AdminInvestorTallymanRecord
+    summary: 理货员操作流水
+    request_type: proto.AdminInvestorTallymanRecordReq
+    response_type: proto.AdminInvestorTallymanRecordResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorTallymanRecord
+    defaults:
+      page: 1
+      page_size: 20
+
+  # ===== 商品订货成本 =====
+  - path: /adminInvestor/commodityList
+    method: POST
+    handler: AdminInvestorCommodityList
+    summary: 商品订货成本
+    request_type: proto.AdminInvestorCommodityListReq
+    response_type: proto.AdminInvestorCommodityListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorCommodityList
+    defaults:
+      page: 1
+      page_size: 20
+
+  - path: /adminInvestor/commodityDetail
+    method: POST
+    handler: AdminInvestorCommodityDetail
+    summary: 商品订货成本明细
+    request_type: proto.AdminInvestorCommodityDetailReq
+    response_type: proto.AdminInvestorCommodityDetailResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorCommodityDetail
+
+  # ===== 经营报表 =====
+  - path: /adminInvestor/reportManage
+    method: POST
+    handler: AdminInvestorReportManage
+    summary: 经营报表
+    request_type: proto.AdminInvestorReportManageReq
+    response_type: proto.AdminInvestorReportManageResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorReportManage
+
+  - path: /adminInvestor/reportManageV2
+    method: POST
+    handler: AdminInvestorReportManageV2
+    summary: 经营报表V2
+    request_type: proto.AdminInvestorReportManageReq
+    response_type: proto.AdminInvestorReportManageV2Resp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorReportManageV2
+
+  - path: /adminInvestor/reportManageV5
+    method: POST
+    handler: AdminInvestorReportManageV5
+    summary: 投资商报表V5
+    request_type: proto.AdminInvestorReportManageReq
+    response_type: proto.AdminInvestorReportManageV5Resp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorReportManageV5
+
+  # ===== 点位 =====
+  - path: /adminInvestor/pointList
+    method: POST
+    handler: AdminInvestorPointList
+    summary: 查询点位列表
+    request_type: proto.AdminInvestorPointListReq
+    response_type: proto.AdminInvestorPointListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorPointList
+
+  # ===== 对账单 =====
+  - path: /adminInvestor/reportMonth
+    method: POST
+    handler: AdminInvestorReportMonth
+    summary: 查询对账单
+    request_type: proto.AdminInvestorReportMonthReq
+    response_type: proto.AdminInvestorReportMonthResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorReportMonth
+    defaults:
+      page: 1
+      page_size: 20
+
+  - path: /adminInvestor/reportMonthDetail
+    method: POST
+    handler: AdminInvestorReportMonthDetail
+    summary: 对账单明细
+    request_type: proto.AdminInvestorReportMonthDetailReq
+    response_type: proto.AdminInvestorReportMonthDetailResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorReportMonthDetail
+
+  - path: /adminInvestor/reportWeekList
+    method: POST
+    handler: AdminInvestorReportWeekList
+    summary: 对账单周报列表
+    request_type: proto.AdminInvestorReportWeekListReq
+    response_type: proto.AdminInvestorReportWeekListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorReportWeekList
+    defaults:
+      page: 1
+      page_size: 20
+
+  - path: /adminInvestor/reportWeekListV2
+    method: POST
+    handler: AdminInvestorReportWeekListV2
+    summary: 对账单周报列表V2
+    request_type: proto.AdminInvestorReportWeekListReq
+    response_type: proto.AdminInvestorReportWeekListV2Resp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorReportWeekListV2
+    defaults:
+      page: 1
+      page_size: 20
+
+  # ===== 下载/导出 (GET) =====
+  - path: /adminInvestor/downloadCommodity
+    method: GET
+    handler: AdminInvestorDownloadCommodity
+    summary: 下载商品销售报表
+    request_type: proto.AdminInvestorDownloadCommodityReq
+    response_type: proto.AdminInvestorDownloadCommodityResp
+    bind: query_manual
+    delegate: device_service.Admin.AdminInvestorDownloadCommodity
+    query_params:
+      - name: begin_time
+        type: string
+      - name: end_time
+        type: string
+      - name: point_id
+        type: int32
+    output_mode: JSONPB
+
+  - path: /adminInvestor/downloadCommodityV2
+    method: GET
+    handler: AdminInvestorDownloadCommodityV2
+    summary: 下载商品销售报表V2
+    request_type: proto.AdminInvestorDownloadCommodityReq
+    response_type: proto.AdminInvestorDownloadCommodityResp
+    bind: query_manual
+    delegate: device_service.Admin.AdminInvestorDownloadCommodityV2
+    query_params:
+      - name: begin_time
+        type: string
+      - name: end_time
+        type: string
+      - name: point_id
+        type: int32
+    output_mode: JSONPB
+
+  - path: /adminInvestor/downloadCommodityV5
+    method: GET
+    handler: AdminInvestorDownloadCommodityV5
+    summary: 投资商下载商品销售报表V5
+    request_type: proto.AdminInvestorDownloadCommodityReq
+    response_type: proto.AdminInvestorDownloadCommodityResp
+    bind: query_manual
+    delegate: device_service.Admin.AdminInvestorDownloadCommodityV5
+    query_params:
+      - name: begin_time
+        type: string
+      - name: end_time
+        type: string
+      - name: point_id
+        type: int32
+    output_mode: JSONPB
+
+  - path: /adminInvestor/downloadReportManageV2
+    method: GET
+    handler: AdminInvestorDownloadReportManageV2
+    summary: 下载经营报表V2
+    request_type: proto.AdminInvestorReportManageReq
+    response_type: proto.AdminInvestorReportManageV2Resp
+    bind: query_manual
+    delegate: device_service.Admin.AdminInvestorDownloadReportManageV2
+    query_params:
+      - name: begin_time
+        type: string
+      - name: end_time
+        type: string
+      - name: point_id
+        type: int32
+    output_mode: JSONPB
+
+  - path: /adminInvestor/orderRefundListExport
+    method: GET
+    handler: AdminInvestorOrderRefundListExport
+    summary: 导出订单退款列表
+    request_type: proto.AdminInvestorSearchOrderReq
+    response_type: proto.AdminInvestorOrderRefundListExportResp
+    bind: query_manual
+    delegate: device_service.Admin.AdminInvestorOrderRefundListExport
+    query_params:
+      - name: point_id
+        type: int32
+      - name: begin_time
+        type: string
+      - name: end_time
+        type: string
+      - name: order_no
+        type: string
+      - name: phone
+        type: string
+      - name: point_name
+        type: string
+      - name: status
+        type: int32
+        default_when_empty: 99
+      - name: page
+        type: int32
+      - name: page_size
+        type: int32
+      - name: payment_type
+        type: int32
+        default_when_empty: 99
+    output_mode: JSONPB
+
+  - path: /adminInvestor/exportOrderProduct
+    method: GET
+    handler: AdminInvestorExportOrderProduct
+    summary: 加盟商-订单导出商品
+    request_type: proto.AdminInvestorSearchOrderReq
+    response_type: proto.AdminInvestorExportOrderProductResp
+    bind: query_manual
+    delegate: device_service.Admin.AdminInvestorExportOrderProduct
+    query_params:
+      - name: page
+        type: int32
+      - name: page_size
+        type: int32
+        notes: 强制覆盖为 20000
+      - name: status
+        type: int32
+        default_when_empty: 99
+      - name: payment_type
+        type: int32
+        default_when_empty: 99
+      - name: point_id
+        type: int32
+      - name: order_no
+        type: string
+      - name: phone
+        type: string
+      - name: point_name
+        type: string
+      - name: begin_time
+        type: string
+      - name: end_time
+        type: string
+    output_mode: JSONPB
+    notes: page_size 被强制设为 20000
+
+  - path: /adminInvestor/statementDetailExport
+    method: GET
+    handler: AdminInvestorStatementDetailExport
+    summary: 投资商-导出对账单详情
+    request_type: proto.AdminInvestorStatementDetailReq
+    response_type: proto.AdminInvestorStatementDetailExportResp
+    bind: query_manual
+    delegate: device_service.Admin.AdminInvestorStatementDetailExport
+    query_params:
+      - name: date
+        type: string
+      - name: point_id
+        type: int32
+    output_mode: JSONPB
+
+  # ===== 导入 =====
+  - path: /admin/importRefundOrderExcel
+    method: POST
+    handler: AdminImportRefundOrderExcel
+    summary: 导入退款单
+    request_type: proto.AdminImportRefundOrderExcelReq
+    response_type: proto.AdminImportRefundOrderExcelResp
+    bind: none
+    delegate: device_service.Admin.AdminImportRefundOrderExcel
+    notes: 无 ShouldBindJSON，直接调用 service
+
+  # ===== 供应商 =====
+  - path: /adminInvestor/searchSupplyInfo
+    method: POST
+    handler: AdminInvestorSearchSupplyInfo
+    summary: 供应商查看供应价
+    request_type: proto.AdminInvestorSearchSupplyInfoReq
+    response_type: proto.AdminInvestorSearchSupplyInfoResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorSearchSupplyInfo
+
+  # ===== 投资商登录/认证 =====
+  - path: /adminInvestor/loginPhoneSendCode
+    method: POST
+    handler: AdminInvestorLoginPhoneSendCode
+    summary: 投资商-发送验证码
+    request_type: proto.AdminInvestorLoginPhoneSendCodeReq
+    response_type: proto.AdminInvestorLoginPhoneSendCodeResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorLoginPhoneSendCode
+
+  - path: /adminInvestor/loginPhoneVerifyCode
+    method: POST
+    handler: AdminInvestorLoginPhoneVerifyCode
+    summary: 投资商-手机号验证码登录
+    request_type: proto.AdminInvestorLoginPhoneVerifyCodeReq
+    response_type: proto.AdminInvestorLoginPhoneVerifyCodeResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorLoginPhoneVerifyCode
+
+  # ===== 投资商-主页/数据 =====
+  - path: /adminInvestor/home
+    method: POST
+    handler: AdminInvestorHome
+    summary: 投资商-主页
+    request_type: proto.AdminInvestorHomeReq
+    response_type: proto.AdminInvestorHomeResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorHome
+
+  - path: /adminInvestor/pointDataOverview
+    method: POST
+    handler: AdminInvestorPointDataOverview
+    summary: 投资商-点位数据概览
+    request_type: proto.AdminInvestorPointDataOverviewReq
+    response_type: proto.AdminInvestorPointDataOverviewResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorPointDataOverview
+
+  - path: /adminInvestor/itemsSalesRanking
+    method: POST
+    handler: AdminInvestorPointDataItemsSalesRanking
+    summary: 投资商-点位数据菜品销售
+    request_type: proto.AdminInvestorPointDataItemsSalesRankingReq
+    response_type: proto.AdminInvestorPointDataItemsSalesRankingResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorPointDataItemsSalesRanking
+
+  - path: /adminInvestor/pointDataAnalysis
+    method: POST
+    handler: AdminInvestorPointDataAnalysis
+    summary: 投资商-点位数据分析
+    request_type: proto.AdminInvestorPointDataAnalysisReq
+    response_type: proto.AdminInvestorPointDataAnalysisResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorPointDataAnalysis
+
+  # ===== 投资商-对账单(新版) =====
+  - path: /adminInvestor/statementList
+    method: POST
+    handler: AdminInvestorStatementList
+    summary: 投资商-对账单列表
+    request_type: proto.AdminInvestorStatementListReq
+    response_type: proto.AdminInvestorStatementListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorStatementList
+
+  - path: /adminInvestor/statementDetail
+    method: POST
+    handler: AdminInvestorStatementDetail
+    summary: 投资商-对账单详情
+    request_type: proto.AdminInvestorStatementDetailReq
+    response_type: proto.AdminInvestorStatementDetailResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorStatementDetail
+
+  # ===== 投资商-补货 =====
+  - path: /adminInvestor/inventoryRestockingRecord
+    method: POST
+    handler: AdminInvestorInventoryRestockingRecord
+    summary: 投资商-补货记录
+    request_type: proto.AdminInvestorInventoryRestockingRecordReq
+    response_type: proto.AdminInvestorInventoryRestockingRecordResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorInventoryRestockingRecord
+
+  # ===== 投资商-合作点位 =====
+  - path: /adminInvestor/newPointSave
+    method: POST
+    handler: AdminInvestorNewPointSave
+    summary: 投资商-新增编辑合作点位
+    request_type: proto.AdminInvestorNewPointSaveReq
+    response_type: proto.AdminInvestorNewPointSaveResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorNewPointSave
+
+  - path: /adminInvestor/newPointList
+    method: POST
+    handler: AdminInvestorNewPointList
+    summary: 投资商-合作点位列表
+    request_type: proto.AdminInvestorNewPointListReq
+    response_type: proto.AdminInvestorNewPointListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorNewPointList
+    defaults:
+      page: 1
+      page_size: 20
+
+  # ===== 投资商-可选择点位 =====
+  - path: /adminInvestor/selectablePointList
+    method: POST
+    handler: AdminInvestorSelectablePointList
+    summary: 投资商-可选择的点位列表
+    request_type: proto.AdminInvestorSelectablePointListReq
+    response_type: proto.AdminInvestorSelectablePointListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorSelectablePointList
+
+  - path: /adminInvestor/selectablePointDetail
+    method: POST
+    handler: AdminInvestorSelectablePointDetail
+    summary: 投资商-可选择的点位详情
+    request_type: proto.AdminInvestorSelectablePointDetailReq
+    response_type: proto.AdminInvestorSelectablePointDetailResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorSelectablePointDetail
+
+  - path: /adminInvestor/collectPoint
+    method: POST
+    handler: AdminInvestorCollectPoint
+    summary: 投资商-收藏点位
+    request_type: proto.AdminInvestorCollectPointReq
+    response_type: proto.AdminInvestorCollectPointResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminInvestorCollectPoint
+
+  # ===== 品牌商 =====
+  - path: /adminBrand/home
+    method: POST
+    handler: AdminBrandHome
+    summary: 品牌商-主页
+    request_type: proto.AdminBrandHomeReq
+    response_type: proto.AdminBrandHomeResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminBrandHome
+
+  - path: /adminBrand/pointDataOverview
+    method: POST
+    handler: AdminBrandPointDataOverview
+    summary: 品牌商-点位数据概览
+    request_type: proto.AdminBrandPointDataOverviewReq
+    response_type: proto.AdminBrandPointDataOverviewResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminBrandPointDataOverview
+
+  - path: /adminBrand/pointList
+    method: POST
+    handler: AdminBrandPointList
+    summary: 品牌商-合作点位列表
+    request_type: proto.AdminBrandPointListReq
+    response_type: proto.AdminBrandPointListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminBrandPointList
+
+  - path: /adminBrand/switchList
+    method: POST
+    handler: AdminBrandSwitchList
+    summary: 品牌商-管理员获取品牌列表
+    request_type: proto.AdminBrandSwitchListReq
+    response_type: proto.AdminBrandSwitchListResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.AdminBrandSwitchList
+
+handlers_with_pagination:
+  - handler: AdminInvestorSearchOrder
+    page_default: 1
+    page_size_default: 20
+    condition: "page == 0 / pageSize == 0"
+  - handler: AdminOrderRefundList
+    page_default: 1
+    page_size_default: 20
+    condition: "page == 0 / pageSize == 0"
+  - handler: AdminInvestorTallymanRecord
+    page_default: 1
+    page_size_default: 20
+    condition: "page == 0 / pageSize == 0"
+  - handler: AdminInvestorCommodityList
+    page_default: 1
+    page_size_default: 20
+    condition: "page == 0 / pageSize == 0"
+  - handler: AdminInvestorReportMonth
+    page_default: 1
+    page_size_default: 20
+    condition: "page == 0 / pageSize == 0"
+  - handler: AdminInvestorReportWeekList
+    page_default: 1
+    page_size_default: 20
+    condition: "page <= 0 / pageSize <= 0"
+  - handler: AdminInvestorReportWeekListV2
+    page_default: 1
+    page_size_default: 20
+    condition: "page <= 0 / pageSize <= 0"
+  - handler: AdminInvestorNewPointList
+    page_default: 1
+    page_size_default: 20
+    condition: "pageSize <= 0 / page <= 0"
+
+route_count: 41

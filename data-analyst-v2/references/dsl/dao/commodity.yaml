@@ -1,0 +1,1461 @@
+source_file: app/internal/dao/commodity.go
+line_count: 2946
+methods:
+  - name: GetInvestorCommodityByInvestorId
+    line: 40
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, investorId int32"
+    returns: "map[int32]*model.AdminUserInvestorCommodity, error"
+    sql: "SELECT * FROM admin_user_investor_commodity WHERE investor_id=?"
+    sql_type: SELECT
+    table: admin_user_investor_commodity
+    conditions: ["investor_id=?"]
+    notes: ""
+
+  - name: GetInvestorCommodityByCommodityIds
+    line: 57
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId []int32, investorId int32"
+    returns: "map[int32]*model.AdminUserInvestorCommodity, error"
+    sql: "SELECT * FROM admin_user_investor_commodity WHERE investor_id=? [AND commodity_id IN (?)]"
+    sql_type: SELECT
+    table: admin_user_investor_commodity
+    conditions: ["investor_id=?", "commodity_id IN (?) optional"]
+    notes: ""
+
+  - name: GetCommoditySalePriceList
+    line: 86
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityIds []int32, pointIds []int32"
+    returns: "map[int32][]*CommoditySalePriceItem, error"
+    sql: "SELECT p.id, p.point_name, mc.commodity_id, mc.enable_custom_price, mc.custom_price FROM point AS p INNER JOIN menu_commodity AS mc ON p.menu_id=mc.menu_id WHERE p.id IN (?) AND mc.commodity_id IN (?)"
+    sql_type: SELECT
+    table: point JOIN menu_commodity
+    conditions: ["p.id IN (?)", "mc.commodity_id IN (?)"]
+    notes: ""
+
+  - name: GetAllMenuCategoryList
+    line: 101
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32"
+    returns: "[]*model.MenuCategory, error"
+    sql: "SELECT * FROM menu_category WHERE company_id=? ORDER BY sort DESC"
+    sql_type: SELECT
+    table: menu_category
+    conditions: ["company_id=?"]
+    notes: ""
+
+  - name: GetAllMenuCategoryMap
+    line: 112
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32"
+    returns: "map[int32]*model.MenuCategory, error"
+    sql: "(calls GetAllMenuCategoryList)"
+    sql_type: NONE
+    table: menu_category
+    conditions: []
+    notes: ""
+
+  - name: GetMenuCategoryByName
+    line: 124
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32, name string"
+    returns: "*model.MenuCategory, error"
+    sql: "SELECT * FROM menu_category WHERE company_id=? AND name=?"
+    sql_type: SELECT
+    table: menu_category
+    conditions: ["company_id=?", "name=?"]
+    notes: ""
+
+  - name: GetMenuCategoryList
+    line: 132
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, req *proto.GetMenuCategoryListReq, companyId int32"
+    returns: "[]*model.MenuCategory, int64, error"
+    sql: "SELECT * FROM menu_category WHERE company_id=? [AND name LIKE ?] ORDER BY sort DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: menu_category
+    conditions: ["company_id=?", "name LIKE ? optional"]
+    notes: "分页"
+
+  - name: GetMenuListByName
+    line: 159
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, name string, companyId int32"
+    returns: "[]*model.Menu, error"
+    sql: "SELECT * FROM menu WHERE company_id=? [AND name LIKE ?] ORDER BY id DESC"
+    sql_type: SELECT
+    table: menu
+    conditions: ["company_id=?", "name LIKE ? optional"]
+    notes: ""
+
+  - name: GetAllMenuList
+    line: 171
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32"
+    returns: "[]*model.Menu, error"
+    sql: "SELECT * FROM menu WHERE company_id=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: menu
+    conditions: ["company_id=?"]
+    notes: ""
+
+  - name: GetAllMenuMap
+    line: 179
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "map[int32]*model.Menu, error"
+    sql: "SELECT * FROM menu"
+    sql_type: SELECT
+    table: menu
+    conditions: []
+    notes: ""
+
+  - name: GetMenuList
+    line: 191
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, req *proto.GetMenuListReq, companyId int32"
+    returns: "[]*model.Menu, int64, error"
+    sql: "SELECT * FROM menu WHERE company_id=? [AND name LIKE ?] [AND menu_type=?] [AND id IN (?)] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: menu
+    conditions: ["company_id=?", "name/pointName/menuType optional filters"]
+    notes: "分页，支持按点位名称搜索关联菜单"
+
+  - name: GetCommodityByPageForPointInInventory
+    line: 246
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, pointId int32, params map[string]any, specialParams map[string]any, page, pageSize int32"
+    returns: "[]*model.Commodity, int64, error"
+    sql: "SELECT DISTINCT a.* FROM commodity AS a LEFT JOIN inventory_point AS b ON a.id=b.commodity_id LEFT JOIN point AS c ON b.point_id=c.id WHERE c.open_status IN (3,4) [AND b.point_id=?] [AND dynamic params] ORDER BY CASE WHEN b.amount>0 THEN 1 ELSE 0 END DESC, id LIMIT ?,?"
+    sql_type: SELECT
+    table: commodity JOIN inventory_point JOIN point
+    conditions: ["c.open_status IN (3,4)", "b.point_id=? optional", "dynamic params"]
+    notes: "分页，库存商品优先排序"
+
+  - name: GetAdminMenuList
+    line: 273
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32, name string, pointId int32, menuType int32, page, pageSize int32"
+    returns: "[]*model.Menu, int64, error"
+    sql: "SELECT * FROM menu WHERE company_id=? [AND name LIKE ?] [AND point_id=?] [AND menu_type=?] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: menu
+    conditions: ["company_id=?", "optional filters"]
+    notes: "分页"
+
+  - name: GetAdminMenuListByCommodityId
+    line: 301
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32, name string, commodityId, isActive, menuType int32"
+    returns: "[]*model.Menu, error"
+    sql: "SELECT * FROM menu AS t1 WHERE t1.company_id=? [AND name LIKE ?] AND [NOT] EXISTS (SELECT 1 FROM menu_commodity t2 WHERE t2.menu_id=t1.id AND t2.commodity_id=?) [AND t1.menu_type=?] ORDER BY t1.id DESC"
+    sql_type: SELECT
+    table: menu, menu_commodity
+    conditions: ["t1.company_id=?", "EXISTS/NOT EXISTS subquery"]
+    notes: "isActive=1已绑定, 0未绑定"
+
+  - name: GetMenuCommodityActiveList
+    line: 327
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId, menuId, menuCommodityType int32, name string, page, pageSize int32"
+    returns: "[]*model.Commodity, int64, error"
+    sql: "SELECT * FROM commodity AS t1 LEFT JOIN menu_commodity AS t2 ON t1.id=t2.commodity_id WHERE t1.company_id=? AND t2.menu_id=? [AND t2.menu_commodity_type=?] [AND t1.name LIKE ?] GROUP BY t1.id ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: commodity JOIN menu_commodity
+    conditions: ["t1.company_id=?", "t2.menu_id=?"]
+    notes: "分页"
+
+  - name: GetList
+    line: 348
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, req *proto.AdminCommodityListReq, companyId int32"
+    returns: "[]*model.Commodity, int64, error"
+    sql: "SELECT * FROM commodity WHERE company_id=? [AND status=?] [AND id IN (productionType ids)] [AND name LIKE ?|id=?] [AND brand_id=?] [AND cook_place=?] [AND commodity_type=?] [AND shelf_type=?] [AND is_virtual=?] [AND virtual_type=?] [AND with_spices=?] [AND is_sale IN (?)] [AND menu_commodity_type=?] [AND tag_id=?] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["company_id=?", "多种可选筛选"]
+    notes: "分页，name为纯数字时按id查"
+
+  - name: GetPointMenuCommodityList
+    line: 419
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, req *proto.AdminPointCommodityListReq, ids []int32"
+    returns: "[]*model.Commodity, int64, error"
+    sql: "SELECT * FROM commodity WHERE id IN (?) [AND name LIKE ?] [AND cook_place=?] [AND commodity_type=?] [AND shelf_type IN (?)] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["id IN (?)", "optional filters"]
+    notes: "分页"
+
+  - name: GetCommodityIdList
+    line: 468
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, status int32, name string, companyId int32"
+    returns: "[]int32"
+    sql: "SELECT * FROM commodity WHERE company_id=? [AND status=?] [AND name LIKE ?] ORDER BY id DESC LIMIT 100"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["company_id=?"]
+    notes: "返回ID列表"
+
+  - name: GetAllCommodity
+    line: 488
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "map[int32]*model.Commodity, error"
+    sql: "SELECT * FROM commodity WHERE status=1 ORDER BY id DESC"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["status=1"]
+    notes: ""
+
+  - name: GetByName
+    line: 501
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, name string"
+    returns: "[]*model.Commodity, error"
+    sql: "SELECT * FROM commodity WHERE name LIKE ? ORDER BY id DESC"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["name LIKE ?"]
+    notes: ""
+
+  - name: GetCommodityByName
+    line: 510
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32, name string"
+    returns: "*model.Commodity, error"
+    sql: "SELECT * FROM commodity WHERE company_id=? AND name=?"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["company_id=?", "name=?"]
+    notes: ""
+
+  - name: GetCommodityByCommodityType
+    line: 519
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityType int32"
+    returns: "*model.Commodity, error"
+    sql: "SELECT * FROM commodity WHERE commodity_type=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["commodity_type=?"]
+    notes: ""
+
+  - name: GetById
+    line: 527
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32"
+    returns: "*model.Commodity, error"
+    sql: "SELECT * FROM commodity WHERE id=? LIMIT 1"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["id=?"]
+    notes: "使用First"
+
+  - name: GetImgsByCids
+    line: 538
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityIds []int32"
+    returns: "[]*model.CommodityImage, error"
+    sql: "SELECT * FROM commodity_image WHERE commodity_id IN (?) ORDER BY id DESC LIMIT 2000"
+    sql_type: SELECT
+    table: commodity_image
+    conditions: ["commodity_id IN (?)"]
+    notes: ""
+
+  - name: GetImgsByCid
+    line: 553
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "[]*model.CommodityImage, *errors.AppError"
+    sql: "SELECT * FROM commodity_image WHERE commodity_id IN (?) ORDER BY id DESC LIMIT 10"
+    sql_type: SELECT
+    table: commodity_image
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: GetImagesByCid
+    line: 566
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "[]*model.CommodityImage, error"
+    sql: "SELECT * FROM commodity_image WHERE commodity_id IN (?) ORDER BY id DESC LIMIT 10"
+    sql_type: SELECT
+    table: commodity_image
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: GetByIds
+    line: 574
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, ids []int32"
+    returns: "map[int32]*model.Commodity, error"
+    sql: "SELECT * FROM commodity WHERE id IN (?) LIMIT 5000"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: GetAllCommodityMapByCompanyId
+    line: 594
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32"
+    returns: "map[int32]*model.Commodity, error"
+    sql: "SELECT * FROM commodity WHERE company_id=? LIMIT 1000"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["company_id=?"]
+    notes: ""
+
+  - name: GetAllCommodityMap
+    line: 608
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "map[int32]*model.Commodity, error"
+    sql: "SELECT * FROM commodity"
+    sql_type: SELECT
+    table: commodity
+    conditions: []
+    notes: ""
+
+  - name: UpdateCommodityMenuCategoryId
+    line: 622
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32, menuCategoryId int32"
+    returns: "error"
+    sql: "UPDATE commodity SET menu_category_id=? WHERE id=?"
+    sql_type: UPDATE
+    table: commodity
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: GetAllDishCommodityMap
+    line: 627
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "map[int32]*model.Commodity, error"
+    sql: "SELECT * FROM commodity WHERE commodity_type IN (1,2) LIMIT 2000"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["commodity_type IN (1,2)"]
+    notes: "盒菜和米饭"
+
+  - name: SaveCommodityAndImages
+    line: 644
+    receiver: "*CommodityDao"
+    params: "ctx *qms.Context, req *proto.AdminCommodityUpdateReq, companyId int32, uid int64"
+    returns: "int32, error"
+    sql: |
+      BEGIN;
+      INSERT INTO commodity_update_log (...);
+      INSERT/UPDATE commodity (...);
+      INSERT INTO commodity_image (...);
+      DELETE FROM commodity_image WHERE id IN (?);
+      DELETE FROM commodity_spices WHERE commodity_id=?;
+      INSERT/UPDATE commodity_extend (...);
+      UPDATE menu_commodity SET ... WHERE id=?;  -- for each affected
+      COMMIT;
+    sql_type: TRANSACTION
+    table: commodity, commodity_image, commodity_spices, commodity_extend, commodity_update_log, menu_commodity
+    conditions: []
+    notes: "创建或更新商品，含图片/扩展/价格策略联动"
+
+  - name: UpdateMenuCommodity
+    line: 934
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, ids []int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE menu_commodity SET ..., update_time=NOW() WHERE id IN (?)"
+    sql_type: UPDATE
+    table: menu_commodity
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: GetCommodityExtendByCommodityId
+    line: 968
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "*model.CommodityExtend, error"
+    sql: "SELECT * FROM commodity_extend WHERE commodity_id=?"
+    sql_type: SELECT
+    table: commodity_extend
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: GetCommodityExtendByCustomId
+    line: 977
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, customId string"
+    returns: "*model.CommodityExtend, error"
+    sql: "SELECT * FROM commodity_extend WHERE custom_id=?"
+    sql_type: SELECT
+    table: commodity_extend
+    conditions: ["custom_id=?"]
+    notes: ""
+
+  - name: BatchGetCommodityExtendByCommodityId
+    line: 985
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityIds []int32"
+    returns: "[]*model.CommodityExtend, error"
+    sql: "SELECT * FROM commodity_extend WHERE commodity_id IN (?)"
+    sql_type: SELECT
+    table: commodity_extend
+    conditions: ["commodity_id IN (?)"]
+    notes: ""
+
+  - name: BatchGetCommodityExtendMapByIds
+    line: 996
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityIds []int32"
+    returns: "map[int32]*model.CommodityExtend, error"
+    sql: "SELECT * FROM commodity_extend WHERE commodity_id IN (?)"
+    sql_type: SELECT
+    table: commodity_extend
+    conditions: ["commodity_id IN (?)"]
+    notes: ""
+
+  - name: UpdateStatus
+    line: 1011
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id, status int32"
+    returns: "error"
+    sql: "(calls UpdateField)"
+    sql_type: UPDATE
+    table: commodity
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: UpdateField
+    line: 1020
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE commodity SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: commodity
+    conditions: ["id=?"]
+    notes: "含操作日志"
+
+  - name: AddMenuCategory
+    line: 1052
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, data *model.MenuCategory"
+    returns: "error"
+    sql: "INSERT INTO menu_category (...) VALUES (...)"
+    sql_type: INSERT
+    table: menu_category
+    conditions: []
+    notes: ""
+
+  - name: UpdateMenuCategory
+    line: 1063
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE menu_category SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: menu_category
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: DeleteMenuCategory
+    line: 1083
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32"
+    returns: "error"
+    sql: "DELETE FROM menu_category WHERE id=?"
+    sql_type: DELETE
+    table: menu_category
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: DeleteMenu
+    line: 1089
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32"
+    returns: "error"
+    sql: "DELETE FROM menu WHERE id=?; DELETE FROM menu_commodity WHERE menu_id=?"
+    sql_type: DELETE
+    table: menu, menu_commodity
+    conditions: ["id=?", "menu_id=?"]
+    notes: ""
+
+  - name: QueryMenuCommodityMapByMenuId
+    line: 1098
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuId int32"
+    returns: "map[int32]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id=?"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id=?"]
+    notes: ""
+
+  - name: QueryMenuCommodityByMenuId
+    line: 1109
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuId int32"
+    returns: "[]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id=?"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id=?"]
+    notes: ""
+
+  - name: SearchMenuCommodityByMenuIds
+    line: 1120
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds []int32"
+    returns: "[]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id IN (?) ORDER BY menu_id DESC"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id IN (?)"]
+    notes: "Go侧按commodityId去重+按sort排序"
+
+  - name: GetMenuCommodityList
+    line: 1141
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuId int32, commodityIds []int32"
+    returns: "map[int32]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id=? [AND commodity_id IN (?)]"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id=?", "commodity_id IN (?) optional"]
+    notes: ""
+
+  - name: GetAllMenuCommodityList
+    line: 1158
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "map[int32][]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: []
+    notes: "返回 map[commodityId][]menuCommodity"
+
+  - name: GetMenuCommodityInfo
+    line: 1171
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuId int32, commodityId int32"
+    returns: "*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id=? AND commodity_id=?"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id=?", "commodity_id=?"]
+    notes: ""
+
+  - name: UpdateMenuCommodityInfo
+    line: 1180
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuId int32, commodityId int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE menu_commodity SET ..., update_time=NOW() WHERE menu_id=? AND commodity_id=?"
+    sql_type: UPDATE
+    table: menu_commodity
+    conditions: ["menu_id=?", "commodity_id=?"]
+    notes: "含操作日志"
+
+  - name: CreateMenuOnlyCommodity
+    line: 1210
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, list []*model.MenuCommodity"
+    returns: "error"
+    sql: "INSERT INTO menu_commodity (...) VALUES (...)"
+    sql_type: INSERT
+    table: menu_commodity
+    conditions: []
+    notes: ""
+
+  - name: SaveMenuCommodity
+    line: 1226
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, newMenuCommodityList, updateMenuCommodityList []*model.MenuCommodity"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO menu_commodity (...);
+      UPDATE menu_commodity SET ... WHERE id=?;  -- per item
+      COMMIT;
+    sql_type: TRANSACTION
+    table: menu_commodity
+    conditions: []
+    notes: "差异更新+含操作日志"
+
+  - name: CopyMenu
+    line: 1308
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menu *model.Menu"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO menu (...);
+      INSERT INTO menu_commodity (...);  -- copied from old menu
+      COMMIT;
+    sql_type: TRANSACTION
+    table: menu, menu_commodity
+    conditions: []
+    notes: "复制菜单及其商品"
+
+  - name: CreateMenu
+    line: 1365
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menu *model.Menu, menuCommodityList []*model.MenuCommodity"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO menu (...);
+      UPDATE point SET menu_id=? WHERE id=?;
+      INSERT INTO menu_commodity (...);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: menu, point, menu_commodity
+    conditions: []
+    notes: "新增菜单并绑定点位"
+
+  - name: BatchMenuCommodityById
+    line: 1396
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id []int32"
+    returns: "map[int32]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE id IN (?)"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: QueryMenuCommodityByMenuIds
+    line: 1408
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds []int32"
+    returns: "[]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id IN (?)"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id IN (?)"]
+    notes: ""
+
+  - name: GetMenuCommodityByMenuIds
+    line: 1416
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds []int32, commodityId int32"
+    returns: "[]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id IN (?) AND commodity_id=?"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id IN (?)", "commodity_id=?"]
+    notes: ""
+
+  - name: GetMenuIdsByCommodityId
+    line: 1425
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "[]int32, error"
+    sql: "SELECT menu_id FROM menu_commodity WHERE commodity_id=?"
+    sql_type: SELECT (Pluck)
+    table: menu_commodity
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: GetMenuCommodityNumByMenuIds
+    line: 1433
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds []int32, groupBy string"
+    returns: "map[int32]int32, error"
+    sql: "SELECT menu_id, COUNT(*) AS num FROM menu_commodity WHERE menu_id IN (?) [GROUP BY ?]"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id IN (?)"]
+    notes: ""
+
+  - name: GetMenuCommodityListByMenuIds
+    line: 1453
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds []int32"
+    returns: "[]*model.Commodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id IN (?)"
+    sql_type: SELECT
+    table: menu_commodity, commodity, commodity_spices
+    conditions: ["menu_id IN (?)"]
+    notes: "复杂逻辑：查菜单商品→查商品详情→查调料→合并"
+
+  - name: QueryMenuCommodityByMenuCategoryId
+    line: 1512
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuCategoryId int32"
+    returns: "[]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_category_id=?"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_category_id=?"]
+    notes: ""
+
+  - name: GetMenuInfo
+    line: 1520
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32"
+    returns: "*model.Menu, error"
+    sql: "SELECT * FROM menu WHERE id=?"
+    sql_type: SELECT
+    table: menu
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: UpdateMenuInfo
+    line: 1528
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE menu SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: menu
+    conditions: ["id=?"]
+    notes: "含清真类型联动更新point.is_halal"
+
+  - name: GetMenuInfoMap
+    line: 1563
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds []int32"
+    returns: "map[int32]*model.Menu, error"
+    sql: "SELECT * FROM menu WHERE id IN (?)"
+    sql_type: SELECT
+    table: menu
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: GetMenuCategoryByIds
+    line: 1578
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, ids []int32"
+    returns: "[]*model.MenuCategory, error"
+    sql: "SELECT * FROM menu_category WHERE id IN (?) ORDER BY sort DESC"
+    sql_type: SELECT
+    table: menu_category
+    conditions: ["id IN (?)"]
+    notes: ""
+
+  - name: GetMenuPoints
+    line: 1591
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuId int32"
+    returns: "[]*model.MenuPoint, error"
+    sql: "SELECT * FROM menu_point WHERE menu_id=?"
+    sql_type: SELECT
+    table: menu_point
+    conditions: ["menu_id=?"]
+    notes: ""
+
+  - name: GetMenuPointByPointId
+    line: 1598
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, pointId int32"
+    returns: "[]*model.MenuPoint, error"
+    sql: "SELECT * FROM menu_point WHERE point_id=?"
+    sql_type: SELECT
+    table: menu_point
+    conditions: ["point_id=?"]
+    notes: ""
+
+  - name: GetMenuCommodityNumByIds
+    line: 1606
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds []int32"
+    returns: "map[int32]int64, error"
+    sql: "SELECT menu_id, COUNT(*) AS cnt FROM menu_commodity WHERE menu_id IN (?) GROUP BY menu_id"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id IN (?)"]
+    notes: ""
+
+  - name: GetMenuCommodityIdMapByIds
+    line: 1619
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds []int32, commodityId int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT * FROM menu_commodity WHERE menu_id IN (?) AND commodity_id=?"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["menu_id IN (?)", "commodity_id=?"]
+    notes: ""
+
+  - name: GetMenuCommodityIdMap
+    line: 1634
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT * FROM menu_commodity WHERE commodity_id=?"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: GetMenuCommodityMap
+    line: 1648
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuType int32, commodityIds []int32"
+    returns: "map[int32]map[int32]*model.MenuCommodity, error"
+    sql: "SELECT * FROM menu_commodity [AS t1 LEFT JOIN menu AS t2 ON t1.menu_id=t2.id WHERE t2.menu_type=?] WHERE commodity_id IN (?)"
+    sql_type: SELECT
+    table: menu_commodity [JOIN menu]
+    conditions: ["commodity_id IN (?)", "menu_type=? optional"]
+    notes: "返回 map[menuId]map[commodityId]menuCommodity"
+
+  - name: GetMenuCommodityByCommodityId
+    line: 1668
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32, page, pageSize int, searchMenuIds []int32"
+    returns: "[]*model.MenuCommodity, int64, error"
+    sql: "SELECT * FROM menu_commodity WHERE commodity_id=? [AND menu_id IN (?)] ORDER BY menu_id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: menu_commodity
+    conditions: ["commodity_id=?"]
+    notes: "分页"
+
+  - name: CreateMenuCommodity
+    line: 1688
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menu *proto.Menu, companyId int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      INSERT INTO menu (...);
+      INSERT INTO menu_commodity (...);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: menu, menu_commodity, commodity, commodity_meal
+    conditions: []
+    notes: "创建菜单及商品，含套餐处理"
+
+  - name: GetFreeTableWareId
+    line: 1745
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32"
+    returns: "int32"
+    sql: "SELECT * FROM commodity WHERE company_id=? AND commodity_type=4 AND price=0 AND is_sale=2 AND status=1"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["company_id=?", "commodity_type=4", "price=0", "is_sale=2", "status=1"]
+    notes: ""
+
+  - name: CheckCommodityNameExist
+    line: 1754
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32, name string"
+    returns: "bool"
+    sql: "SELECT * FROM commodity WHERE name=? AND company_id=?"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["name=?", "company_id=?"]
+    notes: ""
+
+  - name: UpdateCommodityMealPrice
+    line: 1766
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "error"
+    sql: |
+      SELECT * FROM menu_commodity WHERE commodity_id IN (SELECT meal_id FROM commodity_meal WHERE commodity_id=?);
+      SELECT * FROM commodity_meal WHERE meal_id IN (?);
+      UPDATE commodity_meal SET price=? WHERE id=?;
+    sql_type: SELECT+UPDATE
+    table: menu_commodity, commodity_meal
+    conditions: []
+    notes: "商品价格变化后重新计算套餐分摊价格"
+
+  - name: getMealBindListPrice
+    line: 1818
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityIds []int32, bindList []*proto.MenuCommodityMealDetail, mealPrice int32"
+    returns: "error"
+    sql: "(calls GetByIds, then pure calculation)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "套餐价格分摊算法"
+
+  - name: addCommodityMeal
+    line: 1853
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId, mealId int32, bindList []*proto.MenuCommodityMealDetail, menuInfo *proto.MenuCommodity"
+    returns: "int32, error"
+    sql: |
+      BEGIN;
+      INSERT/UPDATE commodity (...);
+      DELETE FROM commodity_meal WHERE meal_id=?;
+      INSERT INTO commodity_meal (...);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: commodity, commodity_meal
+    conditions: []
+    notes: "新增/修改套餐"
+
+  - name: EditMenuCommodity
+    line: 1939
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menu *proto.Menu, companyId int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      UPDATE menu SET name=?, menu_type=?, update_time=NOW() WHERE id=?;
+      INSERT INTO menu_commodity (...);
+      DELETE FROM menu_commodity WHERE id IN (?);
+      UPDATE menu_commodity SET ... WHERE id=?;
+      COMMIT;
+    sql_type: TRANSACTION
+    table: menu, menu_commodity
+    conditions: []
+    notes: "编辑菜单：差异更新+全量覆盖"
+
+  - name: UnbindMenuCommodity
+    line: 2094
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuIds, pointIds, commodityIds []int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      DELETE FROM menu_commodity WHERE menu_id IN (?) AND commodity_id IN (?);
+      UPDATE inventory_shelf SET commodity_id=0, update_time=NOW() WHERE point_id IN (?) AND commodity_id IN (?) AND amount=0 AND lock_amount=0;
+      COMMIT;
+    sql_type: TRANSACTION
+    table: menu_commodity, inventory_shelf
+    conditions: []
+    notes: "取消激活+货道解绑"
+
+  - name: GetCommoditySpicesList
+    line: 2142
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "[]*model.CommoditySpices, error"
+    sql: "SELECT * FROM commodity_spices WHERE commodity_id=?"
+    sql_type: SELECT
+    table: commodity_spices
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: GetCommoditySpicesListBycommodityIds
+    line: 2151
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityIds []int32"
+    returns: "[]*model.CommoditySpices, error"
+    sql: "SELECT * FROM commodity_spices WHERE commodity_id IN (?)"
+    sql_type: SELECT
+    table: commodity_spices
+    conditions: ["commodity_id IN (?)"]
+    notes: ""
+
+  - name: GetAllCommoditySpicesListMap
+    line: 2160
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "map[int32]map[int32]*model.CommoditySpices, error"
+    sql: "SELECT * FROM commodity_spices"
+    sql_type: SELECT
+    table: commodity_spices
+    conditions: []
+    notes: "返回 map[commodityId]map[withSpicesId]spices"
+
+  - name: GetCommoditySpicesListBySpicesIds
+    line: 2176
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, spicesIds []int32"
+    returns: "map[int32]map[int32]*model.CommoditySpices, error"
+    sql: "SELECT * FROM commodity_spices WHERE with_spices_id IN (?)"
+    sql_type: SELECT
+    table: commodity_spices
+    conditions: ["with_spices_id IN (?)"]
+    notes: ""
+
+  - name: CommodityBindingSpices
+    line: 2195
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, list []*model.CommoditySpices, needDelete []int32"
+    returns: "error"
+    sql: |
+      BEGIN;
+      per item: SELECT → UPDATE num or INSERT;
+      DELETE FROM commodity_spices WHERE id IN (?);
+      COMMIT;
+    sql_type: TRANSACTION
+    table: commodity_spices
+    conditions: []
+    notes: ""
+
+  - name: BatchGetCommoditySpices
+    line: 2229
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityIds []int32"
+    returns: "map[int32][]*proto.GetCommoditySpicesItem, error"
+    sql: "SELECT * FROM commodity_spices WHERE commodity_id IN (?); SELECT * FROM commodity WHERE id IN (?)"
+    sql_type: SELECT
+    table: commodity_spices, commodity
+    conditions: ["commodity_id IN (?)"]
+    notes: ""
+
+  - name: SyncChefCraftDishesList
+    line: 2271
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, craftDishesIds []int32, param []*model.ChefCraftDishes, companyId int32"
+    returns: "error"
+    sql: |
+      SELECT * FROM chef_craft_dishes WHERE craft_dishes_id IN (?) AND company_id=?;
+      UPDATE chef_craft_dishes SET ... WHERE craft_dishes_id=? AND company_id=?;
+      INSERT INTO chef_craft_dishes (...);
+    sql_type: SELECT+UPDATE+INSERT
+    table: chef_craft_dishes
+    conditions: ["craft_dishes_id IN (?)", "company_id=?"]
+    notes: "同步菜品工艺"
+
+  - name: GetCraftDishesList
+    line: 2315
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int64, name string, craftType int32, page int32, pageSize int32"
+    returns: "[]*model.ChefCraftDishes, int64, error"
+    sql: "SELECT * FROM chef_craft_dishes WHERE company_id=? AND craft_type=? [AND name LIKE ?] ORDER BY status DESC, id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: chef_craft_dishes
+    conditions: ["company_id=?", "craft_type=?"]
+    notes: "分页"
+
+  - name: GetCraftDishesDetail
+    line: 2335
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, craftDishesId, companyId int32"
+    returns: "*model.ChefCraftDishes, error"
+    sql: "(calls GetCraftDishesDetailByIds)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: ""
+
+  - name: GetCraftDishesDetailById
+    line: 2346
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, craftDishesId, companyId int32"
+    returns: "*model.ChefCraftDishes, error"
+    sql: "(calls GetCraftDishesDetail)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: ""
+
+  - name: GetCraftDishesDetailByIdOld
+    line: 2351
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, craftDishesId int32"
+    returns: "*model.ChefCraftDishes, error"
+    sql: "SELECT * FROM chef_craft_dishes WHERE craft_dishes_id=?"
+    sql_type: SELECT
+    table: chef_craft_dishes
+    conditions: ["craft_dishes_id=?"]
+    notes: ""
+
+  - name: GetCraftDishesDetailByIds
+    line: 2360
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, craftDishesIds []int32, companyId int32"
+    returns: "map[int32]*model.ChefCraftDishes, error"
+    sql: "SELECT * FROM chef_craft_dishes WHERE craft_dishes_id IN (?) AND company_id=?"
+    sql_type: SELECT
+    table: chef_craft_dishes
+    conditions: ["craft_dishes_id IN (?)", "company_id=?"]
+    notes: ""
+
+  - name: GetSupplyPriceByPoint
+    line: 2377
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, investorId int32, commodityId int32"
+    returns: "int32"
+    sql: "SELECT * FROM admin_user_investor_commodity WHERE commodity_id=? AND investor_id=?"
+    sql_type: SELECT
+    table: admin_user_investor_commodity, commodity
+    conditions: ["commodity_id=?", "investor_id=?"]
+    notes: "有Redis缓存，回退到commodity.supply_price"
+
+  - name: GetPointTakeawayCommodityCount
+    line: 2405
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT COUNT(c.id) AS total, p.point_id AS point_id FROM point_takeaway AS p INNER JOIN menu_commodity AS c ON p.menu_id=c.menu_id WHERE p.point_id IN (?) GROUP BY p.point_id"
+    sql_type: SELECT
+    table: point_takeaway JOIN menu_commodity
+    conditions: ["p.point_id IN (?)"]
+    notes: ""
+
+  - name: IsMenuBindPoint
+    line: 2418
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuId int32"
+    returns: "bool, error"
+    sql: "SELECT * FROM point_takeaway WHERE menu_id=?; SELECT * FROM point WHERE menu_id=?"
+    sql_type: SELECT
+    table: point_takeaway, point
+    conditions: ["menu_id=?"]
+    notes: ""
+
+  - name: GetMustPushCommodityNum
+    line: 2437
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32, commodityId int32"
+    returns: "int32, error"
+    sql: "SELECT COUNT(*) FROM commodity_recommend WHERE company_id=? AND is_must=1 AND commodity_id!=?"
+    sql_type: SELECT COUNT
+    table: commodity_recommend
+    conditions: ["company_id=?", "is_must=1", "commodity_id!=?"]
+    notes: ""
+
+  - name: GetCommodityRecommendByCommodityId
+    line: 2446
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "*model.CommodityRecommend, error"
+    sql: "SELECT * FROM commodity_recommend WHERE commodity_id=?"
+    sql_type: SELECT
+    table: commodity_recommend
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: AddCommodityRecommend
+    line: 2455
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, param *model.CommodityRecommend"
+    returns: "error"
+    sql: "INSERT INTO commodity_recommend (...) VALUES (...)"
+    sql_type: INSERT
+    table: commodity_recommend
+    conditions: []
+    notes: ""
+
+  - name: UpdateCommodityRecommend
+    line: 2463
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE commodity_recommend SET ... WHERE commodity_id=?"
+    sql_type: UPDATE
+    table: commodity_recommend
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: DeleteCommodityRecommend
+    line: 2471
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "error"
+    sql: "DELETE FROM commodity_recommend WHERE commodity_id=?"
+    sql_type: DELETE
+    table: commodity_recommend
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: GetCommodityRecommendList
+    line: 2479
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32, commodityId []int32, from int32"
+    returns: "[]*model.CommodityRecommend, error"
+    sql: "SELECT * FROM commodity_recommend WHERE company_id=? [AND commodity_id IN (?)] ORDER BY is_must DESC, id DESC/ASC LIMIT 100"
+    sql_type: SELECT
+    table: commodity_recommend
+    conditions: ["company_id=?"]
+    notes: ""
+
+  - name: GetCommodityMealInfo
+    line: 2496
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, mealId int32"
+    returns: "[]*proto.MenuCommodityMealDetail"
+    sql: "SELECT * FROM commodity_meal WHERE meal_id=?"
+    sql_type: SELECT
+    table: commodity_meal
+    conditions: ["meal_id=?"]
+    notes: ""
+
+  - name: BatchGetCommodityMealInfoMap
+    line: 2516
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, mealIds []int32"
+    returns: "map[int32][]*proto.MenuCommodityMealDetail"
+    sql: "SELECT * FROM commodity_meal WHERE meal_id IN (?)"
+    sql_type: SELECT
+    table: commodity_meal
+    conditions: ["meal_id IN (?)"]
+    notes: ""
+
+  - name: BatchGetCommodityMealProductMap
+    line: 2542
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, mealIds []int32"
+    returns: "map[int32]*model.Commodity"
+    sql: "SELECT * FROM commodity_meal WHERE meal_id IN (?); SELECT * FROM commodity WHERE id IN (?)"
+    sql_type: SELECT
+    table: commodity_meal, commodity
+    conditions: ["meal_id IN (?)"]
+    notes: ""
+
+  - name: BatchGetCommodityIdByMealIds
+    line: 2571
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, mealIds []int32"
+    returns: "[]int32"
+    sql: "SELECT * FROM commodity_meal WHERE meal_id IN (?)"
+    sql_type: SELECT
+    table: commodity_meal
+    conditions: ["meal_id IN (?)"]
+    notes: "返回原子商品ID列表"
+
+  - name: GetCommodityMealList
+    line: 2588
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "map[int32][]*model.CommodityMeal, error"
+    sql: "SELECT * FROM commodity_meal"
+    sql_type: SELECT
+    table: commodity_meal
+    conditions: []
+    notes: ""
+
+  - name: GetFreeTablewareId
+    line: 2605
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32"
+    returns: "int32"
+    sql: "SELECT * FROM commodity WHERE company_id=? AND commodity_type=4 AND is_sale=2 AND status=1"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["company_id=?", "commodity_type=4", "is_sale=2", "status=1"]
+    notes: ""
+
+  - name: GetCommodityRepurchaseAdjusted
+    line: 2613
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "[]*model.CommodityRepurchaseAdjusted, error"
+    sql: "SELECT * FROM commodity_repurchase_adjusted"
+    sql_type: SELECT
+    table: commodity_repurchase_adjusted
+    conditions: []
+    notes: ""
+
+  - name: GetSourceCommodityIdRecommendNew
+    line: 2622
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT * FROM commodity_recommend_new WHERE company_id=?"
+    sql_type: SELECT
+    table: commodity_recommend_new
+    conditions: ["company_id=?"]
+    notes: "有Redis缓存300秒"
+
+  - name: GetCommodityRecommendNewByCommodityId
+    line: 2643
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "map[int32]*model.CommodityRecommendNew, error"
+    sql: "SELECT * FROM commodity_recommend_new WHERE commodity_id=?"
+    sql_type: SELECT
+    table: commodity_recommend_new
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: AddCommodityRecommendNew
+    line: 2656
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, param []*model.CommodityRecommendNew"
+    returns: "error"
+    sql: "INSERT INTO commodity_recommend_new (...) VALUES (...)"
+    sql_type: INSERT
+    table: commodity_recommend_new
+    conditions: []
+    notes: ""
+
+  - name: UpdateCommodityRecommendNew
+    line: 2666
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, updateMap map[string]interface{}, id int32"
+    returns: "error"
+    sql: "UPDATE commodity_recommend_new SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: commodity_recommend_new
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: DeleteCommodityRecommendNew
+    line: 2675
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "error"
+    sql: "DELETE FROM commodity_recommend_new WHERE commodity_id=?"
+    sql_type: DELETE
+    table: commodity_recommend_new
+    conditions: ["commodity_id=?"]
+    notes: ""
+
+  - name: DeleteCommodityRecommendNewById
+    line: 2686
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32"
+    returns: "error"
+    sql: "DELETE FROM commodity_recommend_new WHERE id=?"
+    sql_type: DELETE
+    table: commodity_recommend_new
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: GetCommodityRecommendNewList
+    line: 2697
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, companyId int32, commodityId []int32, recommendId []int32, page int32, pageSize int32, from int32"
+    returns: "[]*model.CommodityRecommendNew, int64, error"
+    sql: "SELECT * FROM commodity_recommend_new WHERE company_id=? [AND commodity_id IN (?)] [AND recommend_id IN (?)] ORDER BY ? LIMIT ?,?"
+    sql_type: SELECT
+    table: commodity_recommend_new
+    conditions: ["company_id=?"]
+    notes: "分页"
+
+  - name: GetCommodityRecommendNewById
+    line: 2722
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32"
+    returns: "*model.CommodityRecommendNew, error"
+    sql: "SELECT * FROM commodity_recommend_new WHERE id=?"
+    sql_type: SELECT
+    table: commodity_recommend_new
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: UpdateCommodityRecommendNewById
+    line: 2731
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, id int32, paramMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE commodity_recommend_new SET ..., update_time=NOW() WHERE id=?"
+    sql_type: UPDATE
+    table: commodity_recommend_new
+    conditions: ["id=?"]
+    notes: ""
+
+  - name: GetCommodityTypeByIds
+    line: 2739
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, ids []int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT * FROM commodity WHERE id IN (?)"
+    sql_type: SELECT
+    table: commodity
+    conditions: ["id IN (?)"]
+    notes: "返回 map[id]commodityType"
+
+  - name: GetMenuCookMapById
+    line: 2752
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, menuId int32"
+    returns: "map[int32]int32"
+    sql: "SELECT a.* FROM ai_device AS a INNER JOIN point AS b ON a.point_id=b.id WHERE b.menu_id=?"
+    sql_type: SELECT
+    table: ai_device JOIN point
+    conditions: ["b.menu_id=?"]
+    notes: "有Redis缓存3600秒。返回工艺类型map: 1炒菜/2电磁/3固定微波/4可变微波"
+
+  - name: GetMenuCookMapByDevice
+    line: 2774
+    receiver: "*CommodityDao"
+    params: "device *model.AiDevice"
+    returns: "map[int32]int32"
+    sql: "(no SQL)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "纯Go逻辑：根据设备参数判断工艺类型"
+
+  - name: GetCommodityKitchenCostsMap
+    line: 2797
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "map[int32][]*model.CommodityUpdateLog"
+    sql: "SELECT * FROM commodity_update_log WHERE field_name='kitchen_costs' ORDER BY id DESC"
+    sql_type: SELECT
+    table: commodity_update_log
+    conditions: ["field_name='kitchen_costs'"]
+    notes: ""
+
+  - name: GetLastCommodityUpdateLogList
+    line: 2813
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityIds []int32, fieldName, fieldValue string"
+    returns: "map[int32]*model.CommodityUpdateLog, error"
+    sql: "SELECT * FROM commodity_update_log WHERE commodity_id IN (?) AND field_name=? AND field_value=? ORDER BY create_time DESC"
+    sql_type: SELECT
+    table: commodity_update_log
+    conditions: ["commodity_id IN (?)", "field_name=?", "field_value=?"]
+    notes: "每个商品只取最新一条"
+
+  - name: SaveCommodityUpdateLog
+    line: 2830
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, updateLogs []*model.CommodityUpdateLog"
+    returns: "error"
+    sql: "INSERT INTO commodity_update_log (...) VALUES (...)"
+    sql_type: INSERT
+    table: commodity_update_log
+    conditions: []
+    notes: ""
+
+  - name: CommodityVirtualSoldoutUsers
+    line: 2838
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, did string, customerType int32"
+    returns: "map[int32]int32"
+    sql: "SELECT * FROM commodity_virtual_soldout_users WHERE user_id IN (?) OR did=? ORDER BY id DESC LIMIT 500"
+    sql_type: SELECT
+    table: commodity_virtual_soldout_users
+    conditions: ["user_id IN (?) OR did=?"]
+    notes: "有Redis缓存30秒。customerType: 1新客→user_id=-1, 2老客→user_id=-2"
+
+  - name: SearchCommodityVirtualSoldoutByDid
+    line: 2865
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, did string"
+    returns: "int32"
+    sql: "SELECT * FROM commodity_virtual_soldout_users WHERE did=? AND create_time>=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: commodity_virtual_soldout_users
+    conditions: ["did=?", "create_time>=today"]
+    notes: "有Redis缓存600秒"
+
+  - name: AddCommodityVirtualEvent
+    line: 2887
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, userId int64, commodityId int32, eventId int32, pointId int32, customerType int32, did string"
+    returns: "error"
+    sql: "INSERT INTO commodity_virtual_events (...); [INSERT INTO commodity_virtual_soldout_users (...) if eventId=4]"
+    sql_type: INSERT
+    table: commodity_virtual_events, commodity_virtual_soldout_users
+    conditions: []
+    notes: "eventId=4时同时记录售罄"
+
+  - name: GetCommodityShelfTypeConf
+    line: 2916
+    receiver: "*CommodityDao"
+    params: "ctx context.Context"
+    returns: "[]*model.CommodityShelfTypeConf, error"
+    sql: "(reads admin_config via AdminDao)"
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "从admin_config的commodityShelfTypeConf键读取JSON"
+
+  - name: SearchCommodityVirtualSoldout
+    line: 2934
+    receiver: "*CommodityDao"
+    params: "ctx context.Context, commodityId int32"
+    returns: "map[int64]int32"
+    sql: "SELECT * FROM commodity_virtual_soldout_users WHERE user_id IN (-1,-2) AND commodity_id=? ORDER BY id DESC"
+    sql_type: SELECT
+    table: commodity_virtual_soldout_users
+    conditions: ["user_id IN (-1,-2)", "commodity_id=?"]
+    notes: ""

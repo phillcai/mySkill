@@ -1,0 +1,47 @@
+file: app/subcmd/scripts/admin.go
+package: scripts
+description: 后台管理脚本（Token 生成测试、创建商户）
+receiver_struct: Admin
+
+structs:
+  - name: Admin
+    fields: []
+
+functions:
+  - name: NewAdmin
+    returns: "*Admin"
+
+  - name: Command
+    receiver: "*Admin"
+    returns: cli.Command
+    cli:
+      name: admin
+      aliases: [ad]
+      usage: 后台
+
+  - name: Flags
+    receiver: "*Admin"
+    returns: "[]cli.Flag"
+    logic: 仅 c(string) 兼容框架参数
+
+  - name: Action
+    receiver: "*Admin"
+    returns: cli.ActionFunc
+    logic: 调用 cmd.Complete()
+
+  - name: Complete
+    receiver: "*Admin"
+    returns: error
+    comment: 测试 DoorDash Token 生成和解析
+    logic:
+      - 硬编码 developerId/keyId/signingSecret
+      - util.DashGenerateTokenWithDeveloper 生成 token
+      - util.DashParseToken 解析验证
+      - 打印结果
+
+  - name: CreateCompany
+    returns: error
+    comment: 创建测试商户和商户管理员（当前被注释未调用）
+    logic:
+      - dao.AdminDao.CreateCompany 创建商户
+      - dao.AdminDao.CreateAdminUser 创建管理员（账号 admin{companyId}）

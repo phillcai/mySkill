@@ -1,0 +1,6082 @@
+source_file: model/report.go
+line_count: 1473
+
+structs:
+  - name: ReportPointHour
+    table: report_point_hour
+    line: 7
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 8
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 9
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 10
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 12
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 13
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 14
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 15
+      - name: Hour
+        type: int32
+        column: hour
+        json: hour
+        comment: 小时
+        line: 16
+      - name: InitialStock
+        type: int32
+        column: initial_stock
+        json: initial_stock
+        comment: 初始库存
+        line: 17
+      - name: PutinStock
+        type: int32
+        column: putin_stock
+        json: putin_stock
+        comment: 入库库存
+        line: 18
+      - name: SaleOutStock
+        type: int32
+        column: sale_out_stock
+        json: sale_out_stock
+        comment: 销售出库库存
+        line: 19
+      - name: OtherOutStock
+        type: int32
+        column: other_out_stock
+        json: other_out_stock
+        comment: 其他出库库存
+        line: 20
+      - name: LockedStock
+        type: int32
+        column: locked_stock
+        json: locked_stock
+        comment: 锁定库存
+        line: 21
+      - name: RemainStock
+        type: int32
+        column: remain_stock
+        json: remain_stock
+        comment: 剩余库存
+        line: 22
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: 商品id对应商品中心的commodity_id
+        line: 23
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_hour
+        line: 26
+  - name: ReportPointRunIngDay
+    line: 31
+    comment: 点位运行日报 平均数取值先100倍
+    fields:
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 32
+      - name: PointName
+        type: string
+        column: point_name
+        json: point_name
+        comment: 点位名称
+        line: 33
+      - name: OrderNum
+        type: int32
+        column: order_num
+        json: order_num
+        comment: 订单数
+        line: 34
+      - name: PayNum
+        type: int32
+        column: pay_num
+        json: pay_num
+        comment: 支付订单数
+        line: 35
+      - name: AvgPayTime
+        type: float32
+        column: avg_pay_time
+        json: avg_pay_time
+        line: 37
+      - name: AvgCookTime
+        type: float32
+        column: avg_cook_time
+        json: avg_cook_time
+        line: 39
+      - name: MaxCookTime
+        type: float32
+        column: max_cook_time
+        json: max_cook_time
+        comment: 最大出餐时间
+        line: 40
+      - name: OrderTimeoutNum
+        type: int32
+        column: order_timeout_num
+        json: order_timeout_num
+        line: 42
+      - name: OrderTimeout30Num
+        type: int32
+        column: order_timeout_30_num
+        json: order_timeout_30_num
+        line: 44
+      - name: OrderReserveNum
+        type: int32
+        column: order_reserve_num
+        json: order_reserve_num
+        line: 46
+      - name: AvgOrderProductNum
+        type: float32
+        column: avg_order_product_num
+        json: avg_order_product_num
+        line: 48
+      - name: OneBoxNum
+        type: int32
+        column: one_box_num
+        json: one_box_num
+        comment: 一盒商品数量
+        line: 49
+      - name: OnePackNum
+        type: int32
+        column: one_pack_num
+        json: one_pack_num
+        comment: 一包商品数量
+        line: 50
+      - name: HeatProductNum
+        type: int32
+        column: heat_product_num
+        json: heat_product_num
+        line: 52
+      - name: AvgHeatTime
+        type: float32
+        column: avg_heat_time
+        json: avg_heat_time
+        line: 54
+      - name: AvgHeatMakeTime
+        type: float32
+        column: avg_make_time
+        json: avg_make_time
+        line: 56
+      - name: MicrowaveProductNum
+        type: int32
+        column: microwave_product_num
+        json: microwave_product_num
+        line: 59
+      - name: AvgMicrowaveTime
+        type: float32
+        column: avg_microwave_time
+        json: avg_microwave_time
+        line: 61
+      - name: AvgMicrowaveMakeTime
+        type: float32
+        column: avg_microwave_make_time
+        json: avg_microwave_make_time
+        line: 63
+      - name: ColdProductNum
+        type: int32
+        column: cold_product_num
+        json: cold_product_num
+        line: 65
+      - name: AvgColdMakeTime
+        type: float32
+        column: avg_cold_make_time
+        json: avg_cold_make_time
+        line: 67
+      - name: ExceptionNum
+        type: int32
+        column: exception_num
+        json: exception_num
+        line: 69
+      - name: AvgExceptionTime
+        type: float32
+        column: avg_exception_time
+        json: avg_exception_time
+        line: 71
+      - name: MaxExceptionTime
+        type: float32
+        column: max_exception_time
+        json: max_exception_time
+        line: 73
+      - name: Url
+        type: string
+        column: url
+        json: url
+        comment: 详情地址
+        line: 74
+      - name: SaleRate
+        type: float32
+        column: sale_rate
+        json: sale_rate
+        comment: 销售售罄率
+        line: 75
+      - name: InventoryTotal
+        type: int32
+        column: inventory_total
+        json: inventory_total
+        comment: "总库存(包含销货,补单,测试订单等)"
+        line: 76
+      - name: InventorySales
+        type: int32
+        column: inventory_sales
+        json: inventory_sales
+        comment: 销售数量(订单销售商品数)
+        line: 77
+      - name: InventoryDispose
+        type: int32
+        column: inventory_dispose
+        json: inventory_dispose
+        comment: 销货出库
+        line: 78
+      - name: InventoryRemain
+        type: int32
+        column: inventory_remain
+        json: inventory_remain
+        comment: 剩余库存
+        line: 79
+      - name: ScreenShowUv
+        type: int32
+        column: screen_show_uv
+        json: screen_show_uv
+        comment: 点餐屏展示uv
+        line: 80
+      - name: ScreenAddToCard
+        type: int32
+        column: screen_add_to_card
+        json: screen_add_to_card
+        comment: 点餐屏加购uv
+        line: 81
+      - name: AppShowUv
+        type: int32
+        column: app_show_uv
+        json: app_show_uv
+        comment: app展示uv
+        line: 82
+      - name: AppAddToCard
+        type: int32
+        column: app_add_to_card
+        json: app_add_to_card
+        comment: app加购uv
+        line: 83
+  - name: ReportPointDay
+    line: 87
+    comment: 点位日报
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 88
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 89
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 90
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 92
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 93
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 94
+      - name: SaleOrderNum
+        type: int32
+        column: sale_order_num
+        json: sale_order_num
+        comment: 销售订单数 1
+        line: 95
+      - name: SaleOrderAmount
+        type: int32
+        column: sale_order_amount
+        json: sale_order_amount
+        comment: 销售订单营业额-分 1
+        line: 96
+      - name: SaleProductNum
+        type: int32
+        column: sale_product_num
+        json: sale_product_num
+        comment: 销售商品出库数量 1
+        line: 97
+      - name: SaleProductCost
+        type: int32
+        column: sale_product_cost
+        json: sale_product_cost
+        comment: 销售商品出库成本-分 1
+        line: 98
+      - name: SupplySaleProductCost
+        type: int32
+        column: supply_sale_product_cost
+        json: supply_sale_product_cost
+        comment: 投资商销售商品出库成本-分 1
+        line: 99
+      - name: SaleProfit
+        type: int32
+        column: sale_profit
+        json: sale_profit
+        comment: 销售毛利-分
+        line: 100
+      - name: PutinProductNum
+        type: int32
+        column: putin_product_num
+        json: putin_product_num
+        comment: 上架商品数-不含餐具
+        line: 101
+      - name: PutinProductCost
+        type: int32
+        column: putin_product_cost
+        json: putin_product_cost
+        comment: 上架商品成本-分
+        line: 102
+      - name: SupplyPutinProductCost
+        type: int32
+        column: supply_putin_product_cost
+        json: supply_putin_product_cost
+        comment: 投资商上架商品成本-分
+        line: 103
+      - name: WmsPutinNum
+        type: int32
+        column: wms_putin_num
+        json: wms_putin_num
+        comment: 上架库存-包含餐具
+        line: 104
+      - name: WmsPutinCost
+        type: int32
+        column: wms_putin_cost
+        json: wms_putin_cost
+        comment: 上架总成本-包含餐具
+        line: 105
+      - name: SupplyWmsPutinCost
+        type: int32
+        column: supply_wms_putin_cost
+        json: supply_wms_putin_cost
+        comment: 投资商上架总成本-包含餐具
+        line: 106
+      - name: WmsSaleNum
+        type: int32
+        column: wms_sale_num
+        json: wms_sale_num
+        comment: 销售出库
+        line: 107
+      - name: WmsDisposeNum
+        type: int32
+        column: wms_dispose_num
+        json: wms_dispose_num
+        comment: 销货出库
+        line: 108
+      - name: WmsBalanceNum
+        type: int32
+        column: wms_balance_num
+        json: wms_balance_num
+        comment: 库存调平 （+入库）
+        line: 109
+      - name: WmsRemainNum
+        type: int32
+        column: wms_remain_num
+        json: wms_remain_num
+        comment: 剩余库存
+        line: 110
+      - name: RefundOrderNum
+        type: int32
+        column: refund_order_num
+        json: refund_order_num
+        comment: 退款订单数
+        line: 111
+      - name: RefundAmount
+        type: int32
+        column: refund_amount
+        json: refund_amount
+        comment: 退款金额-分
+        line: 112
+      - name: RefundProductNum
+        type: int32
+        column: refund_product_num
+        json: refund_product_num
+        comment: 退款商品数
+        line: 113
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 114
+      - name: ErrOrderNum
+        type: int32
+        column: err_order_num
+        json: err_order_num
+        comment: 异常订单数
+        line: 115
+      - name: ErrOrderAmount
+        type: int32
+        column: err_order_amount
+        json: err_order_amount
+        comment: 异常订单金额
+        line: 116
+      - name: ErrProductNum
+        type: int32
+        column: err_product_num
+        json: err_product_num
+        comment: 异常商品出库数
+        line: 117
+      - name: TestOrderNum
+        type: int32
+        column: test_order_num
+        json: test_order_num
+        comment: 测试订单数 1
+        line: 118
+      - name: TestProductNum
+        type: int32
+        column: test_product_num
+        json: test_product_num
+        comment: 测试商品出库数 1
+        line: 119
+      - name: TestProductCost
+        type: int32
+        column: test_product_cost
+        json: test_product_cost
+        comment: 测试商品出库成本-分 1
+        line: 120
+      - name: SupplyTestProductCost
+        type: int32
+        column: supply_test_product_cost
+        json: supply_test_product_cost
+        comment: 投资商测试商品出库成本-分 1
+        line: 121
+      - name: SaleBuProductNum
+        type: int32
+        column: sale_bu_product_num
+        json: sale_bu_product_num
+        comment: 补单商品数量-补单
+        line: 122
+      - name: SaleBuProductCost
+        type: int32
+        column: sale_bu_product_cost
+        json: sale_bu_product_cost
+        comment: 补单商品成本-分-补单
+        line: 123
+      - name: SupplySaleBuProductCost
+        type: int32
+        column: supply_sale_bu_product_cost
+        json: supply_sale_bu_product_cost
+        comment: 投资商补单商品成本-分-
+        line: 124
+      - name: WmsBalanceNumOut
+        type: int32
+        column: wms_balance_num_out
+        json: wms_balance_num_out
+        comment: 库存调平（-出库）
+        line: 125
+      - name: WmsReplenishOut
+        type: int32
+        column: wms_replenish_out
+        json: wms_replenish_out
+        comment: 补单商品出库 sale_bu_product_num
+        line: 126
+      - name: WmsTestOut
+        type: int32
+        column: wms_test_out
+        json: wms_test_out
+        comment: 测试订单商品出库 test_product_num
+        line: 127
+      - name: AgreementProductAmount
+        type: int32
+        column: agreement_product_amount
+        json: agreement_product_amount
+        comment: 履约商品销售额
+        line: 128
+      - name: StockOutCost
+        type: int32
+        column: stock_out_cost
+        json: stock_out_cost
+        comment: 临期库存炒制下单出库成本 1
+        line: 129
+      - name: SupplyStockOutCost
+        type: int32
+        column: supply_stock_out_cost
+        json: supply_stock_out_cost
+        comment: 投资商临期库存炒制下单出库成本 1
+        line: 130
+      - name: StockOutNum
+        type: int32
+        column: stock_out_num
+        json: stock_out_num
+        comment: 临期库存炒制下单出库数量
+        line: 131
+      - name: WmsDisposeCost
+        type: int32
+        column: wms_dispose_cost
+        json: wms_dispose_cost
+        comment: 销货出库成本
+        line: 132
+      - name: SupplyWmsDisposeCost
+        type: int32
+        column: supply_wms_dispose_cost
+        json: supply_wms_dispose_cost
+        comment: 投资商销货出库成本
+        line: 133
+      - name: InventoryBalanceOutCost
+        type: int32
+        column: inventory_balance_out_cost
+        json: inventory_balance_out_cost
+        comment: 盘点差异调平出库成本
+        line: 134
+      - name: SupplyInventoryBalanceOutCost
+        type: int32
+        column: supply_inventory_balance_out_cost
+        json: supply_inventory_balance_out_cost
+        comment: 投资商盘点差异调平出库成本
+        line: 135
+      - name: SupplyGiftCardAmount
+        type: int32
+        column: supply_gift_card_amount
+        json: supply_gift_card_amount
+        comment: 投资商礼品卡-分
+        line: 136
+      - name: SupplyActivityAmount
+        type: int32
+        column: supply_activity_amount
+        json: supply_activity_amount
+        comment: 投资商活动抵扣-分
+        line: 137
+      - name: SaleProductBox
+        type: int32
+        column: sale_product_box
+        json: sale_product_box
+        comment: 销售盒菜数量
+        line: 138
+  - name: ReportCommodityDay
+    line: 174
+    comment: "CREATE TABLE `report_commodity_day` ( `id` bigint(20) NOT NULL AUTO_INCREMENT, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `status` int(11) NOT NULL DEFAULT '0' COMMENT '状态', `create_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '创建时间', `update_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' ON UPDATE CURRENT_TIMESTAMP, `commodity_id` int(11) NOT NULL DEFAULT '0' COMMENT '商品id', `commodity_name` varchar(128) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '商品名', `day` date NOT NULL DEFAULT '0000-00-00' COMMENT '日期', `sale_num` int(11) NOT NULL DEFAULT '0' COMMENT '销售数量', `company_id` int(11) NOT NULL DEFAULT '0' COMMENT '商户id', `investor_id` int(11) NOT NULL DEFAULT '0' COMMENT '投资商id', `total_storage` int(11) DEFAULT '0' COMMENT '总入库数', `investor_storage` int(11) DEFAULT '0' COMMENT '投资商成本入库数', `platform_storage` int(11) DEFAULT '0' COMMENT '非投资商成本入库数', `investor_out` int(11) DEFAULT '0' COMMENT '投资商成本出库数', `platform_out` int(11) DEFAULT '0' COMMENT '商户成本出库数', `expire_num` int(11) DEFAULT '0' COMMENT '过期数', `total_investor_sale` int(11) DEFAULT '0' COMMENT '总收入（销售已履约出库数+销售未履约已补单履约数）*销售价格', `total_sale` int(11) DEFAULT '0' COMMENT '总收入(订单实付金额)', `total_investor_cost` int(11) DEFAULT '0' COMMENT '总成本 (销售出库*供货商成本+过期数*供货商成本)', `total_platform_cost` int(11) DEFAULT '0' COMMENT '上架入库数-调拨调平出库数）*基础供货价', `investor_sale_num` int(11) DEFAULT '0' COMMENT '销售已履约出库数+销售未履约已补单履约数', `rest_num` int(11) DEFAULT '0' COMMENT '剩余库存数', PRIMARY KEY (`id`), KEY `uk_commodity` (`point_id`,`commodity_id`,`day`), KEY `idx_commodity` (`commodity_id`,`day`), KEY `idx_investor` (`investor_id`) ) ENGINE=InnoDB AUTO_INCREMENT=752 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='商品销售日报';"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 175
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 176
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 177
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 179
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 180
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 181
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: 商品id
+        line: 182
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: 商品名
+        line: 183
+      - name: SaleNum
+        type: int32
+        column: sale_num
+        json: sale_num
+        comment: 销售数量
+        line: 184
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 185
+      - name: TotalStorage
+        type: int32
+        column: total_storage
+        json: total_storage
+        comment: "总入库数 inventory_type=2"
+        line: 186
+      - name: TotalStoragePrice
+        type: int32
+        column: total_storage_price
+        json: total_storage_price
+        comment: "总入库金额 inventory_type=2"
+        line: 187
+      - name: InvestorStorage
+        type: int32
+        column: investor_storage
+        json: investor_storage
+        line: 190
+      - name: InvestorStoragePrice
+        type: int32
+        column: investor_storage_price
+        json: investor_storage_price
+        comment: 投资商成本入库金额
+        line: 191
+      - name: PlatformStorage
+        type: int32
+        column: platform_storage
+        json: platform_storage
+        line: 193
+      - name: InvestorOut
+        type: int32
+        column: investor_out
+        json: investor_out
+        line: 195
+      - name: PlatformOut
+        type: int32
+        column: platform_out
+        json: platform_out
+        line: 197
+      - name: ExpireNum
+        type: int32
+        column: expire_num
+        json: expire_num
+        line: 199
+      - name: TotalInvestorSale
+        type: int32
+        column: total_investor_sale
+        json: total_investor_sale
+        line: 201
+      - name: TotalSale
+        type: int32
+        column: total_sale
+        json: total_sale
+        line: 203
+      - name: TotalInvestorCost
+        type: int32
+        column: total_investor_cost
+        json: total_investor_cost
+        line: 205
+      - name: TotalPlatformCost
+        type: int32
+        column: total_platform_cost
+        json: total_platform_cost
+        line: 207
+      - name: InvestorSaleNum
+        type: int32
+        column: investor_sale_num
+        json: investor_sale_num
+        line: 209
+      - name: RestNum
+        type: int32
+        column: rest_num
+        json: rest_num
+        line: 211
+      - name: FeePriceInvestor
+        type: int32
+        column: fee_price_investor
+        json: fee_price_investor
+        line: 212
+  - name: ReportPointMonth
+    line: 219
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 220
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 221
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 222
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 224
+      - name: Month
+        type: string
+        column: month
+        json: month
+        comment: 报告日期
+        line: 225
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 226
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 227
+      - name: SaleOrderAmount
+        type: int32
+        column: sale_order_amount
+        json: sale_order_amount
+        comment: 销售订单营业额-分
+        line: 228
+      - name: RefundAmount
+        type: int32
+        column: refund_amount
+        json: refund_amount
+        comment: 退款金额-分
+        line: 229
+      - name: WmsPutinCost
+        type: int32
+        column: wms_putin_cost
+        json: wms_putin_cost
+        comment: 上架总成本-包含餐具
+        line: 230
+      - name: TotalProfit
+        type: int32
+        column: total_profit
+        json: total_profit
+        comment: 总利润
+        line: 231
+      - name: BillNo
+        type: string
+        column: bill_no
+        json: bill_no
+        comment: 账单编号
+        line: 232
+      - name: BeginTime
+        type: time.Time
+        column: begin_time
+        json: begin_time
+        comment: 账单开始时间
+        line: 233
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        comment: 账单结束时间
+        line: 234
+      - name: ErrOrderAmount
+        type: int32
+        column: err_order_amount
+        json: err_order_amount
+        comment: 异常订单金额
+        line: 235
+      - name: AgreementProductAmount
+        type: int32
+        column: agreement_product_amount
+        json: agreement_product_amount
+        comment: 总收入(含礼品卡)-分 日表agreement_product_amount
+        line: 236
+  - name: ReportOrderProductMake
+    line: 248
+    comment: "a.order_no,a.order_product_id,a1.spu_id,a1.commodity_name,a.create_time,(b.ts-a.ts) as `货道取盒-设备接收`,(c.ts-b.ts) as `开始取盒-货道取盒`,(d.ts-c.ts) as `到达缓冲-开始取盒`,(e.ts-d.ts) as `开始送盒-到达缓冲(送盒等待)`,(f.ts-e.ts) as `送盒完成-开始送盒`,(g.ts-f.ts) as `开始制作-送盒完成`,(h.ts-g.ts) as `制作完成-开始制作`,(i.ts-h.ts) as `开始出餐-制作完成(出餐等待)`,(j.ts-i.ts) as `放到出餐口-开始出餐`,(j.ts-b.ts) as `总运行时间`,(h.ts-g.ts) as `工艺时间`,(j.ts-b.ts)-(h.ts-g.ts)-(i.ts-h.ts)-(e.ts-d.ts) as `非工艺运行时间-出餐等待-送盒等待` 1=待取盒 2=冷柜推盒中 3=开始取盒,4=待取走,5= 开始送盒,6= 送盒完成,7= 开始制作,8= 制作完成,9= 开始存盒,10= 存盒完成,11 = 开始打包中,12 = 打包完成 13=开始出餐(到出餐口或存餐柜)，14：放到出餐口，15：存餐完成 16 已取走"
+    fields:
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: 订单号
+        line: 249
+      - name: OrderProductId
+        type: int64
+        column: order_product_id
+        json: order_product_id
+        comment: 订单商品id
+        line: 250
+      - name: TakeCode
+        type: string
+        column: take_code
+        json: take_code
+        comment: 取餐号
+        line: 251
+      - name: TakePackageCode
+        type: string
+        column: take_package_code
+        json: take_package_code
+        comment: 包裹号
+        line: 252
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: 商品id
+        line: 253
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: 商品名
+        line: 254
+      - name: CookerType
+        type: int32
+        column: cooker_type
+        json: cooker_type
+        comment: 制作类型
+        line: 255
+      - name: CreateTime
+        type: int64
+        column: create_time
+        json: create_time
+        comment: 下单时间
+        line: 256
+      - name: PayTs
+        type: int64
+        column: pay_ts
+        json: pay_ts
+        comment: 支付时间
+        line: 257
+      - name: DeviceTs
+        type: int64
+        column: device_ts
+        json: device_ts
+        comment: 设备接收 1 c
+        line: 258
+      - name: ChannelTs
+        type: int64
+        column: channel_ts
+        json: channel_ts
+        comment: 冷柜货道取盒 2 d
+        line: 259
+      - name: BeginTs
+        type: int64
+        column: begin_ts
+        json: begin_ts
+        comment: 天车冷柜取盒 3 e
+        line: 260
+      - name: ArriveTs
+        type: int64
+        column: arrive_ts
+        json: arrive_ts
+        comment: 到达缓冲 4 f
+        line: 261
+      - name: BeginSendTs
+        type: int64
+        column: begin_send_ts
+        json: begin_send_ts
+        comment: 副柜开始送盒 5 g
+        line: 262
+      - name: EndSendTs
+        type: int64
+        column: end_send_ts
+        json: end_send_ts
+        comment: 送盒完成 6 h
+        line: 263
+      - name: BeginMakeTs
+        type: int64
+        column: begin_make_ts
+        json: begin_make_ts
+        comment: 开始制作 7 i
+        line: 264
+      - name: EndMakeTs
+        type: int64
+        column: end_make_ts
+        json: end_make_ts
+        comment: 制作完成 8 j
+        line: 265
+      - name: EndMakeOutTs
+        type: int64
+        column: end_make_out_ts
+        json: end_make_out_ts
+        comment: 副柜出仓 9 k
+        line: 266
+      - name: BeginPackageTs
+        type: int64
+        column: begin_package_ts
+        json: begin_package_ts
+        comment: 开始打包 11 l
+        line: 267
+      - name: EndPackageTs
+        type: int64
+        column: end_package_ts
+        json: end_package_ts
+        comment: 打包完成 12 m
+        line: 268
+      - name: BeginOutTs
+        type: int64
+        column: begin_out_ts
+        json: begin_out_ts
+        comment: 打包出餐 13 n
+        line: 269
+      - name: EndOutTs
+        type: int64
+        column: end_out_ts
+        json: end_out_ts
+        comment: 放到出餐口 14 15 o
+        line: 270
+      - name: EndTs
+        type: int64
+        column: end_ts
+        json: end_ts
+        comment: 已取走 16 p
+        line: 271
+      - name: MakeTs
+        type: int64
+        column: make_ts
+        json: make_ts
+        comment: 原始工艺时间
+        line: 272
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 273
+      - name: AppReceiveTime
+        type: int64
+        column: app_receive_time
+        json: app_receive_time
+        comment: app接单时间
+        line: 274
+  - name: ReportPointDiyHour
+    line: 278
+    comment: "select a.point_id,a.uv as show_uv,c.uv as add_cart_uv,d.uv as confirm_order_click_uv,e.uv as confirm_order_show_uv,f.uv as confirm_order_submit_uv,g.uv as pay_show_uv,h.uv as diy_wake_up_uv,i.uv as diy_pay_success_uv,j.uv as diy_call_server_success_uv"
+    fields:
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 279
+      - name: DateHour
+        type: string
+        column: date_hour
+        json: date_hour
+        comment: 日期小时
+        line: 280
+      - name: ShowUv
+        type: int32
+        column: show_uv
+        json: show_uv
+        comment: 展示uv
+        line: 281
+      - name: AddCartUv
+        type: int32
+        column: add_cart_uv
+        json: add_cart_uv
+        comment: 加购uv
+        line: 282
+      - name: ConfirmOrderClickUv
+        type: int32
+        column: confirm_order_click_uv
+        json: confirm_order_click_uv
+        comment: 确认订单点击uv
+        line: 283
+      - name: ConfirmOrderShowUv
+        type: int32
+        column: confirm_order_show_uv
+        json: confirm_order_show_uv
+        comment: 确认订单展示uv
+        line: 284
+      - name: ConfirmOrderSubmitUv
+        type: int32
+        column: confirm_order_submit_uv
+        json: confirm_order_submit_uv
+        comment: 确认订单提交uv
+        line: 285
+      - name: PayShowUv
+        type: int32
+        column: pay_show_uv
+        json: pay_show_uv
+        comment: 支付展示uv
+        line: 286
+      - name: DiyWakeUpUv
+        type: int32
+        column: diy_wake_up_uv
+        json: diy_wake_up_uv
+        comment: diy唤醒uv
+        line: 287
+      - name: DiyPaySuccessUv
+        type: int32
+        column: diy_pay_success_uv
+        json: diy_pay_success_uv
+        comment: diy支付成功uv
+        line: 288
+      - name: DiyCallServerSuccessUv
+        type: int32
+        column: diy_call_server_success_uv
+        json: diy_call_server_success_uv
+        comment: diy呼叫服务端成功uv
+        line: 289
+  - name: ReportPointDiy
+    line: 292
+    fields:
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 293
+      - name: ShowUv
+        type: int32
+        column: show_uv
+        json: show_uv
+        comment: 展示uv
+        line: 294
+      - name: AddCartUv
+        type: int32
+        column: add_cart_uv
+        json: add_cart_uv
+        comment: 加购uv
+        line: 295
+      - name: ConfirmOrderClickUv
+        type: int32
+        column: confirm_order_click_uv
+        json: confirm_order_click_uv
+        comment: 确认订单点击uv
+        line: 296
+      - name: ConfirmOrderShowUv
+        type: int32
+        column: confirm_order_show_uv
+        json: confirm_order_show_uv
+        comment: 确认订单展示uv
+        line: 297
+      - name: ConfirmOrderSubmitUv
+        type: int32
+        column: confirm_order_submit_uv
+        json: confirm_order_submit_uv
+        comment: 确认订单提交uv
+        line: 298
+      - name: PayShowUv
+        type: int32
+        column: pay_show_uv
+        json: pay_show_uv
+        comment: 支付展示uv
+        line: 299
+      - name: DiyWakeUpUv
+        type: int32
+        column: diy_wake_up_uv
+        json: diy_wake_up_uv
+        comment: diy唤醒uv
+        line: 300
+      - name: DiyPaySuccessUv
+        type: int32
+        column: diy_pay_success_uv
+        json: diy_pay_success_uv
+        comment: diy支付成功uv
+        line: 301
+      - name: DiyCallServerSuccessUv
+        type: int32
+        column: diy_call_server_success_uv
+        json: diy_call_server_success_uv
+        comment: diy呼叫服务端成功uv
+        line: 302
+  - name: ReportPointDiyV4
+    line: 304
+    fields:
+      - name: MenuUv
+        type: int32
+        column: menu_uv
+        json: menu_uv
+        comment: 菜单uv
+        line: 305
+      - name: AddCarUv
+        type: int32
+        column: add_car_uv
+        json: add_car_uv
+        comment: 加购uv
+        line: 306
+      - name: SubmitOrderUv
+        type: int32
+        column: submit_order_uv
+        json: submit_order_uv
+        comment: 提交订单uv
+        line: 307
+      - name: FinishPayUv
+        type: int32
+        column: finish_pay_uv
+        json: finish_pay_uv
+        comment: 完成支付uv
+        line: 308
+      - name: OrderSource
+        type: int32
+        column: order_source
+        json: order_source
+        comment: order_source
+        line: 309
+      - name: IsNewUser
+        type: int32
+        column: is_new_user
+        json: is_new_user
+        comment: "0:老用户 1新用户"
+        line: 310
+  - name: ApiStateLog
+    line: 313
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        comment: 主键
+        line: 314
+      - name: Day
+        type: int32
+        column: day
+        json: day
+        line: 315
+      - name: Os
+        type: int32
+        json: os
+        comment: "操作系统平台 1:android app 2:ios app 3:点餐屏 4:小程序 5：取餐屏"
+        line: 316
+      - name: AppName
+        type: string
+        json: app_name
+        comment: app名称
+        line: 317
+      - name: AppVersion
+        type: string
+        json: app_version
+        comment: app版本
+        line: 318
+      - name: DeviceId
+        type: string
+        json: device_id
+        comment: 设备id--取餐屏/点餐屏（imei）android app(androidId)/ios app（idfa）
+        line: 319
+      - name: Uid
+        type: string
+        json: uid
+        comment: "用户id 未登录传\"0\",点餐屏传一个点餐流程的唯一id（菜单首页设备在菜单内每隔1分钟不点击生成一个，广告首页开始点餐生产一个）"
+        line: 320
+      - name: PointId
+        type: string
+        json: point_id
+        comment: 点位id 可为空
+        line: 321
+      - name: DeviceNo
+        type: string
+        json: device_no
+        comment: 设备取餐屏/点餐屏编号 可为空
+        line: 322
+      - name: Network
+        type: string
+        json: network
+        comment: 网络 3g、4g、5g、wifi
+        line: 323
+      - name: SessionId
+        type: string
+        json: session_id
+        comment: 会话id 每次冷启动生成一个 唯一
+        line: 324
+      - name: DeviceBrand
+        type: string
+        json: device_brand
+        comment: 手机品牌
+        line: 325
+      - name: DeviceCarrier
+        type: int32
+        json: device_carrier
+        comment: "手机运营商 1:移动 2:联通 3:电信 4:其他"
+        line: 326
+      - name: DeviceMode
+        type: string
+        json: device_mode
+        comment: 手机型号
+        line: 327
+      - name: DeviceManu
+        type: string
+        json: device_manu
+        comment: 手机厂商
+        line: 328
+      - name: ScreenSize
+        type: string
+        json: screen_size
+        comment: 屏幕尺寸
+        line: 329
+      - name: ScreenResolution
+        type: string
+        json: screen_resolution
+        comment: 屏幕分辨率
+        line: 330
+      - name: AppChannel
+        type: string
+        json: app_channel
+        comment: app安卓渠道 手动安装填system
+        line: 331
+      - name: Page
+        type: string
+        json: page
+        comment: 页面名称 自定义p0
+        line: 332
+      - name: Area
+        type: string
+        json: area
+        comment: 事件所绑定的位置，一般为所在页面的某个区域，如果页面简单，也可以不用区域 自定义a0
+        line: 333
+      - name: Event
+        type: string
+        json: event
+        comment: 事件唯一标识 p0a0e1
+        line: 334
+      - name: Action
+        type: string
+        json: action
+        comment: click、show、diy
+        line: 335
+      - name: LogId
+        type: string
+        json: log_id
+        comment: 日志唯一ID，用于1天内判重
+        line: 336
+      - name: OrderNo
+        type: string
+        json: order_no
+        comment: 能拿到就传 没有时为空
+        line: 337
+      - name: EventExtra
+        type: string
+        json: event_extra
+        comment: "事件扩展字段 格式为json exp：{\"wx_open_id\":\"value1\",\"key2\":\"value2\"} 没有时传空"
+        line: 338
+      - name: EventTime
+        type: string
+        json: event_time
+        comment: 事件发生时间
+        line: 339
+      - name: ServiceTime
+        type: string
+        json: service_time
+        comment: 服务端时间
+        line: 340
+      - name: CommodityId
+        type: string
+        json: commodity_id
+        comment: 商品id
+        line: 341
+      - name: ClientIp
+        type: string
+        json: client_ip
+        comment: 客户端ip
+        line: 342
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 343
+  - name: ReportPointWeek
+    line: 351
+    comment: 周表
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 352
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 353
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 354
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 356
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 357
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 358
+      - name: AgreementProductAmount
+        type: int32
+        column: agreement_product_amount
+        json: agreement_product_amount
+        comment: 总收入(含礼品卡)-分 日表agreement_product_amount
+        line: 359
+      - name: GiftCardAmount
+        type: int32
+        column: gift_card_amount
+        json: gift_card_amount
+        comment: 礼品卡-分
+        line: 360
+      - name: TotalCost
+        type: int32
+        column: total_cost
+        json: total_cost
+        comment: 总成本-分 日表supply_stock_out_cost+supply_wms_dispose_cost+supply_sale_product_cost+活动成本
+        line: 361
+      - name: ActivityAmount
+        type: int32
+        column: activity_amount
+        json: activity_amount
+        comment: 活动抵扣-分
+        line: 362
+      - name: BillNo
+        type: string
+        column: bill_no
+        json: bill_no
+        comment: 账单编号
+        line: 363
+      - name: BeginTime
+        type: time.Time
+        column: begin_time
+        json: begin_time
+        comment: 账单开始时间周一
+        line: 364
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        comment: 账单结束时间周日
+        line: 365
+  - name: ReportPointDayV2
+    line: 373
+    comment: 新版日报
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 374
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 375
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 376
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 378
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 379
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 380
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 381
+      - name: BillNo
+        type: string
+        column: bill_no
+        json: bill_no
+        comment: 账单编号
+        line: 382
+      - name: SaleOrderNum
+        type: int32
+        column: sale_order_num
+        json: sale_order_num
+        comment: 销售订单数-销售履约商品对应的订单数
+        line: 383
+      - name: SaleProductNum
+        type: int32
+        column: sale_product_num
+        json: sale_product_num
+        comment: 销售商品数量-销售履约商品数
+        line: 384
+      - name: SalePayAmount
+        type: int32
+        column: sale_pay_amount
+        json: sale_pay_amount
+        comment: 商品实收金额-第三方支付的金额
+        line: 385
+      - name: SaleGiftCardAmount
+        type: int32
+        column: sale_gift_card_amount
+        json: sale_gift_card_amount
+        comment: 履约商品的礼品卡付款金额
+        line: 386
+      - name: SaleTicketAmount
+        type: int32
+        column: sale_ticket_amount
+        json: sale_ticket_amount
+        comment: 履约商品的优惠券金额
+        line: 387
+      - name: TotalProductCost
+        type: int32
+        column: total_product_cost
+        json: total_product_cost
+        comment: "总成本分=销售商品成本＋过期成本+手续费"
+        line: 388
+      - name: SaleProductCost
+        type: int32
+        column: sale_product_cost
+        json: sale_product_cost
+        comment: "销售商品成本=销售履约商品的投资商供货价"
+        line: 389
+      - name: ExpiredProductCost
+        type: int32
+        column: expired_product_cost
+        json: expired_product_cost
+        comment: "过期成本=过期销货出库成本＋临期炒制出库成本"
+        line: 390
+      - name: DisposeProductCost
+        type: int32
+        column: dispose_product_cost
+        json: dispose_product_cost
+        comment: "过期销货出库成本=理货员通过销货"
+        line: 391
+      - name: ImpendingProductCost
+        type: int32
+        column: impending_product_cost
+        json: impending_product_cost
+        comment: 临期炒制出库成本
+        line: 392
+      - name: TotalProfit
+        type: int32
+        column: total_profit
+        json: total_profit
+        comment: "利润=商品销售利润＋商户补贴"
+        line: 393
+      - name: SaleProfit
+        type: int32
+        column: sale_profit
+        json: sale_profit
+        comment: "商品销售利润=销售商品数的实付金额-总成本"
+        line: 394
+      - name: CompanySubsidy
+        type: int32
+        column: company_subsidy
+        json: company_subsidy
+        comment: "商户补贴=折扣活动商户分摊部分＋优惠券商户分摊部分＋礼品卡商户分摊部分"
+        line: 395
+      - name: CompanyActivity
+        type: int32
+        column: company_activity
+        json: company_activity
+        comment: 折扣活动商户分摊部分
+        line: 396
+      - name: CompanyTicket
+        type: int32
+        column: company_ticket
+        json: company_ticket
+        comment: 优惠券商户分摊部分
+        line: 397
+      - name: CompanyGiftCard
+        type: int32
+        column: company_gift_card
+        json: company_gift_card
+        comment: 礼品卡商户分摊部分
+        line: 398
+      - name: SupplyActivity
+        type: int32
+        column: supply_activity
+        json: supply_activity
+        comment: 折扣活动投资商分摊部分
+        line: 399
+      - name: SupplyTicket
+        type: int32
+        column: supply_ticket
+        json: supply_ticket
+        comment: 优惠券投资商分摊部分
+        line: 400
+      - name: SupplyGiftCard
+        type: int32
+        column: supply_gift_card
+        json: supply_gift_card
+        comment: 礼品卡投资商分摊部分
+        line: 401
+      - name: TaxPrice
+        type: int32
+        column: tax_price
+        json: tax_price
+        comment: 税
+        line: 402
+      - name: FeePriceInvestor
+        type: int32
+        column: fee_price_investor
+        json: fee_price_investor
+        comment: 支付产生的手续费-分
+        line: 403
+  - name: ReportCommodityDayV2
+    line: 411
+    comment: 商品销售日报v2
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 412
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 413
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 414
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 416
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 417
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 418
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: 商品id
+        line: 419
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: 商品名
+        line: 420
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 日期
+        line: 421
+      - name: SaleNum
+        type: int32
+        column: sale_num
+        json: sale_num
+        comment: 销售数量
+        line: 422
+      - name: ExpireNum
+        type: int32
+        column: expire_num
+        json: expire_num
+        comment: 过期数
+        line: 423
+  - name: PointReportWeekV2ByBillNo
+    line: 430
+    fields:
+      - name: BillNo
+        type: string
+        json: bill_no,omitempty
+        comment: 账单编号
+        line: 431
+      - name: BeginTime
+        type: string
+        json: begin_time,omitempty
+        comment: 账单开始时间周一
+        line: 432
+      - name: EndTime
+        type: string
+        json: end_time,omitempty
+        comment: 账单结束时间周日
+        line: 433
+      - name: PointId
+        type: int32
+        json: point_id,omitempty
+        comment: 点位id
+        line: 434
+      - name: PointName
+        type: string
+        json: point_name,omitempty
+        comment: 点位名字
+        line: 435
+      - name: SalePayAmount
+        type: int32
+        json: sale_pay_amount,omitempty
+        comment: 商品实收金额-第三方支付的金额-分
+        line: 436
+      - name: SaleGiftCardAmount
+        type: int32
+        json: sale_gift_card_amount,omitempty
+        comment: 履约商品的礼品卡付款金额
+        line: 437
+      - name: TotalProductCost
+        type: int32
+        json: total_product_cost,omitempty
+        comment: 总成本分
+        line: 438
+      - name: CompanySubsidy
+        type: int32
+        json: company_subsidy,omitempty
+        comment: 商户补贴
+        line: 439
+      - name: SupplyTotal
+        type: int32
+        json: supply_total,omitempty
+        comment: "投资商分摊=折扣活动投资商分摊部分＋优惠券投资商分摊部分＋礼品卡投资商分摊部分"
+        line: 440
+      - name: FeePriceInvestor
+        type: int32
+        json: fee_price_investor,omitempty
+        comment: 支付产生的手续费-分
+        line: 441
+  - name: AdminUserListItem
+    line: 444
+    fields:
+      - name: UserId
+        type: int64
+        json: user_id,omitempty
+        comment: 用户id
+        line: 445
+      - name: Phone
+        type: string
+        json: phone,omitempty
+        comment: 手机号
+        line: 446
+      - name: Email
+        type: string
+        json: email,omitempty
+        comment: 邮箱
+        line: 447
+      - name: CreateTime
+        type: string
+        json: create_time,omitempty
+        line: 448
+      - name: TotalOrderNum
+        type: int32
+        json: total_order_num,omitempty
+        comment: 累计订单
+        line: 449
+      - name: TotalPayPrice
+        type: int32
+        json: total_pay_price,omitempty
+        comment: 累计支付-分
+        line: 450
+      - name: LastOrderId
+        type: int64
+        json: last_order_id,omitempty
+        comment: 最近下单id
+        line: 451
+      - name: LastPointId
+        type: int32
+        json: last_point_id,omitempty
+        comment: 最近下单点位
+        line: 452
+      - name: LastPointName
+        type: string
+        json: last_point_name,omitempty
+        comment: 最近下单点位
+        line: 453
+      - name: LastOrderTime
+        type: string
+        json: last_order_time,omitempty
+        comment: 最近订单时间
+        line: 454
+      - name: LastOrderSource
+        type: int32
+        json: last_order_source,omitempty
+        comment: "最近订单来源0：小程序，1：美团外卖 2:饿了么外卖，3:异常订单，4员工餐,5:点餐屏,6:doordash,7:uber,8:grab 9:app"
+        line: 455
+      - name: FirstOrderId
+        type: int64
+        json: first_order_id,omitempty
+        line: 456
+  - name: ReportNewUserPayLog
+    table: report_new_user_pay_log
+    line: 492
+    comment: "CREATE TABLE `report_new_user_pay_log` ( `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '用户支付log', `date` date NOT NULL DEFAULT '0000-00-00' COMMENT '首次支付时间', `active_date` date NOT NULL DEFAULT '0000-00-00' COMMENT '首次注册时间', `user_id` varchar(64) DEFAULT '0' COMMENT '用户id 点餐屏卡号md5', `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '首次下单点位', `source` int(11) DEFAULT '0' COMMENT '0:点餐屏 1:app安卓 2:appIos', `version_code` int(11) DEFAULT '0' COMMENT '版本号', `first_pay_amount` int(11) DEFAULT '0' COMMENT '首单支付金额', `first_item_amount` int(11) DEFAULT '0' COMMENT '首单订单金额', `first_discount_price` int(11) DEFAULT '0' COMMENT '首单优惠金额', `total_amount_3` int(11) DEFAULT '0' COMMENT '3天内支付金额', `total_amount_7` int(11) DEFAULT '0' COMMENT '4-7天内支付金额', `total_amount_15` int(11) DEFAULT '0' COMMENT '8-15天内支付金额', `total_amount_30` int(11) DEFAULT '0' COMMENT '16-30天内支付金额', `total_amount_60` int(11) DEFAULT '0' COMMENT '31-60天内支付金额', `total_amount_90` int(11) DEFAULT '0' COMMENT '61-90天内支付金额', `total_num_3` int(11) DEFAULT '0' COMMENT '3天内支付笔数', `total_num_7` int(11) DEFAULT '0' COMMENT '4-7天内支付笔数', `total_num_15` int(11) DEFAULT '0' COMMENT '8-15天内支付笔数', `total_num_30` int(11) DEFAULT '0' COMMENT '16-30天内支付笔数', `total_num_60` int(11) DEFAULT '0' COMMENT '21-60天内支付笔数', `total_num_90` int(11) DEFAULT '0' COMMENT '61-90天内支付笔数', `last_pay_time` date NOT NULL DEFAULT '0000-00-00' COMMENT '最后支付时间', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `uk_unionid` (`date`,`user_id`), KEY `idx-point` (`point_id`), KEY `idx-user-id` (`user_id`), KEY `idx-pay-time` (`last_pay_time`) ) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='用户新客支付统计表';"
+    fields:
+      - name: Id
+        type: int64
+        json: id,omitempty
+        line: 493
+      - name: Date
+        type: string
+        json: date,omitempty
+        line: 494
+      - name: ActiveDate
+        type: string
+        json: active_date,omitempty
+        line: 495
+      - name: UserId
+        type: string
+        json: user_id,omitempty
+        line: 496
+      - name: PointId
+        type: int32
+        json: point_id,omitempty
+        line: 497
+      - name: Source
+        type: int32
+        json: source,omitempty
+        line: 498
+      - name: VersionCode
+        type: string
+        json: version_code,omitempty
+        line: 499
+      - name: FirstPayAmount
+        type: int32
+        json: first_pay_amount,omitempty
+        line: 500
+      - name: FirstPayNum
+        type: int32
+        json: first_pay_num,omitempty
+        line: 501
+      - name: FirstItemAmount
+        type: int32
+        json: first_item_amount,omitempty
+        line: 502
+      - name: FirstDiscountPrice
+        type: int32
+        json: first_discount_price,omitempty
+        line: 503
+      - name: TotalAmount3
+        type: int32
+        json: total_amount3,omitempty
+        line: 504
+      - name: TotalAmount7
+        type: int32
+        json: total_amount7,omitempty
+        line: 505
+      - name: TotalAmount15
+        type: int32
+        json: total_amount15,omitempty
+        line: 506
+      - name: TotalAmount30
+        type: int32
+        json: total_amount30,omitempty
+        line: 507
+      - name: TotalAmount60
+        type: int32
+        json: total_amount60,omitempty
+        line: 508
+      - name: TotalAmount90
+        type: int32
+        json: total_amount90,omitempty
+        line: 509
+      - name: TotalNum3
+        type: int32
+        json: total_num3,omitempty
+        line: 510
+      - name: TotalNum7
+        type: int32
+        json: total_num7,omitempty
+        line: 511
+      - name: TotalNum15
+        type: int32
+        json: total_num15,omitempty
+        line: 512
+      - name: TotalNum30
+        type: int32
+        json: total_num30,omitempty
+        line: 513
+      - name: TotalNum60
+        type: int32
+        json: total_num60,omitempty
+        line: 514
+      - name: TotalNum90
+        type: int32
+        json: total_num90,omitempty
+        line: 515
+      - name: TotalAmount
+        type: int32
+        json: total_amount,omitempty
+        line: 516
+      - name: TotalNum
+        type: int32
+        json: total_num,omitempty
+        line: 517
+      - name: LastPayTime
+        type: string
+        json: last_pay_time,omitempty
+        line: 518
+      - name: CreateTime
+        type: string
+        json: create_time,omitempty
+        line: 519
+      - name: UpdateTime
+        type: string
+        json: update_time,omitempty
+        line: 520
+    methods:
+      - name: TableName
+        returns: string
+        value: report_new_user_pay_log
+        line: 523
+  - name: ReportUserPayLog
+    table: report_user_pay_log
+    line: 546
+    comment: "CREATE TABLE `report_user_pay_log` ( `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '用户支付log', `date` date NOT NULL DEFAULT '0000-00-00' COMMENT '支付时间', `user_id` varchar(64) DEFAULT '0' COMMENT '用户id 点餐屏卡号md5', `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '首次下单点位', `soucre` int(11) DEFAULT '0' COMMENT '0:点餐屏 1:app安卓 2:appIos', `version_code` int(11) DEFAULT '0' COMMENT '版本号', `pay_amount` int(11) DEFAULT '0' COMMENT '支付金额', `pay_num` int(11) DEFAULT '0' COMMENT '当日支付笔数', `is_new` int(11) DEFAULT '0' COMMENT '1:新客 2:30天内支付用户,3:上月支付用户，4:历史用户', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `uk_unionid` (`date`,`user_id`), KEY `idx-point` (`point_id`), KEY `idx-user-id` (`user_id`) ) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='用户支付统计表'; alter table report_user_pay_log add COLUMN `first_pay_sub` int(11) DEFAULT '0' COMMENT '距离首单天数'; alter table report_user_pay_log add COLUMN  `last_pay_sub` int(11) DEFAULT '0' COMMENT '距离上笔订单天数';"
+    fields:
+      - name: Id
+        type: int64
+        json: id,omitempty
+        line: 547
+      - name: Date
+        type: string
+        json: date,omitempty
+        line: 548
+      - name: UserId
+        type: string
+        json: user_id,omitempty
+        line: 549
+      - name: PointId
+        type: int32
+        json: point_id,omitempty
+        line: 550
+      - name: Source
+        type: int32
+        json: source,omitempty
+        line: 551
+      - name: VersionCode
+        type: string
+        json: version_code,omitempty
+        line: 552
+      - name: PayAmount
+        type: int32
+        json: pay_amount,omitempty
+        line: 553
+      - name: PayNum
+        type: int32
+        json: pay_num,omitempty
+        line: 554
+      - name: IsNew
+        type: int32
+        json: is_new,omitempty
+        comment: "1:新客 2:30天内支付用户,3:上月支付用户，4:历史用户 5:无法区分的点餐屏用户"
+        line: 555
+      - name: FirstPaySub
+        type: int32
+        json: first_pay_sub,omitempty
+        line: 556
+      - name: LastPaySub
+        type: int32
+        json: last_pay_sub,omitempty
+        line: 557
+      - name: CreateTime
+        type: string
+        json: create_time,omitempty
+        line: 558
+      - name: UpdateTime
+        type: string
+        json: update_time,omitempty
+        line: 559
+    methods:
+      - name: TableName
+        returns: string
+        value: report_user_pay_log
+        line: 562
+  - name: ReportNewUserCommodityPayLog
+    table: report_new_user_commodity_pay_log
+    line: 585
+    comment: "CREATE TABLE `report_new_user_commodity_pay_log` ( `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '用户支付log', `date` date NOT NULL DEFAULT '0000-00-00' COMMENT '首次支付时间', `user_id` varchar(64) CHARACTER SET utf8 DEFAULT '0' COMMENT '用户id 点餐屏卡号md5', `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '首次下单点位', `source` int(11) DEFAULT '0' COMMENT '0:点餐屏 1:app安卓 2:appIos', `commodity_id` int(11) DEFAULT '0' COMMENT '商品id', `first_sale_num` int(11) DEFAULT '0' COMMENT '购买数量', `total_num` int(11) DEFAULT '0' COMMENT '总计', `last_pay_time` date NOT NULL DEFAULT '0000-00-00' COMMENT '最后购买时间', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `uk_unionid` (`date`,`user_id`,`commodity_id`), KEY `idx-point` (`point_id`), KEY `idx-user-id` (`user_id`), KEY `idx-commodity_id` (`commodity_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='用户新客商品统计表';"
+    fields:
+      - name: Id
+        type: int64
+        json: id,omitempty
+        line: 586
+      - name: Date
+        type: string
+        json: date,omitempty
+        line: 587
+      - name: UserId
+        type: string
+        json: user_id,omitempty
+        line: 588
+      - name: PointId
+        type: int32
+        json: point_id,omitempty
+        line: 589
+      - name: Source
+        type: int32
+        json: source,omitempty
+        line: 590
+      - name: CommodityId
+        type: int32
+        json: commodity_id,omitempty
+        line: 591
+      - name: FirstSaleNum
+        type: int32
+        json: first_sale_num,omitempty
+        line: 592
+      - name: TotalNum
+        type: int32
+        json: total_num,omitempty
+        line: 593
+      - name: LastPayTime
+        type: string
+        json: last_pay_time,omitempty
+        line: 594
+      - name: CreateTime
+        type: time.Time
+        json: create_time,omitempty
+        line: 595
+      - name: UpdateTime
+        type: time.Time
+        json: update_time,omitempty
+        line: 596
+    methods:
+      - name: TableName
+        returns: string
+        value: report_new_user_commodity_pay_log
+        line: 599
+  - name: ReportUserCommodityPayLog
+    table: report_user_commodity_pay_log
+    line: 621
+    comment: "CREATE TABLE `report_user_commodity_pay_log` ( `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '用户支付log', `date` date NOT NULL DEFAULT '0000-00-00' COMMENT '购买时间', `user_id` varchar(64) CHARACTER SET utf8 DEFAULT '0' COMMENT '用户id 点餐屏卡号md5', `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '首次下单点位', `source` int(11) DEFAULT '0' COMMENT '0：小程序，1：美团外卖 2:饿了么外卖，3:异常订单，4员工餐,5:点餐屏,6:doordash,7:uber,8:grab 9:app', `commodity_id` int(11) DEFAULT '0' COMMENT '商品id', `sale_num` int(11) DEFAULT '0' COMMENT '购买数量', `is_new` int(11) DEFAULT '0' COMMENT '1:新购买 2:重复购买 3:外卖,4:其他无用户id', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `uk_unionid` (`date`,`point_id`,`user_id`,`commodity_id`), KEY `idx-point` (`point_id`), KEY `idx-user-cid` (`user_id`,`commodity_id`), KEY `idx-commodity_id` (`commodity_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='用户购买商品表';"
+    fields:
+      - name: Id
+        type: int64
+        json: id,omitempty
+        line: 622
+      - name: Date
+        type: string
+        json: date,omitempty
+        line: 623
+      - name: UserId
+        type: string
+        json: user_id,omitempty
+        line: 624
+      - name: PointId
+        type: int32
+        json: point_id,omitempty
+        line: 625
+      - name: Source
+        type: int32
+        json: source,omitempty
+        line: 626
+      - name: CommodityId
+        type: int32
+        json: commodity_id,omitempty
+        line: 627
+      - name: SaleNum
+        type: int32
+        json: sale_num,omitempty
+        line: 628
+      - name: IsNew
+        type: int32
+        json: is_new,omitempty
+        line: 629
+      - name: IsNewUser
+        type: int32
+        json: is_new_user,omitempty
+        line: 630
+      - name: CreateTime
+        type: time.Time
+        json: create_time,omitempty
+        line: 631
+      - name: UpdateTime
+        type: time.Time
+        json: update_time,omitempty
+        line: 632
+    methods:
+      - name: TableName
+        returns: string
+        value: report_user_commodity_pay_log
+        line: 635
+  - name: ReportCommodityPayLog
+    table: report_commodity_pay_log
+    line: 663
+    comment: "CREATE TABLE `report_commodity_pay_log` ( `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '用户支付log', `date` date NOT NULL DEFAULT '0000-00-00' COMMENT '日期', `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位', `source` int(11) DEFAULT '0' COMMENT '0：小程序，1：美团外卖 2:饿了么外卖，3:异常订单，4员工餐,5:点餐屏,6:doordash,7:uber,8:grab 9:app', `commodity_id` int(11) DEFAULT '0' COMMENT '商品id', `commodity_name` varchar(64) NOT NULL DEFAULT '' COMMENT '商品名称', `new_sale_num` int(11) DEFAULT '0' COMMENT '新客购买数量', `new_sale_user_num` int(11) DEFAULT '0' COMMENT '新客购买人数', `old_sale_num` int(11) DEFAULT '0' COMMENT '老客购买数量', `old_sale_user_num` int(11) DEFAULT '0' COMMENT '老客购买人数', `first_sale_num` int(11) DEFAULT '0' COMMENT '新购买数量', `first_sale_user_num` int(11) DEFAULT '0' COMMENT '新购买人数', `repeat_sale_num` int(11) DEFAULT '0' COMMENT '重复购买数量', `repeat_sale_user_num` int(11) DEFAULT '0' COMMENT '重复购买人数', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `uk_unionid` (`date`,`point_id`,`commodity_id`), KEY `idx-point` (`point_id`), KEY `idx-commodity_id` (`commodity_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='用户商品统计表';"
+    fields:
+      - name: Id
+        type: int64
+        json: id,omitempty
+        line: 664
+      - name: Date
+        type: string
+        json: date,omitempty
+        line: 665
+      - name: PointId
+        type: int32
+        json: point_id,omitempty
+        line: 666
+      - name: Source
+        type: int32
+        json: source,omitempty
+        line: 667
+      - name: CommodityId
+        type: int32
+        json: commodity_id,omitempty
+        line: 668
+      - name: CommodityName
+        type: string
+        json: commodity_name,omitempty
+        line: 669
+      - name: NewSaleNum
+        type: int32
+        json: new_sale_num,omitempty
+        line: 670
+      - name: NewSaleUserNum
+        type: int32
+        json: new_sale_user_num,omitempty
+        line: 671
+      - name: OldSaleNum
+        type: int32
+        json: old_sale_num,omitempty
+        line: 672
+      - name: OldSaleUserNum
+        type: int32
+        json: old_sale_user_num,omitempty
+        line: 673
+      - name: FirstSaleNum
+        type: int32
+        json: first_sale_num,omitempty
+        line: 674
+      - name: FirstSaleUserNum
+        type: int32
+        json: first_sale_user_num,omitempty
+        line: 675
+      - name: RepeatSaleNum
+        type: int32
+        json: repeat_sale_num,omitempty
+        line: 676
+      - name: RepeatSaleUserNum
+        type: int32
+        json: repeat_sale_user_num,omitempty
+        line: 677
+      - name: CreateTime
+        type: string
+        json: create_time,omitempty
+        line: 678
+      - name: UpdateTime
+        type: string
+        json: update_time,omitempty
+        line: 679
+    methods:
+      - name: TableName
+        returns: string
+        value: report_commodity_pay_log
+        line: 682
+  - name: ReportPointDayV3
+    table: report_point_day_v3
+    line: 686
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 687
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 688
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 689
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 691
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 692
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 693
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 694
+      - name: OrderNum
+        type: int32
+        column: order_num
+        json: order_num
+        comment: 已支付订单数
+        line: 695
+      - name: ProductNum
+        type: int32
+        column: product_num
+        json: product_num
+        comment: "销售商品数=已支付订单的商品数:只统计售价大于0的商品数"
+        line: 696
+      - name: SaleOutProductNum
+        type: int32
+        column: sale_out_product_num
+        json: sale_out_product_num
+        comment: "销售出库商品数:C1+C2+C7只统计售价>0的商品数"
+        line: 697
+      - name: BuOutProductNum
+        type: int32
+        column: bu_out_product_num
+        json: bu_out_product_num
+        comment: "补单出库商品数:C3+C4+C5+C6只统计售价>0的商品数"
+        line: 698
+      - name: TotalIncome
+        type: int32
+        column: total_income
+        json: total_income
+        comment: "'收入合计:正常收入+异常收入-退款'"
+        line: 699
+      - name: PayAmount
+        type: int32
+        column: pay_amount
+        json: pay_amount
+        comment: "'实付营业额=订单支付商品实付金额=第三方支付的金额'"
+        line: 700
+      - name: NormalIncome
+        type: int32
+        column: normal_income
+        json: normal_income
+        comment: "正常收入:C1+C2+C7的（实付金额（含税）-税）总和"
+        line: 701
+      - name: ErrorIncome
+        type: int32
+        column: error_income
+        json: error_income
+        comment: 异常收入pay_amount-normal_income
+        line: 702
+      - name: RefundAmount
+        type: int32
+        column: refund_amount
+        json: refund_amount
+        comment: "退款:当天退款+取消订单退款的总和（去掉退税款部分"
+        line: 703
+      - name: TotalProductCost
+        type: int32
+        column: total_product_cost
+        json: total_product_cost
+        comment: "商品成本合计:下面6个加起来"
+        line: 704
+      - name: SaleOutProductCost
+        type: int32
+        column: sale_out_product_cost
+        json: sale_out_product_cost
+        comment: "正常出库商品成本:(C1+C2)*基础供货价"
+        line: 705
+      - name: BuOutProductCost
+        type: int32
+        column: bu_out_product_cost
+        json: bu_out_product_cost
+        comment: "异常出库商品成本:(C3+C4+C5+C6)*基础供货价"
+        line: 706
+      - name: TestProductCost
+        type: int32
+        column: test_product_cost
+        json: test_product_cost
+        comment: "测试成本:(F1+F2+F3+F4+F5+F6）*基础供货价"
+        line: 707
+      - name: ExpiredProductCost
+        type: int32
+        column: expired_product_cost
+        json: expired_product_cost
+        comment: "'过期成本:D1*基础供货价'"
+        line: 708
+      - name: WornProductCost
+        type: int32
+        column: worn_product_cost
+        json: worn_product_cost
+        comment: "'破损及其他成本:D2+D3)*基础供货价'"
+        line: 709
+      - name: ImpendingProductCost
+        type: int32
+        column: impending_product_cost
+        json: impending_product_cost
+        comment: "临期炒制成本:(G1+G2+G3+G4+G5+G6)*基础供货价"
+        line: 710
+      - name: GrossProfit
+        type: int32
+        column: gross_profit
+        json: gross_profit
+        comment: "毛利:收入合计-商品成本合计"
+        line: 711
+      - name: GiftCardAmount
+        type: int32
+        column: gift_card_amount
+        json: gift_card_amount
+        comment: "礼品卡消费:支付成功订单的礼品卡抵扣"
+        line: 712
+      - name: TicketAmount
+        type: int32
+        column: ticket_amount
+        json: ticket_amount
+        comment: "优惠券消费:支付成功订单的优惠券抵扣"
+        line: 713
+      - name: ActivityAmount
+        type: int32
+        column: activity_amount
+        json: activity_amount
+        comment: "折扣活动:支付成功订单的折扣活动抵扣"
+        line: 714
+      - name: SupplyTotalProductCost
+        type: int32
+        column: supply_total_product_cost
+        json: supply_total_product_cost
+        comment: "投资商成本合计:下面3个相加"
+        line: 715
+      - name: SupplySaleOutProductCost
+        type: int32
+        column: supply_sale_out_product_cost
+        json: supply_sale_out_product_cost
+        comment: "投资商正常出库商品成本:C1+C2+C7)*投资商供货价"
+        line: 716
+      - name: SupplyExpiredProductCost
+        type: int32
+        column: supply_expired_product_cost
+        json: supply_expired_product_cost
+        comment: "过期成本:D1*投资商供货价"
+        line: 717
+      - name: SupplyImpendingProductCost
+        type: int32
+        column: supply_impending_product_cost
+        json: supply_impending_product_cost
+        comment: "临期炒制成本:(G1+G2+G3+G4+G5+G6)*投资商供货价"
+        line: 718
+      - name: SupplyGrossProfit
+        type: int32
+        column: supply_gross_profit
+        json: supply_gross_profit
+        comment: "投资商毛利:normal_income-supply_total_product_cost+company_activity+company_ticket+company_gift_card-fee_price_investor"
+        line: 719
+      - name: CompanyActivity
+        type: int32
+        column: company_activity
+        json: company_activity
+        comment: 折扣活动商户分摊部分
+        line: 720
+      - name: CompanyTicket
+        type: int32
+        column: company_ticket
+        json: company_ticket
+        comment: 优惠券商户分摊部分
+        line: 721
+      - name: CompanyGiftCard
+        type: int32
+        column: company_gift_card
+        json: company_gift_card
+        comment: 礼品卡商户分摊部分
+        line: 722
+      - name: FeePriceInvestor
+        type: int32
+        column: fee_price_investor
+        json: fee_price_investor
+        comment: 支付产生的手续费-分
+        line: 723
+      - name: BaseScores
+        type: int32
+        column: base_scores
+        json: base_scores
+        comment: 使用基础积分数
+        line: 724
+      - name: MemberScores
+        type: int32
+        column: member_scores
+        json: member_scores
+        comment: 使用会员积分数
+        line: 725
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_day_v3
+        line: 728
+  - name: ReportPointDayActionV3
+    table: report_point_day_action_v3
+    line: 732
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 733
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 734
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 735
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 737
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 738
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 739
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 740
+      - name: ExceptionNum
+        type: int32
+        column: exception_num
+        json: exception_num
+        comment: 异常次数
+        line: 741
+      - name: AvgExceptionTime
+        type: float32
+        column: avg_exception_time
+        json: avg_exception_time
+        comment: 平均异常处理时间
+        line: 742
+      - name: MaxExceptionTime
+        type: int32
+        column: max_exception_time
+        json: max_exception_time
+        comment: 最大异常处理时间
+        line: 743
+      - name: ErrOrderNum
+        type: int32
+        column: err_order_num
+        json: err_order_num
+        comment: 异常订单数
+        line: 744
+      - name: LastErrOrderNum
+        type: int32
+        column: last_err_order_num
+        json: last_err_order_num
+        comment: 环比上周异常订单数
+        line: 745
+      - name: ErrProductNum
+        type: int32
+        column: err_product_num
+        json: err_product_num
+        comment: 异常商品数
+        line: 746
+      - name: ErrOrderAmount
+        type: int32
+        column: err_order_amount
+        json: err_order_amount
+        comment: 异常订单营业额
+        line: 747
+      - name: OrderNum
+        type: int32
+        column: order_num
+        json: order_num
+        comment: 下单总数
+        line: 748
+      - name: PayNum
+        type: int32
+        column: pay_num
+        json: pay_num
+        comment: 订单支付完成数量
+        line: 749
+      - name: ScreenOrderNum
+        type: int32
+        column: screen_order_num
+        json: screen_order_num
+        comment: 点餐屏下单数量
+        line: 750
+      - name: AppOrderNum
+        type: int32
+        column: app_order_num
+        json: app_order_num
+        comment: app下单数量
+        line: 751
+      - name: AvgOrderProductNum
+        type: float32
+        column: avg_order_product_num
+        json: avg_order_product_num
+        comment: 订单平均商品数量
+        line: 752
+      - name: OneBoxNum
+        type: int32
+        column: one_box_num
+        json: one_box_num
+        comment: 只有1个盒菜的订单数
+        line: 753
+      - name: HeatProductNum
+        type: int32
+        column: heat_product_num
+        json: heat_product_num
+        comment: F1商品制作数量
+        line: 754
+      - name: MicrowaveProductNum
+        type: int32
+        column: microwave_product_num
+        json: microwave_product_num
+        comment: 微波仓商品炒制次数
+        line: 755
+      - name: ShowUv
+        type: int32
+        column: show_uv
+        json: show_uv
+        comment: 菜单显示uv
+        line: 756
+      - name: AddCartUv
+        type: int32
+        column: add_cart_uv
+        json: add_cart_uv
+        comment: 加购uv
+        line: 757
+      - name: ConfirmOrderClickUv
+        type: int32
+        column: confirm_order_click_uv
+        json: confirm_order_click_uv
+        comment: 确认订单点击uv
+        line: 758
+      - name: PayShowUv
+        type: int32
+        column: pay_show_uv
+        json: pay_show_uv
+        comment: 下单成功uv
+        line: 759
+      - name: DiyCallServerSuccessUv
+        type: int32
+        column: diy_call_server_success_uv
+        json: diy_call_server_success_uv
+        comment: 支付成功uv
+        line: 760
+      - name: OnePackNum
+        type: int32
+        column: one_pack_num
+        json: one_pack_num
+        comment: 只有1个包裹的订单数
+        line: 761
+      - name: AvgPayTime
+        type: float32
+        column: avg_pay_time
+        json: avg_pay_time
+        comment: 订单平均完成支付时间
+        line: 762
+      - name: AvgCookTime
+        type: float32
+        column: avg_cook_time
+        json: avg_cook_time
+        comment: 订单平均出餐时间
+        line: 763
+      - name: MaxCookTime
+        type: int32
+        column: max_cook_time
+        json: max_cook_time
+        comment: 订单最大出餐时间
+        line: 764
+      - name: WechatOrderNum
+        type: int32
+        column: wechat_order_num
+        json: wechat_order_num
+        comment: 小程序下单数量
+        line: 765
+      - name: TakeawayOrderNum
+        type: int32
+        column: takeaway_order_num
+        json: takeaway_order_num
+        comment: 外卖数
+        line: 766
+      - name: InventoryTotal
+        type: int32
+        column: inventory_total
+        json: inventory_total
+        comment: "总库存(包含销货,补单,测试订单等)"
+        line: 767
+      - name: InventorySales
+        type: int32
+        column: inventory_sales
+        json: inventory_sales
+        comment: 销售数量(订单销售商品数)
+        line: 768
+      - name: InventoryDispose
+        type: int32
+        column: inventory_dispose
+        json: inventory_dispose
+        comment: 销货出库
+        line: 769
+      - name: InventoryRemain
+        type: int32
+        column: inventory_remain
+        json: inventory_remain
+        comment: 剩余库存
+        line: 770
+      - name: ScreenPayOrderNum
+        type: int32
+        column: screen_pay_order_num
+        json: screen_pay_order_num
+        comment: 点餐屏下单数量-支付成功
+        line: 771
+      - name: AppPayOrderNum
+        type: int32
+        column: app_pay_order_num
+        json: app_pay_order_num
+        comment: app下单数量-支付成功
+        line: 772
+      - name: WechatPayOrderNum
+        type: int32
+        column: wechat_pay_order_num
+        json: wechat_pay_order_num
+        comment: 小程序下单数量-支付成功
+        line: 773
+      - name: TakeawayPayOrderNum
+        type: int32
+        column: takeaway_pay_order_num
+        json: takeaway_pay_order_num
+        comment: 剩余库存-支付成功
+        line: 774
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_day_action_v3
+        line: 777
+  - name: ReportPointHourV4
+    table: report_point_hour_v4
+    line: 781
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 782
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 783
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 784
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 786
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 787
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 788
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 789
+      - name: Hour
+        type: int32
+        column: hour
+        json: hour
+        comment: 小时
+        line: 790
+      - name: OrderSource
+        type: int32
+        column: order_source
+        json: order_source
+        comment: "订单来源0：小程序,5:点餐屏,8:grab 9:app"
+        line: 791
+      - name: IsNewUser
+        type: int32
+        column: is_new_user
+        json: is_new_user
+        comment: "0:老用户 1新用户"
+        line: 792
+      - name: OrderNum
+        type: int32
+        column: order_num
+        json: order_num
+        comment: 已支付订单数
+        line: 793
+      - name: PayAmount
+        type: int32
+        column: pay_amount
+        json: pay_amount
+        comment: 实付收入（含税）
+        line: 794
+      - name: RefundAmount
+        type: int32
+        column: refund_amount
+        json: refund_amount
+        comment: 退款金额
+        line: 795
+      - name: ProductNum
+        type: int32
+        column: product_num
+        json: product_num
+        comment: "销售商品数=已支付订单的商品数:只统计售价大于0的商品数"
+        line: 796
+      - name: AgreementOrderNum
+        type: int32
+        column: agreement_order_num
+        json: agreement_order_num
+        comment: 履约订单数C1+C2+C7
+        line: 797
+      - name: AgreementProductNum
+        type: int32
+        column: agreement_product_num
+        json: agreement_product_num
+        comment: "履约商品数:C1+C2+C7只统计售价>0的商品数"
+        line: 798
+      - name: AgreementIncome
+        type: int32
+        column: agreement_income
+        json: agreement_income
+        comment: "履约实付收入（含税）:C1+C2+C7总和"
+        line: 799
+      - name: AddCarUv
+        type: int32
+        column: add_car_uv
+        json: add_car_uv
+        comment: 加购uv
+        line: 800
+      - name: MenuUv
+        type: int32
+        column: menu_uv
+        json: menu_uv
+        comment: 菜单uv
+        line: 801
+      - name: SubmitOrderUv
+        type: int32
+        column: submit_order_uv
+        json: submit_order_uv
+        comment: 提交订单uv
+        line: 802
+      - name: FinishPayUv
+        type: int32
+        column: finish_pay_uv
+        json: finish_pay_uv
+        comment: 完成支付uv
+        line: 803
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_hour_v4
+        line: 806
+  - name: ReportPointDayV4
+    table: report_point_day_v4
+    line: 810
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 811
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 812
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 813
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 815
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 816
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 817
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 818
+      - name: OrderSource
+        type: int32
+        column: order_source
+        json: order_source
+        comment: "订单来源0：小程序,5:点餐屏,8:grab 9:app"
+        line: 819
+      - name: IsNewUser
+        type: int32
+        column: is_new_user
+        json: is_new_user
+        comment: "0:老用户 1新用户"
+        line: 820
+      - name: OrderNum
+        type: int32
+        column: order_num
+        json: order_num
+        comment: 已支付订单数
+        line: 821
+      - name: PayAmount
+        type: int32
+        column: pay_amount
+        json: pay_amount
+        comment: 实付收入（含税）
+        line: 822
+      - name: RefundAmount
+        type: int32
+        column: refund_amount
+        json: refund_amount
+        comment: 退款金额
+        line: 823
+      - name: ProductNum
+        type: int32
+        column: product_num
+        json: product_num
+        comment: "销售商品数=已支付订单的商品数:只统计售价大于0的商品数"
+        line: 824
+      - name: AgreementOrderNum
+        type: int32
+        column: agreement_order_num
+        json: agreement_order_num
+        comment: 履约订单数C1+C2+C7
+        line: 825
+      - name: AgreementProductNum
+        type: int32
+        column: agreement_product_num
+        json: agreement_product_num
+        comment: "履约商品数:C1+C2+C7只统计售价>0的商品数"
+        line: 826
+      - name: AgreementIncome
+        type: int32
+        column: agreement_income
+        json: agreement_income
+        comment: "履约实付收入（含税）:C1+C2+C7总和"
+        line: 827
+      - name: AddCarUv
+        type: int32
+        column: add_car_uv
+        json: add_car_uv
+        comment: 加购uv
+        line: 828
+      - name: MenuUv
+        type: int32
+        column: menu_uv
+        json: menu_uv
+        comment: 菜单uv
+        line: 829
+      - name: SubmitOrderUv
+        type: int32
+        column: submit_order_uv
+        json: submit_order_uv
+        comment: 提交订单uv
+        line: 830
+      - name: FinishPayUv
+        type: int32
+        column: finish_pay_uv
+        json: finish_pay_uv
+        comment: 完成支付uv
+        line: 831
+      - name: ErrorProductNum
+        type: int32
+        column: error_product_num
+        json: error_product_num
+        comment: 异常商品数
+        line: 832
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_day_v4
+        line: 835
+  - name: ReportCommodityHourV4
+    table: report_commodity_hour_v4
+    line: 840
+    comment: 销售商品小时报V4
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 841
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 842
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 843
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 845
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 846
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 847
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 848
+      - name: Hour
+        type: int32
+        column: hour
+        json: hour
+        comment: 小时
+        line: 849
+      - name: OrderSource
+        type: int32
+        column: order_source
+        json: order_source
+        comment: "订单来源0：小程序,5:点餐屏,8:grab 9:app"
+        line: 850
+      - name: IsNewUser
+        type: int32
+        column: is_new_user
+        json: is_new_user
+        comment: "0:老用户 1新用户"
+        line: 851
+      - name: CookPlace
+        type: int32
+        column: cook_place
+        json: cook_place
+        comment: 炒制方式 1 发热仓2微波3无需炒制
+        line: 852
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: 商品ID
+        line: 853
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: 商品名称
+        line: 854
+      - name: ReasonType
+        type: string
+        column: reason_type
+        json: reason_type
+        comment: 归类
+        line: 855
+      - name: Amount
+        type: int32
+        column: amount
+        json: amount
+        comment: 数量
+        line: 856
+      - name: CommodityType
+        type: int32
+        column: commodity_type
+        json: commodity_type
+        comment: 商品类型 1 盒菜 2 米饭 3 调料 4餐具
+        line: 857
+    methods:
+      - name: TableName
+        returns: string
+        value: report_commodity_hour_v4
+        line: 860
+  - name: ReportPointDayV5
+    table: report_point_day_v5
+    line: 864
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 865
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 866
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 867
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 869
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 870
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 871
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 872
+      - name: SaleOrderTotal
+        type: int32
+        column: sale_order_total
+        json: sale_order_total
+        comment: 销售订单：已支付订单数
+        line: 873
+      - name: SaleOrderScreen
+        type: int32
+        column: sale_order_screen
+        json: sale_order_screen
+        comment: 销售订单-点餐屏
+        line: 874
+      - name: SaleOrderApp
+        type: int32
+        column: sale_order_app
+        json: sale_order_app
+        comment: 销售订单-app
+        line: 875
+      - name: SaleOrderTakeaway
+        type: int32
+        column: sale_order_takeaway
+        json: sale_order_takeaway
+        comment: 销售订单-外卖
+        line: 876
+      - name: SaleProductTotal
+        type: int32
+        column: sale_product_total
+        json: sale_product_total
+        comment: 已支付订单的单独销售的商品数（包含未出库或异常的，也包含会员权益商品）
+        line: 877
+      - name: SaleProductBox
+        type: int32
+        column: sale_product_box
+        json: sale_product_box
+        comment: 盒菜
+        line: 878
+      - name: SaleProductRice
+        type: int32
+        column: sale_product_rice
+        json: sale_product_rice
+        comment: 米饭
+        line: 879
+      - name: SaleProductSeasoning
+        type: int32
+        column: sale_product_seasoning
+        json: sale_product_seasoning
+        comment: 调料
+        line: 880
+      - name: SaleProductTableware
+        type: int32
+        column: sale_product_tableware
+        json: sale_product_tableware
+        comment: 餐具
+        line: 881
+      - name: SaleProductDrink
+        type: int32
+        column: sale_product_drink
+        json: sale_product_drink
+        comment: 饮料
+        line: 882
+      - name: SaleProductDessert
+        type: int32
+        column: sale_product_dessert
+        json: sale_product_dessert
+        comment: 甜品
+        line: 883
+      - name: SaleAmountTotal
+        type: int32
+        column: sale_amount_total
+        json: sale_amount_total
+        comment: 销售额：商品实收金额+商户补贴金额
+        line: 884
+      - name: SaleAmountPay
+        type: int32
+        column: sale_amount_pay
+        json: sale_amount_pay
+        comment: 商品实收金额：商品实付金额（不含税）-会员权益销售额-退款商品的实付金额（不含税）
+        line: 885
+      - name: CompanySubsidy
+        type: int32
+        column: company_subsidy
+        json: company_subsidy
+        comment: "商户补贴金额:折扣活动商户+优惠券商户+礼品卡商户+积分使用商户-会员权益商品部分；"
+        line: 886
+      - name: CostTotal
+        type: int32
+        column: cost_total
+        json: cost_total
+        comment: "总成本=销售商品成本+支付手续费"
+        line: 887
+      - name: CostSale
+        type: int32
+        column: cost_sale
+        json: cost_sale
+        comment: "销售商品成本:（销售商品数的商品-会员权益的商品）的投资商供货价之和"
+        line: 888
+      - name: CostSaleBox
+        type: int32
+        column: cost_sale_box
+        json: cost_sale_box
+        comment: 盒菜加盟商供货价
+        line: 889
+      - name: CostSaleDrink
+        type: int32
+        column: cost_sale_drink
+        json: cost_sale_drink
+        comment: 饮料加盟商供货价
+        line: 890
+      - name: CostSaleDessert
+        type: int32
+        column: cost_sale_dessert
+        json: cost_sale_dessert
+        comment: 甜品加盟商供货价
+        line: 891
+      - name: CostSaleOther
+        type: int32
+        column: cost_sale_other
+        json: cost_sale_other
+        comment: 其他加盟商供货价
+        line: 892
+      - name: CostFee
+        type: int32
+        column: cost_fee
+        json: cost_fee
+        comment: "支付手续费:（销售商品数的商品-会员权益的商品）的支付手续费之和"
+        line: 893
+      - name: CompanyActivity
+        type: int32
+        column: company_activity
+        json: company_activity
+        comment: 折扣活动补贴（销售商品数的商品-会员权益的商品）在使用折扣活动优惠的商户承担部分
+        line: 894
+      - name: CompanyTicket
+        type: int32
+        column: company_ticket
+        json: company_ticket
+        comment: 优惠券补贴（销售商品数的商品-会员权益的商品）在使用优惠券优惠的商户承担部分
+        line: 895
+      - name: CompanyGiftCard
+        type: int32
+        column: company_gift_card
+        json: company_gift_card
+        comment: 礼品卡补贴（销售商品数的商品-会员权益的商品）在使用礼品卡优惠的商户承担部分
+        line: 896
+      - name: CompanyScores
+        type: int32
+        column: company_scores
+        json: company_scores
+        comment: 积分使用补贴（销售商品数的商品-会员权益的商品）在使用积分抵扣时商户积分抵扣部分
+        line: 897
+      - name: SaleProductMember
+        type: int32
+        column: sale_product_member
+        json: sale_product_member
+        comment: 销售商品-权益商品
+        line: 898
+      - name: SaleProductRefund
+        type: int32
+        column: sale_product_refund
+        json: sale_product_refund
+        comment: 销售商品-退款商品
+        line: 899
+      - name: SaleAmountApp
+        type: int32
+        column: sale_amount_app
+        json: sale_amount_app
+        comment: app销售额：商品实收金额+商户补贴金额
+        line: 900
+      - name: SaleAmountScreen
+        type: int32
+        column: sale_amount_screen
+        json: sale_amount_screen
+        comment: 点餐屏销售额：商品实收金额+商户补贴金额
+        line: 901
+      - name: SaleProductApp
+        type: int32
+        column: sale_product_app
+        json: sale_product_app
+        comment: app已支付订单的单独销售的商品数
+        line: 902
+      - name: SaleProductScreen
+        type: int32
+        column: sale_product_screen
+        json: sale_product_screen
+        comment: 点餐屏已支付订单的单独销售的商品数
+        line: 903
+      - name: NetsAmountPay
+        type: int32
+        column: nets_amount_pay
+        json: nets_amount_pay
+        comment: nets商品实付金额（不含税）分
+        line: 904
+      - name: AdyenAmountPay
+        type: int32
+        column: adyen_amount_pay
+        json: adyen_amount_pay
+        comment: adyen商品实付金额（不含税）分
+        line: 905
+      - name: CostPlatform
+        type: int32
+        column: cost_platform
+        json: cost_platform
+        comment: 央厨供货价
+        line: 906
+      - name: CostPlatformBox
+        type: int32
+        column: cost_platform_box
+        json: cost_platform_box
+        comment: 盒菜央厨供货价
+        line: 907
+      - name: CostPlatformDrink
+        type: int32
+        column: cost_platform_drink
+        json: cost_platform_drink
+        comment: 饮料央厨供货价
+        line: 908
+      - name: CostPlatformDessert
+        type: int32
+        column: cost_platform_dessert
+        json: cost_platform_dessert
+        comment: 甜品央厨供货价
+        line: 909
+      - name: CostPlatformOther
+        type: int32
+        column: cost_platform_other
+        json: cost_platform_other
+        comment: 其他央厨供货价
+        line: 910
+      - name: Month
+        type: string
+        column: month
+        json: month
+        comment: 月
+        line: 911
+      - name: SaleAmountBox
+        type: int32
+        column: sale_amount_box
+        json: sale_amount_box
+        comment: 盒菜销售额不含税
+        line: 912
+      - name: SaleAmountDrink
+        type: int32
+        column: sale_amount_drink
+        json: sale_amount_drink
+        comment: 饮料销售额不含税
+        line: 913
+      - name: SaleAmountDessert
+        type: int32
+        column: sale_amount_dessert
+        json: sale_amount_dessert
+        comment: 甜品销售额不含税
+        line: 914
+      - name: SaleAmountOther
+        type: int32
+        column: sale_amount_other
+        json: sale_amount_other
+        comment: 其他销售额不含税
+        line: 915
+      - name: InvestorActivity
+        type: int32
+        column: investor_activity
+        json: investor_activity
+        comment: "A2: 折扣活动补贴（销售商品数的商品-会员权益的商品）在使用折扣活动优惠的投资商承担部分"
+        line: 916
+      - name: InvestorTicket
+        type: int32
+        column: investor_ticket
+        json: investor_ticket
+        comment: "A2: 优惠券补贴（销售商品数的商品-会员权益的商品）在使用优惠券优惠的投资商承担部分"
+        line: 917
+      - name: InvestorGiftCard
+        type: int32
+        column: investor_gift_card
+        json: investor_gift_card
+        comment: "A2: 礼品卡补贴（销售商品数的商品-会员权益的商品）在使用礼品卡优惠的投资商承担部分"
+        line: 918
+      - name: InvestorScores
+        type: int32
+        column: investor_scores
+        json: investor_scores
+        comment: "A2: 积分使用补贴（销售商品数的商品-会员权益的商品）在使用积分抵扣时投资商积分抵扣部分"
+        line: 919
+      - name: ProductPriceBox
+        type: int32
+        column: product_price_box
+        json: product_price_box
+        comment: "A1: 盒菜菜单价"
+        line: 920
+      - name: ProductPriceDrink
+        type: int32
+        column: product_price_drink
+        json: product_price_drink
+        comment: "A1: 饮料菜单价"
+        line: 921
+      - name: ProductPriceDessert
+        type: int32
+        column: product_price_dessert
+        json: product_price_dessert
+        comment: "A1: 甜品菜单价"
+        line: 922
+      - name: ProductPriceOther
+        type: int32
+        column: product_price_other
+        json: product_price_other
+        comment: "A1: 其他菜单价"
+        line: 923
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_day_v5
+        line: 926
+  - name: ReportCommodityDayV5
+    line: 931
+    comment: 商品销售日报v5
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 932
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 933
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 934
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 936
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 937
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 938
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: 商品id
+        line: 939
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: 商品名
+        line: 940
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 日期
+        line: 941
+      - name: SaleNum
+        type: int32
+        column: sale_num
+        json: sale_num
+        comment: 销售数量
+        line: 942
+      - name: ExpireNum
+        type: int32
+        column: expire_num
+        json: expire_num
+        comment: 过期数
+        line: 943
+      - name: PayPrice
+        type: int32
+        column: pay_price
+        json: pay_price
+        comment: 实付金额（不含税）-分
+        line: 944
+      - name: SupplyPrice
+        type: int32
+        column: supply_price
+        json: supply_price
+        comment: 供货金额-分
+        line: 945
+      - name: MenuPrice
+        type: int32
+        column: menu_price
+        json: menu_price
+        comment: 菜单售价总额（不含税-分
+        line: 946
+      - name: TaxPrice
+        type: int32
+        column: tax_price
+        json: tax_price
+        comment: GST 税额-分
+        line: 947
+      - name: SubsidyPrice
+        type: int32
+        column: subsidy_price
+        json: subsidy_price
+        comment: 补贴金额总额（不含税）-分
+        line: 948
+      - name: SubsidyTax
+        type: int32
+        column: subsidy_tax
+        json: subsidy_tax
+        comment: 补贴+税 总额-分
+        line: 949
+      - name: GroupMealSubsidyPrice
+        type: int32
+        column: group_meal_subsidy_price
+        json: group_meal_subsidy_price
+        comment: 团餐补贴金额（固定价格活动）-分
+        line: 950
+  - name: InvestorAnalysisDataFromBI
+    line: 957
+    fields:
+      - name: RepurchaseRateApp
+        type: int32
+        json: repurchase_rate_app
+        comment: 复购率APP
+        line: 958
+      - name: RepurchaseRateOffline
+        type: int32
+        json: repurchase_rate_offline
+        comment: 复购率点餐屏
+        line: 959
+      - name: ExposureUserApp
+        type: int32
+        json: exposure_user_app
+        comment: 曝光APP
+        line: 960
+      - name: ExposureUserOffline
+        type: int32
+        json: exposure_user_offline
+        comment: 曝光点餐屏
+        line: 961
+      - name: OrderConversionRateApp
+        type: int32
+        json: order_conversion_rate_app
+        comment: 转化APP
+        line: 962
+      - name: OrderConversionRateOffline
+        type: int32
+        json: order_conversion_rate_offline
+        comment: 转化点餐屏
+        line: 963
+      - name: AppOrderUserNew
+        type: int32
+        json: app_order_user_new
+        comment: APP新用户
+        line: 964
+      - name: AppOrderUserExist
+        type: int32
+        json: app_order_user_exist
+        comment: APP老用户
+        line: 965
+      - name: OfflineOrderUserNew
+        type: int32
+        json: offline_order_user_new
+        comment: 点餐屏新用户
+        line: 966
+      - name: OfflineOrderUserExist
+        type: int32
+        json: offline_order_user_exist
+        comment: 点餐屏老用户
+        line: 967
+      - name: MemberVsTotalOrders
+        type: int32
+        json: member_vs_total_orders
+        comment: 会员订单占比
+        line: 968
+  - name: ReportPointMonthConfig
+    line: 971
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 972
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 973
+      - name: Month
+        type: string
+        column: month
+        json: month
+        comment: 月份
+        line: 974
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 975
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商id
+        line: 976
+      - name: NetsFeeRate
+        type: float64
+        column: nets_fee_rate
+        json: nets_fee_rate
+        comment: nets手续费费率
+        line: 977
+      - name: AdyenFeeRate
+        type: float64
+        column: adyen_fee_rate
+        json: adyen_fee_rate
+        comment: adyen手续费费率
+        line: 978
+      - name: TaxRate
+        type: float64
+        column: tax_rate
+        json: tax_rate
+        comment: 税率
+        line: 979
+      - name: OperatingCost
+        type: int32
+        column: operating_cost
+        json: operating_cost
+        comment: 运营成本：设备租赁成本(分/月)
+        line: 980
+      - name: LogisticCost
+        type: int32
+        column: logistic_cost
+        json: logistic_cost
+        comment: "已废弃: 物流成本(分/盒菜)"
+        line: 981
+      - name: LocationLeasingCost
+        type: int32
+        column: location_leasing_cost
+        json: location_leasing_cost
+        comment: 位置租赁成本(分/月)：自营点位
+        line: 982
+      - name: UtilityCost
+        type: int32
+        column: utility_cost
+        json: utility_cost
+        comment: 水电成本(分/月)：自营点位
+        line: 983
+      - name: SaleCommissionCost
+        type: int32
+        column: sale_commission_cost
+        json: sale_commission_cost
+        comment: 销售提成成本(百分比/月)：自营点位
+        line: 984
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 985
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 986
+      - name: MachineDepreciationCost
+        type: int32
+        column: machine_depreciation_cost
+        json: machine_depreciation_cost
+        comment: "已废弃: 设备折旧成本分/月"
+        line: 988
+      - name: RealNetsFeeRate
+        type: float64
+        column: real_nets_fee_rate
+        json: real_nets_fee_rate
+        comment: 真实上交nets手续费费率
+        line: 989
+      - name: RealAdyenFeeRate
+        type: float64
+        column: real_adyen_fee_rate
+        json: real_adyen_fee_rate
+        comment: 真实上交adyen手续费费率
+        line: 990
+      - name: FiexedCost
+        type: int32
+        column: fiexed_cost
+        json: fiexed_cost
+        comment: "已废弃: 固定成本-fen"
+        line: 991
+      - name: SecurityDeposit
+        type: int32
+        column: security_deposit
+        json: security_deposit
+        comment: 保证金
+        line: 992
+      - name: UtilityCostType
+        type: int32
+        column: utility_cost_type
+        json: utility_cost_type
+        comment: 水电费收费方式 0固定收费 1读表收费
+        line: 993
+  - name: ReportCompanyMonthConfig
+    line: 1001
+    comment: 商户月报配置表的 GORM 模型
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: 主键
+        line: 1002
+      - name: Month
+        type: string
+        column: month
+        json: month
+        not_null: true
+        default: "'0000-00'"
+        size: 10
+        comment: "月份:2024-01"
+        line: 1003
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        not_null: true
+        default: 0
+        comment: 商户id
+        line: 1004
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 1005
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 1006
+      - name: ActualLogisticsCost
+        type: int32
+        column: actual_logistics_cost
+        json: actual_logistics_cost
+        not_null: true
+        default: 0
+        comment: 实际物流成本
+        line: 1007
+      - name: MaintenanceCost
+        type: int32
+        column: maintenance_cost
+        json: maintenance_cost
+        not_null: true
+        default: 0
+        comment: 维护成本
+        line: 1008
+      - name: RestockingNum
+        type: int32
+        column: restocking_num
+        json: restocking_num
+        default: 0
+        comment: 总补货次数
+        line: 1009
+      - name: StorageCost
+        type: int32
+        column: storage_cost
+        json: storage_cost
+        not_null: true
+        default: 0
+        comment: 机器仓储成本
+        line: 1010
+      - name: FoodIngredientsCost
+        type: int32
+        column: food_ingredients_cost
+        json: food_ingredients_cost
+        not_null: true
+        default: 0
+        comment: 食材成本
+        line: 1011
+      - name: UtilitiesCost
+        type: int32
+        column: utilities_cost
+        json: utilities_cost
+        not_null: true
+        default: 0
+        comment: 水电气成本
+        line: 1012
+      - name: RentCost
+        type: int32
+        column: rent_cost
+        json: rent_cost
+        not_null: true
+        default: 0
+        comment: 租金成本
+        line: 1013
+      - name: LaborCost
+        type: int32
+        column: labor_cost
+        json: labor_cost
+        not_null: true
+        default: 0
+        comment: 人工成本
+        line: 1014
+      - name: PackagingCost
+        type: int32
+        column: packaging_cost
+        json: packaging_cost
+        not_null: true
+        default: 0
+        comment: 实际月包材成本
+        line: 1015
+      - name: OemCost
+        type: int32
+        column: oem_cost
+        json: oem_cost
+        not_null: true
+        default: 0
+        comment: OEM采购金额
+        line: 1016
+      - name: EsgCost
+        type: int32
+        column: esg_cost
+        json: esg_cost
+        not_null: true
+        default: 0
+        comment: ESG采购金额
+        line: 1017
+      - name: OnePackagePrice
+        type: int32
+        column: one_package_price
+        json: one_package_price
+        not_null: true
+        default: 0
+        comment: "单个铝箔盒成本 分*100"
+        line: 1018
+      - name: DrinkCost
+        type: int32
+        column: drink_cost
+        json: drink_cost
+        not_null: true
+        default: 0
+        comment: 饮料采购成本
+        line: 1019
+      - name: DessertCost
+        type: int32
+        column: dessert_cost
+        json: dessert_cost
+        not_null: true
+        default: 0
+        comment: 甜品采购成本
+        line: 1020
+      - name: CkDepreciation
+        type: int32
+        column: ck_depreciation
+        json: ck_depreciation
+        not_null: true
+        comment: ck设备折旧成本
+        line: 1021
+      - name: CkTotalCost
+        type: int32
+        column: ck_total_cost
+        json: ck_total_cost
+        not_null: true
+        comment: ck总成本
+        line: 1022
+      - name: DessertUtilitiesCost
+        type: int32
+        column: dessert_utilities_cost
+        json: dessert_utilities_cost
+        default: 0
+        comment: 甜品水电成本
+        line: 1023
+      - name: DessertColdRoomRent
+        type: int32
+        column: dessert_cold_room_rent
+        json: dessert_cold_room_rent
+        default: 0
+        comment: 甜品冷库租金分摊
+        line: 1024
+      - name: MaintenanceRentCost
+        type: int32
+        column: maintenance_rent_cost
+        json: maintenance_rent_cost
+        default: 0
+        comment: 仓储成本 机器分摊
+        line: 1025
+      - name: MaintenanceStorageCostToCK
+        type: int32
+        column: maintenance_storage_cost_to_ck
+        json: maintenance_storage_cost_to_ck
+        default: 0
+        comment: 仓储成本 ck分摊
+        line: 1026
+      - name: MaintenanceStorageCostToDrink
+        type: int32
+        column: maintenance_storage_cost_to_drink
+        json: maintenance_storage_cost_to_drink
+        default: 0
+        comment: 仓储成本 饮料分摊
+        line: 1027
+      - name: ColdRoomUtilitiesCostToBox
+        type: int32
+        column: cold_room_utilities_cost_to_box
+        json: cold_room_utilities_cost_to_box
+        comment: 冷库水电成本 TO BOX
+        line: 1028
+      - name: BoxColdRoomRent
+        type: int32
+        column: box_cold_room_rent
+        json: box_cold_room_rent
+        comment: BOX冷库租金
+        line: 1029
+      - name: ActualTruckRental
+        type: int32
+        column: actual_truck_rental
+        json: actual_truck_rental
+        comment: 物流车辆租金
+        line: 1030
+      - name: ActualCashCard
+        type: int32
+        column: actual_cash_card
+        json: actual_cash_card
+        comment: 物流现金卡
+        line: 1031
+      - name: ActualDieselCost
+        type: int32
+        column: actual_diesel_cost
+        json: actual_diesel_cost
+        comment: 物流现金卡（diesel）
+        line: 1032
+      - name: DriverLogisticSalary
+        type: int32
+        column: driver_logistic_salary
+        json: driver_logistic_salary
+        comment: 司机工资
+        line: 1033
+      - name: DriverOvertime
+        type: int32
+        column: driver_overtime
+        json: driver_overtime
+        comment: 司机加班工资
+        line: 1034
+      - name: DriverAllowance
+        type: int32
+        column: driver_allowance
+        json: driver_allowance
+        comment: 司机的津贴
+        line: 1035
+      - name: DriverFWL
+        type: int32
+        column: driver_FWL
+        json: driver_FWL
+        comment: Drivers FWL
+        line: 1036
+      - name: DriverSDL
+        type: int32
+        column: driver_SDL
+        json: driver_SDL
+        comment: Drivers SDL
+        line: 1037
+      - name: DriverOther
+        type: int32
+        column: driver_other
+        json: driver_other
+        line: 1038
+      - name: MarketPromotionCost
+        type: int32
+        column: market_promotion_cost
+        json: market_promotion_cost
+        comment: 市场推广费用
+        line: 1039
+      - name: CustomCost
+        type: int32
+        column: custom_cost
+        json: custom_cost
+        comment: 定制费用
+        line: 1040
+      - name: CkOther
+        type: int32
+        column: ck_other
+        json: ck_other
+        comment: ck其他耗材成本
+        line: 1041
+      - name: OneRestockingPrice
+        type: int32
+        column: one_restocking_price
+        json: one_restocking_price
+        comment: 单次补货成本，非一体机按2/3计算
+        line: 1047
+      - name: OneMaintenanceCost
+        type: int32
+        column: one_maintenance_cost
+        json: one_maintenance_cost
+        comment: 维护成本按天，维护一体机按2天 其他按1天
+        line: 1048
+      - name: MaintenanceDayNum
+        type: int32
+        column: maintenance_day_num
+        json: maintenance_day_num
+        comment: 维护天数 维护一体机按2天 其他按1天
+        line: 1049
+      - name: OneInstallationCost
+        type: int32
+        column: one_installation_cost
+        json: one_installation_cost
+        comment: 装机成本
+        line: 1050
+      - name: InstallationNum
+        type: int32
+        column: installation_num
+        json: installation_num
+        comment: 装机台数
+        line: 1051
+  - name: SpiceCabinetCookReportLog
+    line: 1059
+    fields:
+      - name: OrderNo
+        type: string
+        json: order_no
+        line: 1060
+      - name: DeviceId
+        type: int32
+        json: device_id
+        line: 1061
+      - name: MinReportTime
+        type: time.Time
+        json: min_report_time
+        line: 1062
+      - name: MaxReportTime
+        type: time.Time
+        json: max_report_time
+        line: 1063
+      - name: MinCreateTime
+        type: time.Time
+        json: min_create_time
+        line: 1064
+      - name: MaxCreateTime
+        type: time.Time
+        json: max_create_time
+        line: 1065
+      - name: Count
+        type: int32
+        json: count
+        line: 1066
+  - name: ReportPointMonthV5
+    table: report_point_month_v5
+    line: 1069
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1070
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 1071
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 1072
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 1074
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商
+        line: 1075
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 1076
+      - name: SaleOrderTotal
+        type: int32
+        column: sale_order_total
+        json: sale_order_total
+        comment: 销售订单：已支付订单数
+        line: 1077
+      - name: SaleOrderScreen
+        type: int32
+        column: sale_order_screen
+        json: sale_order_screen
+        comment: 销售订单-点餐屏
+        line: 1078
+      - name: SaleOrderApp
+        type: int32
+        column: sale_order_app
+        json: sale_order_app
+        comment: 销售订单-app
+        line: 1079
+      - name: SaleOrderTakeaway
+        type: int32
+        column: sale_order_takeaway
+        json: sale_order_takeaway
+        comment: 销售订单-外卖
+        line: 1080
+      - name: SaleProductTotal
+        type: int32
+        column: sale_product_total
+        json: sale_product_total
+        comment: 已支付订单的单独销售的商品数（包含未出库或异常的，也包含会员权益商品）
+        line: 1081
+      - name: SaleProductBox
+        type: int32
+        column: sale_product_box
+        json: sale_product_box
+        comment: 盒菜
+        line: 1082
+      - name: SaleProductRice
+        type: int32
+        column: sale_product_rice
+        json: sale_product_rice
+        comment: 米饭
+        line: 1083
+      - name: SaleProductSeasoning
+        type: int32
+        column: sale_product_seasoning
+        json: sale_product_seasoning
+        comment: 调料
+        line: 1084
+      - name: SaleProductTableware
+        type: int32
+        column: sale_product_tableware
+        json: sale_product_tableware
+        comment: 餐具
+        line: 1085
+      - name: SaleProductDrink
+        type: int32
+        column: sale_product_drink
+        json: sale_product_drink
+        comment: 饮料
+        line: 1086
+      - name: SaleProductDessert
+        type: int32
+        column: sale_product_dessert
+        json: sale_product_dessert
+        comment: 甜品
+        line: 1087
+      - name: SaleAmountTotal
+        type: int32
+        column: sale_amount_total
+        json: sale_amount_total
+        comment: 销售额：商品实收金额+商户补贴金额
+        line: 1088
+      - name: SaleAmountPay
+        type: int32
+        column: sale_amount_pay
+        json: sale_amount_pay
+        comment: 商品实收金额：商品实付金额（不含税）-会员权益销售额-退款商品的实付金额
+        line: 1089
+      - name: NetsAmountPay
+        type: int32
+        column: nets_amount_pay
+        json: nets_amount_pay
+        comment: nets商品实付金额（不含税）分
+        line: 1090
+      - name: AdyenAmountPay
+        type: int32
+        column: adyen_amount_pay
+        json: adyen_amount_pay
+        comment: adyen商品实付金额（不含税）分
+        line: 1091
+      - name: CompanySubsidy
+        type: int32
+        column: company_subsidy
+        json: company_subsidy
+        comment: "商户补贴金额:折扣活动商户+优惠券商户+礼品卡商户+积分使用商户-会员权益商品部分；"
+        line: 1092
+      - name: CostTotal
+        type: int32
+        column: cost_total
+        json: cost_total
+        comment: "总成本=销售商品成本+支付手续费"
+        line: 1093
+      - name: CostSale
+        type: int32
+        column: cost_sale
+        json: cost_sale
+        comment: "销售商品成本:（销售商品数的商品-会员权益的商品）的投资商供货价之和"
+        line: 1094
+      - name: CostSaleBox
+        type: int32
+        column: cost_sale_box
+        json: cost_sale_box
+        comment: 盒菜加盟商供货价
+        line: 1095
+      - name: CostSaleDrink
+        type: int32
+        column: cost_sale_drink
+        json: cost_sale_drink
+        comment: 饮料加盟商供货价
+        line: 1096
+      - name: CostSaleDessert
+        type: int32
+        column: cost_sale_dessert
+        json: cost_sale_dessert
+        comment: 甜品加盟商供货价
+        line: 1097
+      - name: CostSaleOther
+        type: int32
+        column: cost_sale_other
+        json: cost_sale_other
+        comment: 其他加盟商供货价
+        line: 1098
+      - name: CostFee
+        type: int32
+        column: cost_fee
+        json: cost_fee
+        comment: "支付手续费:（销售商品数的商品-会员权益的商品）的支付手续费之和"
+        line: 1099
+      - name: CostFeeAdyen
+        type: int32
+        column: cost_fee_adyen
+        json: cost_fee_adyen
+        comment: 支付手续费
+        line: 1100
+      - name: CostFeeNets
+        type: int32
+        column: cost_fee_nets
+        json: cost_fee_nets
+        comment: "支付手续费:"
+        line: 1101
+      - name: CompanyActivity
+        type: int32
+        column: company_activity
+        json: company_activity
+        comment: 折扣活动补贴（销售商品数的商品-会员权益的商品）在使用折扣活动优惠的商户承担部分
+        line: 1102
+      - name: CompanyTicket
+        type: int32
+        column: company_ticket
+        json: company_ticket
+        comment: 优惠券补贴（销售商品数的商品-会员权益的商品）在使用优惠券优惠的商户承担部分
+        line: 1103
+      - name: CompanyGiftCard
+        type: int32
+        column: company_gift_card
+        json: company_gift_card
+        comment: 礼品卡补贴（销售商品数的商品-会员权益的商品）在使用礼品卡优惠的商户承担部分
+        line: 1104
+      - name: CompanyScores
+        type: int32
+        column: company_scores
+        json: company_scores
+        comment: 积分使用补贴（销售商品数的商品-会员权益的商品）在使用积分抵扣时商户积分抵扣部分
+        line: 1105
+      - name: SaleProductMember
+        type: int32
+        column: sale_product_member
+        json: sale_product_member
+        comment: 销售商品-权益商品
+        line: 1106
+      - name: SaleProductRefund
+        type: int32
+        column: sale_product_refund
+        json: sale_product_refund
+        comment: 销售商品-退款商品
+        line: 1107
+      - name: SaleAmountApp
+        type: int32
+        column: sale_amount_app
+        json: sale_amount_app
+        comment: app销售额：商品实收金额+商户补贴金额
+        line: 1108
+      - name: SaleAmountScreen
+        type: int32
+        column: sale_amount_screen
+        json: sale_amount_screen
+        comment: 点餐屏销售额：商品实收金额+商户补贴金额
+        line: 1109
+      - name: SaleProductApp
+        type: int32
+        column: sale_product_app
+        json: sale_product_app
+        comment: app已支付订单的单独销售的商品数
+        line: 1110
+      - name: SaleProductScreen
+        type: int32
+        column: sale_product_screen
+        json: sale_product_screen
+        comment: 点餐屏已支付订单的单独销售的商品数
+        line: 1111
+      - name: CostPlatform
+        type: int32
+        column: cost_platform
+        json: cost_platform
+        comment: 央厨供货价
+        line: 1112
+      - name: CostPlatformBox
+        type: int32
+        column: cost_platform_box
+        json: cost_platform_box
+        comment: 盒菜央厨供货价
+        line: 1113
+      - name: CostPlatformDrink
+        type: int32
+        column: cost_platform_drink
+        json: cost_platform_drink
+        comment: 饮料央厨供货价
+        line: 1114
+      - name: CostPlatformDessert
+        type: int32
+        column: cost_platform_dessert
+        json: cost_platform_dessert
+        comment: 甜品央厨供货价
+        line: 1115
+      - name: CostPlatformOther
+        type: int32
+        column: cost_platform_other
+        json: cost_platform_other
+        comment: 其他央厨供货价
+        line: 1116
+      - name: Month
+        type: string
+        column: month
+        json: month
+        comment: 月
+        line: 1117
+      - name: LogisticsRevenue
+        type: int32
+        column: logistics_revenue
+        json: logistics_revenue
+        comment: 固定物流费
+        line: 1118
+      - name: RentalRevenue
+        type: int32
+        column: rental_revenue
+        json: rental_revenue
+        comment: 设备租赁收入
+        line: 1119
+      - name: ActualLogisticsCost
+        type: int32
+        column: actual_logistics_cost
+        json: actual_logistics_cost
+        comment: 实际物流成本
+        line: 1120
+      - name: MachineDepreciationCost
+        type: int32
+        column: machine_depreciation_cost
+        json: machine_depreciation_cost
+        comment: 设备折旧成本
+        line: 1121
+      - name: MaintenanceCost
+        type: int32
+        column: maintenance_cost
+        json: maintenance_cost
+        comment: 维护成本
+        line: 1122
+      - name: GrossTotal
+        type: int32
+        column: gross_total
+        json: gross_total
+        comment: 商户毛利
+        line: 1123
+      - name: GrossBox
+        type: int32
+        column: gross_box
+        json: gross_box
+        comment: 商户盒菜毛利
+        line: 1124
+      - name: GrossDrink
+        type: int32
+        column: gross_drink
+        json: gross_drink
+        comment: 商户饮料毛利
+        line: 1125
+      - name: GrossDessert
+        type: int32
+        column: gross_dessert
+        json: gross_dessert
+        comment: 商户甜品毛利
+        line: 1126
+      - name: GrossOther
+        type: int32
+        column: gross_other
+        json: gross_other
+        comment: 商户其他毛利
+        line: 1127
+      - name: AdTotal
+        type: int32
+        column: ad_total
+        json: ad_total
+        comment: a表总收入
+        line: 1128
+      - name: AfTotal
+        type: int32
+        column: af_total
+        json: af_total
+        comment: a表总成本
+        line: 1129
+      - name: PlatformCostFee
+        type: int32
+        column: platform_cost_fee
+        json: platform_cost_fee
+        comment: 上交平台支付手续费
+        line: 1130
+      - name: PlatformCostFeeAdyen
+        type: int32
+        column: platform_cost_fee_adyen
+        json: platform_cost_fee_adyen
+        comment: 上交平台支付手续费
+        line: 1131
+      - name: PlatformCostFeeNets
+        type: int32
+        column: platform_cost_fee_nets
+        json: platform_cost_fee_nets
+        comment: 上交平台支付手续费
+        line: 1132
+      - name: SaleAmountBox
+        type: int32
+        column: sale_amount_box
+        json: sale_amount_box
+        comment: 盒菜销售额不含税
+        line: 1133
+      - name: SaleAmountDrink
+        type: int32
+        column: sale_amount_drink
+        json: sale_amount_drink
+        comment: 饮料销售额不含税
+        line: 1134
+      - name: SaleAmountDessert
+        type: int32
+        column: sale_amount_dessert
+        json: sale_amount_dessert
+        comment: 甜品销售额不含税
+        line: 1135
+      - name: SaleAmountOther
+        type: int32
+        column: sale_amount_other
+        json: sale_amount_other
+        comment: 其他销售额不含税
+        line: 1136
+      - name: SaleCommissionCost
+        type: int32
+        column: sale_commission_cost
+        json: sale_commission_cost
+        comment: 销售提成成本
+        line: 1137
+      - name: UtilityCost
+        type: int32
+        column: utility_cost
+        json: utility_cost
+        comment: 水电成本
+        line: 1138
+      - name: LocationLeasingCost
+        type: int32
+        column: location_leasing_cost
+        json: location_leasing_cost
+        comment: 位置租赁成本
+        line: 1139
+      - name: FiexedCost
+        type: int32
+        column: fiexed_cost
+        json: fiexed_cost
+        comment: 固定成本-fen
+        line: 1140
+      - name: InvestorActivity
+        type: int32
+        column: investor_activity
+        json: investor_activity
+        comment: 折扣活动补贴（销售商品数的商品-会员权益的商品）在使用折扣活动优惠的投资商承担部分
+        line: 1141
+      - name: InvestorTicket
+        type: int32
+        column: investor_ticket
+        json: investor_ticket
+        comment: 优惠券补贴（销售商品数的商品-会员权益的商品）在使用优惠券优惠的投资商承担部分
+        line: 1142
+      - name: InvestorGiftCard
+        type: int32
+        column: investor_gift_card
+        json: investor_gift_card
+        comment: 礼品卡补贴（销售商品数的商品-会员权益的商品）在使用礼品卡优惠的投资商承担部分
+        line: 1143
+      - name: InvestorScores
+        type: int32
+        column: investor_scores
+        json: investor_scores
+        comment: 积分使用补贴（销售商品数的商品-会员权益的商品）在使用积分抵扣时投资商积分抵扣部分
+        line: 1144
+      - name: ProductPriceBox
+        type: int32
+        column: product_price_box
+        json: product_price_box
+        comment: 盒菜菜单价
+        line: 1145
+      - name: ProductPriceDrink
+        type: int32
+        column: product_price_drink
+        json: product_price_drink
+        comment: 饮料菜单价
+        line: 1146
+      - name: ProductPriceDessert
+        type: int32
+        column: product_price_dessert
+        json: product_price_dessert
+        comment: 甜品菜单价
+        line: 1147
+      - name: ProductPriceOther
+        type: int32
+        column: product_price_other
+        json: product_price_other
+        comment: 其他菜单价
+        line: 1148
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_month_v5
+        line: 1151
+  - name: ActivityFlashdealPoint
+    line: 1156
+    comment: flashDeal库存切片
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1157
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 1158
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 1159
+      - name: ActivityId
+        type: int32
+        column: activity_id
+        json: activity_id
+        comment: 活动id
+        line: 1160
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        line: 1161
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        line: 1162
+      - name: IsOpen
+        type: int32
+        column: is_open
+        json: is_open
+        line: 1163
+  - name: SortingTask
+    line: 1170
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        comment: Id
+        line: 1171
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+        comment: task_id
+        line: 1172
+      - name: BatchNo
+        type: string
+        column: batch_no
+        json: batch_no
+        comment: 批次编号
+        line: 1173
+      - name: CarNumber
+        type: string
+        column: car_number
+        json: car_number
+        comment: 车牌号
+        line: 1174
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位编号
+        line: 1175
+      - name: CurrentPoint
+        type: string
+        column: current_point
+        json: current_point
+        comment: 当前点位名称
+        line: 1176
+      - name: PreviousPoint
+        type: string
+        column: previous_point
+        json: previous_point
+        comment: 前一个点位名称
+        line: 1177
+      - name: PreviousPointFinishTime
+        type: time.Time
+        column: previous_point_finish_time
+        json: previous_point_finish_time
+        comment: 前一个点位完成补货时间
+        line: 1178
+      - name: IntervalMinutes
+        type: float64
+        column: interval_minutes
+        json: interval_minutes
+        comment: 间隔时长（分钟）
+        line: 1179
+      - name: DistanceToCurrentPoint
+        type: float64
+        column: distance_to_current_point
+        json: distance_to_current_point
+        comment: 前一点位到当前点位的距离
+        line: 1180
+      - name: NavigationTimeToCurrent
+        type: float64
+        column: navigation_time_to_current_point
+        json: navigation_time_to_current_point
+        comment: 导航时间
+        line: 1181
+      - name: SortingStartTime
+        type: time.Time
+        column: sorting_start_time
+        json: sorting_start_time
+        comment: 分拣开始时间
+        line: 1182
+      - name: SortingEndTime
+        type: time.Time
+        column: sorting_end_time
+        json: sorting_end_time
+        comment: 分拣完成时间
+        line: 1183
+      - name: SortingDurationMinutes
+        type: float64
+        column: sorting_duration_minutes
+        json: sorting_duration_minutes
+        comment: 分拣时长（分钟）
+        line: 1184
+      - name: WalkingTimeToPoint
+        type: float64
+        column: walking_time_to_point
+        json: walking_time_to_point
+        comment: 货车步行至点位时长
+        line: 1185
+      - name: ShelvingFinishTime
+        type: time.Time
+        column: shelving_finish_time
+        json: shelving_finish_time
+        comment: 上架完成时间
+        line: 1186
+      - name: ShelvingDurationMinutes
+        type: float64
+        column: shelving_duration_minutes
+        json: shelving_duration_minutes
+        comment: 上架时长
+        line: 1187
+      - name: SortingEfficiency
+        type: float64
+        column: sorting_efficiency
+        json: sorting_efficiency
+        comment: 分拣效率
+        line: 1188
+      - name: VegBoxCount
+        type: int32
+        column: veg_box_count
+        json: veg_box_count
+        comment: 盒菜数量
+        line: 1189
+      - name: VegSkuCount
+        type: int32
+        column: veg_sku_count
+        json: veg_sku_count
+        comment: 盒菜SKU数量
+        line: 1190
+      - name: DrinkCount
+        type: int32
+        column: drink_count
+        json: drink_count
+        comment: 饮料数量
+        line: 1191
+      - name: DrinkSkuCount
+        type: int32
+        column: drink_sku_count
+        json: drink_sku_count
+        comment: 饮料SKU数量
+        line: 1192
+      - name: DessertCount
+        type: int32
+        column: dessert_count
+        json: dessert_count
+        comment: 甜品数量
+        line: 1193
+      - name: DessertSkuCount
+        type: int32
+        column: dessert_sku_count
+        json: dessert_sku_count
+        comment: 甜品SKU数量
+        line: 1194
+      - name: SnackCount
+        type: int32
+        column: snack_count
+        json: snack_count
+        comment: 小吃数量
+        line: 1195
+      - name: SnackSkuCount
+        type: int32
+        column: snack_sku_count
+        json: snack_sku_count
+        comment: 小吃SKU数量
+        line: 1196
+      - name: TruckRemainingSku
+        type: int32
+        column: truck_remaining_sku
+        json: truck_remaining_sku
+        comment: 分拣前货车剩余SKU
+        line: 1197
+      - name: TruckRemainingVeg
+        type: int32
+        column: truck_remaining_veg
+        json: truck_remaining_veg
+        comment: 分拣前货车剩余盒菜数
+        line: 1198
+      - name: PointRemainingVegSku
+        type: int32
+        column: point_remaining_veg_sku
+        json: point_remaining_veg_sku
+        comment: 分拣前点位剩余盒菜SKU
+        line: 1199
+      - name: PointRemainingVeg
+        type: int32
+        column: point_remaining_veg
+        json: point_remaining_veg
+        comment: 分拣前点位剩余盒菜
+        line: 1200
+      - name: PointRemainingDrinkSku
+        type: int32
+        column: point_remaining_drink_sku
+        json: point_remaining_drink_sku
+        comment: 饮料SKU
+        line: 1201
+      - name: PointRemainingDrink
+        type: int32
+        column: point_remaining_drink
+        json: point_remaining_drink
+        comment: 饮料数
+        line: 1202
+      - name: PointRemainingDessertSku
+        type: int32
+        column: point_remaining_dessert_sku
+        json: point_remaining_dessert_sku
+        comment: 甜品SKU
+        line: 1203
+      - name: PointRemainingDessert
+        type: int32
+        column: point_remaining_dessert
+        json: point_remaining_dessert
+        comment: 甜品数
+        line: 1204
+      - name: PointRemainingSnackSku
+        type: int32
+        column: point_remaining_snack_sku
+        json: point_remaining_snack_sku
+        comment: 分拣前点位剩余小吃SKU
+        line: 1205
+      - name: PointRemainingSnack
+        type: int32
+        column: point_remaining_snack
+        json: point_remaining_snack
+        comment: 分拣前点位剩余小吃数
+        line: 1206
+      - name: Bak
+        type: int32
+        column: bak
+        json: bak
+        comment: back
+        line: 1207
+      - name: OpName
+        type: string
+        column: op_name
+        json: op_name
+        line: 1208
+  - name: PointSkipDay
+    line: 1217
+    comment: PointSkipDay 表示点位过滤表
+    fields:
+      - name: ID
+        type: uint64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: id
+        line: 1218
+      - name: PointID
+        type: int32
+        column: point_id
+        json: point_id
+        not_null: true
+        default: 0
+        comment: 点位id
+        line: 1219
+      - name: Date
+        type: time.Time
+        column: date
+        json: date
+        not_null: true
+        default: "'0000-00-00'"
+        comment: 报告日期
+        line: 1220
+      - name: IsSkip
+        type: int32
+        column: is_skip
+        json: is_skip
+        not_null: true
+        default: 0
+        comment: "1: 数据过滤"
+        line: 1221
+      - name: ErrorSkip
+        type: int32
+        column: error_skip
+        json: error_skip
+        not_null: true
+        default: 0
+        comment: 11-19停业时间
+        line: 1222
+      - name: ErrorSkip2
+        type: int32
+        column: error_skip2
+        json: error_skip2
+        not_null: true
+        default: 0
+        comment: 整天停业时间
+        line: 1223
+      - name: ErrorSKU
+        type: int32
+        column: error_sku
+        json: error_sku
+        not_null: true
+        default: 0
+        comment: 11，12，13，18，19 库存sku小于6次数
+        line: 1224
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        not_null: true
+        comment: 创建时间
+        line: 1225
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 1226
+  - name: ReportPointMonthV6
+    table: report_point_month_v6
+    line: 1235
+    comment: 把上面的report_point_month_v6写成 struct 并写上备注sql注释 对应上面COMMENT
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        comment: id
+        line: 1236
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 1237
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 Status 1:待确定 2:已确定"
+        line: 1238
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 1239
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 1240
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 1241
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        line: 1242
+      - name: Month
+        type: string
+        column: month
+        json: month
+        comment: 月份
+        line: 1243
+      - name: R1S
+        type: int32
+        column: R1_S
+        json: R1_S
+        comment: 正常销售收入 (自营)-按菜单原始售价计算-（非退款）
+        line: 1244
+      - name: R1SPaid
+        type: int32
+        column: R1_S_paid
+        json: R1_S_paid
+        comment: R1_S中-实付(含税)
+        line: 1245
+      - name: R1SBox
+        type: int32
+        column: R1_S_box
+        json: R1_S_box
+        comment: R1_S中-盒菜数
+        line: 1246
+      - name: R2F
+        type: int32
+        column: R2_F
+        json: R2_F
+        comment: 正常销售收入 (加盟)-按菜单原始售价计算-（非退款，非补发、非权益商品）
+        line: 1247
+      - name: R2FPaid
+        type: int32
+        column: R2_F_paid
+        json: R2_F_paid
+        comment: R2_F-实付(含税)
+        line: 1248
+      - name: R2FBox
+        type: int32
+        column: R2_F_box
+        json: R2_F_box
+        comment: R2_F中-盒菜数
+        line: 1249
+      - name: R3P
+        type: int32
+        column: R3_P
+        json: R3_P
+        comment: 正常销售供应链收入-按供货价计算-（非退款，非补发、非权益商品）
+        line: 1250
+      - name: R4P
+        type: int32
+        column: R4_P
+        json: R4_P
+        comment: 权益商品收入 (平台)-按实付金额计算-（非退款，仅权益商品）
+        line: 1251
+      - name: R5S
+        type: int32
+        column: R5_S
+        json: R5_S
+        comment: 减：优惠平台分摊 (自营)-平台承担的优惠金额-销售订单（非退款）
+        line: 1252
+      - name: R6P
+        type: int32
+        column: R6_P
+        json: R6_P
+        comment: 减：优惠平台分摊 (加盟)-平台承担的优惠金额-销售订单（非退款，非补发、非权益商品）
+        line: 1253
+      - name: R7F
+        type: int32
+        column: R7_F
+        json: R7_F
+        comment: 减：优惠加盟商分摊 (加盟)-加盟商承担的优惠金额-销售订单（非退款，非补发、非权益商品）
+        line: 1254
+      - name: R8S
+        type: int32
+        column: R8_S
+        json: R8_S
+        comment: 减：优惠加盟商分摊 (自营)-加盟商承担的优惠金额-销售订单（非退款）
+        line: 1255
+      - name: R9SP
+        type: int32
+        column: R9_SP
+        json: R9_SP
+        comment: Prime会员收入-按点位归属的会员费（净额）-销售订单中免费权益商品，按发生点位归属。计算：会员费/1.09
+        line: 1256
+      - name: R10P
+        type: int32
+        column: R10_P
+        json: R10_P
+        comment: "加盟商物流收入 (平台)R2_F中销售盒菜数量 * 0.5 SGD"
+        line: 1257
+      - name: R11P
+        type: int32
+        column: R11_P
+        json: R11_P
+        comment: "加盟商软件服务费收入 (平台)-向加盟商收取的软件服务费-R1_F的实付金额(含税) * 5.5%"
+        line: 1258
+      - name: R12P
+        type: int32
+        column: R12_P
+        json: R12_P
+        comment: 设备租赁收入 (平台)-向加盟商收取的设备租赁费-点位扩展配置
+        line: 1259
+      - name: R13F
+        type: int32
+        column: R13_F
+        json: R13_F
+        comment: 停业补偿收入 (加盟)
+        line: 1260
+      - name: R14F
+        type: int32
+        column: R14_F
+        json: R14_F
+        comment: 补货延迟补偿收入 (加盟)
+        line: 1261
+      - name: R15P
+        type: int32
+        column: R15_P
+        json: R15_P
+        comment: 场地拉电收入
+        line: 1262
+      - name: R16P
+        type: int32
+        column: R16_P
+        json: R16_P
+        comment: 设备安装收入
+        line: 1263
+      - name: R17P
+        type: int32
+        column: R17_P
+        json: R17_P
+        comment: 设备移机收入）
+        line: 1264
+      - name: C1SP
+        type: int32
+        column: C1_SP
+        json: C1_SP
+        comment: 央厨成本-按央厨价计算-销售订单（出库商品）
+        line: 1265
+      - name: C2F
+        type: int32
+        column: C2_F
+        json: C2_F
+        comment: 供货成本 (加盟)-按加盟商供货价计算-销售订单（非退款，非补发、非权益商品）
+        line: 1266
+      - name: C3SP
+        type: int32
+        column: C3_SP
+        json: C3_SP
+        comment: 货损成本-特定出库模式的央厨成本-出入库流水（出库模式为 D销货出库）
+        line: 1267
+      - name: C4SP
+        type: int32
+        column: C4_SP
+        json: C4_SP
+        comment: 测试订单成本-按央厨价计算-测试订单（出库商品）
+        line: 1268
+      - name: C5SP
+        type: int32
+        column: C5_SP
+        json: C5_SP
+        comment: "平台物流成本-按补货次数分摊的总物流成本-财务录入总成本 / 当月总补货次数 * 点位补货次数"
+        line: 1269
+      - name: C6SP
+        type: int32
+        column: C6_SP
+        json: C6_SP
+        comment: 设备折旧成本
+        line: 1270
+      - name: C7SP
+        type: int32
+        column: C7_SP
+        json: C7_SP
+        comment: "平台软件服务成本-R1_S的实付金额(含税) * 4%"
+        line: 1271
+      - name: C8SP
+        type: int32
+        column: C8_SP
+        json: C8_SP
+        comment: 维护成本-按点位分摊的维护成本-财务录入总成本 / 当月有营业额的点位数
+        line: 1272
+      - name: C9SF
+        type: int32
+        column: C9_SF
+        json: C9_SF
+        comment: "GTO成本-销售提成-点位扩展配置，销售订单实付收入*后台配置的GTO比例（非退款、非权益商品）"
+        line: 1273
+      - name: C10F
+        type: int32
+        column: C10_F
+        json: C10_F
+        comment: "加盟商物流成本-加盟商固定的物流成本-金额 = R10_P"
+        line: 1274
+      - name: C11F
+        type: int32
+        column: C11_F
+        json: C11_F
+        comment: "加盟商软件服务成本-金额 = R11_P"
+        line: 1275
+      - name: C12F
+        type: int32
+        column: C12_F
+        json: C12_F
+        comment: "设备租赁成本-金额 = R12_P"
+        line: 1276
+      - name: C13P
+        type: int32
+        column: C13_P
+        json: C13_P
+        comment: "停业补偿成本 (平台)-金额 = R13_F"
+        line: 1277
+      - name: C14P
+        type: int32
+        column: C14_P
+        json: C14_P
+        comment: "补货延迟补偿成本 (平台)金额 = R14_F"
+        line: 1278
+      - name: C15S
+        type: int32
+        column: C15_S
+        json: C15_S
+        comment: "场地拉电成本-点位扩展配置，金额 = R15_P"
+        line: 1279
+      - name: C16S
+        type: int32
+        column: C16_S
+        json: C16_S
+        comment: "设备安装成本-点位扩展配置，金额 = R16_P（默认1000SGD）"
+        line: 1280
+      - name: C17S
+        type: int32
+        column: C17_S
+        json: C17_S
+        comment: "设备移机成本-点位扩展配置，金额 = R17_P（默认1000SGD）"
+        line: 1281
+      - name: C18SF
+        type: int32
+        column: C18_SF
+        json: C18_SF
+        comment: 水电成本-点位扩展配置
+        line: 1282
+      - name: C19SF
+        type: int32
+        column: C19_SF
+        json: C19_SF
+        comment: 位置租赁成本-点位扩展配置
+        line: 1283
+      - name: C20SF
+        type: int32
+        column: C20_SF
+        json: C20_SF
+        comment: 固定成本-点位扩展配置
+        line: 1284
+      - name: R1SOther
+        type: int32
+        column: R1_S_other
+        json: R1_S_other
+        comment: 正常销售收入 (自营)-按菜单原始售价计算-（非退款）-饮料甜品
+        line: 1285
+      - name: R1SOtherPaid
+        type: int32
+        column: R1_S_other_paid
+        json: R1_S_other_paid
+        comment: R1_S_other中-实付(含税)
+        line: 1286
+      - name: R2FOther
+        type: int32
+        column: R2_F_other
+        json: R2_F_other
+        comment: 正常销售收入 (加盟)-按菜单原始售价计算-（非退款，非补发、非权益商品）-饮料甜品
+        line: 1287
+      - name: R2FOtherPaid
+        type: int32
+        column: R2_F_other_paid
+        json: R2_F_other_paid
+        comment: R2_F_other-实付(含税)
+        line: 1288
+      - name: R3POther
+        type: int32
+        column: R3_P_other
+        json: R3_P_other
+        comment: 正常销售供应链收入-按供货价计算-（非退款，非补发、非权益商品）-饮料甜品
+        line: 1289
+      - name: R4POther
+        type: int32
+        column: R4_P_other
+        json: R4_P_other
+        comment: 权益商品收入 (平台)-按实付金额计算-（非退款，仅权益商品）-饮料甜品
+        line: 1290
+      - name: R5SOther
+        type: int32
+        column: R5_S_other
+        json: R5_S_other
+        comment: 减：优惠平台分摊 (自营)-平台承担的优惠金额-销售订单（非退款））-饮料甜品
+        line: 1291
+      - name: R6POther
+        type: int32
+        column: R6_P_other
+        json: R6_P_other
+        comment: 减：优惠平台分摊 (加盟)-平台承担的优惠金额-销售订单（非退款，非补发、非权益商品）-饮料甜品
+        line: 1292
+      - name: R7FOther
+        type: int32
+        column: R7_F_other
+        json: R7_F_other
+        comment: 减：优惠加盟商分摊 (加盟)-加盟商承担的优惠金额-销售订单（非退款，非补发、非权益商品）-饮料甜品
+        line: 1293
+      - name: R8SOther
+        type: int32
+        column: R8_S_other
+        json: R8_S_other
+        comment: 减：优惠加盟商分摊 (自营)-加盟商承担的优惠金额-销售订单（非退款）-饮料甜品
+        line: 1294
+      - name: R11POther
+        type: int32
+        column: R11_P_other
+        json: R11_P_other
+        comment: "加盟商软件服务费收入 (平台)-向加盟商收取的软件服务费-R2_F_other的实付金额(含税) * 5.5%-饮料甜品"
+        line: 1295
+      - name: C1SPOther
+        type: int32
+        column: C1_SP_other
+        json: C1_SP_other
+        comment: 央厨成本-按央厨价计算-销售订单（出库商品）-饮料甜品
+        line: 1296
+      - name: C2FOther
+        type: int32
+        column: C2_F_other
+        json: C2_F_other
+        comment: 供货成本 (加盟)-按加盟商供货价计算-销售订单（非退款，非补发、非权益商品）-饮料甜品
+        line: 1297
+      - name: C3SPOther
+        type: int32
+        column: C3_SP_other
+        json: C3_SP_other
+        comment: 货损成本-特定出库模式的央厨成本-出入库流水（出库模式为 D销货出库）-饮料甜品
+        line: 1298
+      - name: C4SPOther
+        type: int32
+        column: C4_SP_other
+        json: C4_SP_other
+        comment: 测试订单成本-按央厨价计算-测试订单（出库商品）-饮料甜品
+        line: 1299
+      - name: C7SPOther
+        type: int32
+        column: C7_SP_other
+        json: C7_SP_other
+        comment: "平台软件服务成本-R1_S_other的实付金额(含税) * 4%-饮料甜品"
+        line: 1300
+      - name: C11FOther
+        type: int32
+        column: C11_F_other
+        json: C11_F_other
+        comment: "加盟商软件服务成本-金额 = R11_P_other-饮料甜品"
+        line: 1301
+      - name: BDSales
+        type: string
+        column: bd_sales
+        json: bd_sales
+        comment: BD/Sales
+        line: 1302
+      - name: RestockingNum
+        type: int32
+        column: restocking_num
+        json: restocking_num
+        comment: 当天补货次数
+        line: 1303
+      - name: RSDay
+        type: int32
+        column: R_S_day
+        json: R_S_day
+        comment: 自营收入 新增点位日均
+        line: 1304
+      - name: CSDay
+        type: int32
+        column: C_S_day
+        json: C_S_day
+        comment: 自营日均成本
+        line: 1305
+      - name: R18S
+        type: int32
+        column: R18_S
+        json: R18_S
+        comment: 团餐补贴收入
+        line: 1306
+      - name: C21SP
+        type: int32
+        column: C21_SP
+        json: C21_SP
+        comment: 设备仓储费用对应的成本
+        line: 1307
+      - name: R1SPaidCK
+        type: int32
+        column: R1_S_Paid_CK
+        json: R1_S_Paid_CK
+        comment: ck商品实付-不含税
+        line: 1308
+      - name: R1SPaidOEM
+        type: int32
+        column: R1_S_Paid_OEM
+        json: R1_S_Paid_OEM
+        comment: oem商品实付-不含税
+        line: 1309
+      - name: R1SPaidESG
+        type: int32
+        column: R1_S_Paid_ESG
+        json: R1_S_Paid_ESG
+        comment: esg商品实付-不含税
+        line: 1310
+      - name: R1SPaidDrink
+        type: int32
+        column: R1_S_Paid_Drink
+        json: R1_S_Paid_Drink
+        comment: 饮料商品实付-不含税
+        line: 1311
+      - name: R1SPaidDessert
+        type: int32
+        column: R1_S_Paid_Dessert
+        json: R1_S_Paid_Dessert
+        comment: 甜品实付-不含税
+        line: 1312
+      - name: R1SPaidSeason
+        type: int32
+        column: R1_S_Paid_Season
+        json: R1_S_Paid_Season
+        comment: 其他
+        line: 1313
+      - name: R5ST
+        type: int32
+        column: R5_S_T
+        json: R5_S_T
+        comment: 市场推广成本-优惠卷（非异常补偿）+ 活动（非会员 非fashDeal） +非会员积分
+        line: 1314
+      - name: R5SE
+        type: int32
+        column: R5_S_E
+        json: R5_S_E
+        comment: 异常补贴成本-补单出库央厨成本+异常券使用
+        line: 1315
+      - name: R9SPT
+        type: int32
+        column: R9_SP_T
+        json: R9_SP_T
+        comment: 会员补贴-首单，买一送一， 甜品券，新品9折，会员积分（使用）
+        line: 1316
+      - name: C1SPCK
+        type: int32
+        column: C1_SP_CK
+        json: C1_SP_CK
+        comment: "央厨生产商品成本-盒菜成本：目前按商品建议售价的60% 计算。"
+        line: 1317
+      - name: C1SPOEM
+        type: int32
+        column: C1_SP_OEM
+        json: C1_SP_OEM
+        comment: 自有商品外采成本-厨房价格
+        line: 1318
+      - name: C1SPESG
+        type: int32
+        column: C1_SP_ESG
+        json: C1_SP_ESG
+        comment: esg-厨房价格
+        line: 1319
+      - name: C1SPDrink
+        type: int32
+        column: C1_SP_Drink
+        json: C1_SP_Drink
+        comment: drink-厨房价格
+        line: 1320
+      - name: C1SPDessert
+        type: int32
+        column: C1_SP_Dessert
+        json: C1_SP_Dessert
+        comment: dessert-厨房价格
+        line: 1321
+      - name: C1SPSeason
+        type: int32
+        column: C1_SP_Season
+        json: C1_SP_Season
+        comment: 调料-厨房价格
+        line: 1322
+      - name: C3SPT
+        type: int32
+        column: C3_SP_T
+        json: C3_SP_T
+        comment: fashDeal 补贴
+        line: 1323
+      - name: R2FPay
+        type: int32
+        column: R2_F_pay
+        json: R2_F_pay
+        comment: R2_F-实付(不含税)
+        line: 1324
+      - name: ConfirmTime
+        type: time.Time
+        column: confirm_time
+        json: confirm_time
+        comment: 确认时间
+        line: 1325
+      - name: C22S
+        type: int32
+        column: C22_S
+        json: C22_S
+        comment: 外卖投放成本
+        line: 1326
+      - name: PayPosCost
+        type: int32
+        column: pay_pos_cost
+        json: pay_pos_cost
+        line: 1327
+      - name: R1STakeaway
+        type: int32
+        column: R1_S_takeaway
+        json: R1_S_takeaway
+        comment: r1s外卖
+        line: 1328
+      - name: C1STakeaway
+        type: int32
+        column: C1_S_takeaway
+        json: C1_S_takeaway
+        comment: r1s外卖成本
+        line: 1329
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_month_v6
+        line: 1332
+  - name: ReportPointDayV6
+    table: report_point_day_v6
+    line: 1336
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        comment: id
+        line: 1337
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 1338
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态
+        line: 1339
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 1340
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 1341
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: 商户id
+        line: 1342
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商id
+        line: 1343
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: 报告日期
+        line: 1344
+      - name: Month
+        type: string
+        column: month
+        json: month
+        comment: 月份
+        line: 1345
+      - name: R1S
+        type: int32
+        column: R1_S
+        json: R1_S
+        comment: 正常销售收入 (自营)-按菜单原始售价计算-（非退款）
+        line: 1346
+      - name: R1SPaid
+        type: int32
+        column: R1_S_paid
+        json: R1_S_paid
+        comment: R1_S中-实付(含税)
+        line: 1347
+      - name: R1SBox
+        type: int32
+        column: R1_S_box
+        json: R1_S_box
+        comment: R1_S中-盒菜数
+        line: 1348
+      - name: R2F
+        type: int32
+        column: R2_F
+        json: R2_F
+        comment: 正常销售收入 (加盟)-按菜单原始售价计算-（非退款，非补发、非权益商品）
+        line: 1349
+      - name: R2FPaid
+        type: int32
+        column: R2_F_paid
+        json: R2_F_paid
+        comment: R2_F-实付(含税)
+        line: 1350
+      - name: R2FPaidNets
+        type: int32
+        column: R2_F_paid_nets
+        json: R2_F_paid_nets
+        comment: R2_F_paid中的net
+        line: 1351
+      - name: R2FBox
+        type: int32
+        column: R2_F_box
+        json: R2_F_box
+        comment: R2_F中-盒菜数
+        line: 1352
+      - name: R3P
+        type: int32
+        column: R3_P
+        json: R3_P
+        comment: 正常销售供应链收入-按供货价计算-（非退款，非补发、非权益商品）
+        line: 1353
+      - name: R4P
+        type: int32
+        column: R4_P
+        json: R4_P
+        comment: 权益商品收入 (平台)-按实付金额计算-（非退款，仅权益商品）
+        line: 1354
+      - name: R5S
+        type: int32
+        column: R5_S
+        json: R5_S
+        comment: 减：优惠平台分摊 (自营)-平台承担的优惠金额-销售订单（非退款）
+        line: 1355
+      - name: R6P
+        type: int32
+        column: R6_P
+        json: R6_P
+        comment: 减：优惠平台分摊 (加盟)-平台承担的优惠金额-销售订单（非退款，非补发、非权益商品）
+        line: 1356
+      - name: R7F
+        type: int32
+        column: R7_F
+        json: R7_F
+        comment: 减：优惠加盟商分摊 (加盟)-加盟商承担的优惠金额-销售订单（非退款，非补发、非权益商品）
+        line: 1357
+      - name: R8S
+        type: int32
+        column: R8_S
+        json: R8_S
+        comment: 减：优惠加盟商分摊 (自营)-加盟商承担的优惠金额-销售订单（非退款）
+        line: 1358
+      - name: R9SP
+        type: int32
+        column: R9_SP
+        json: R9_SP
+        comment: Prime会员收入-按点位归属的会员费（净额）-销售订单中免费权益商品，按发生点位归属。计算：会员费/1.09
+        line: 1359
+      - name: R10P
+        type: int32
+        column: R10_P
+        json: R10_P
+        comment: "加盟商物流收入 (平台)R2_F中销售盒菜数量 * 0.5 SGD"
+        line: 1360
+      - name: R11P
+        type: int32
+        column: R11_P
+        json: R11_P
+        comment: "加盟商软件服务费收入 (平台)-向加盟商收取的软件服务费-R2_F的实付金额(含税) * 5.5%"
+        line: 1361
+      - name: R12P
+        type: int32
+        column: R12_P
+        json: R12_P
+        comment: 设备租赁收入 (平台)-向加盟商收取的设备租赁费-点位扩展配置
+        line: 1362
+      - name: R13F
+        type: int32
+        column: R13_F
+        json: R13_F
+        comment: 停业补偿收入 (加盟)
+        line: 1363
+      - name: R14F
+        type: int32
+        column: R14_F
+        json: R14_F
+        comment: 补货延迟补偿收入 (加盟)
+        line: 1364
+      - name: R15P
+        type: int32
+        column: R15_P
+        json: R15_P
+        comment: 场地拉电收入
+        line: 1365
+      - name: R16P
+        type: int32
+        column: R16_P
+        json: R16_P
+        comment: 设备安装收入
+        line: 1366
+      - name: R17P
+        type: int32
+        column: R17_P
+        json: R17_P
+        comment: 设备移机收入）
+        line: 1367
+      - name: C1SP
+        type: int32
+        column: C1_SP
+        json: C1_SP
+        comment: 央厨成本-按央厨价计算-销售订单（出库商品）
+        line: 1368
+      - name: C2F
+        type: int32
+        column: C2_F
+        json: C2_F
+        comment: 供货成本 (加盟)-按加盟商供货价计算-销售订单（非退款，非补发、非权益商品）
+        line: 1369
+      - name: C3SP
+        type: int32
+        column: C3_SP
+        json: C3_SP
+        comment: 货损成本-特定出库模式的央厨成本-出入库流水（出库模式为 D销货出库）
+        line: 1370
+      - name: C4SP
+        type: int32
+        column: C4_SP
+        json: C4_SP
+        comment: 测试订单成本-按央厨价计算-测试订单（出库商品）
+        line: 1371
+      - name: C5SP
+        type: int32
+        column: C5_SP
+        json: C5_SP
+        comment: "平台物流成本-按补货次数分摊的总物流成本-财务录入总成本 / 当月总补货次数 * 点位补货次数"
+        line: 1372
+      - name: C6SP
+        type: int32
+        column: C6_SP
+        json: C6_SP
+        comment: 设备折旧成本
+        line: 1373
+      - name: C7SP
+        type: int32
+        column: C7_SP
+        json: C7_SP
+        comment: "平台软件服务成本-R1_S的实付金额(含税) * 4%"
+        line: 1374
+      - name: C8SP
+        type: int32
+        column: C8_SP
+        json: C8_SP
+        comment: 维护成本-按点位分摊的维护成本-财务录入总成本 / 当月有营业额的点位数
+        line: 1375
+      - name: C9SF
+        type: int32
+        column: C9_SF
+        json: C9_SF
+        comment: "GTO成本-销售提成-点位扩展配置，销售订单实付收入*后台配置的GTO比例（非退款、非权益商品）"
+        line: 1376
+      - name: C10F
+        type: int32
+        column: C10_F
+        json: C10_F
+        comment: "加盟商物流成本-加盟商固定的物流成本-金额 = R10_P"
+        line: 1377
+      - name: C11F
+        type: int32
+        column: C11_F
+        json: C11_F
+        comment: "加盟商软件服务成本-金额 = R11_P"
+        line: 1378
+      - name: C12F
+        type: int32
+        column: C12_F
+        json: C12_F
+        comment: "设备租赁成本-金额 = R12_P"
+        line: 1379
+      - name: C13P
+        type: int32
+        column: C13_P
+        json: C13_P
+        comment: "停业补偿成本 (平台)-金额 = R13_F"
+        line: 1380
+      - name: C14P
+        type: int32
+        column: C14_P
+        json: C14_P
+        comment: "补货延迟补偿成本 (平台)金额 = R14_F"
+        line: 1381
+      - name: C15S
+        type: int32
+        column: C15_S
+        json: C15_S
+        comment: "场地拉电成本-点位扩展配置，金额 = R15_P"
+        line: 1382
+      - name: C16S
+        type: int32
+        column: C16_S
+        json: C16_S
+        comment: "设备安装成本-点位扩展配置，金额 = R16_P（默认1000SGD）"
+        line: 1383
+      - name: C17S
+        type: int32
+        column: C17_S
+        json: C17_S
+        comment: "设备移机成本-点位扩展配置，金额 = R17_P（默认1000SGD）"
+        line: 1384
+      - name: C18SF
+        type: int32
+        column: C18_SF
+        json: C18_SF
+        comment: 水电成本-点位扩展配置
+        line: 1385
+      - name: C19SF
+        type: int32
+        column: C19_SF
+        json: C19_SF
+        comment: 位置租赁成本-点位扩展配置
+        line: 1386
+      - name: C20SF
+        type: int32
+        column: C20_SF
+        json: C20_SF
+        comment: 固定成本-点位扩展配置
+        line: 1387
+      - name: C22S
+        type: int32
+        column: C22_S
+        json: C22_S
+        comment: 外卖投放成本
+        line: 1388
+      - name: RestockingNum
+        type: int32
+        column: restocking_num
+        json: restocking_num
+        comment: 当天补货次数
+        line: 1389
+      - name: PeakFailureTime
+        type: int32
+        column: peak_failure_time
+        json: peak_failure_time
+        comment: 高峰故障时间（分）
+        line: 1390
+      - name: OutstockNum
+        type: int32
+        column: outstock_num
+        json: outstock_num
+        comment: "加盟商点位高峰缺货小时数(<5)/其他点位高峰缺货小时数（<8）"
+        line: 1391
+      - name: NormalFaultTime
+        type: int32
+        column: normal_fault_time
+        json: normal_fault_time
+        comment: 平时故障时间
+        line: 1392
+      - name: R1SOther
+        type: int32
+        column: R1_S_other
+        json: R1_S_other
+        comment: 正常销售收入 (自营)-按菜单原始售价计算-（非退款）-饮料甜品
+        line: 1393
+      - name: R1SOtherPaid
+        type: int32
+        column: R1_S_other_paid
+        json: R1_S_other_paid
+        comment: R1_S_other中-实付(含税)
+        line: 1394
+      - name: R2FOther
+        type: int32
+        column: R2_F_other
+        json: R2_F_other
+        comment: 正常销售收入 (加盟)-按菜单原始售价计算-（非退款，非补发、非权益商品）-饮料甜品
+        line: 1395
+      - name: R2FOtherPaid
+        type: int32
+        column: R2_F_other_paid
+        json: R2_F_other_paid
+        comment: R2_F_other-实付(含税)
+        line: 1396
+      - name: R3POther
+        type: int32
+        column: R3_P_other
+        json: R3_P_other
+        comment: 正常销售供应链收入-按供货价计算-（非退款，非补发、非权益商品）-饮料甜品
+        line: 1397
+      - name: R4POther
+        type: int32
+        column: R4_P_other
+        json: R4_P_other
+        comment: 权益商品收入 (平台)-按实付金额计算-（非退款，仅权益商品）-饮料甜品
+        line: 1398
+      - name: R5SOther
+        type: int32
+        column: R5_S_other
+        json: R5_S_other
+        comment: 减：优惠平台分摊 (自营)-平台承担的优惠金额-销售订单（非退款））-饮料甜品
+        line: 1399
+      - name: R6POther
+        type: int32
+        column: R6_P_other
+        json: R6_P_other
+        comment: 减：优惠平台分摊 (加盟)-平台承担的优惠金额-销售订单（非退款，非补发、非权益商品）-饮料甜品
+        line: 1400
+      - name: R7FOther
+        type: int32
+        column: R7_F_other
+        json: R7_F_other
+        comment: 减：优惠加盟商分摊 (加盟)-加盟商承担的优惠金额-销售订单（非退款，非补发、非权益商品）-饮料甜品
+        line: 1401
+      - name: R8SOther
+        type: int32
+        column: R8_S_other
+        json: R8_S_other
+        comment: 减：优惠加盟商分摊 (自营)-加盟商承担的优惠金额-销售订单（非退款）-饮料甜品
+        line: 1402
+      - name: R11POther
+        type: int32
+        column: R11_P_other
+        json: R11_P_other
+        comment: "加盟商软件服务费收入 (平台)-向加盟商收取的软件服务费-R2_F_other的实付金额(含税) * 5.5%-饮料甜品"
+        line: 1403
+      - name: C1SPOther
+        type: int32
+        column: C1_SP_other
+        json: C1_SP_other
+        comment: 央厨成本-按央厨价计算-销售订单（出库商品）-饮料甜品
+        line: 1404
+      - name: C2FOther
+        type: int32
+        column: C2_F_other
+        json: C2_F_other
+        comment: 供货成本 (加盟)-按加盟商供货价计算-销售订单（非退款，非补发、非权益商品）-饮料甜品
+        line: 1405
+      - name: C3SPOther
+        type: int32
+        column: C3_SP_other
+        json: C3_SP_other
+        comment: 货损成本-特定出库模式的央厨成本-出入库流水（出库模式为 D销货出库）-饮料甜品
+        line: 1406
+      - name: C4SPOther
+        type: int32
+        column: C4_SP_other
+        json: C4_SP_other
+        comment: 测试订单成本-按央厨价计算-测试订单（出库商品）-饮料甜品
+        line: 1407
+      - name: C7SPOther
+        type: int32
+        column: C7_SP_other
+        json: C7_SP_other
+        comment: "平台软件服务成本-R1_S_other的实付金额(含税) * 4%-饮料甜品"
+        line: 1408
+      - name: C11FOther
+        type: int32
+        column: C11_F_other
+        json: C11_F_other
+        comment: "加盟商软件服务成本-金额 = R11_P_other-饮料甜品"
+        line: 1409
+      - name: R18S
+        type: int32
+        column: R18_S
+        json: R18_S
+        comment: 团餐补贴收入
+        line: 1410
+      - name: C21SP
+        type: int32
+        column: C21_SP
+        json: C21_SP
+        comment: 设备仓储费用对应的成本
+        line: 1411
+      - name: OutstockHour
+        type: string
+        column: outstock_hour
+        json: outstock_hour
+        comment: 缺货小时
+        line: 1412
+      - name: CustomerNew
+        type: int32
+        column: customer_new
+        json: customer_new
+        comment: 新客订单
+        line: 1413
+      - name: CustomerRepeat
+        type: int32
+        column: customer_repeat
+        json: customer_repeat
+        comment: 老客订单
+        line: 1414
+      - name: R1SPaidCK
+        type: int32
+        column: R1_S_Paid_CK
+        json: R1_S_Paid_CK
+        comment: ck商品实付-不含税
+        line: 1415
+      - name: R1SPaidOEM
+        type: int32
+        column: R1_S_Paid_OEM
+        json: R1_S_Paid_OEM
+        comment: oem商品实付-不含税
+        line: 1416
+      - name: R1SPaidESG
+        type: int32
+        column: R1_S_Paid_ESG
+        json: R1_S_Paid_ESG
+        comment: esg商品实付-不含税
+        line: 1417
+      - name: R1SPaidDrink
+        type: int32
+        column: R1_S_Paid_Drink
+        json: R1_S_Paid_Drink
+        comment: 饮料商品实付-不含税
+        line: 1418
+      - name: R1SPaidDessert
+        type: int32
+        column: R1_S_Paid_Dessert
+        json: R1_S_Paid_Dessert
+        comment: 甜品实付-不含税
+        line: 1419
+      - name: R1SPaidSeason
+        type: int32
+        column: R1_S_Paid_Season
+        json: R1_S_Paid_Season
+        comment: 其他
+        line: 1420
+      - name: R5ST
+        type: int32
+        column: R5_S_T
+        json: R5_S_T
+        comment: 市场推广成本-优惠卷（非异常补偿）+ 活动（非会员 非fashDeal） +非会员积分
+        line: 1421
+      - name: R5SE
+        type: int32
+        column: R5_S_E
+        json: R5_S_E
+        comment: 异常补贴成本-补单出库央厨成本+异常券使用
+        line: 1422
+      - name: R9SPT
+        type: int32
+        column: R9_SP_T
+        json: R9_SP_T
+        comment: 会员补贴-首单，买一送一， 甜品券，新品9折，会员积分（使用）
+        line: 1423
+      - name: C1SPCK
+        type: int32
+        column: C1_SP_CK
+        json: C1_SP_CK
+        comment: "央厨生产商品成本-盒菜成本：目前按商品建议售价的60% 计算。"
+        line: 1424
+      - name: C1SPOEM
+        type: int32
+        column: C1_SP_OEM
+        json: C1_SP_OEM
+        comment: 自有商品外采成本-厨房价格
+        line: 1425
+      - name: C1SPESG
+        type: int32
+        column: C1_SP_ESG
+        json: C1_SP_ESG
+        comment: esg-厨房价格
+        line: 1426
+      - name: C1SPDrink
+        type: int32
+        column: C1_SP_Drink
+        json: C1_SP_Drink
+        comment: drink-厨房价格
+        line: 1427
+      - name: C1SPDessert
+        type: int32
+        column: C1_SP_Dessert
+        json: C1_SP_Dessert
+        comment: dessert-厨房价格
+        line: 1428
+      - name: C1SPSeason
+        type: int32
+        column: C1_SP_Season
+        json: C1_SP_Season
+        comment: 调料-厨房价格
+        line: 1429
+      - name: C3SPT
+        type: int32
+        column: C3_SP_T
+        json: C3_SP_T
+        comment: fashDeal 补贴
+        line: 1430
+      - name: R2FPay
+        type: int32
+        column: R2_F_pay
+        json: R2_F_pay
+        comment: R2_F-实付(不含税)
+        line: 1431
+      - name: R1STakeaway
+        type: int32
+        column: R1_S_takeaway
+        json: R1_S_takeaway
+        comment: r1s外卖
+        line: 1432
+      - name: C1STakeaway
+        type: int32
+        column: C1_S_takeaway
+        json: C1_S_takeaway
+        comment: r1s外卖成本
+        line: 1433
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_day_v6
+        line: 1436
+  - name: CompensationListItem
+    line: 1441
+    comment: CompensationListItem 赔付列表查询结果
+    fields:
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 1442
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        line: 1443
+      - name: CompAmount
+        type: int32
+        column: comp_amount
+        comment: R14_F 赔付金额
+        line: 1444
+      - name: CompDays
+        type: int32
+        column: comp_days
+        comment: 赔付天数
+        line: 1445
+  - name: GetInvestorPointDayRangeResult
+    line: 1448
+    fields:
+      - name: MinDay
+        type: string
+        json: min_day
+        line: 1449
+      - name: MaxDay
+        type: string
+        json: max_day
+        line: 1450
+      - name: PointId
+        type: int32
+        json: point_id
+        line: 1451
+  - name: ReportPointDayV6New
+    line: 1453
+    embedded:
+      - name: ReportPointDayV6
+        line: 1455
+    fields:
+      - name: InvestorIds
+        type: int32
+        column: investor_ids
+        json: investor_ids
+        line: 1454
+  - name: ReportPointGroupCommodity
+    table: report_point_group_commodity
+    line: 1459
+    comment: 写出结构体
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 1460
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 1461
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        line: 1462
+      - name: Price
+        type: int32
+        column: price
+        json: price
+        line: 1463
+      - name: WeekendPrice
+        type: int32
+        column: weekend_price
+        json: weekend_price
+        line: 1464
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        line: 1465
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 1466
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 1467
+    methods:
+      - name: TableName
+        returns: string
+        value: report_point_group_commodity
+        line: 1470

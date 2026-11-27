@@ -1,0 +1,176 @@
+dao_file: lark.go
+receiver: Lark
+struct_var: LarkDao
+methods:
+
+  - name: GetCompanyLarkApp
+    line: 20
+    receiver: "*Lark"
+    params: [ctx context.Context, companyId int32, noticeType int32]
+    returns: [info *model.LarkApp, err error]
+    sql_type: select
+    table: company_lark_app
+    sql: "SELECT * FROM company_lark_app WHERE company_id = ? AND status = 1"
+    conditions:
+      - company_id = ?
+      - status = 1
+    notes: >
+      先查 cache，未命中则查 company_lark_app 获取 larkAppIds，
+      再查 lark_app WHERE id IN (?) AND `type` = ? AND status = 1。
+      结果写入 cache。涉及两张表：company_lark_app + lark_app。
+
+  - name: GetLarkApprovalMap
+    line: 50
+    receiver: "*Lark"
+    params: [ctx context.Context, approvalCode string, instanceIds "[]string"]
+    returns: [ret "map[string]*model.LarkApproval", err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT * FROM lark_approval WHERE approval_code = ? AND instance_id IN (?)"
+    conditions:
+      - approval_code = ?
+      - instance_id IN (?)
+    notes: 返回 map，key=InstanceId
+
+  - name: GetLarkApprovalByInstanceId
+    line: 63
+    receiver: "*Lark"
+    params: [ctx context.Context, instanceId string]
+    returns: [info *model.LarkApproval, err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT * FROM lark_approval WHERE instance_id = ?"
+    conditions:
+      - instance_id = ?
+    notes: ""
+
+  - name: GetAllLarkApprovalMap
+    line: 73
+    receiver: "*Lark"
+    params: [ctx context.Context]
+    returns: [ret "map[string]*model.LarkApproval", err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT * FROM lark_approval"
+    conditions: []
+    notes: 返回 map，key=InstanceId，无条件全表查询
+
+  - name: GetAllLarkApprovalBusinessIdStatus
+    line: 86
+    receiver: "*Lark"
+    params: [ctx context.Context]
+    returns: [ret "[]*dto.LarkApprovalBusinessIdInstanceStatusDto", err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT business_id, instance_id, status FROM lark_approval"
+    conditions: []
+    notes: 仅查询 business_id, instance_id, status 三个字段
+
+  - name: GetLarkApprovalByBusinessIdMap
+    line: 95
+    receiver: "*Lark"
+    params: [ctx context.Context]
+    returns: [ret "map[string]*model.LarkApproval", err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT * FROM lark_approval"
+    conditions: []
+    notes: 返回 map，key=BusinessId，无条件全表查询
+
+  - name: CreateLarkApproval
+    line: 108
+    receiver: "*Lark"
+    params: [ctx context.Context, larkApprovals "[]*model.LarkApproval"]
+    returns: [error]
+    sql_type: insert
+    table: lark_approval
+    sql: "INSERT INTO lark_approval (...) VALUES (...)"
+    conditions: []
+    notes: 批量创建，空数组直接返回 nil
+
+  - name: GetLarkApprovalListByStatus
+    line: 116
+    receiver: "*Lark"
+    params: [ctx context.Context, status int32]
+    returns: [list "[]*model.LarkApproval", err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT * FROM lark_approval WHERE status = ?"
+    conditions:
+      - status = ?
+    notes: ""
+
+  - name: UpdateLarkApproval
+    line: 125
+    receiver: "*Lark"
+    params: [ctx context.Context, id int32, params "map[string]interface{}"]
+    returns: [err error]
+    sql_type: update
+    table: lark_approval
+    sql: "UPDATE lark_approval SET ...params..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: 自动追加 update_time = time.Now()
+
+  - name: GetSelectablePointList
+    line: 134
+    receiver: "*Lark"
+    params: [ctx context.Context, companyId int32, investorId int32, isFavorite int32, page int32, pageSize int32]
+    returns: [list "[]*model.LarkApproval", total int64, err error]
+    sql_type: select
+    table: lark_approval
+    sql: >
+      SELECT a.* FROM lark_approval AS a
+      LEFT JOIN point AS p ON a.business_id = p.id
+      LEFT JOIN investor_point_favorite AS f ON a.business_id = f.point_id
+      WHERE p.company_id = ? AND p.is_show_investor = 1 AND p.is_delete = 0
+        AND a.business_id > 0 AND a.approval_type IN (?)
+      GROUP BY a.business_id
+      ORDER BY p.id DESC
+      LIMIT ?, ?
+    conditions:
+      - p.company_id = ?
+      - p.is_show_investor = 1
+      - p.is_delete = 0
+      - a.business_id > 0
+      - a.approval_type IN (constconfig.LarkApprovalTypePointList)
+      - "[可选] f.investor_id = ? (当 isFavorite=1)"
+    notes: 带分页和 COUNT，JOIN point 和 investor_point_favorite
+
+  - name: GetSelectablePointDetail
+    line: 158
+    receiver: "*Lark"
+    params: [ctx context.Context, pointId int32]
+    returns: [info *model.LarkApproval, err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT * FROM lark_approval WHERE business_id = ? AND approval_type IN (?)"
+    conditions:
+      - business_id = ?
+      - approval_type IN (constconfig.LarkApprovalTypePointList)
+    notes: ""
+
+  - name: GetSelectablePointMapByPointIds
+    line: 168
+    receiver: "*Lark"
+    params: [ctx context.Context, pointIds "[]int32"]
+    returns: [ret "map[int32]*model.LarkApproval", err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT * FROM lark_approval WHERE business_id IN (?) AND approval_type IN (?)"
+    conditions:
+      - business_id IN (?)
+      - approval_type IN (constconfig.LarkApprovalTypePointList)
+    notes: 返回 map，key=cast.ToInt32(BusinessId)
+
+  - name: GetLarkApprovalByBusinessId
+    line: 182
+    receiver: "*Lark"
+    params: [ctx context.Context, businessId string]
+    returns: [info *model.LarkApproval, err error]
+    sql_type: select
+    table: lark_approval
+    sql: "SELECT * FROM lark_approval WHERE business_id = ?"
+    conditions:
+      - business_id = ?
+    notes: ""

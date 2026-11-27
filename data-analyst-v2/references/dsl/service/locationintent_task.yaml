@@ -1,0 +1,132 @@
+service_file: task.go
+package: locationintent
+receiver: LocationIntentService
+description: 点位意向定时任务，负责审批状态同步、文件上传准备、Lark 审批提交
+
+methods:
+
+  - name: SyncApprovalsStatus
+    line: 23
+    receiver: LocationIntentService
+    params: [ctx *qms.Context]
+    returns: [error]
+    logic: >
+      定时同步所有点位意向的审批状态（主入口）。
+      1. 获取所有点位意向记录。
+      2. 获取所有点位，构建 idPointMap 和 namePointMap。
+      3. 获取所有 Lark 审批记录，构建 busiApprovalMap（businessId→审批）和 instanceIdApprovalMap（instanceId→审批）。
+      4. 遍历每条意向，调用 syncApprovalStatus 同步状态。
+         失败时记录错误并发送 Lark 技术通知，继续处理下一条。
+    deps:
+      - dao.LocationIntentDao.GetAllLocationIntent
+      - dao.PointDao.GetAllPoint
+      - dao.LarkDao.GetAllLarkApprovalBusinessIdStatus
+      - syncApprovalStatus
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+
+  - name: syncApprovalStatus
+    line: 74
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, intent *model.LocationIntent, idPointMap "map[int32]*model.Point", namePointMap "map[string]*model.Point", busiApprovalMap "map[int32]*dto.LarkApprovalBusinessIdInstanceStatusDto", instanceIdApprovalMap "map[string]*dto.LarkApprovalBusinessIdInstanceStatusDto"]
+    returns: [error]
+    logic: >
+      单条点位意向审批状态同步。
+      情况 1 — status=Submitting：
+        a. prepareLocationIntentFiles 上传文件。
+        b. checkLocationIntentFilesHasUploaded 检查是否全部上传完成。
+        c. 完成 → SubmitToLarkApprovalBySystem 提交审批 → SetStatus(Submitted)。
+        d. 未完成 → 跳过等待下次。
+      情况 2 — 非 Submitting：
+        a. 先用 namePointMap 查点位，未命中用 idPointMap 查。
+        b. 通过 idPointMap 命中但名称不同 → 更新 location_name。
+        c. 点位未找到 → syncStatusWithPointNotFound。
+        d. 点位找到 → 同步 approval_id/location_id → syncStatusWithPointFounded。
+    deps:
+      - prepareLocationIntentFiles
+      - checkLocationIntentFilesHasUploaded
+      - SubmitToLarkApprovalBySystem
+      - SetStatus
+      - dao.LocationIntentDao.UpdateByID
+      - dao.LocationIntentDao.UpdateLocationIDAndApprovalIDByID
+      - syncStatusWithPointNotFound
+      - syncStatusWithPointFounded
+
+  - name: syncStatusWithPointNotFound
+    line: 129
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, id int32, intent *model.LocationIntent, instanceIdApprovalMap "map[string]*dto.LarkApprovalBusinessIdInstanceStatusDto"]
+    returns: [error]
+    logic: >
+      点位未匹配时的状态同步。
+      1. approval_id 为空：
+         a. 手动状态（isManualStatus）→ 不变。
+         b. 非手动 → 设为 Pending Confirmation。
+      2. approval_id 非空：
+         a. 查审批记录。
+         b. 审批已通过或待审 → 报错（点位应该存在但未找到）。
+         c. 审批被拒 → 设为 Rejected。
+         d. 手动状态 → 不变。
+         e. 其他 → 设为 Pending Confirmation。
+    deps:
+      - isManualStatus
+      - SetStatus
+
+  - name: syncStatusWithPointFounded
+    line: 168
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, id int32, intent *model.LocationIntent, point *model.Point]
+    returns: [error]
+    logic: >
+      点位已匹配时的状态同步（根据 point.OpenStatus）。
+      映射规则：
+        PointStatusAuditing → Under Review
+        PointStatusInstalling → Pending Deployment
+        PointStatusPending / PointStatusOpen → Deployed
+        PointStatusClosed → Removed
+      已是目标状态则跳过。
+    deps:
+      - SetStatus
+
+  - name: PrepareLocationIntentsFiles
+    line: 215
+    receiver: LocationIntentService
+    params: [ctx *qms.Context]
+    returns: [string, error]
+    logic: >
+      批量准备 Submitting 状态意向的文件上传。
+      查询所有 status=Submitting 的记录，逐条调用 prepareLocationIntentFiles。
+    deps:
+      - dao.LocationIntentDao.GetByConds
+      - prepareLocationIntentFiles
+
+  - name: prepareLocationIntentFiles
+    line: 229
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, intent *model.LocationIntent]
+    returns: [error]
+    logic: >
+      准备单条意向的文件上传到 Lark。
+      1. defer：失败时发 Lark 技术通知，file_upload_failed 计数+1。
+      2. file_upload_failed >= 2 → 直接报错（停止重试）。
+      3. checkLocationIntentFilesHasUploaded 检查是否已全部上传。
+      4. 遍历 LocationImage，未上传的通过 HTTP GET 下载 → cli.UploadApprovalFile(fileType="attachment") 上传。
+      5. 遍历 LocationVideo，未上传的通过 HTTP GET 下载 → cli.UploadApprovalFile(fileType="image") 上传。
+      6. 有新上传 → 更新 location_image_upload_map / location_video_upload_map / file_upload_failed=0。
+    deps:
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+      - dao.LocationIntentDao.UpdateByID
+      - checkLocationIntentFilesHasUploaded
+      - lark.Lark.GetCommonNoticeClient
+      - cli.UploadApprovalFile
+      - dao.LocationIntentDao.UpdateByIDAndUids
+
+  - name: checkLocationIntentFilesHasUploaded
+    line: 325
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, intent *model.LocationIntent]
+    returns: [bool, error]
+    logic: >
+      检查所有图片和视频文件是否已上传到 Lark。
+      遍历 LocationImage 和 LocationVideo 的 URL 列表，
+      检查对应 upload map 中是否存在非空 code。
+      任一文件未上传 → false。全部完成 → true。

@@ -1,0 +1,460 @@
+source_file: app/internal/model/cs_dashboard.go
+line_count: 237
+
+structs:
+  - name: CsDashboardDaily
+    comment: "CsDashboardDaily 每日预计算缓存表"
+    table_name: cs_dashboard_daily
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id;primary_key"
+      - name: ReportDate
+        type: string
+        json: report_date
+        gorm: "column:report_date"
+      - name: PointId
+        type: int32
+        json: point_id
+        gorm: "column:point_id"
+        comment: "0=全局"
+      - name: FeedbackTotal
+        type: int
+        json: feedback_total
+        gorm: "column:feedback_total"
+      - name: FeedbackAutoClose
+        type: int
+        json: feedback_auto_close
+        gorm: "column:feedback_auto_close"
+      - name: FeedbackPhone
+        type: int
+        json: feedback_phone
+        gorm: "column:feedback_phone"
+      - name: FeedbackByChannel
+        type: string
+        json: feedback_by_channel
+        gorm: "column:feedback_by_channel"
+        comment: 'JSON: {"3":10,"12":5}'
+      - name: FeedbackByMainIssue
+        type: string
+        json: feedback_by_main_issue
+        gorm: "column:feedback_by_main_issue"
+        comment: 'JSON: {"Hardware Failure":3}'
+      - name: FeedbackBySecondary
+        type: string
+        json: feedback_by_secondary
+        gorm: "column:feedback_by_secondary"
+        comment: 'JSON: {"101":2,"102":3}'
+      - name: OrderCount
+        type: int
+        json: order_count
+        gorm: "column:order_count"
+      - name: OrderAnomaly
+        type: int
+        json: order_anomaly
+        gorm: "column:order_anomaly"
+      - name: FulfillmentTotal
+        type: int
+        json: fulfillment_total
+        gorm: "column:fulfillment_total"
+      - name: FulfillmentCompleted
+        type: int
+        json: fulfillment_completed
+        gorm: "column:fulfillment_completed"
+      - name: FulfillmentAnomaly
+        type: int
+        json: fulfillment_anomaly
+        gorm: "column:fulfillment_anomaly"
+      - name: RefundCount
+        type: int
+        json: refund_count
+        gorm: "column:refund_count"
+      - name: RefundAmount
+        type: int64
+        json: refund_amount
+        gorm: "column:refund_amount"
+        comment: "分"
+      - name: RefundApplyCount
+        type: int
+        json: refund_apply_count
+        gorm: "column:refund_apply_count"
+      - name: RefundAutoCount
+        type: int
+        json: refund_auto_count
+        gorm: "column:refund_auto_count"
+      - name: RefundTotalApply
+        type: int
+        json: refund_total_apply
+        gorm: "column:refund_total_apply"
+      - name: ReplaceCount
+        type: int
+        json: replace_count
+        gorm: "column:replace_count"
+      - name: RefundByReason
+        type: string
+        json: refund_by_reason
+        gorm: "column:refund_by_reason"
+        comment: "JSON"
+      - name: RefundReview
+        type: string
+        json: refund_review
+        gorm: "column:refund_review"
+        comment: 'JSON: {"auto_pass":5,"manual_pass":3}'
+      - name: ChannelProcessTime
+        type: string
+        json: channel_process_time
+        gorm: "column:channel_process_time"
+        comment: "JSON"
+      - name: ExcludeReviews
+        type: int8
+        json: exclude_reviews
+        gorm: "column:exclude_reviews"
+        comment: "0=全量, 1=排除评论"
+      - name: CreatedAt
+        type: time.Time
+        json: created_at
+        gorm: "column:created_at"
+      - name: UpdatedAt
+        type: time.Time
+        json: updated_at
+        gorm: "column:updated_at"
+
+  - name: CsDashboardDateCount
+    comment: "日期-计数通用行"
+    table_name: feedback_items
+    fields:
+      - name: Date
+        type: string
+        gorm: "column:date"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsDashboardDateValue
+    comment: "日期-值通用行"
+    table_name: feedback_items
+    fields:
+      - name: Date
+        type: string
+        gorm: "column:date"
+      - name: Value
+        type: float64
+        gorm: "column:value"
+
+  - name: CsDashboardChannelDateCount
+    comment: "渠道-日期-计数"
+    table_name: feedback_items
+    fields:
+      - name: Date
+        type: string
+        gorm: "column:date"
+      - name: SourceChannel
+        type: int
+        gorm: "column:source_channel"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsDashboardCategoryCount
+    comment: "分类-计数"
+    table_name: feedback_items
+    fields:
+      - name: Category
+        type: int
+        gorm: "column:category"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsDashboardCategoryDateCount
+    comment: "分类-日期-计数"
+    table_name: feedback_items
+    fields:
+      - name: Date
+        type: string
+        gorm: "column:date"
+      - name: Category
+        type: int
+        gorm: "column:category"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsDashboardChannelProcessTime
+    comment: "渠道平均处理时长"
+    table_name: feedback_items
+    fields:
+      - name: SourceChannel
+        type: int
+        gorm: "column:source_channel"
+      - name: TicketCount
+        type: int64
+        gorm: "column:ticket_count"
+      - name: AvgSeconds
+        type: float64
+        gorm: "column:avg_seconds"
+      - name: MedianSeconds
+        type: float64
+        gorm: "column:median_seconds"
+
+  - name: CsDashboardRefundTrend
+    comment: "退款趋势行"
+    table_name: order_refund
+    fields:
+      - name: DateBucket
+        type: string
+        gorm: "column:date_bucket"
+      - name: DateEnd
+        type: string
+        gorm: "column:date_end"
+      - name: RefundCount
+        type: int64
+        gorm: "column:refund_count"
+      - name: RefundAmount
+        type: int64
+        gorm: "column:refund_amount"
+        comment: "分"
+      - name: AvgAmount
+        type: int64
+        gorm: "column:avg_refund_amount"
+        comment: "分"
+      - name: PctWithApply
+        type: float64
+        gorm: "column:pct_with_apply_no"
+
+  - name: CsDashboardOrderDateCount
+    comment: "订单日期计数"
+    table_name: order
+    fields:
+      - name: DateBucket
+        type: string
+        gorm: "column:date_bucket"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsDashboardReplaceDateCount
+    comment: "补发日期计数"
+    table_name: order_product
+    fields:
+      - name: DateBucket
+        type: string
+        gorm: "column:date_bucket"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsDashboardRefundReason
+    comment: "退款原因统计"
+    table_name: order_refund_apply
+    fields:
+      - name: ApplyReason
+        type: int
+        gorm: "column:apply_reason"
+      - name: ApplyCount
+        type: int64
+        gorm: "column:apply_count"
+      - name: AutoPass
+        type: int64
+        gorm: "column:auto_pass"
+      - name: ManualPass
+        type: int64
+        gorm: "column:manual_pass"
+      - name: Rejected
+        type: int64
+        gorm: "column:rejected"
+      - name: Amount
+        type: int64
+        gorm: "column:amount"
+        comment: "分"
+
+  - name: CsDashboardAutoManualTrend
+    comment: "自动/人工审核趋势"
+    table_name: order_refund_apply
+    fields:
+      - name: Date
+        type: string
+        gorm: "column:date"
+      - name: AutoPass
+        type: int64
+        gorm: "column:auto_pass"
+      - name: ManualPass
+        type: int64
+        gorm: "column:manual_pass"
+      - name: Rejected
+        type: int64
+        gorm: "column:rejected"
+      - name: Pending
+        type: int64
+        gorm: "column:pending"
+
+  - name: CsDashboardRefundUserCount
+    comment: "退款用户计数"
+    table_name: order_refund_apply
+    fields:
+      - name: RefundUV
+        type: int64
+        gorm: "column:refund_uv"
+      - name: RiskCount
+        type: int64
+        gorm: "column:risk_count"
+      - name: HighFreqCount
+        type: int64
+        gorm: "column:high_freq_count"
+      - name: TotalAmount
+        type: int64
+        gorm: "column:total_amount"
+        comment: "分"
+
+  - name: CsDashboardRefundExecution
+    comment: "退款执行状态"
+    table_name: order_refund
+    fields:
+      - name: StatusType
+        type: string
+        gorm: "column:status_type"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsDashboardFulfillmentDaily
+    comment: "每日履约概览"
+    table_name: order_product
+    fields:
+      - name: Date
+        type: string
+        gorm: "column:date"
+      - name: OrderCount
+        type: int64
+        gorm: "column:order_count"
+      - name: TotalProducts
+        type: int64
+        gorm: "column:total_products"
+      - name: CompletedProducts
+        type: int64
+        gorm: "column:completed_products"
+      - name: AnomalyProducts
+        type: int64
+        gorm: "column:anomaly_products"
+
+  - name: CsDashboardFulfillmentGroup
+    comment: "履约分组统计"
+    table_name: order_product
+    fields:
+      - name: GroupKey
+        type: string
+        gorm: "column:group_key"
+      - name: OrderCount
+        type: int64
+        gorm: "column:order_count"
+      - name: CompletedProducts
+        type: int64
+        gorm: "column:completed_products"
+      - name: ValidProducts
+        type: int64
+        gorm: "column:valid_products"
+
+  - name: CsDashboardFulfillmentDateGroup
+    comment: "履约日期-分组趋势"
+    table_name: order_product
+    fields:
+      - name: Date
+        type: string
+        gorm: "column:date"
+      - name: GroupKey
+        type: string
+        gorm: "column:group_key"
+      - name: CompletedProducts
+        type: int64
+        gorm: "column:completed_products"
+      - name: ValidProducts
+        type: int64
+        gorm: "column:valid_products"
+
+  - name: CsDashboardFulfillmentCross
+    comment: "履约交叉表"
+    table_name: order_product
+    fields:
+      - name: RowKey
+        type: string
+        gorm: "column:row_key"
+      - name: ColKey
+        type: string
+        gorm: "column:col_key"
+      - name: CompletedProducts
+        type: int64
+        gorm: "column:completed_products"
+      - name: ValidProducts
+        type: int64
+        gorm: "column:valid_products"
+
+  - name: CsDashboardTicketStatusCount
+    comment: "Zendesk工单状态统计"
+    table_name: feedback_items_ext
+    fields:
+      - name: TicketStatus
+        type: int
+        gorm: "column:ticket_status"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsDashboardOrderRefundSuccess
+    comment: "退款成功订单统计"
+    table_name: order_refund
+    fields:
+      - name: DateBucket
+        type: string
+        gorm: "column:date_bucket"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsTicketChannelRawRow
+    comment: "工单渠道分类原始行（GROUP BY 多字段后的结果，用于 Go 侧映射到 8 渠道）"
+    table_name: feedback_items
+    fields:
+      - name: SourceChannel
+        type: int
+        gorm: "column:source_channel"
+      - name: SourceType
+        type: int
+        gorm: "column:source_type"
+      - name: SecondaryCategory
+        type: int
+        gorm: "column:secondary_category"
+      - name: ZendeskChannel
+        type: string
+        gorm: "column:zendesk_channel"
+      - name: RatingOverall
+        type: "*int"
+        gorm: "column:rating_overall"
+      - name: WechatFeedbackType
+        type: "*int"
+        gorm: "column:wechat_feedback_type"
+      - name: RefundComeFrom
+        type: string
+        gorm: "column:refund_come_from"
+      - name: Count
+        type: int64
+        gorm: "column:count"
+
+  - name: CsTicketChannelBreakdownItem
+    comment: "工单渠道分类汇总结果（映射后的 8 渠道 + 子渠道计数）"
+    table_name: ~
+    fields:
+      - name: Channel
+        type: string
+        json: channel
+        comment: "voice/whatsapp/messaging/app/h5/web/email/other_api"
+      - name: SubChannel
+        type: string
+        json: sub_channel
+        comment: "order_review/refund/payment/other（仅 app/h5 有值）"
+      - name: Count
+        type: int64
+        json: count
+
+constants: []
+type_aliases: []

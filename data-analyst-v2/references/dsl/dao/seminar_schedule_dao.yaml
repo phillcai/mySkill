@@ -1,0 +1,102 @@
+dao_file: seminar_schedule_dao.go
+receiver: SeminarScheduleDao
+struct_var: SeminarScheduleDaoInstance
+methods:
+
+  - name: CreateSchedule
+    line: 15
+    receiver: "*SeminarScheduleDao"
+    params: [ctx context.Context, schedule *model.SeminarSchedule]
+    returns: [error]
+    sql_type: insert
+    table: seminar_schedule
+    sql: "INSERT INTO seminar_schedule (...) VALUES (...)"
+    conditions: []
+    notes: 自动设置 created_at, updated_at 为 time.Now()，is_active 默认为 1
+
+  - name: GetScheduleById
+    line: 28
+    receiver: "*SeminarScheduleDao"
+    params: [ctx context.Context, id int64]
+    returns: [*model.SeminarSchedule, error]
+    sql_type: select
+    table: seminar_schedule
+    sql: "SELECT * FROM seminar_schedule WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: id=0 时返回 nil（Find 后检查 ret.Id==0）
+
+  - name: GetActiveSchedules
+    line: 40
+    receiver: "*SeminarScheduleDao"
+    params: [ctx context.Context]
+    returns: ["[]*model.SeminarSchedule", error]
+    sql_type: select
+    table: seminar_schedule
+    sql: "SELECT * FROM seminar_schedule WHERE is_active = 1 ORDER BY weekday ASC, start_time ASC"
+    conditions:
+      - is_active = 1
+    notes: ""
+
+  - name: GetSchedulesByWeekday
+    line: 49
+    receiver: "*SeminarScheduleDao"
+    params: [ctx context.Context, weekday int32]
+    returns: ["[]*model.SeminarSchedule", error]
+    sql_type: select
+    table: seminar_schedule
+    sql: "SELECT * FROM seminar_schedule WHERE weekday = ? AND is_active = 1 ORDER BY start_time ASC"
+    conditions:
+      - weekday = ?
+      - is_active = 1
+    notes: ""
+
+  - name: GetAllSchedules
+    line: 58
+    receiver: "*SeminarScheduleDao"
+    params: [ctx context.Context]
+    returns: ["[]*model.SeminarSchedule", error]
+    sql_type: select
+    table: seminar_schedule
+    sql: "SELECT * FROM seminar_schedule ORDER BY is_active DESC, weekday ASC, start_time ASC"
+    conditions: []
+    notes: 包含禁用的，is_active DESC 让启用的排前面
+
+  - name: UpdateSchedule
+    line: 67
+    receiver: "*SeminarScheduleDao"
+    params: [ctx context.Context, schedule *model.SeminarSchedule]
+    returns: [error]
+    sql_type: update
+    table: seminar_schedule
+    sql: >
+      UPDATE seminar_schedule SET name=?, weekday=?, start_time=?, end_time=?,
+      capacity=?, duration_minutes=?, is_active=?, updated_at=NOW()
+      WHERE id = ?
+    conditions:
+      - id = ?
+    notes: 显式指定更新字段列表
+
+  - name: DeleteSchedule
+    line: 86
+    receiver: "*SeminarScheduleDao"
+    params: [ctx context.Context, id int64]
+    returns: [error]
+    sql_type: update
+    table: seminar_schedule
+    sql: "UPDATE seminar_schedule SET is_active = 0, updated_at = NOW() WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: 软删除（设为禁用），非物理删除
+
+  - name: ActivateSchedule
+    line: 98
+    receiver: "*SeminarScheduleDao"
+    params: [ctx context.Context, id int64]
+    returns: [error]
+    sql_type: update
+    table: seminar_schedule
+    sql: "UPDATE seminar_schedule SET is_active = 1, updated_at = NOW() WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: ""

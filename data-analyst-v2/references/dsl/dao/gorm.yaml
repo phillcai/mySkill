@@ -1,0 +1,150 @@
+file: gorm.go
+receiver: (无 — 包级函数)
+singleton: (无)
+notes: "数据库连接初始化和工具函数，非业务 DAO"
+
+functions:
+  - name: SetHTTPService
+    line: 26
+    params: [s common.HTTPService]
+    returns: []
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "设置全局 httpService 变量"
+
+  - name: GormDB
+    line: 30
+    params: ["name ...string"]
+    returns: ["*gorm.Client"]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: >
+      获取 GORM 数据库客户端。
+      name 为空时返回 'master' 连接；
+      传入 name 时返回对应的命名连接（如 'master_cli', 'master_Data', 'master_bi'）。
+
+  - name: Init
+    line: 44
+    params: []
+    returns: [error]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "初始化数据库：校验 GORM 配置有效性 + 初始化 masterDB"
+
+  - name: GormTx
+    line: 61
+    params: [ctx context.Context, "name ...string"]
+    returns: ["*gorm2.DB", error]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "获取数据库连接（可能在事务中）。从 ctx 中取 DaoContextKeyTx='tx'，有则复用事务，无则使用 MasterDB"
+
+  - name: initMasterDB
+    line: 73
+    params: []
+    returns: [error]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: >
+      sync.Once 初始化 masterDB（gorm.io 原生GORM）。
+      从配置读取 DSN，设置连接池（MaxOpenConns=4, MaxIdleConns=2）。
+      注意：MaxOpenConns 硬编码为4，与配置值无关。
+
+  - name: MasterDB
+    line: 135
+    params: ["ctx ...context.Context"]
+    returns: ["*gorm2.DB"]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "返回 masterDB 实例，可选传入 ctx 设置上下文"
+
+  - name: checkContext
+    line: 142
+    params: [ctx context.Context]
+    returns: [context.Context]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "ctx 为 nil 时返回 context.Background()"
+
+  - name: GetBiDb
+    line: 150
+    params: []
+    returns: ["*gorm2.DB"]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: >
+      获取 BI 报表数据库连接（report 库）。
+      每次调用都创建新连接（无连接池复用）。
+      超时60s。按 service_env 区分 DSN（qa/prd-sg）。
+
+  - name: GetLongBiDb
+    line: 165
+    params: []
+    returns: ["*gorm2.DB"]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "同 GetBiDb，但超时360s（用于长查询）"
+
+  - name: GetMasterDb
+    line: 180
+    params: []
+    returns: ["*gorm2.DB"]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: >
+      获取主库直连（smart_cooker_sg）。
+      每次调用都创建新连接。
+      按 service_env 区分 DSN（qa/prd-sg/prd-usa/prd）。
+      用于 DDL 操作（建表等）。
+
+  - name: GetStateLogDb
+    line: 199
+    params: []
+    returns: ["*gorm2.DB"]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "获取 api_state 日志库连接（仅 prd-sg 环境 DSN，无环境判断）"
+
+  - name: CheckTableExists
+    line: 209
+    params: [ctx context.Context, tableName string]
+    returns: [bool, error]
+    sql_type: SELECT
+    table: information_schema.tables
+    sql: "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?"
+    conditions:
+      - "table_schema = DATABASE()"
+      - "table_name = ?"
+    notes: "带 Redis 缓存（86400s），使用 GetMasterDb() 主库连接"
+
+  - name: CreateTableNameIsNotExit
+    line: 228
+    params: [ctx context.Context, tableName string, createTableSQL string]
+    returns: [error]
+    sql_type: DDL
+    table: (动态表名)
+    sql: "(传入的 createTableSQL)"
+    conditions: []
+    notes: "先调用 CheckTableExists 检查，不存在则执行传入的建表SQL。使用 GetMasterDb() 主库连接"

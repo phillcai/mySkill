@@ -1,0 +1,873 @@
+source_files:
+  route: api/app/route.go
+  service: api/app/service.go
+module: app
+routes:
+  - method: POST
+    path: /app/register
+    handler: AppRegister
+    line: 196
+    service_method: AppRegister
+    service_line: 31
+    params: [{name: input, type: AppRegisterReq, source: body}]
+    calls: ["device_service.App.AppRegister"]
+    notes: "App-账号注册"
+
+  - method: POST
+    path: /app/loginByAccount
+    handler: AppLoginByAccount
+    line: 197
+    service_method: AppLoginByAccount
+    service_line: 36
+    params: [{name: input, type: AppLoginByAccountReq, source: body}]
+    calls: ["device_service.App.AppLoginByAccount"]
+    notes: "App-账号密码登录"
+
+  - method: POST
+    path: /app/loginUpdatePassword
+    handler: AppLoginUpdatePassword
+    line: 198
+    service_method: AppLoginUpdatePassword
+    service_line: 41
+    params: [{name: input, type: AppLoginUpdatePasswordReq, source: body}]
+    calls: ["device_service.App.AppLoginUpdatePassword"]
+    notes: "App-账号修改密码"
+
+  - method: POST
+    path: /app/orderCreate
+    handler: AppOrderCreate
+    line: 199
+    service_method: AppOrderCreate
+    service_line: 46
+    params: [{name: input, type: AppOrderCreateReq, source: body}]
+    calls: ["device_service.App.AppOrderCreate"]
+    notes: "App-创建订单"
+
+  - method: POST
+    path: /app/orderPaypalCapture
+    handler: AppOrderPaypalCapture
+    line: 200
+    service_method: AppOrderPaypalCapture
+    service_line: 51
+    params: [{name: input, type: AppOrderPaypalCaptureReq, source: body}]
+    calls: ["device_service.App.AppOrderPaypalCapture"]
+    notes: "App-paypal查询订单状态"
+
+  - method: POST
+    path: /app/paypalInfo
+    handler: AppPaypalInfo
+    line: 201
+    service_method: AppPaypalInfo
+    service_line: 56
+    params: [{name: input, type: AppPaypalInfoReq, source: body}]
+    calls: ["device_service.App.AppPaypalInfo"]
+    notes: "App-paypal支付信息查询"
+
+  - method: POST
+    path: /app/common/uploadFile
+    handler: AppUploadFile
+    line: 202
+    service_method: AppUploadFile
+    service_line: 61
+    params: [{name: input, type: AppUploadFileReq, source: body}]
+    calls: ["device_service.Commodity.CommonUploadFile"]
+    notes: "App-上传文件, 不做ShouldBindJSON"
+
+  - method: POST
+    path: /app/updateUserInfo
+    handler: AppUpdateUserInfo
+    line: 203
+    service_method: AppUpdateUserInfo
+    service_line: 76
+    params: [{name: input, type: AppUpdateUserInfoReq, source: body}]
+    calls: ["device_service.App.AppUpdateUserInfo"]
+    notes: "App-修改用户信息"
+
+  - method: POST
+    path: /app/paypalPayAgain
+    handler: AppPaypalPayAgain
+    line: 204
+    service_method: AppPaypalPayAgain
+    service_line: 81
+    params: [{name: input, type: AppPaypalPayAgainReq, source: body}]
+    calls: ["device_service.App.AppPaypalPayAgain"]
+    notes: "App-paypal再次支付"
+
+  - method: POST
+    path: /devicex/paypalPayAgain
+    handler: AppPaypalPayAgain
+    line: 205
+    service_method: AppPaypalPayAgain
+    service_line: 81
+    params: [{name: input, type: AppPaypalPayAgainReq, source: body}]
+    calls: ["device_service.App.AppPaypalPayAgain"]
+    notes: "点餐屏复用App-paypal再次支付"
+
+  - method: POST
+    path: /app/getUserInfo
+    handler: AppGetUserInfo
+    line: 206
+    service_method: AppGetUserInfo
+    service_line: 86
+    params: [{name: input, type: AppGetUserInfoReq, source: body}]
+    calls: ["device_service.App.AppGetUserInfo"]
+    notes: "App-查询用户信息"
+
+  - method: POST
+    path: /app/saveUserFirebaseToken
+    handler: AppSaveUserFirebaseToken
+    line: 207
+    service_method: AppSaveUserFirebaseToken
+    service_line: 91
+    params: [{name: input, type: AppSaveUserFirebaseTokenReq, source: body}]
+    calls: ["device_service.App.AppSaveUserFirebaseToken"]
+    notes: "App-上传用户firebase token"
+
+  - method: POST
+    path: /app/onLoadAdList
+    handler: AppOnLoadAdList
+    line: 208
+    service_method: AppOnLoadAdList
+    service_line: 102
+    params: [{name: input, type: AppOnLoadAdListReq, source: body}]
+    calls: ["device_service.App.AppOnLoadAdList"]
+    notes: "App-启动页广告"
+
+  - method: POST
+    path: /app/getPayWays
+    handler: AppGetPayWays
+    line: 209
+    service_method: AppGetPayWays
+    service_line: 107
+    params: [{name: input, type: AppGetPayWaysReq, source: body}]
+    calls: ["device_service.App.AppGetPayWays"]
+    notes: "App-获取可用支付方式"
+
+  - method: POST
+    path: /devicex/getPayWays
+    handler: AppGetPayWays
+    line: 210
+    service_method: AppGetPayWays
+    service_line: 107
+    params: [{name: input, type: AppGetPayWaysReq, source: body}]
+    calls: ["device_service.App.AppGetPayWays"]
+    notes: "点餐屏复用App-获取可用支付方式"
+
+  - method: POST
+    path: /app/accountDestroy
+    handler: AppAccountDestroy
+    line: 211
+    service_method: AppAccountDestroy
+    service_line: 26
+    params: [{name: input, type: AppGetUserInfoReq, source: body}]
+    calls: ["device_service.App.AppAccountDestroy"]
+    notes: "App-账号销毁"
+
+  - method: POST
+    path: /app/getAvailableTimesList
+    handler: AppGetAvailableTimesList
+    line: 212
+    service_method: AppGetAvailableTimesList
+    service_line: 96
+    params: [{name: input, type: AppGetAvailableTimesListReq, source: body}]
+    calls: ["device_service.App.AppGetAvailableTimesList"]
+    notes: "App-获取可预约时间列表"
+
+  - method: POST
+    path: /app/stripeWebhook
+    handler: AppStripeWebhook
+    line: 213
+    service_method: AppStripeWebhook
+    service_line: 112
+    params: [{name: input, type: AppStripeWebhookReq, source: body}]
+    calls: ["device_service.App.AppStripeWebhook"]
+    notes: "App-stripe-webhook, 不做ShouldBindJSON, 直接ctx.JSON"
+
+  - method: POST
+    path: /app/emailSendCode
+    handler: AppEmailSendCode
+    line: 214
+    service_method: AppEmailSendCode
+    service_line: 117
+    params: [{name: input, type: AppEmailSendCodeReq, source: body}]
+    calls: ["device_service.App.AppEmailSendCode"]
+    notes: "App-邮箱发送验证码"
+
+  - method: POST
+    path: /app/emailAndPhoneVerifyCode
+    handler: AppEmailAndPhoneVerifyCode
+    line: 215
+    service_method: AppEmailAndPhoneVerifyCode
+    service_line: 122
+    params: [{name: input, type: AppEmailAndPhoneVerifyCodeReq, source: body}]
+    calls: ["device_service.App.AppEmailAndPhoneVerifyCode"]
+    notes: "App-手机、邮箱验证码验证"
+
+  - method: POST
+    path: /app/userGetTableware
+    handler: AppUserGetTableware
+    line: 216
+    service_method: AppUserGetTableware
+    service_line: 127
+    params: [{name: input, type: AppUserGetTablewareReq, source: body}]
+    calls: ["device_service.App.AppUserGetTableware"]
+    notes: "App-用户下发领取调料餐具"
+
+  - method: POST
+    path: /app/userGetPaymentMethod
+    handler: AppUserGetPaymentMethod
+    line: 217
+    service_method: AppUserGetPaymentMethod
+    service_line: 132
+    params: [{name: input, type: AppUserGetPaymentMethodReq, source: body}]
+    calls: ["device_service.App.AppUserGetPaymentMethod"]
+    notes: "App-获取第三方保存的支付方式"
+
+  - method: POST
+    path: /app/getHomePage
+    handler: AppGetHomePage
+    line: 218
+    service_method: AppGetHomePage
+    service_line: 137
+    params: [{name: input, type: AppGetHomePageReq, source: body}]
+    calls: ["device_service.App.AppGetHomePage"]
+    notes: "App-获取首页Banner"
+
+  - method: POST
+    path: /app/baseConfig
+    handler: AppBaseConfig
+    line: 219
+    service_method: AppBaseConfig
+    service_line: 142
+    params: [{name: input, type: AppBaseConfigReq, source: body}]
+    calls: ["device_service.App.AppBaseConfig"]
+    notes: "App-配置"
+
+  - method: POST
+    path: /app/loginByEmail
+    handler: AppLoginByEmail
+    line: 220
+    service_method: AppLoginByEmail
+    service_line: 147
+    params: [{name: input, type: AppLoginByEmailReq, source: body}]
+    calls: ["device_service.App.AppLoginByEmail"]
+    notes: "App-邮箱登录"
+
+  - method: POST
+    path: /app/orderTakeTrial
+    handler: AppOrderTakeTrial
+    line: 221
+    service_method: AppOrderTakeTrial
+    service_line: 152
+    params: [{name: input, type: AppOrderTakeTrialReq, source: body}]
+    calls: ["device_service.App.AppOrderTakeTrial"]
+    notes: "App-预计算订单第一个包裹取餐时间"
+
+  - method: POST
+    path: /devicex/orderTakeTrial
+    handler: AppOrderTakeTrial
+    line: 222
+    service_method: AppOrderTakeTrial
+    service_line: 152
+    params: [{name: input, type: AppOrderTakeTrialReq, source: body}]
+    calls: ["device_service.App.AppOrderTakeTrial"]
+    notes: "点餐屏复用App-预计算订单取餐时间"
+
+  - method: POST
+    path: /app/checkUpgrade
+    handler: AppCheckUpgrade
+    line: 223
+    service_method: AppCheckUpgrade
+    service_line: 158
+    params: [{name: input, type: AppCheckUpgradeReq, source: body}]
+    calls: ["device_service.App.AppCheckUpgrade"]
+    notes: "App-升级查询"
+
+  - method: POST
+    path: /app/adyenWebhook
+    handler: AppAdyenWebhook
+    line: 224
+    service_method: AppAdyenWebhook
+    service_line: 164
+    params: [{name: input, type: AppAdyenWebhookReq, source: body}]
+    calls: ["device_service.App.AppAdyenWebhook"]
+    notes: "App-adyen-webhook, 不做ShouldBindJSON, ctx.String输出"
+
+  - method: POST
+    path: /app/adyenDisplayWebhook
+    handler: AppAdyenDisplayWebhook
+    line: 225
+    service_method: AppAdyenDisplayWebhook
+    service_line: 174
+    params: [{name: input, type: AppAdyenDisplayWebhookReq, source: body}]
+    calls: ["device_service.App.AppAdyenDisplayWebhook"]
+    notes: "App-adyen-display-webhook 设备监控, 不做ShouldBindJSON, ctx.String输出"
+
+  - method: POST
+    path: /app/adyenGlobalWebhook
+    handler: AppAdyenGlobalWebhook
+    line: 226
+    service_method: AppAdyenGlobalWebhook
+    service_line: 179
+    params: [{name: input, type: AppAdyenGlobalWebhookReq, source: body}]
+    calls: ["device_service.App.AppAdyenGlobalWebhook"]
+    notes: "App-adyen-global-webhook 通用通知, 不做ShouldBindJSON, 返回[accepted]"
+
+  - method: POST
+    path: /app/adyenPaymentMethods
+    handler: AppAdyenPaymentMethods
+    line: 227
+    service_method: AppAdyenPaymentMethods
+    service_line: 184
+    params: [{name: input, type: AppAdyenPaymentMethodsReq, source: body}]
+    calls: ["device_service.App.AppAdyenPaymentMethods"]
+    notes: "App-adyen-paymentMethods 支付方式获取"
+
+  - method: POST
+    path: /app/adyenPayment
+    handler: AppAdyenPayment
+    line: 228
+    service_method: AppAdyenPayment
+    service_line: 190
+    params: [{name: input, type: AppAdyenPaymentReq, source: body}]
+    calls: ["device_service.App.AppAdyenPayment"]
+    notes: "App-adyen-payment 发起付款"
+
+  - method: POST
+    path: /app/adyenPaymentMethodsDelete
+    handler: AppAdyenPaymentMethodDelete
+    line: 229
+    service_method: AppAdyenPaymentMethodDelete
+    service_line: 196
+    params: [{name: input, type: AppAdyenPaymentMethodDeleteReq, source: body}]
+    calls: ["device_service.App.AppAdyenPaymentMethodDelete"]
+    notes: "App-adyen-paymentMethodDelete 删除存储支付方式"
+
+  - method: POST
+    path: /app/adyenPaymentDetail
+    handler: AppAdyenPaymentDetail
+    line: 230
+    service_method: AppAdyenPaymentDetail
+    service_line: 202
+    params: [{name: input, type: AppAdyenPaymentDetailReq, source: body}]
+    calls: ["device_service.App.AppAdyenPaymentDetail"]
+    notes: "App-adyen-PaymentDetail 支付结果查询"
+
+  - method: POST
+    path: /app/referToken
+    handler: AppReferToken
+    line: 231
+    service_method: AppReferToken
+    service_line: 208
+    params: [{name: input, type: AppReferTokenReq, source: body}]
+    calls: ["device_service.App.AppReferToken"]
+    notes: "APP-刷新token"
+
+  - method: POST
+    path: /app/adyenWebhookAsync
+    handler: AppAdyenWebhookAsync
+    line: 232
+    service_method: AppAdyenWebhookAsync
+    service_line: 169
+    params: [{name: input, type: AppAdyenWebhookReq, source: body}]
+    calls: ["device_service.App.AppAdyenWebhookAsync"]
+    notes: "App-adyen-adyenWebhookAsync 异步, 不做ShouldBindJSON, 返回[accepted]"
+
+  - method: POST
+    path: /app/deviceActivate
+    handler: AppDeviceActivate
+    line: 233
+    service_method: AppDeviceActivate
+    service_line: 213
+    params: [{name: input, type: AppDeviceActivateReq, source: body}]
+    calls: ["device_service.App.AppDeviceActivate"]
+    notes: "App-设备激活, ctx.JSONPB输出"
+
+  - method: POST
+    path: /app/payLogReport
+    handler: AppPayLogReport
+    line: 234
+    service_method: AppPayLogReport
+    service_line: 219
+    params: [{name: input, type: AppPayLogReportReq, source: body}]
+    calls: ["device_service.App.AppPayLogReport"]
+    notes: "订单支付过程信息上报 http非200重复上报 每5分钟一次"
+
+  - method: POST
+    path: /devicex/payLogReport
+    handler: AppPayLogReport
+    line: 235
+    service_method: AppPayLogReport
+    service_line: 219
+    params: [{name: input, type: AppPayLogReportReq, source: body}]
+    calls: ["device_service.App.AppPayLogReport"]
+    notes: "点餐屏复用-订单支付过程信息上报"
+
+  - method: POST
+    path: /app/addressLocation
+    handler: AppAddressLocation
+    line: 236
+    service_method: AppAddressLocation
+    service_line: 292
+    params: [{name: input, type: AppAddressLocationReq, source: body}]
+    calls: ["google_map.GetCountryByLatLng", "getCountryByIP", "GetUnknownCountry"]
+    notes: "地址定位, ctx.JSONPB输出, 内部有缓存和IP定位逻辑"
+
+  - method: POST
+    path: /app/getMemberPayWays
+    handler: AppMemberGetPayWays
+    line: 237
+    service_method: AppMemberGetPayWays
+    service_line: 372
+    params: [{name: input, type: AppMemberGetPayWaysReq, source: body}]
+    calls: ["device_service.App.AppMemberGetPayWays"]
+    notes: "App-获取会员订阅可用支付方式"
+
+  - method: POST
+    path: /app/adyenPaymentSession
+    handler: AppAdyenPaymentSession
+    line: 238
+    service_method: AppAdyenPaymentSession
+    service_line: 377
+    params: [{name: input, type: AppAdyenPaymentSessionReq, source: body}]
+    calls: ["device_service.App.AppAdyenPaymentSession"]
+    notes: "App-adyen-payment-Session 发起付款Session"
+
+  - method: POST
+    path: /app/checkHotUpgrade
+    handler: AppCheckHotUpgrade
+    line: 239
+    service_method: AppCheckHotUpgrade
+    service_line: 383
+    params: [{name: input, type: AppCheckHotUpgradeReq, source: body}]
+    calls: ["device_service.App.AppCheckHotUpgrade"]
+    notes: "App-热更查询"
+
+  - method: POST
+    path: /app/uploadHotUpgradeLog
+    handler: AppUploadHotUpgradeLog
+    line: 240
+    service_method: AppUploadHotUpgradeLog
+    service_line: 388
+    params: [{name: input, type: AppUploadHotUpgradeLogReq, source: body}]
+    calls: ["device_service.App.AppUploadHotUpgradeLog"]
+    notes: "App-上报热更记录"
+
+  - method: GET
+    path: /app/userPushUnSubscribe
+    handler: AppUserPushUnSubscribe
+    line: 241
+    service_method: AppUserPushUnSubscribe
+    service_line: 393
+    params:
+      - {name: c, type: int32, source: query}
+      - {name: u, type: int64, source: query}
+      - {name: s, type: string, source: query}
+    calls: ["device_service.App.AppUserPushUnSubscribe"]
+    notes: "用户push退订, GET方法, query参数, ctx.String输出"
+
+  - method: POST
+    path: /app/getNewAvailableTimesList
+    handler: AppGetNewAvailableTimesList
+    line: 242
+    service_method: AppGetNewAvailableTimesList
+    service_line: 398
+    params: [{name: input, type: AppGetNewAvailableTimesListReq, source: body}]
+    calls: ["device_service.App.AppGetNewAvailableTimesList"]
+    notes: "App-获取可预约时间列表 时间点"
+
+  - method: POST
+    path: /app/userSchoolCardPaySubmit
+    handler: AppUserSchoolCardPay
+    line: 243
+    service_method: AppUserSchoolCardPay
+    service_line: 403
+    params: [{name: input, type: AppUserSchoolCardPayReq, source: body}]
+    calls: ["device_service.App.AppUserSchoolCardPay"]
+    notes: "校园卡支付-需联合登录"
+
+  - method: POST
+    path: /app/customerContactRecord
+    handler: AppCustomerContactRecord
+    line: 244
+    service_method: AppCustomerContactRecord
+    service_line: 408
+    params: [{name: input, type: AppCustomerContactRecordReq, source: body}]
+    calls: ["device_service.App.AppCustomerContactRecord"]
+    notes: "提交潜在客户联系表单记录"
+
+  - method: POST
+    path: /app/getCountryList
+    handler: AppGetCountryList
+    line: 245
+    service_method: AppGetCountryList
+    service_line: 413
+    params: [{name: input, type: AppGetCountryListReq, source: body}]
+    calls: ["device_service.App.AppGetCountryList"]
+    notes: "获取手机号支持的国家"
+
+  - method: POST
+    path: /devicex/getCountryList
+    handler: AppGetCountryList
+    line: 246
+    service_method: AppGetCountryList
+    service_line: 413
+    params: [{name: input, type: AppGetCountryListReq, source: body}]
+    calls: ["device_service.App.AppGetCountryList"]
+    notes: "点餐屏复用-获取手机号支持的国家"
+
+  - method: POST
+    path: /app/applePay/sessions
+    handler: AppApplePaySessions
+    line: 247
+    service_method: AppApplePaySessions
+    service_line: 416
+    params: [{name: input, type: AppApplePaySessionsReq, source: body}]
+    calls: ["device_service.App.AppApplePaySessions"]
+    notes: "App-苹果h5支付验证证书, ctx.JSONPB输出"
+
+  - method: POST
+    path: /app/userSubmitEvaluate
+    handler: AppUserSubmitEvaluate
+    line: 248
+    service_method: AppUserSubmitEvaluate
+    service_line: 422
+    params: [{name: input, type: AppUserSubmitEvaluateReq, source: body}]
+    calls: ["device_service.App.AppUserSubmitEvaluate"]
+    notes: "用户提交评论"
+
+  - method: POST
+    path: /app/checkPhoneExist
+    handler: AppCheckPhoneExist
+    line: 249
+    service_method: AppCheckPhoneExist
+    service_line: 427
+    params: [{name: input, type: AppCheckPhoneExistReq, source: body}]
+    calls: ["device_service.App.AppCheckPhoneExist"]
+    notes: "检查手机号是否注册"
+
+  - method: POST
+    path: /app/sendEmailPdf
+    handler: AppSendEmailPdf
+    line: 250
+    service_method: AppSendEmailPdf
+    service_line: 432
+    params: [{name: input, type: AppSendEmailPdfReq, source: body}]
+    calls: ["device_service.App.AppSendEmailPdf"]
+    notes: "订单发送PDF小票"
+
+  - method: POST
+    path: /app/shareCallBack
+    handler: AppShareCallBack
+    line: 251
+    service_method: AppShareCallBack
+    service_line: 437
+    params: [{name: input, type: AppShareCallBackReq, source: body}]
+    calls: ["device_service.App.AppShareCallBack"]
+    notes: "App评价回调"
+
+  - method: POST
+    path: /app/userSchoolCardPay
+    handler: school_one_card.GetUserTokenHandler
+    line: 252
+    service_method: ~
+    service_line: ~
+    params: []
+    calls: ["school_one_card.GetUserTokenHandler"]
+    notes: "校园卡支付-直接调用外部handler, 非标准service路由"
+
+  - method: POST
+    path: /app/getRecommendDrink
+    handler: AppGetRecommendDrink
+    line: 253
+    service_method: AppGetRecommendDrink
+    service_line: 442
+    params: [{name: input, type: AppGetRecommendDrinkReq, source: body}]
+    calls: ["device_service.App.AppGetRecommendDrink"]
+    notes: "查询顺手买一件"
+
+  - method: POST
+    path: /devicex/getRecommendDrink
+    handler: AppGetRecommendDrink
+    line: 254
+    service_method: AppGetRecommendDrink
+    service_line: 442
+    params: [{name: input, type: AppGetRecommendDrinkReq, source: body}]
+    calls: ["device_service.App.AppGetRecommendDrink"]
+    notes: "点餐屏复用-查询顺手买一件"
+
+  - method: POST
+    path: /app/autoRegisterByEnv
+    handler: AppAutoRegisterByEnv
+    line: 255
+    service_method: AppAutoRegisterByEnv
+    service_line: 447
+    params: [{name: input, type: AppAutoRegisterByEnvReq, source: body}]
+    calls: ["device_service.App.AppAutoRegisterByEnv"]
+    notes: "从其他环境自动注册用户到当前环境"
+
+  - method: POST
+    path: /app/getUserPointPop
+    handler: AppGetUserPointPop
+    line: 256
+    service_method: AppGetUserPointPop
+    service_line: 452
+    params: [{name: input, type: AppGetUserPointPopReq, source: body}]
+    calls: ["device_service.App.AppGetUserPointPop"]
+    notes: "获取点位弹窗"
+
+  - method: POST
+    path: /app/callbackUserPointPop
+    handler: AppCallbackUserPointPop
+    line: 257
+    service_method: AppCallbackUserPointPop
+    service_line: 457
+    params: [{name: input, type: AppCallbackUserPointPopReq, source: body}]
+    calls: ["device_service.App.AppCallbackUserPointPop"]
+    notes: "弹窗回调"
+
+  - method: POST
+    path: /app/oneDollarMember
+    handler: AppOneDollarMember
+    line: 258
+    service_method: AppOneDollarMember
+    service_line: 462
+    params: [{name: input, type: AppOneDollarMemberReq, source: body}]
+    calls: ["device_service.App.AppOneDollarMember"]
+    notes: "一元入会活动页"
+
+  - method: POST
+    path: /app/userSchoolCardSaveUsa
+    handler: AppUserSchoolCardSaveUsa
+    line: 259
+    service_method: AppUserSchoolCardSaveUsa
+    service_line: 467
+    params: [{name: input, type: AppUserSchoolCardSaveUsaReq, source: body}]
+    calls: ["device_service.App.AppUserSchoolCardSaveUsa"]
+    notes: "校园卡支付-查看用户信息"
+
+  - method: POST
+    path: /app/franchiseLeadsRecord
+    handler: AppFranchiseLeadsRecord
+    line: 260
+    service_method: AppFranchiseLeadsRecord
+    service_line: 472
+    params: [{name: input, type: AppFranchiseLeadsRecordReq, source: body}]
+    calls: ["device_service.App.AppFranchiseLeadsRecord"]
+    notes: "提交加盟商潜在客户联系表单"
+
+  - method: POST
+    path: /app/franchiseLeadsUpdate
+    handler: AppFranchiseLeadsUpdate
+    line: 261
+    service_method: AppFranchiseLeadsUpdate
+    service_line: 477
+    params: [{name: input, type: AppFranchiseLeadsUpdateReq, source: body}]
+    calls: ["device_service.App.AppFranchiseLeadsUpdate"]
+    notes: "更新加盟商潜在客户信息"
+
+  - method: POST
+    path: /app/franchiseLeadsDashboard
+    handler: AppFranchiseLeadsDashboard
+    line: 262
+    service_method: AppFranchiseLeadsDashboard
+    service_line: 482
+    params: [{name: input, type: AppFranchiseLeadsDashboardReq, source: body}]
+    calls: ["device_service.App.AppFranchiseLeadsDashboard"]
+    notes: "获取加盟线索Dashboard数据"
+
+  - method: POST
+    path: /app/franchiseLeadsDelete
+    handler: AppFranchiseLeadsDelete
+    line: 263
+    service_method: AppFranchiseLeadsDelete
+    service_line: 487
+    params: [{name: input, type: AppFranchiseLeadsDeleteReq, source: body}]
+    calls: ["device_service.App.AppFranchiseLeadsDelete"]
+    notes: "删除加盟线索"
+
+  - method: POST
+    path: /app/googleAdsManualInput
+    handler: AppGoogleAdsManualInput
+    line: 264
+    service_method: AppGoogleAdsManualInput
+    service_line: 492
+    params: [{name: input, type: AppGoogleAdsManualInputReq, source: body}]
+    calls: ["device_service.App.AppGoogleAdsManualInput"]
+    notes: "手动录入Google Ads数据"
+
+  # NOTE: /app/googleAdsSync 路由已被注释掉 (route.go:265)
+
+  - method: POST
+    path: /app/deviceLoginIn
+    handler: AppDeviceLoginIn
+    line: 266
+    service_method: AppDeviceLoginIn
+    service_line: 502
+    params: [{name: input, type: AppDeviceLoginInReq, source: body}]
+    calls: ["device_service.App.AppDeviceLoginIn"]
+    notes: "设备ID免密登录"
+
+  - method: POST
+    path: /app/userAssetsList
+    handler: AppUserAssetsList
+    line: 267
+    service_method: AppUserAssetsList
+    service_line: 507
+    params: [{name: input, type: AppUserAssetsListReq, source: body}]
+    calls: ["device_service.App.AppUserAssetsList"]
+    notes: "用户权益"
+
+  - method: POST
+    path: /app/userCarPlaceOrder
+    handler: AppUserCarPlaceOrder
+    line: 268
+    service_method: AppUserCarPlaceOrder
+    service_line: 512
+    params: [{name: input, type: AppUserCarPlaceOrderReq, source: body}]
+    calls: ["device_service.App.AppUserCarPlaceOrder"]
+    notes: "用户进入购物车打点"
+
+  - method: POST
+    path: /app/ccppPayResult
+    handler: AppCcppPayResult
+    line: 269
+    service_method: AppCcppPayResult
+    service_line: 517
+    params: [{name: input, type: AppCcppPayResultReq, source: body}]
+    calls: ["device_service.App.AppCcppPayResult"]
+    notes: "ccpp支付成功回调"
+
+  - method: POST
+    path: /app/ccppDoPayment
+    handler: AppCcppDoPayment
+    line: 270
+    service_method: AppCcppDoPayment
+    service_line: 522
+    params:
+      - {name: order_no, type: string, source: form}
+      - {name: encryptedCardInfo, type: string, source: form}
+      - {name: accountTokenization, type: bool, source: form}
+      - {name: customerToken, type: string, source: form}
+    calls: ["device_service.App.AppCcppDoPayment"]
+    notes: "ccpp卡支付DoPayment, 使用PostForm而非JSON绑定"
+
+  - method: POST
+    path: /app/ccppSaveCardList
+    handler: AppCcppSaveCardList
+    line: 271
+    service_method: AppCcppSaveCardList
+    service_line: 527
+    params: [{name: input, type: AppCcppSaveCardListReq, source: body}]
+    calls: ["device_service.App.AppCcppSaveCardList"]
+    notes: "获取ccpp存卡列表"
+
+  - method: POST
+    path: /app/ccppSaveCardDelete
+    handler: AppCcppSaveCardDelete
+    line: 272
+    service_method: AppCcppSaveCardDelete
+    service_line: 532
+    params: [{name: input, type: AppCcppSaveCardDeleteReq, source: body}]
+    calls: ["device_service.App.AppCcppSaveCardDelete"]
+    notes: "删除ccpp存卡信息"
+
+  - method: POST
+    path: /app/ccppUpdateOrderPayType
+    handler: AppCcppUpdateOrderPayType
+    line: 273
+    service_method: AppCcppUpdateOrderPayType
+    service_line: 537
+    params: [{name: input, type: AppCcppUpdateOrderPayTypeReq, source: body}]
+    calls: ["device_service.App.AppCcppUpdateOrderPayType"]
+    notes: "ccpp支付更新支付类型"
+
+  - method: POST
+    path: /app/checkCommodityValid
+    handler: AppCheckCommodityValid
+    line: 274
+    service_method: AppCheckCommodityValid
+    service_line: 542
+    params: [{name: input, type: AppCheckCommodityValidReq, source: body}]
+    calls: ["device_service.App.AppCheckCommodityValid"]
+    notes: "查询商品是否有效"
+
+  - method: POST
+    path: /app/cashierCreatePay
+    handler: AppCashierCreatePay
+    line: 275
+    service_method: AppCashierCreatePay
+    service_line: 547
+    params: [{name: input, type: AppCashierCreatePayReq, source: body}]
+    calls: ["device_service.App.AppCashierCreatePay"]
+    notes: "app支付收银台创建支付单"
+
+  - method: POST
+    path: /app/cashierQueryPayResult
+    handler: AppCashierQueryPayResult
+    line: 276
+    service_method: AppCashierQueryPayResult
+    service_line: 552
+    params: [{name: input, type: AppCashierQueryPayResultReq, source: body}]
+    calls: ["device_service.App.AppCashierQueryPayResult"]
+    notes: "app支付收银台查询支付结果"
+
+  - method: POST
+    path: /app/syncCustomerServiceVideo
+    handler: AppSyncCustomerServiceVideo
+    line: 277
+    service_method: AppSyncCustomerServiceVideo
+    service_line: 557
+    params: [{name: input, type: AppSyncCustomerServiceVideoReq, source: body}]
+    calls: ["device_service.App.AppSyncCustomerServiceVideo"]
+    notes: "同步客服工单需要录制的视频至队列"
+
+  - method: POST
+    path: /app/yingshiVideoTaskCustomerService
+    handler: AppYingshiVideoTaskCustomerService
+    line: 278
+    service_method: AppYingshiVideoTaskCustomerService
+    service_line: 562
+    params: [{name: input, type: AppYingshiVideoTaskCustomerServiceReq, source: body}]
+    calls: ["device_service.App.AppYingshiVideoTaskCustomerService"]
+    notes: "自动录制客服工单视频"
+
+  - method: POST
+    path: /app/updateCustomerServiceVideoUrls
+    handler: AppUpdateCustomerServiceVideoUrls
+    line: 279
+    service_method: AppUpdateCustomerServiceVideoUrls
+    service_line: 567
+    params: [{name: input, type: AppUpdateCustomerServiceVideoUrlsReq, source: body}]
+    calls: ["device_service.App.AppUpdateCustomerServiceVideoUrls"]
+    notes: "定期检查视频处理状态并更新Lark表格中的视频链接"
+
+  - method: POST
+    path: /app/backfillCustomerServiceVideo
+    handler: AppBackfillCustomerServiceVideo
+    line: 280
+    service_method: AppBackfillCustomerServiceVideo
+    service_line: 572
+    params: [{name: input, type: AppBackfillCustomerServiceVideoReq, source: body}]
+    calls: ["device_service.App.AppBackfillCustomerServiceVideo"]
+    notes: "补录客服工单视频到Lark表格"
+
+  - method: POST
+    path: /app/userFavoritePoint
+    handler: AppUserFavoritePoint
+    line: 281
+    service_method: AppUserFavoritePoint
+    service_line: 577
+    params: [{name: input, type: AppUserFavoritePointReq, source: body}]
+    calls: ["device_service.App.AppUserFavoritePoint"]
+    notes: "记录用户收藏的点位, ctx.JSONPB输出"
+
+  - method: POST
+    path: /app/getPayWaysV2
+    handler: AppGetPayWaysV2
+    line: 282
+    service_method: AppGetPayWaysV2
+    service_line: 582
+    params: [{name: input, type: AppGetPayWaysReq, source: body}]
+    calls: ["device_service.App.AppGetPayWaysV2"]
+    notes: "App-获取所有支付方式（V2，不过滤，前端自行选择）, ctx.JSONPB输出"

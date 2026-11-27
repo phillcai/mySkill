@@ -1,0 +1,300 @@
+source_file: constant/order.go
+line_count: 149
+constants:
+  - group: "OrderStockLockStatus"
+    comment: "订单库存锁定状态 1:下单锁定库存，2:释放锁定"
+    line: 4
+    values:
+      - name: OrderStockLockStatusLocking
+        value: 1
+        comment: "下单锁定库存"
+      - name: OrderStockLockStatusRelease
+        value: 2
+        comment: "释放锁定"
+
+  - group: "OrderProductSource"
+    comment: "订单商品来源 0:订单，1:补单"
+    line: 8
+    values:
+      - name: OrderProductSourceOrder
+        value: 0
+        comment: "订单"
+      - name: OrderProductSourceBudan
+        value: 1
+        comment: "补单"
+
+  - group: "OrderExpireTime"
+    comment: "订单过期时间 5分钟"
+    line: 11
+    values:
+      - name: OrderExpireTime
+        value: 300
+        comment: "订单过期时间 5分钟"
+
+  - group: "OrderDeliveryStatus"
+    comment: "外卖订单配送状态"
+    line: 14
+    values:
+      - name: OrderDeliveryStatusWait
+        value: 1
+        comment: "待配送"
+      - name: OrderDeliveryStatusDelivery
+        value: 2
+        comment: "配送中"
+      - name: OrderDeliveryStatusFinish
+        value: 3
+        comment: "已完成"
+      - name: OrderDeliveryStatusCancel
+        value: 4
+        comment: "已取消"
+
+  - group: "OrderDasherStatus"
+    comment: "外卖订单配送员状态 0:待配送接单 1:已接单 2:已出发 3:已到店 4:已取餐 5:已送达 6:已取消 7:已拒单"
+    line: 21
+    values:
+      - name: OrderDasherStatusWait
+        value: 0
+        comment: "待配送接单"
+      - name: OrderDasherStatusDasherConfirmed
+        value: 1
+        comment: "已接单 dasher_confirmed"
+      - name: OrderDasherStatusArrivingAtStore
+        value: 2
+        comment: "已出发 arriving_at_store"
+      - name: OrderDasherStatusArrivedAtStore
+        value: 3
+        comment: "已到店 arrived_at_store"
+      - name: OrderDasherStatusDasherOutForDelivery
+        value: 4
+        comment: "已取餐 dasher_out_for_delivery"
+      - name: OrderDasherStatusDropoff
+        value: 5
+        comment: "已送达 dropoff"
+      - name: OrderDasherStatusFailed
+        value: 6
+        comment: "配送失败"
+      - name: OrderDasherStatusDasherCancel
+        value: 7
+        comment: "配送员取消"
+
+  - group: "GrabAlert"
+    comment: "Grab外卖告警类型"
+    line: 52
+    values:
+      - name: GrabAlertEmptyFetch
+        value: 1
+        comment: "订单空取"
+      - name: GrabAlertOrderLate
+        value: 2
+        comment: "预计出餐时间超时"
+      - name: GrabAlertProductError
+        value: 3
+        comment: "订单异常"
+      - name: GrabAlertOrderCancel
+        value: 4
+        comment: "配送失败/用户取消"
+      - name: GrabAlertStoreOpen
+        value: 5
+        comment: "门店营业"
+      - name: GrabAlertStoreClose
+        value: 6
+        comment: "门店停业"
+      - name: GrabAlertAutoReplace
+        value: 7
+        comment: "订单缺货自动换菜"
+      - name: GrabAlertManualReplace
+        value: 8
+        comment: "订单缺货客服介入"
+      - name: GrabAlertPickupIncomplete
+        value: 9
+        comment: "骑手有包裹未取"
+      - name: GrabAlertMultiPickup
+        value: 10
+        comment: "骑手需要多次输入取餐码"
+      - name: GrabAlertOrderNotReady
+        value: 11
+        comment: "订单超时未完成"
+      - name: GrabAlertPickupComplete
+        value: 12
+        comment: "订单包裹全部取出"
+      - name: GrabAlertRiderGone
+        value: 13
+        comment: "骑手漏取包裹风险"
+      - name: GrabAlertEditError
+        value: 14
+        comment: "手动修改订单提醒"
+      - name: GrabAlertRiderDelay
+        value: 15
+        comment: "骑手可能需要协助"
+
+  - group: "TakeawayStatus"
+    comment: "外卖订单状态"
+    line: 86
+    values:
+      - name: TakeawayStatusPlaced
+        value: 0
+        comment: "收到订单"
+      - name: TakeawayStatusAccepted
+        value: 1
+        comment: "接受订单"
+      - name: TakeAwayStatusRejected
+        value: 2
+        comment: "拒绝接单"
+      - name: TakeAwayStatusExpired
+        value: 3
+        comment: "过期自动拒接单"
+      - name: TakeAwayStatusReady
+        value: 4
+        comment: "骑手可取餐"
+      - name: TakeAwayStatusPicked
+        value: 5
+        comment: "骑手已取餐"
+      - name: TakeawayStatusFailed
+        value: 6
+        comment: "配送失败"
+      - name: TakeawayStatusCancelled
+        value: 7
+        comment: "配送取消"
+      - name: TakeawayStatusDelivered
+        value: 8
+        comment: "配送成功"
+
+  - group: "GrabDeliveryStatus"
+    comment: "Grab配送状态"
+    line: 108
+    values:
+      - name: GrabDeliveryStatusAccepted
+        value: 0
+        comment: "接受订单"
+      - name: GrabDeliveryStatusAllocated
+        value: 1
+        comment: "骑手已分配"
+      - name: GrabDeliveryStatusArrived
+        value: 2
+        comment: "骑手到达点位"
+      - name: GrabDeliveryStatusCollected
+        value: 3
+        comment: "骑手已取餐"
+      - name: GrabDeliveryStatusDelivered
+        value: 4
+        comment: "配送成功"
+      - name: GrabDeliveryStatusFailed
+        value: 5
+        comment: "配送失败"
+      - name: GrabDeliveryStatusCancelled
+        value: 6
+        comment: "配送取消"
+
+  - group: "GrabPause"
+    comment: "Grab暂停时长"
+    line: 126
+    values:
+      - name: GrabPause30min
+        value: "30m"
+        comment: "暂停30分钟"
+      - name: GrabPause1h
+        value: "1h"
+        comment: "暂停1小时"
+      - name: GrabPause24h
+        value: "24h"
+        comment: "暂停24小时"
+
+  - group: "GrabCustomerServPhone"
+    comment: "Grab客服电话"
+    line: 148
+    values:
+      - name: GrabCustomerServPhone
+        value: "6583885823"
+        comment: "Grab客服电话"
+
+variables:
+  - name: OrderDasherStatusDasherMap
+    type: "map[int32]string"
+    line: 30
+    entries:
+      1: "dasher_confirmed"
+      2: "arriving_at_store"
+      3: "arrived_at_store"
+      4: "dasher_out_for_delivery"
+      5: "dropoff"
+      6: "failed"
+      7: "dasher_cancel"
+
+  - name: OrderDasherStatusMap
+    type: "map[string]int32"
+    line: 40
+    entries:
+      "dasher_confirmed": 1
+      "arriving_at_store": 2
+      "arrived_at_store": 3
+      "dasher_out_for_delivery": 4
+      "dropoff": 5
+      "failed": 6
+      "dasher_cancel": 7
+
+  - name: GrabAlertStatusMap
+    type: "map[int32]string"
+    line: 68
+    entries:
+      1: "EmptyFetch Out of Stock, Customer Service Needed! 订单空取"
+      2: "Order Estimate Ready Time too Late! 预计出餐时间超时"
+      3: "Order Error! 订单异常"
+      4: "Order Cancelled! 配送失败/用户取消"
+      5: "Store Open 门店营业"
+      6: "Store Paused 门店停业"
+      7: "Out of Stock, Auto Replace Completed 订单缺货自动换菜"
+      8: "Out of Stock, Customer Service Needed! 订单缺货客服介入!"
+      9: "Bag Not Picked Up By Rider! 骑手有包裹未取!"
+      10: "Rider Needs Multiple Pick-up Code Entries 骑手需要多次输入取餐码!"
+      11: "Order Not Ready On Time! 订单超时未完成!"
+      12: "All Bags in Order Retrieved 订单包裹全部取出"
+      13: "Rider Left Without All the Bags! 骑手漏取包裹风险"
+      14: "Manual Editing Grab Order Needed! 手动修改订单提醒"
+      15: "Rider Might Need Pickup Instruction! 骑手可能需要协助"
+
+  - name: TakeawayStatusMap
+    type: "map[int32]string"
+    line: 96
+    entries:
+      0: "PLACED"
+      1: "ACCEPTED"
+      2: "REJECTED"
+      3: "EXPIRED"
+      4: "READY_FOR_PICK_UP"
+      5: "PICKED_UP"
+      6: "FAILED"
+      7: "CANCELLED"
+      8: "DELIVERED"
+
+  - name: GrabDeliveryStatusMap
+    type: "map[int32]string"
+    line: 116
+    entries:
+      0: "ACCEPTED"
+      1: "DRIVER_ALLOCATED"
+      2: "DRIVER_ARRIVED"
+      3: "COLLECTED"
+      4: "DELIVERED"
+      5: "FAILED"
+      6: "CANCELLED"
+
+  - name: GrabBundleDrinkPrice
+    type: "map[string]int32"
+    comment: "Grab套餐饮料折扣价格(分)"
+    line: 130
+    entries:
+      "266": 200
+      "209": 200
+      "212": 200
+      "214": 200
+      "215": 200
+      "208": 200
+      "213": 200
+      "216": 250
+      "231": 250
+      "232": 250
+      "263": 250
+      "264": 250
+      "288": 250
+      "772": 772
+      "773": 773

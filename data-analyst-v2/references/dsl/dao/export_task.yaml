@@ -1,0 +1,80 @@
+dao_file: export_task.go
+receiver: ExportTask
+struct_var: ExportTaskDao
+methods:
+
+  - name: GetUserExportTaskList
+    line: 18
+    receiver: "*ExportTask"
+    params: [ctx *qms.Context, creatorId int32, page int32, pageSize int32]
+    returns: ["[]*model.ExportTask", int64, error]
+    sql_type: select
+    table: export_task
+    sql: "SELECT * FROM export_task WHERE creator_id = ? ORDER BY id DESC LIMIT ?, ?"
+    conditions:
+      - creator_id = ?
+    notes: >
+      分页查询，默认 page=1, pageSize=20。
+      先 COUNT 再查数据，total=0 时跳过查询。
+
+  - name: SaveTask
+    line: 49
+    receiver: "*ExportTask"
+    params: [ctx *qms.Context, task *model.ExportTask]
+    returns: [error]
+    sql_type: upsert
+    table: export_task
+    sql: "INSERT/UPDATE export_task (Save)"
+    conditions: []
+    notes: 使用 GORM Save()，id=0 创建，id>0 更新
+
+  - name: SaveTaskIfPending
+    line: 56
+    receiver: "*ExportTask"
+    params: [ctx *qms.Context, task *model.ExportTask]
+    returns: [error]
+    sql_type: upsert
+    table: export_task
+    sql: "Save WHERE task_status = 'pending'"
+    conditions:
+      - task_status = 'pending'
+    notes: 仅在 task_status=pending 时保存
+
+  - name: GetFinishedTaskByTaskNameAndParams
+    line: 64
+    receiver: "*ExportTask"
+    params: [ctx *qms.Context, taskName string, params string]
+    returns: [*model.ExportTask, error]
+    sql_type: select
+    table: export_task
+    sql: "SELECT * FROM export_task WHERE task_name = ? AND params = ? AND task_status = 'finished' LIMIT 1"
+    conditions:
+      - task_name = ?
+      - params = ?
+      - task_status = 'finished'
+    notes: 使用 First()，未找到返回 nil（处理 ErrRecordNotFound）
+
+  - name: GetTaskById
+    line: 76
+    receiver: "*ExportTask"
+    params: [ctx *qms.Context, id int64]
+    returns: [*model.ExportTask, error]
+    sql_type: select
+    table: export_task
+    sql: "SELECT * FROM export_task WHERE id = ? LIMIT 1"
+    conditions:
+      - id = ?
+    notes: 使用 First()，未找到返回 nil
+
+  - name: GetOldestPendingTaskByTaskName
+    line: 88
+    receiver: "*ExportTask"
+    params: [ctx *qms.Context, taskName string]
+    returns: [*model.ExportTask, error]
+    sql_type: select
+    table: export_task
+    sql: "SELECT * FROM export_task WHERE task_name = ? AND task_status = 'pending' ORDER BY id ASC LIMIT 1"
+    conditions:
+      - task_name = ?
+      - task_status = 'pending'
+    notes: 按 id ASC 取最早的待处理任务

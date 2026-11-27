@@ -1,0 +1,145 @@
+service_file: summary.go
+package: feedback
+description: 反馈摘要服务，按部门生成每日分类反馈的摘要（LLM 或手动），持久化到数据库和 Lark 表格
+
+structs:
+  - name: DepartmentSummary
+    fields:
+      - name: Department
+        type: string
+      - name: TotalFeedback
+        type: int
+      - name: HighSeverity
+        type: int
+      - name: MediumSeverity
+        type: int
+      - name: LowSeverity
+        type: int
+      - name: KeyIssues
+        type: "[]string"
+      - name: ActionItems
+        type: "[]string"
+      - name: Summary
+        type: string
+
+  - name: FeedbackSummaryService
+    fields:
+      - name: geminiClient
+        type: "*gemini.Client"
+      - name: larkTableHandler
+        type: "*feedbackComp.LarkTableHandler"
+
+methods:
+
+  - name: NewFeedbackSummaryService
+    line: 35
+    receiver: "(constructor)"
+    params: []
+    returns: ["*FeedbackSummaryService"]
+    logic: >
+      构造函数。初始化 geminiClient 和 larkTableHandler。
+    deps:
+      - gemini.GetClient
+      - feedbackComp.NewLarkTableHandler
+
+  - name: GenerateDepartmentSummaries
+    line: 43
+    receiver: "*FeedbackSummaryService"
+    params: [ctx context.Context]
+    returns: ["map[string]*DepartmentSummary", error]
+    logic: >
+      生成当日各部门反馈摘要。
+      1) 查询当日(00:00~24:00)已分类反馈(ListClassifiedFeedbackByDate)。
+      2) groupFeedbackByDepartment 按部门分组。
+      3) 为每个部门调用 generateDepartmentSummary 生成摘要。
+    deps:
+      - dao.FeedbackDao.ListClassifiedFeedbackByDate
+      - self.groupFeedbackByDepartment
+      - self.generateDepartmentSummary
+
+  - name: groupFeedbackByDepartment
+    line: 81
+    receiver: "*FeedbackSummaryService"
+    params: [ctx context.Context, feedbackList []*model.FeedbackItemFull]
+    returns: ["map[string][]*model.FeedbackItemFull"]
+    logic: >
+      按部门分组反馈。解析 FeedbackItemExt.Departments (JSON 数组)，
+      每条反馈可属于多个部门，交叉分配。
+    deps: []
+
+  - name: generateDepartmentSummary
+    line: 106
+    receiver: "*FeedbackSummaryService"
+    params: [ctx context.Context, department string, feedbackList []*model.FeedbackItemFull]
+    returns: ["*DepartmentSummary", error]
+    logic: >
+      生成单个部门的摘要。
+      统计严重度分布(High=3/Medium=2/Low=1)。
+      反馈>=3条→调用 generateLLMSummary 获取 LLM 摘要、关键问题、行动项。
+      LLM 失败或反馈<3条→回退到 generateManualSummary + extractKeyIssues。
+    deps:
+      - self.generateLLMSummary
+      - self.generateManualSummary
+      - self.extractKeyIssues
+
+  - name: generateLLMSummary
+    line: 147
+    receiver: "*FeedbackSummaryService"
+    params: [ctx context.Context, department string, feedbackList []*model.FeedbackItemFull]
+    returns: [string, "[]string", "[]string", error]
+    logic: >
+      使用 Gemini 生成综合摘要。buildSummaryPrompt 构建 prompt→
+      GenerateContent 调用→解析 JSON 返回(summary/key_issues/action_items)。
+    deps:
+      - self.buildSummaryPrompt
+      - self.geminiClient.GenerateContent
+
+  - name: buildSummaryPrompt
+    line: 172
+    receiver: "*FeedbackSummaryService"
+    params: [department string, feedbackList []*model.FeedbackItemFull]
+    returns: [string]
+    logic: >
+      构建摘要 prompt。遍历反馈(最多50条)，格式"[严重度] 分类: 内容"。
+      要求 LLM 返回 JSON：summary(2-3句概述)、key_issues(关键问题)、action_items(建议行动)。
+      聚焦常见问题、高严重度项、部门专属建议。
+    deps:
+      - constconfig.GetFeedbackSecondaryCategoryName
+
+  - name: generateManualSummary
+    line: 224
+    receiver: "*FeedbackSummaryService"
+    params: [department string, feedbackList []*model.FeedbackItemFull]
+    returns: [string]
+    logic: >
+      LLM 不可用时的手动摘要回退。统计高严重度数量，生成固定格式文本。
+    deps: []
+
+  - name: extractKeyIssues
+    line: 237
+    receiver: "*FeedbackSummaryService"
+    params: [feedbackList []*model.FeedbackItemFull]
+    returns: ["[]string"]
+    logic: >
+      从反馈列表提取 Top3 二级分类及其计数。
+    deps:
+      - constconfig.GetFeedbackSecondaryCategoryName
+
+  - name: PersistDepartmentSummaries
+    line: 260
+    receiver: "*FeedbackSummaryService"
+    params: [ctx context.Context, summaries "map[string]*DepartmentSummary", summaryDate time.Time]
+    returns: [error]
+    logic: >
+      持久化部门摘要到数据库和 Lark 表格。
+      遍历各部门摘要：
+      1) Marshal key_issues 和 action_items 为 JSON。
+      2) 标准化日期为午夜。
+      3) InsertDepartmentSummary 写入数据库。
+      4) WriteDepartmentSummary 写入 Lark 表格，获取 lark_record_id。
+      5) UpdateDepartmentSummaryLarkRecordId 更新 DB 记录。
+      Lark 写入失败不影响 DB 记录。返回 error 仅当有 DB 写入失败。
+    deps:
+      - dao.FeedbackDao.InsertDepartmentSummary
+      - dao.FeedbackDao.UpdateDepartmentSummaryLarkRecordId
+      - self.larkTableHandler.WriteDepartmentSummary

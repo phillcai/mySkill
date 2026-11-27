@@ -1,0 +1,26 @@
+service_file: temperature.go
+package: device_service
+receiver: TemperatureService
+struct_var: Temperature
+description: 温度查询服务，统一查询央厨和分拣车温度数据
+
+methods:
+
+  - name: CentralKitchenTemperatureQuery
+    line: 17
+    receiver: "*TemperatureService"
+    params: [ctx *qms.Context, req *proto.CentralKitchenTemperatureQueryReq]
+    returns: ["*proto.CentralKitchenTemperatureQueryResp", error]
+    logic: >
+      统一查询温度数据（央厨/分拣车），按单日返回。
+      解析 req.Date（格式 2006-01-02），计算 startTime=当日00:00, endTime=次日00:00。
+      Type=1（分拣车温度）：
+        op_id 为 car_no。查 GetTemperaturesByCarNoAndTimeRange（时间范围为 Unix 秒）。
+        返回 CreateTime(Unix转格式化) + Temp(temperature)。
+      Type!=1（央厨温度）：
+        op_id 为 nodeID(1/2/3)。查 QueryCentralKitchenTemperature
+        （不分页，limit=100000）。
+        返回 CreateTime(recordTime格式化) + Temp(value)。
+    deps:
+      - dao.CarTemperature.GetTemperaturesByCarNoAndTimeRange
+      - dao.CentralKitchenTemperature.QueryCentralKitchenTemperature

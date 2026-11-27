@@ -1,0 +1,475 @@
+file: feedback.go
+package: dao
+receiver: Feedback
+lines: 1050
+
+types:
+  - name: FeedbackBatchUpdate
+    line: 451
+    fields:
+      - ID: int64
+      - PrimaryCategory: int
+      - SecondaryCategory: int
+      - Severity: int
+      - Status: int
+      - LLMConfidence: float64
+      - LLMModel: int
+      - RatingOverall: int
+      - RatingFood: int
+      - RatingPickup: int
+      - RatingPrice: int
+
+  - name: FeedbackRoutingUpdate
+    line: 466
+    fields:
+      - ID: int64
+      - Departments: string  # JSON string
+      - RouteImmediately: int
+
+  - name: zendeskMissingChannelRow
+    line: 922
+    fields:
+      - Id: int64
+      - TicketId: string
+    table_name: feedback_items_ext
+
+methods:
+  - name: InsertFeedbackItem
+    line: 20
+    receiver: "*Feedback"
+    params: [ctx context.Context, "item *model.FeedbackItem", "ext *model.FeedbackItemExt"]
+    returns: [error]
+    sql_type: INSERT
+    table: feedback_items, feedback_items_ext
+    sql: |
+      BEGIN TRANSACTION
+        INSERT INTO feedback_items (...) VALUES (...)
+        -- ext.Id = item.Id
+        INSERT INTO feedback_items_ext (...) VALUES (...)
+      COMMIT
+    notes: 事务插入主表+扩展表，duplicate(source_channel + source_id)返回error
+
+  - name: BatchInsertFeedbackItems
+    line: 61
+    receiver: "*Feedback"
+    params: [ctx context.Context, "items []*model.FeedbackItem", "exts []*model.FeedbackItemExt"]
+    returns: [error]
+    sql_type: INSERT
+    table: feedback_items, feedback_items_ext
+    sql: |
+      BEGIN TRANSACTION
+        INSERT INTO feedback_items (...) VALUES (...) ON DUPLICATE KEY UPDATE updated_at = VALUES(updated_at)
+        -- 对于 duplicate 的记录，通过 BatchGetFeedbackBySource 回填ID
+        INSERT INTO feedback_items_ext (...) VALUES (...)  -- 仅新记录
+      COMMIT
+    notes: |
+      批量插入，ON DUPLICATE KEY UPDATE 处理幂等。
+      Duplicate items 回填已有ID。失败时 fallback 到逐条插入。
+
+  - name: GetFeedbackItemBySource
+    line: 186
+    receiver: "*Feedback"
+    params: [ctx context.Context, sourceChannel int, sourceId string]
+    returns: ["*model.FeedbackItem", error]
+    sql_type: SELECT
+    table: feedback_items
+    sql: |
+      SELECT * FROM feedback_items
+      WHERE source_channel = ? AND source_id = ?
+      LIMIT 1
+    notes: 根据 source_channel + source_id 查询（幂等检查）
+
+  - name: GetFeedbackItemByTicketId
+    line: 197
+    receiver: "*Feedback"
+    params: [ctx context.Context, ticketId string]
+    returns: ["*model.FeedbackItem", error]
+    sql_type: SELECT
+    table: feedback_items
+    join:
+      - "INNER JOIN feedback_items_ext ON feedback_items.id = feedback_items_ext.id"
+    sql: |
+      SELECT feedback_items.*
+      FROM feedback_items
+      INNER JOIN feedback_items_ext ON feedback_items.id = feedback_items_ext.id
+      WHERE feedback_items_ext.ticket_id = ?
+      LIMIT 1
+    notes: 根据 ticket_id 查询（防止 Zendesk 重复摄入）
+
+  - name: BatchGetFeedbackBySource
+    line: 211
+    receiver: "*Feedback"
+    params: [ctx context.Context, "identifiers []model.SourceIdentifier"]
+    returns: ["map[string]*model.FeedbackItem", error]
+    sql_type: SELECT
+    table: feedback_items
+    sql: |
+      SELECT * FROM feedback_items
+      WHERE (source_channel = ? AND source_id = ?)
+         OR (source_channel = ? AND source_id = ?)
+         ...
+    notes: 批量根据 source_channel + source_id 查询，返回 map["channel:sourceId"] -> FeedbackItem
+
+  - name: GetFeedbackItemById
+    line: 247
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64]
+    returns: ["*model.FeedbackItem", error]
+    sql_type: SELECT
+    table: feedback_items
+    sql: "SELECT * FROM feedback_items WHERE id = ? LIMIT 1"
+
+  - name: GetFeedbackItemExtById
+    line: 257
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64]
+    returns: ["*model.FeedbackItemExt", error]
+    sql_type: SELECT
+    table: feedback_items_ext
+    sql: "SELECT * FROM feedback_items_ext WHERE id = ? LIMIT 1"
+
+  - name: GetFeedbackItemFull
+    line: 267
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64]
+    returns: ["*model.FeedbackItemFull", error]
+    sql_type: SELECT
+    table: feedback_items
+    join:
+      - "LEFT JOIN feedback_items_ext ON feedback_items.id = feedback_items_ext.id"
+    sql: |
+      SELECT feedback_items.*, feedback_items_ext.*
+      FROM feedback_items
+      LEFT JOIN feedback_items_ext ON feedback_items.id = feedback_items_ext.id
+      WHERE feedback_items.id = ?
+
+  - name: UpdateFeedbackClassification
+    line: 281
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, primaryCategory int, secondaryCategory int, severity int, status int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items
+    sql: |
+      UPDATE feedback_items
+      SET primary_category = ?, secondary_category = ?, severity = ?, status = ?, updated_at = NOW()
+      WHERE id = ?
+
+  - name: UpdateFeedbackExtLLM
+    line: 303
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, "llmProcessedAt *time.Time", confidence float64, modelVersion int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      UPDATE feedback_items_ext
+      SET llm_processed_at = ?, llm_confidence = ?, llm_model_version = ?, updated_at = NOW()
+      WHERE id = ?
+
+  - name: UpdateRatings
+    line: 325
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, overall int, food int, pickup int, price int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      UPDATE feedback_items_ext
+      SET [rating_overall = ?], [rating_food = ?], [rating_pickup = ?], [rating_price = ?], updated_at = NOW()
+      WHERE id = ?
+    notes: 仅更新 > 0 的评分字段
+
+  - name: UpdateRouting
+    line: 360
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, departments string, routeImmediately int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      UPDATE feedback_items_ext
+      SET departments = ?, route_immediately = ?, updated_at = NOW()
+      WHERE id = ?
+
+  - name: UpdateTicketStatus
+    line: 380
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, ticketStatus int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      UPDATE feedback_items_ext
+      SET ticket_status = ?, updated_at = NOW()
+      WHERE id = ?
+
+  - name: UpdateTicketStatusAndId
+    line: 399
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, ticketId string, ticketStatus int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      UPDATE feedback_items_ext
+      SET ticket_id = ?, ticket_status = ?, updated_at = NOW()
+      WHERE id = ?
+
+  - name: GetFeedbackBySourceId
+    line: 419
+    receiver: "*Feedback"
+    params: [ctx context.Context, sourceChannel int, sourceId string]
+    returns: ["*model.FeedbackItemFull", error]
+    sql_type: SELECT
+    table: feedback_items, feedback_items_ext
+    sql: |
+      -- Step 1:
+      SELECT * FROM feedback_items WHERE source_channel = ? AND source_id = ? LIMIT 1
+      -- Step 2:
+      SELECT * FROM feedback_items_ext WHERE id = ? LIMIT 1
+    notes: 两步查询组合为 FeedbackItemFull
+
+  - name: BatchUpdateClassificationDirect
+    line: 474
+    receiver: "*Feedback"
+    params: [ctx context.Context, "items []*model.FeedbackItemFull", "results map[int64]*model.FeedbackClassificationResult", modelVersion int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items, feedback_items_ext
+    sql: |
+      BEGIN TRANSACTION
+        -- 对每个 item:
+        UPDATE feedback_items SET primary_category=?, secondary_category=?, severity=?, status=?, updated_at=NOW() WHERE id=?
+        UPDATE feedback_items_ext SET llm_processed_at=NOW(), llm_confidence=?, llm_model_version=?,
+          [rating_overall=?], [rating_food=?], [rating_pickup=?], [rating_price=?], updated_at=NOW() WHERE id=?
+      COMMIT
+    notes: 从 items 和 results 直接批量更新分类和LLM元数据
+
+  - name: BatchUpdateClassification
+    line: 560
+    receiver: "*Feedback"
+    params: [ctx context.Context, "updates []*FeedbackBatchUpdate"]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items, feedback_items_ext
+    sql: |
+      BEGIN TRANSACTION
+        -- 对每个 update:
+        UPDATE feedback_items SET primary_category=?, secondary_category=?, severity=?, status=?, updated_at=NOW() WHERE id=?
+        UPDATE feedback_items_ext SET llm_processed_at=NOW(), llm_confidence=?, llm_model_version=?,
+          [rating_overall=?], [rating_food=?], [rating_pickup=?], [rating_price=?], updated_at=NOW() WHERE id=?
+      COMMIT
+    notes: 批量更新分类、LLM元数据和评分。departments 和 route_immediately 不在此方法中更新。
+
+  - name: BatchUpdateRouting
+    line: 642
+    receiver: "*Feedback"
+    params: [ctx context.Context, "updates []*FeedbackRoutingUpdate"]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      BEGIN TRANSACTION
+        -- 对每个 update:
+        UPDATE feedback_items_ext SET departments=?, route_immediately=?, updated_at=NOW() WHERE id=?
+      COMMIT
+    notes: 仅更新路由字段，不改变分类
+
+  - name: BatchUpdateRoutedAt
+    line: 693
+    receiver: "*Feedback"
+    params: [ctx context.Context, "ids []int64", classificationSource int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      UPDATE feedback_items_ext
+      SET routed_at = NOW(), classification_source = ?, updated_at = NOW()
+      WHERE id IN (?)
+    notes: 批量更新 routed_at 时间戳，防止重复路由
+
+  - name: ListFeedbackItemsByStatus
+    line: 720
+    receiver: "*Feedback"
+    params: [ctx context.Context, status int, offset int, limit int]
+    returns: ["[]*model.FeedbackItem", int64, error]
+    sql_type: SELECT
+    table: feedback_items
+    sql: |
+      SELECT COUNT(*) FROM feedback_items WHERE status = ?
+      SELECT * FROM feedback_items WHERE status = ? ORDER BY created_at DESC LIMIT ? OFFSET ?
+
+  - name: ListUnprocessedByLLM
+    line: 739
+    receiver: "*Feedback"
+    params: [ctx context.Context, "startDate time.Time", "endDate time.Time", limit int]
+    returns: ["[]*model.FeedbackItemFull", error]
+    sql_type: SELECT
+    table: feedback_items
+    join:
+      - "LEFT JOIN feedback_items_ext ON feedback_items.id = feedback_items_ext.id"
+    sql: |
+      SELECT feedback_items.*, feedback_items_ext.*
+      FROM feedback_items
+      LEFT JOIN feedback_items_ext ON feedback_items.id = feedback_items_ext.id
+      WHERE feedback_items.source_created_at >= ?
+        AND feedback_items.source_created_at < ?
+        AND feedback_items_ext.classification_source = 0
+      ORDER BY feedback_items.source_created_at ASC
+      LIMIT ?
+    notes: 获取未被LLM处理的项（classification_source=0），用于每日批量LLM任务
+
+  - name: ListClassifiedFeedbackByDate
+    line: 760
+    receiver: "*Feedback"
+    params: [ctx context.Context, "startDate time.Time", "endDate time.Time"]
+    returns: ["[]*model.FeedbackItemFull", error]
+    sql_type: SELECT
+    table: feedback_items
+    join:
+      - "LEFT JOIN feedback_items_ext ON feedback_items.id = feedback_items_ext.id"
+    sql: |
+      SELECT feedback_items.*, feedback_items_ext.*
+      FROM feedback_items
+      LEFT JOIN feedback_items_ext ON feedback_items.id = feedback_items_ext.id
+      WHERE feedback_items.source_created_at >= ?
+        AND feedback_items.source_created_at < ?
+        AND feedback_items.status >= 2
+      ORDER BY feedback_items.source_created_at DESC
+
+  - name: SearchFeedback
+    line: 780
+    receiver: "*Feedback"
+    params: [ctx context.Context, "filters map[string]interface{}", offset int, limit int]
+    returns: ["[]*model.FeedbackItem", int64, error]
+    sql_type: SELECT
+    table: feedback_items
+    sql: |
+      SELECT COUNT(*) FROM feedback_items WHERE [dynamic conditions]
+      SELECT * FROM feedback_items WHERE [dynamic conditions]
+      ORDER BY source_created_at DESC LIMIT ? OFFSET ?
+    conditions:
+      - "[AND user_id = ?]  -- if user_id > 0"
+      - "[AND order_no = ?]  -- if order_no != ''"
+      - "[AND point_id = ?]  -- if point_id > 0"
+      - "[AND primary_category = ?]  -- if primary_category > 0"
+      - "[AND severity = ?]  -- if severity > 0"
+      - "[AND status = ?]  -- if status > 0"
+      - "[AND source_created_at >= ?]  -- if start_date set"
+      - "[AND source_created_at <= ?]  -- if end_date set"
+
+  - name: batchInsertWithDuplicateHandling
+    line: 825
+    receiver: "*Feedback"
+    params: [ctx context.Context, "items []*model.FeedbackItem", "exts []*model.FeedbackItemExt"]
+    returns: [error]
+    sql_type: INSERT
+    table: feedback_items, feedback_items_ext
+    notes: 逐条插入的 fallback，跳过 duplicate key 错误
+
+  - name: UpdateTicketInfo
+    line: 852
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, ticketId string, ticketRequired int]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      UPDATE feedback_items_ext
+      SET ticket_id = ?, ticket_required = ?, updated_at = NOW()
+      WHERE id = ?
+
+  - name: InsertDepartmentSummary
+    line: 873
+    receiver: "*Feedback"
+    params: [ctx context.Context, "summary *model.FeedbackDepartmentSummary"]
+    returns: [error]
+    sql_type: INSERT
+    table: feedback_department_summary
+    sql: "INSERT INTO feedback_department_summary (...) VALUES (...)"
+    notes: 插入每日部门汇总。duplicate(department + summary_date)返回error
+
+  - name: UpdateDepartmentSummaryLarkRecordId
+    line: 886
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, larkRecordId string]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_department_summary
+    sql: |
+      UPDATE feedback_department_summary
+      SET lark_record_id = ?, updated_at = NOW()
+      WHERE id = ?
+
+  - name: GetDepartmentSummaryByDate
+    line: 905
+    receiver: "*Feedback"
+    params: [ctx context.Context, department string, "summaryDate time.Time"]
+    returns: ["*model.FeedbackDepartmentSummary", error]
+    sql_type: SELECT
+    table: feedback_department_summary
+    sql: |
+      SELECT * FROM feedback_department_summary
+      WHERE department = ? AND DATE(summary_date) = DATE(?)
+      LIMIT 1
+
+  - name: GetZendeskFeedbackMissingChannel
+    line: 932
+    receiver: "*Feedback"
+    params: [ctx context.Context]
+    returns: ["[]zendeskMissingChannelRow", error]
+    sql_type: SELECT
+    table: feedback_items_ext fie
+    sql: |
+      SELECT fie.id, fie.ticket_id
+      FROM feedback_items_ext fie
+      WHERE (fie.zendesk_channel = '' OR fie.zendesk_channel IS NULL)
+        AND fie.ticket_id != ''
+    notes: |
+      查询所有 zendesk_channel 为空且有 ticket_id 的记录
+      不限 source_channel、不限 created_at
+
+  - name: UpdateZendeskChannel
+    line: 946
+    receiver: "*Feedback"
+    params: [ctx context.Context, id int64, channel string]
+    returns: [error]
+    sql_type: UPDATE
+    table: feedback_items_ext
+    sql: |
+      UPDATE feedback_items_ext
+      SET zendesk_channel = ?, updated_at = NOW()
+      WHERE id = ?
+
+  - name: DeleteOrphanFeedbackItemsByCategory
+    line: 958
+    receiver: "*Feedback"
+    params: [ctx context.Context, secondaryCategory int]
+    returns: [int64, error]
+    sql_type: DELETE
+    table: feedback_items
+    sql: |
+      -- Step 1: 查找孤儿记录ID
+      SELECT fi.id FROM feedback_items fi
+      LEFT JOIN feedback_items_ext fie ON fi.id = fie.id
+      WHERE fi.secondary_category = ? AND fie.id IS NULL
+      -- Step 2: 分批删除（每批500条）
+      DELETE FROM feedback_items WHERE id IN (?)
+    notes: 删除指定二级分类下的孤儿 feedback_items 记录（无对应 ext 记录）
+
+  - name: DeleteAllOrphanFeedbackItems
+    line: 1009
+    receiver: "*Feedback"
+    params: [ctx context.Context]
+    returns: [int64, error]
+    sql_type: DELETE
+    table: feedback_items
+    sql: |
+      -- Step 1: 查找所有孤儿记录ID
+      SELECT fi.id FROM feedback_items fi
+      LEFT JOIN feedback_items_ext fie ON fi.id = fie.id
+      WHERE fie.id IS NULL
+      -- Step 2: 分批删除（每批100条）
+      DELETE FROM feedback_items WHERE id IN (?)
+    notes: 删除所有孤儿 feedback_items 记录（不限分类）

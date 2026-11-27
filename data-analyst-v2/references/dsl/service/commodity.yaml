@@ -1,0 +1,748 @@
+source_file: service/device_service/commodity.go
+line_count: 2032
+methods:
+  - name: UploadFileData
+    line: 43
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: filePre, type: string}
+    returns:
+      - {type: string}
+      - {type: error}
+    logic: "上传文件。从表单获取文件，读取字节流，根据扩展名处理(pdf特殊前缀)，上传到OSS，apk/bin文件额外缓存MD5"
+    dao_calls: []
+    service_calls: [http.UploadFile, cache.SetUploadMd5]
+    post_process: ""
+    notes: ""
+
+  - name: CommonUploadFile
+    line: 78
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.CommonUploadFileReq"}
+      - {name: filePre, type: string}
+    returns:
+      - {type: "*proto.CommonUploadFileResp"}
+      - {type: error}
+    logic: "通用上传文件接口。调用UploadFileData上传，返回文件路径"
+    dao_calls: []
+    service_calls: [self.UploadFileData]
+    post_process: ""
+    notes: ""
+
+  - name: UpdateCommodity
+    line: 93
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminCommodityUpdateReq"}
+    returns:
+      - {type: int32}
+      - {type: error}
+    logic: "创建或更新商品。保存商品和图片，获取品牌信息。新商品(调料/餐具/饮料/甜品)发Lark通知；编辑时价格变化发告警。非搭配销售商品的激活方式变更时，遍历所有设备点位判断是否可激活，执行菜单绑定/解绑"
+    dao_calls:
+      - dao.Commodity.GetById
+      - dao.Commodity.SaveCommodityAndImages
+      - dao.BrandDao.GetBrandById
+      - dao.Commodity.GetCommodityShelfTypeConf
+      - dao.DeviceDao.GetAllDeviceList
+      - dao.PointDao.SearchPointListByIds
+      - dao.AdminDao.GetMenuRestrictionListByMenuIds
+      - dao.Commodity.GetMenuCommodityMap
+      - dao.DeviceDao.GetDeviceShelfTypes
+      - dao.AdminDao.GetAdminUserInvestorByIdList
+      - dao.PointDao.SearchPointListByPointIds
+    service_calls:
+      - self.GetPointIdsByAutoActive
+      - Admin.GetCompanyId
+      - Admin.GetMenuRestriction
+      - Admin.CanActiveMenuCommodity
+      - Admin.AdminCommodityMenuUnbind
+      - Admin.AdminCommodityPointBind
+      - alert_notice.AlertNotice.CommonNoticeLarkUser
+      - lark.AlertNoticeDevelop
+    post_process: "异步发送Lark通知"
+    notes: "复杂的商品自动激活/取消激活逻辑"
+
+  - name: GetPointIdsByAutoActive
+    line: 264
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: commodity, type: "*model.Commodity"}
+      - {name: pointList, type: "[]*model.Point"}
+      - {name: investorMap, type: "map[int32]*model.AdminUserInvestor"}
+    returns:
+      - {type: "[]int32"}
+      - {type: error}
+    logic: "筛选满足激活方式的点位。根据commodity.AutoActive：关闭→空列表，仅自营→过滤自营点位(investorId=0或investorType=2)，全部→返回所有点位"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: OperateCommodity
+    line: 292
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminCommodityOperateReq"}
+    returns:
+      - {type: "*proto.AdminCommodityOperateResp"}
+      - {type: error}
+    logic: "商品上下架操作。根据opType查找对应status，更新商品状态，非开发/QA环境发Lark通知(含缺图提醒)"
+    dao_calls:
+      - dao.Commodity.GetById
+      - dao.Commodity.UpdateField
+      - dao.AdminDao.SearchAdminUserByUserId
+    service_calls: [lark.AlertNoticeDevelop]
+    post_process: "异步发送Lark通知"
+    notes: ""
+
+  - name: GetMenuListOnlyCommodity
+    line: 331
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.GetMenuListReq"}
+      - {name: commodityInfo, type: "*model.Commodity"}
+    returns:
+      - {type: "*proto.GetMenuListResp"}
+      - {type: error}
+    logic: "获取商品已绑定的菜单列表。支持按点位名/菜单名搜索，分页查询菜单商品关系，填充点位信息、商品数量、自定义价格、价格策略"
+    dao_calls:
+      - dao.PointDao.SearchPointListByNameNew
+      - dao.Commodity.GetMenuListByName
+      - dao.Commodity.GetMenuCommodityByCommodityId
+      - dao.Commodity.GetMenuInfoMap
+      - dao.AdminDao.GetMenuPriceStrategyListByMenuIds
+      - dao.PointDao.GetMenuPointListByIds
+      - dao.Commodity.GetMenuCommodityNumByIds
+    service_calls: []
+    post_process: "按菜单Id降序排序"
+    notes: ""
+
+  - name: GetMenuList
+    line: 412
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.GetMenuListReq"}
+    returns:
+      - {type: "*proto.GetMenuListResp"}
+      - {type: error}
+    logic: "菜单列表。如果指定了commodityId且OnlyBindCommodity=1则走GetMenuListOnlyCommodity，否则查全量菜单列表，填充工艺支持信息(电热/电磁/固定微波/可变微波)"
+    dao_calls:
+      - dao.Commodity.GetById
+      - dao.Commodity.GetMenuList
+      - dao.PointDao.GetMenuPointListByIds
+      - dao.Commodity.GetMenuCommodityNumByIds
+      - dao.Commodity.GetMenuCommodityIdMapByIds
+      - dao.Commodity.GetMenuCookMapById
+    service_calls: [Admin.GetCompanyId, self.GetMenuListOnlyCommodity]
+    post_process: ""
+    notes: ""
+
+  - name: GetCommodityCraftEnumMap
+    line: 498
+    receiver: CommodityService
+    params:
+      - {name: commodityInfo, type: "*model.Commodity"}
+    returns:
+      - {type: "map[int32]int32"}
+    logic: "获取商品工艺类型映射。根据cookPlace和工艺码判断支持的工艺：1电热/2电磁/3固定微波/4可变微波"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "纯计算方法"
+
+  - name: GetCommodityList
+    line: 520
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminCommodityListReq"}
+    returns:
+      - {type: "[]*proto.CommodityData"}
+      - {type: "*proto.Pager"}
+      - {type: error}
+    logic: "商品列表查询。分页查询商品，填充价格单位、品牌信息、商品扩展(RawImage/VirtualUv等)、配料信息、图片列表、果昔机二维码"
+    dao_calls:
+      - dao.CommodityDao.GetList
+      - dao.BrandDao.GetBrandListByIds
+      - dao.Commodity.BatchGetCommodityExtendMapByIds
+      - dao.Commodity.BatchGetCommoditySpices
+      - BatchGetImages
+    service_calls: [Admin.GetCompanyId, genSmoothieQrCode]
+    post_process: ""
+    notes: ""
+
+  - name: AdminPointCommodityList
+    line: 588
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminPointCommodityListReq"}
+    returns:
+      - {type: "*proto.AdminPointCommodityListResp"}
+      - {type: error}
+    logic: "点位商品列表。查询点位菜单及外卖菜单的商品（含套餐原子商品），分页查询，填充自定义价格、货道信息(含容器名称/类型)、工艺支持类型"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.TakeawayDao.GetTakeawayByPointId
+      - dao.Commodity.QueryMenuCommodityByMenuIds
+      - dao.Commodity.BatchGetCommodityIdByMealIds
+      - dao.Commodity.GetPointMenuCommodityList
+      - dao.Commodity.BatchGetCommodityExtendMapByIds
+      - dao.Inventory.GetInventoryShelfByPointId
+      - dao.DeviceDao.GetDeviceContainerById
+    service_calls: [self.GetCommodityCraftEnumMap]
+    post_process: ""
+    notes: ""
+
+  - name: BatchGetCommodityInfo
+    line: 723
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: commodityIds, type: "[]int32"}
+    returns:
+      - {type: "map[int32]*model.Commodity"}
+      - {type: error}
+    logic: "批量获取商品信息，返回id->商品的map"
+    dao_calls: [dao.Commodity.GetByIds]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: GetCommodityDetail
+    line: 735
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: id, type: int32}
+    returns:
+      - {type: "*proto.CommodityData"}
+      - {type: error}
+    logic: "商品详情。查询商品基本信息、图片、工艺详情(电热/电磁/可变微波)、扩展信息(成分/营养/过敏源)、果昔机二维码"
+    dao_calls:
+      - dao.Commodity.GetById
+      - dao.Commodity.GetImgsByCid
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.Commodity.GetCommodityExtendByCommodityId
+    service_calls: [genSmoothieQrCode]
+    post_process: ""
+    notes: ""
+
+  - name: genSmoothieQrCode
+    line: 839
+    receiver: ""
+    params:
+      - {name: commodityInfo, type: "*model.Commodity"}
+    returns:
+      - {type: string}
+    logic: "生成果昔机工艺二维码。仅CommodityTypeSmoothie类型，用MD5签名生成格式化二维码字符串"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "工具函数"
+
+  - name: BatchGetImages
+    line: 849
+    receiver: ""
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: ids, type: "[]int32"}
+    returns:
+      - {type: "map[int32][]*model.CommodityImage"}
+      - {type: error}
+    logic: "批量获取商品图片，返回commodityId->图片列表的map"
+    dao_calls: [dao.Commodity.GetImgsByCids]
+    service_calls: []
+    post_process: ""
+    notes: "工具函数"
+
+  - name: GetMenuCategoryList
+    line: 868
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.GetMenuCategoryListReq"}
+    returns:
+      - {type: "[]*proto.MenuCategoryInfo"}
+      - {type: "*proto.Pager"}
+      - {type: error}
+    logic: "菜单分类列表查询，分页返回"
+    dao_calls: [dao.Commodity.GetMenuCategoryList]
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: GetMenuCommodityPointInfo
+    line: 886
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: menuId, type: int32}
+    returns:
+      - {type: "*proto.MenuCommodityPointInfoResp"}
+      - {type: error}
+    logic: "获取菜单商品详情。查询菜单信息、菜单商品列表(含套餐)、商品详情、配料信息、套餐绑定列表、工艺支持map"
+    dao_calls:
+      - dao.Commodity.GetMenuInfo
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.Commodity.GetMenuCategoryByIds
+      - dao.Commodity.GetByIds
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.BatchGetCommodityMealInfoMap
+      - dao.Commodity.GetMenuCookMapById
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: MenuCommodityPointEdit
+    line: 986
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.MenuCommodityPointEditReq"}
+    returns:
+      - {type: "*proto.MenuCommodityPointEditResp"}
+      - {type: error}
+    logic: "新建或编辑菜单。校验商品不重复、套餐绑定的qty防空值，menuId=0创建新菜单，否则编辑。外卖菜单编辑后触发对应平台菜单更新(DoorDash/Uber/Grab)"
+    dao_calls:
+      - dao.Commodity.CreateMenuCommodity
+      - dao.Commodity.EditMenuCommodity
+      - dao.TakeawayDao.GetTakeawayByMenuId
+    service_calls:
+      - Admin.GetCompanyId
+      - Takeaway.TakeawayDoordashPushMenuUpdate
+      - TakeawayUber.UploadMenu
+      - grab.GrabClient.NotifyGrabUpdateMenu
+    post_process: "外卖菜单异步推送更新"
+    notes: ""
+
+  - name: GetCommoditySpicesList
+    line: 1046
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.GetCommoditySpicesListReq"}
+    returns:
+      - {type: "*proto.GetCommoditySpicesListResp"}
+      - {type: error}
+    logic: "菜品绑定的配料列表。查询商品的配料关系和配料商品信息"
+    dao_calls:
+      - dao.Commodity.GetCommoditySpicesList
+      - dao.Commodity.GetByIds
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: CommodityBindingSpices
+    line: 1080
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.CommodityBindingSpicesReq"}
+    returns:
+      - {type: "*proto.CommodityBindingSpicesResp"}
+      - {type: error}
+    logic: "菜品绑定调料。校验withSpicesId对应的商品必须是调料类型，对比已绑定列表和请求列表，找出需删除的旧绑定，执行新增和删除"
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommoditySpicesList
+      - dao.Commodity.CommodityBindingSpices
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: CommodityReferCraftDishes
+    line: 1131
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.CommodityReferCraftDishesReq"}
+    returns:
+      - {type: "*proto.CommodityReferCraftDishesResp"}
+      - {type: error}
+    logic: "XY菜品工艺刷新。校验公司信息和ChefCompanyId，Redis防重复刷新，调用referCraft同步工艺数据"
+    dao_calls: [dao.AdminDao.GetCompanyInfo]
+    service_calls: [Admin.GetCompanyId, cache.SetNxReferChefCraft, self.referCraft]
+    post_process: ""
+    notes: ""
+
+  - name: referCraft
+    line: 1149
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: companyId, type: int64}
+      - {name: chefCompanyId, type: int32}
+    returns:
+      - {type: error}
+    logic: "从CookAPI同步工艺数据列表到本地数据库"
+    dao_calls: [dao.Commodity.SyncChefCraftDishesList]
+    service_calls: [cookapi.DevicesManagerClient.GetCraftDishesList, cache.DelReferChefCraft]
+    post_process: ""
+    notes: ""
+
+  - name: ReferCraft
+    line: 1179
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: companyId, type: int64}
+      - {name: chefCompanyId, type: int32}
+    returns:
+      - {type: error}
+    logic: "公开的工艺刷新方法，直接调用referCraft"
+    dao_calls: []
+    service_calls: [self.referCraft]
+    post_process: ""
+    notes: ""
+
+  - name: CommoditySearchCraftDishes
+    line: 1184
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.CommoditySearchCraftDishesReq"}
+    returns:
+      - {type: "*proto.CommoditySearchCraftDishesResp"}
+      - {type: error}
+    logic: "XY菜品工艺查询列表。按名称和工艺类型分页查询，解析CraftContent获取工序数量"
+    dao_calls: [dao.Commodity.GetCraftDishesList]
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: numberToByteArr
+    line: 1220
+    receiver: ""
+    params:
+      - {name: number, type: uint32}
+      - {name: isBig, type: bool}
+      - {name: trim, type: int}
+    returns:
+      - {type: "[]byte"}
+    logic: "数字转字节数组，支持大端/小端"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "工具函数"
+
+  - name: intTo2ByteArr
+    line: 1236
+    receiver: ""
+    params:
+      - {name: value, type: uint32}
+      - {name: isBig, type: bool}
+    returns:
+      - {type: "[]byte"}
+    logic: "数字转2字节数组"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "工具函数"
+
+  - name: GenCraftDishesContents
+    line: 1240
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: craft, type: "*model.ChefCraftDishes"}
+    returns:
+      - {type: "[]string"}
+      - {type: error}
+    logic: "生成工艺下发内容。解析CraftContent JSON，逐工序编码为16字节二进制数据(旋转/上下温度/停顿/转速/时长/功率)，base64编码返回"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "用于设备通信的工艺编码"
+
+  - name: RecommendCommoditySave
+    line: 1302
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommoditySaveReq"}
+    returns:
+      - {type: "*proto.RecommendCommoditySuccessResp"}
+      - {type: error}
+    logic: "推荐商品新增/修改(v1)。校验必推商品数量限制，查询已有推荐记录，不存在则新增否则更新"
+    dao_calls:
+      - dao.Commodity.GetMustPushCommodityNum
+      - dao.Commodity.GetCommodityRecommendByCommodityId
+      - dao.Commodity.AddCommodityRecommend
+      - dao.Commodity.UpdateCommodityRecommend
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: RecommendCommodityDelete
+    line: 1348
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommodityDeleteReq"}
+    returns:
+      - {type: "*proto.RecommendCommoditySuccessResp"}
+      - {type: error}
+    logic: "推荐商品删除(v1)"
+    dao_calls: [dao.Commodity.DeleteCommodityRecommend]
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: RecommendCommodityList
+    line: 1363
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommodityListReq"}
+    returns:
+      - {type: "*proto.RecommendCommodityListResp"}
+      - {type: error}
+    logic: "推荐商品列表(v1)。支持按商品名/状态过滤，填充商品名称，拼接推荐商品摘要(前2个名称+'等N个商品')"
+    dao_calls:
+      - dao.Commodity.GetCommodityIdList
+      - dao.Commodity.GetCommodityRecommendList
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetMustPushCommodityNum
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: RecommendCommodityDetail
+    line: 1437
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommodityDetailReq"}
+    returns:
+      - {type: "*proto.RecommendCommodityDetailResp"}
+      - {type: error}
+    logic: "推荐商品详情(v1)。查询推荐记录和所有相关商品信息"
+    dao_calls:
+      - dao.Commodity.GetCommodityRecommendByCommodityId
+      - dao.Commodity.GetByIds
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: SyncCommodityPriceNew
+    line: 1481
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: list, type: "[]*proto.TallymanCommodityPutInPreNewShelf"}
+      - {name: investorId, type: int32}
+    returns:
+      - {type: "[]*proto.TallymanCommodityPutInPreNewShelf"}
+    logic: "同步商品价格(新版)。批量获取商品和投资商价格，填充平台供货价和投资商供货价"
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetInvestorCommodityByCommodityIds
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: SyncCommodityPrice
+    line: 1500
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: list, type: "[]*proto.TallymanCommodityPutInPreShelf"}
+      - {name: investorId, type: int32}
+    returns:
+      - {type: "[]*proto.TallymanCommodityPutInPreShelf"}
+    logic: "同步商品价格(旧版)。批量获取商品和投资商价格，填充平台供货价和投资商供货价"
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetInvestorCommodityByCommodityIds
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: RecommendCommodityV2Save
+    line: 1521
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommoditySaveV2Req"}
+    returns:
+      - {type: "*proto.RecommendCommoditySuccessResp"}
+      - {type: error}
+    logic: "推荐商品新增/修改(v2)。删除旧数据后批量插入新推荐关系"
+    dao_calls:
+      - dao.Commodity.DeleteCommodityRecommendNew
+      - dao.Commodity.AddCommodityRecommendNew
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: RecommendCommodityV2Delete
+    line: 1553
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommodityV2DeleteReq"}
+    returns:
+      - {type: "*proto.RecommendCommoditySuccessResp"}
+      - {type: error}
+    logic: "推荐商品删除(v2)，按Id删除单条"
+    dao_calls: [dao.Commodity.DeleteCommodityRecommendNewById]
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: RecommendCommodityV2List
+    line: 1568
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommodityV2ListReq"}
+    returns:
+      - {type: "*proto.RecommendCommodityV2ListResp"}
+      - {type: error}
+    logic: "推荐商品列表(v2)。支持按商品名/推荐商品名/状态过滤，分页查询，填充商品名称"
+    dao_calls:
+      - dao.Commodity.GetCommodityIdList
+      - dao.Commodity.GetCommodityRecommendNewList
+      - dao.Commodity.GetByIds
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: RecommendCommodityV2Detail
+    line: 1627
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommodityV2DetailReq"}
+    returns:
+      - {type: "*proto.RecommendCommodityV2DetailResp"}
+      - {type: error}
+    logic: "推荐商品详情(v2)。查询推荐关系列表和所有商品信息，按commodityId排序"
+    dao_calls:
+      - dao.Commodity.GetCommodityRecommendNewByCommodityId
+      - dao.Commodity.GetByIds
+    service_calls: [Admin.GetCompanyId]
+    post_process: "推荐商品按commodityId升序排序"
+    notes: ""
+
+  - name: RecommendCommodityV2OneUpdate
+    line: 1675
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.RecommendCommodityV2OneUpdateReq"}
+    returns:
+      - {type: "*proto.RecommendCommoditySuccessResp"}
+      - {type: error}
+    logic: "推荐商品单个修改是否必推(v2)。查询当前记录，值相同则跳过，否则更新is_must字段"
+    dao_calls:
+      - dao.Commodity.GetCommodityRecommendNewById
+      - dao.Commodity.UpdateCommodityRecommendNewById
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: AdminMenuCommodityBatchSave
+    line: 1695
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminMenuCommodityBatchSaveReq"}
+    returns:
+      - {type: "*proto.AdminMenuCommodityBatchSaveResp"}
+      - {type: error}
+    logic: "菜品批量绑定菜单。已废弃，直接返回错误"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "已废弃接口"
+
+  - name: AdminMenuCommodityUpdatePrice
+    line: 1783
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminMenuCommodityUpdatePriceReq"}
+    returns:
+      - {type: "*proto.AdminMenuCommodityUpdatePriceResp"}
+      - {type: error}
+    logic: "菜品修改菜单售价。更新menu_commodity的enable_custom_price和custom_price"
+    dao_calls: [dao.Commodity.UpdateMenuCommodityInfo]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: AdminMenuBindPointCheck
+    line: 1798
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminMenuBindPointCheckReq"}
+    returns:
+      - {type: "*proto.AdminMenuBindPointCheckResp"}
+      - {type: error}
+    logic: "菜单绑定点位校验。检查设备工艺与菜单商品的兼容性"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo]
+    service_calls: [Admin.CheckDeviceMatchCommodityCook]
+    post_process: ""
+    notes: ""
+
+  - name: AdminCommodityListExport
+    line: 1813
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminCommodityListReq"}
+    returns:
+      - {type: "*proto.AdminCommodityListResp"}
+      - {type: error}
+    logic: "商品列表导出Excel。查询最多10000条商品，填充扩展信息和分类名称，生成包含34列的Excel文件并下载"
+    dao_calls:
+      - dao.CommodityDao.GetList
+      - dao.Commodity.BatchGetCommodityExtendMapByIds
+      - dao.Commodity.GetAllMenuCategoryMap
+    service_calls: [Admin.GetCompanyId, util.ExportExcelSheets]
+    post_process: "导出为xlsx文件"
+    notes: ""
+
+  - name: AdminMenuList
+    line: 1965
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminMenuListReq"}
+    returns:
+      - {type: "*proto.AdminMenuListResp"}
+      - {type: error}
+    logic: "获取菜单列表(管理后台)。支持按名称/点位/类型过滤，分页查询，填充点位名称和商品数量"
+    dao_calls:
+      - dao.Commodity.GetAdminMenuList
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.Commodity.GetMenuCommodityNumByIds
+    service_calls: [Admin.GetCompanyId]
+    post_process: ""
+    notes: ""
+
+  - name: AdminCommodityNutritionImage
+    line: 2019
+    receiver: CommodityService
+    params:
+      - {name: ctx, type: "*qms.Context"}
+      - {name: req, type: "*proto.AdminCommodityNutritionImageReq"}
+    returns:
+      - {type: "*proto.AdminCommodityNutritionImageResp"}
+      - {type: error}
+    logic: "根据customId获取商品营养成分图片URL"
+    dao_calls: [dao.Commodity.GetCommodityExtendByCustomId]
+    service_calls: []
+    post_process: ""
+    notes: ""

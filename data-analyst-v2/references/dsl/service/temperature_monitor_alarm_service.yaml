@@ -1,0 +1,64 @@
+source_file: app/service/temperature_monitor/alarm_service.go
+line_count: 246
+package: temperature_monitor
+struct: AlarmService
+
+methods:
+  - name: NewAlarmService
+    line: 22
+    receiver: ""
+    params: ""
+    returns: "*AlarmService"
+    logic: "创建AlarmService(configService+LarkAlertSender)"
+
+  - name: CheckAlarms
+    line: 30
+    receiver: "*AlarmService"
+    params: "ctx *qms.Context, readings []*temperature_monitor.TemperatureReading"
+    returns: "error"
+    logic: "按identifier分组 → 遍历checkSensorAlarms"
+    service_calls: [s.groupReadingsByIdentifier, s.checkSensorAlarms]
+
+  - name: groupReadingsByIdentifier
+    line: 51
+    receiver: "*AlarmService"
+    params: "readings []*temperature_monitor.TemperatureReading"
+    returns: "map[string][]*temperature_monitor.TemperatureReading"
+    logic: "按Identifier分组readings"
+
+  - name: checkSensorAlarms
+    line: 63
+    receiver: "*AlarmService"
+    params: "ctx *qms.Context, identifier string, readings []*temperature_monitor.TemperatureReading"
+    returns: "error"
+    logic: "获取阈值配置 → 无配置跳过 → 车辆检查忽略列表(清除计数) → 检查连续违规 → 触发则发送告警"
+    service_calls: [s.configService.GetThresholdConfig, s.configService.GetIgnoredCars, s.checkConsecutiveViolations, s.sendTemperatureAlert]
+
+  - name: checkConsecutiveViolations
+    line: 118
+    receiver: "*AlarmService"
+    params: "ctx *qms.Context, identifier string, readings []*temperature_monitor.TemperatureReading, config *ThresholdConfig"
+    returns: "bool, int"
+    logic: "Redis计数 → 计算平均温度 → 超阈值累加(1h TTL) → 正常则重置 → 连续5次(15min)触发"
+    notes: "连续五个3分钟间隔共15分钟"
+
+  - name: sendTemperatureAlert
+    line: 167
+    receiver: "*AlarmService"
+    params: "ctx *qms.Context, identifier string, readings []*temperature_monitor.TemperatureReading, config *ThresholdConfig, consecutivePeriods int"
+    returns: ""
+    logic: "30min频率限制 → 计算统计 → 构建告警消息 → alertSender.Send → 设限制 → 清计数"
+
+  - name: calculateTempStats
+    line: 199
+    receiver: "*AlarmService"
+    params: "readings []*temperature_monitor.TemperatureReading"
+    returns: "float64, float64"
+    logic: "计算最高和平均温度"
+
+  - name: buildAlertMessage
+    line: 219
+    receiver: "*AlarmService"
+    params: "identifier string, config *ThresholdConfig, maxTemp float64, avgTemp float64, consecutivePeriods int"
+    returns: "string"
+    logic: "构建中英文告警消息(类型/标识/阈值/温度/持续时间)"

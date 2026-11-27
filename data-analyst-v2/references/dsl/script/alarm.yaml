@@ -1,0 +1,249 @@
+source_file: app/subcmd/scripts/alarm.go
+line_count: 1168
+package: scripts
+description: 设备告警脚本：温度告警、物料缺失告警、炒制状态超时告警、NETS结算、安卓重启、菜单校验、预警自动恢复等
+imports:
+  - encoding/json
+  - fmt
+  - strings
+  - time
+  - send_message
+  - constant
+  - util
+  - alert_notice (service)
+  - notification
+  - conf2
+  - proto
+  - cache
+  - constconfig
+  - qlog
+  - robotmessage
+  - dao
+  - model
+  - device_service
+  - cast
+  - gorm
+
+structs:
+  - name: AlarmOrderProductList
+    line: 178
+    fields:
+      - {name: OrderNo, type: string}
+      - {name: OrderProductId, type: int32}
+      - {name: TimeSub, type: "int64 (停留时间秒)"}
+      - {name: CookState, type: "int32 (停留状态)"}
+      - {name: DeviceId, type: int32}
+      - {name: CookStateTime, type: string}
+      - {name: TakeCode, type: string}
+
+functions:
+
+  - name: PointDeviceAlarm
+    line: 29
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "*/25 * * * * ?" (每25秒)
+    description: >
+      点位设备告警：从 Redis SortedSet 获取到期的告警成员，分别处理温度告警和物料缺失告警。
+    logic:
+      - step: 获取到期告警列表
+        cache: cache.GetPointAlarmByScore(ctx, score)
+      - step: 批量获取设备信息、温度告警配置、点位信息
+        dao: dao.DeviceDao.GetDeviceListByIds / dao.PointDao.GetPointTemperatureAlarm / dao.AdminDao.SearchPointInfoByIds
+      - step: "温度告警 device_temperature_*:"
+        details:
+          - 从 cache 获取当前温度
+          - 温度恢复正常 → 删除告警成员
+          - 未恢复 → 保留（通知逻辑已注释）
+      - step: "物料缺失 material_alarm_*:"
+        details:
+          - "类型: 1=小票打印机, 2=喷墨打印机, 3=打包袋"
+          - 打包袋(type=3)且库存<20时跳过
+          - 非小票打印机(type!=1) → 电话预警 DoPhoneWarning (alertCode=-200-type)
+          - 发送通知 robotmessage.GlobalNotifyService.SendCommonMessage
+
+  - name: PointDeviceAlarmContent
+    line: 142
+    receiver: "*SendOrder"
+    params: [eventType int32, deviceId int32, contentType string, deviceNameMap "map[int32]string"]
+    returns: [string, string]
+    description: >
+      生成告警内容（subject + content）：eventType=1 温度告警, eventType=2 物料缺失告警。
+    logic:
+      - dao: dao.PointDao.GetDeviceAlarmInfo(ctx, deviceId, contentType)
+
+  - name: CookStatusNoChangeForLongTime
+    line: 190
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "10 */5 * * * ?" (每5分钟)
+    description: >
+      炒制状态长时间不变化告警：检查2小时内2分钟前的MCU炒制报告日志，
+      对超时状态发送预警，超时+10分钟自动设置订单异常。
+    logic:
+      - dao: dao.CookDao.GetMcuCookReportLog(ctx, now-2h, now-2min)
+      - step: "CookState 15+16 同时存在: 自动出餐 DeviceXCookEventReportData"
+      - step: "CookState 14 (service send): 超1小时自动出餐（非丰巢柜）"
+      - step: "CookState 0 (发送/接收阶段):"
+        details:
+          - "已发送未接收超180秒: 告警"
+          - "已接收超900秒: 检查设备是否有制作中订单，无则告警"
+      - step: "其他CookState: 按 ReportCookStateWaitMap 配置的超时时间判断"
+        details:
+          - "CookState=7 开始炒制: 超时=工艺时间+60秒"
+          - "Xmini CookState=8: +1800秒, CookState=10: +3600秒"
+          - "超时+600秒: 设置订单异常(error_num/status=-1)，通知设备"
+      - step: 异常订单处理
+        sql: "UPDATE order_product SET error_num=DeviceCookingErr, error_time=NOW() WHERE id IN (?) AND error_num=0 AND cook_state<14"
+        sql2: "UPDATE `order` SET err_reason='制作中超时未动作', status=-1, error_time=NOW() WHERE order_no=? AND status NOT IN (-1,-10,7,8)"
+      - call: device_service.NewService().SendDeviceReferErrorOrder / SendDeviceOrScreenMsg("mcu_state")
+
+  - name: EveryDayNetsSettle
+    line: 407
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "16 48 4 * * ?" (每天4:48:16)
+    description: >
+      每天NETS结算：向NETS点位的点餐屏发送 mqtt_nets_settle_account MQTT消息。
+    logic:
+      - dao: dao.AdminDao.SearchNetsPointList(ctx)
+      - dao: dao.DeviceDao.SearchDeviceScreenByPointIds(ctx, pointIds)
+      - call: SendDeviceOrScreenMsg(screenId, "mqtt_nets_settle_account", nil)
+
+  - name: EveryDayRouterReport
+    line: 424
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    description: >
+      每日路由器信息上报：向所有在线点餐屏发送路由器信息上报MQTT。
+    notes: 在cron中已注释掉
+
+  - name: EveryDayRestartAndroidSystem
+    line: 435
+    receiver: "*SendOrder"
+    params: [testId int32]
+    returns: [error]
+    cron: "19 57 4 * * 3,6" (周三周六4:57:19)
+    description: >
+      定时重启安卓系统：凌晨1-2点期间无订单时，向取餐屏和点餐屏发送重启命令。
+    logic:
+      - dao: dao.DeviceDao.GetAllOnlineDeviceList(ctx, DeviceTypeX)
+      - filter: isMonitor==1, 近10分钟无订单
+      - call: SendDeviceOrScreenMsg(clientId, MQTT_MSG_TYPE_Restart_Android_System, nil)
+
+  - name: EveryDayCheckDeviceMcuDevice
+    line: 475
+    receiver: "*SendOrder"
+    params: [testId int32]
+    returns: [error]
+    cron: "16 3 5 * * 3,6" (周三周六5:03:16)
+    description: >
+      重启后检查MCU设备：对status=ErrorStatusError且errorCode=-2的设备发送复位+重启app。
+    logic:
+      - call: SendDeviceOrScreenMsg(id, MQTT_MSG_TYPE_Reset) + SendDeviceOrScreenMsg(id, MQTT_MSG_TYPE_Restart_App)
+
+  - name: CheckDeviceMatchCommodity
+    line: 495
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "0 15 8,9,10,15,16,17 * * ?" (每天多时段)
+    description: >
+      检查菜单是否配置正确：遍历微波类型=2的设备，校验设备与菜单匹配性。
+    logic:
+      - dao: dao.DeviceDao.GetDeviceListByWaveType(ctx, 2)
+      - call: device_service.Admin.CheckDeviceMatchCommodity(ctx, deviceId, menuId)
+      - notes: 校验不通过发Lark开发群通知
+
+  - name: XminiLongTimeNoTakeOut
+    line: 519
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "0 15 8-19 * * ?" (8-19点每小时)
+    description: >
+      Xmini机器 CookState=10 长期滞留预警：查询2天内Xmini设备的工位信息，
+      检查CookState=10且超过2小时的商品。
+    logic:
+      - sql: >
+          SELECT * FROM device_workinfo dw
+          LEFT JOIN ai_device ad ON dw.device_id=ad.id
+          WHERE ad.device_type=5 AND dw.update_time > {now-2d} AND ad.company_id=?
+      - step: 解析 PositionList JSON，过滤 CookState=10 且超2小时
+      - notes: 消息发送代码已注释
+
+  - name: XminiInAppExpiringNotification
+    line: 567
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "0 */15 * * * ?" (每15分钟)
+    description: >
+      Xmini存餐超90分钟App内提醒：查询3小时内Xmini设备工位信息，
+      CookState=10且存餐超90分钟发送App内通知。
+    logic:
+      - step: 查询Xmini设备工位信息（3小时窗口）
+      - step: 解析 PositionList，过滤 CookState=10 且超90分钟
+      - step: redis防重锁 3小时
+      - step: 仅向App用户或有手机号的屏幕订单发送
+      - call: notification.Notification.CreateOrderAlmostExpiringNotification(ctx, userId, orderNo, takeCode)
+
+  - name: TwoOrderSendEmail
+    line: 641
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "3 */15 * * * ?" (每15分钟)
+    description: >
+      2单非会员发送会员推广邮件：查询下了2单但未开通会员的用户，发送邮件。
+    logic:
+      - dao: dao.UserDao.GetTwoOrderUserPaymentInfo(ctx)
+      - step: redis防重锁 48小时
+      - step: 检查会员卡状态，已付费跳过
+      - call: send_message.InfobipSendOrderEmail(ctx, "100000000002422", user, [firstName], EmailTypeOrder)
+
+  - name: CheckAlertLog
+    line: 667
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "19 * * * * ?" (每分钟)
+    description: >
+      预警自动检查和恢复：处理进行中的点位处理记录（上门维修/停电/关店/不可补货）+
+      预警记录自动恢复检查。
+    logic:
+      - step: 获取进行中的点位处理记录
+        dao: dao.PointDao.GetUnFinishPointHandleLog(ctx)
+      - step: "handleType=1 上门维修: 点位正常且设备无故障→完成"
+      - step: "handleType=3 停电:"
+        details:
+          - 停电前12小时发Lark通知
+          - 停电3小时后过期调料/甜品/盒菜货道库存（tally_times→2000-01-01）
+          - 停电结束且10分钟内有心跳→完成
+      - step: "handleType=4 关店: 关店日期前16小时发Lark提醒，日期到后执行关店"
+        call: device_service.Admin.HandlePointClose(ctx, pointId)
+      - step: "handleType=5 不可补货: 到期→完成"
+      - step: 获取待恢复的预警记录
+        dao: dao.LogDao.GetDealAlertNoticeListNewStatusAndTime(ctx)
+      - step: 按 alertType 分类恢复
+        details:
+          - "alertType=1: 设备正常+点位营业→恢复"
+          - "alertType=2: alertCode=-203/-204 打包袋库存恢复→恢复"
+          - "alertType=3: alertCode=-98取餐屏心跳恢复, -91点餐屏心跳恢复, -89两屏都恢复"
+          - "alertType=4: alertCode=-401 POS WebSocket恢复(2分钟内)"
+          - "alertType=6: 点位营业→恢复"
+          - "alertType=7: 调料柜状态恢复 或 设备无调料柜→恢复"
+          - "alertType=8:"
+            sub:
+              - "alertCode=-101: 所有MCU暂停恢复"
+              - "食安3级停业码(-802/-805/-808/-812/-815/-816/-817/-822): 根据 point_temperature_alarm 停业状态恢复"
+              - "食安1级运维码(-109/-110/-806/-809/-813/-814/-820): 创建超3小时自动完成"
+              - "食安2级理货员码(-801/-804/-807/-810/-818/-819/-821): 创建超2小时自动完成"
+          - "alertCode=-910: 内置柜餐具货道全部库存>4→恢复"
+          - "alertCode=-301: 调料柜串口状态正常→恢复"
+          - "alertCode=-305: 调料柜关门信号恢复ON→恢复"
+          - "alertCode=-306/-307/-308/-309: 内置调料柜门状态恢复(DoorState==1)→清除禁用标记+恢复"

@@ -1,0 +1,65 @@
+file: app/subcmd/scripts/adyen.go
+package: scripts
+description: Adyen POS 机状态诊断、会员续订、CCPP 支付查询
+receiver_struct: SendOrder
+
+functions:
+  - name: DiagnosisAdyenPosWebSocket
+    receiver: "*SendOrder"
+    returns: error
+    comment: 定时诊断 Adyen POS 机 WebSocket 状态
+    steps:
+      - 获取 Adyen 终端支付方式列表
+      - 调用 GetTerminalWebSocketConnected 获取在线终端
+      - 更新 Redis 在线状态 Smart:adyenWebSocketOnline:{POIID}
+      - 遍历设备列表，判断在线/离线：
+        - 离线 → 设置 TTL + 记录离线次数
+        - 离线 > 3 分钟 + 开启监控 → 15 分钟锁 + 发消息 + 电话告警
+        - 在线 → 恢复告警 + 检查设备诊断（避开 11-13/18-19 点高峰）
+        - 30 分钟内有活跃不查询诊断
+
+  - name: DiagnosisAdyenPosStatus
+    receiver: "*SendOrder"
+    returns: error
+    comment: 定时诊断 Adyen POS 机状态
+    steps:
+      - 遍历 Adyen 设备列表
+      - 仅营业 + 开启监控的点位
+      - 调用 GetTerminalDiagnosis
+      - Busy 状态跳过
+      - GlobalStatus != OK 或 CommunicationOKFlag=false → 告警
+      - 正常则缓存诊断结果
+
+  - name: MemberExpiredSubscription
+    receiver: "*SendOrder"
+    returns: error
+    comment: "到期会员自动续订（当日到期，status=1, subscription_status=1, pause_status=0）"
+    logic:
+      - 分页查询当日到期会员（每批 1000，最多 1000 次）
+      - 根据 PaymentType 调用 CCPP 或 Adyen 续费
+      - 失败则推送通知
+
+  - name: MemberExpiredSubscriptionOther
+    receiver: "*SendOrder"
+    returns: error
+    comment: "过期用户续订（过期 0~32 天，每 7 天重试一次）"
+    logic:
+      - 分页查询过期 0~32 天的会员
+      - subDay = (now - expireTime) / 86400，仅 subDay%7==0 时重试
+      - 根据 PaymentType 调用 CCPP 或 Adyen
+
+  - name: TestMemberExpiredSubscription
+    receiver: "*SendOrder"
+    params:
+      - { name: uid, type: int64 }
+    returns: error
+    comment: 测试单用户续订
+
+  - name: CcppSearchPayment
+    receiver: "*SendOrder"
+    returns: error
+    comment: CCPP 主动查询未支付订单（5 分钟内创建）
+    logic:
+      - 查询 status=0, payment_type=CCPP, create_time > 5分钟前
+      - 调用 ccpp.Pay.SearchPayment
+      - RespCode=0000 → 调用 AppCcppPayResult 回调

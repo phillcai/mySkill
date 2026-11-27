@@ -1,0 +1,234 @@
+file: fault.go
+receiver: Fault
+singleton: FaultDao
+
+methods:
+  - name: InsertFaultWiki
+    line: 20
+    receiver: "*Fault"
+    params: [ctx context.Context, param "*model.DeviceFaultWiki"]
+    returns: [error]
+    sql_type: INSERT
+    table: device_fault_wiki
+    sql: "INSERT INTO device_fault_wiki (...) VALUES (...)"
+    conditions: []
+    notes: "设置 create_time = NOW()"
+
+  - name: BatchInsertFaultWiki
+    line: 24
+    receiver: "*Fault"
+    params: [ctx context.Context, param "[]*model.DeviceFaultWiki"]
+    returns: [error]
+    sql_type: INSERT
+    table: device_fault_wiki
+    sql: "INSERT INTO device_fault_wiki (...) VALUES (...)"
+    conditions: []
+    notes: "批量插入，不设置 create_time"
+
+  - name: SyncFaultWiki
+    line: 29
+    receiver: "*Fault"
+    params: [ctx context.Context, param "[]*model.DeviceFaultWiki"]
+    returns: [error]
+    sql_type: DELETE+INSERT(事务)
+    table: device_fault_wiki
+    sql: |
+      -- 事务内：
+      DELETE FROM device_fault_wiki WHERE 1=1
+      INSERT INTO device_fault_wiki (...) VALUES (...)
+    conditions:
+      - "1=1（删除全表）"
+    notes: "全量同步：事务内先清空全表，再批量插入"
+
+  - name: GetFaultWikiList
+    line: 46
+    receiver: "*Fault"
+    params: [ctx context.Context, offset int, limit int, searchKey string, faultType int32, level int32]
+    returns: ["[]*model.DeviceFaultWiki", int64, error]
+    sql_type: SELECT
+    table: device_fault_wiki
+    sql: "SELECT * FROM device_fault_wiki WHERE id>0 AND status=0 [AND `fault_type`=?] [AND `level`=?] [AND (`name` LIKE '%?%' OR `fault_code` LIKE '%?%')] ORDER BY id DESC LIMIT ?,?"
+    conditions:
+      - "id > 0"
+      - "status = 0"
+      - "`fault_type` = ?（可选，faultType>=0）"
+      - "`level` = ?（可选，level>=0）"
+      - "`name` LIKE '%?%' OR `fault_code` LIKE '%?%'（可选，searchKey非空）"
+    notes: "分页查询（直接传入 offset, limit），先查数据再 COUNT 总数"
+
+  - name: GetAllFaultWikiList
+    line: 68
+    receiver: "*Fault"
+    params: [ctx context.Context]
+    returns: ["[]*model.DeviceFaultWiki", error]
+    sql_type: SELECT
+    table: device_fault_wiki
+    sql: "SELECT * FROM device_fault_wiki"
+    conditions: []
+    notes: "全表查询，无过滤条件"
+
+  - name: GetFaultWikiTotal
+    line: 77
+    receiver: "*Fault"
+    params: [ctx context.Context, searchKey string, faultType int32]
+    returns: [int32]
+    sql_type: SELECT
+    table: device_fault_wiki
+    sql: "SELECT COUNT(*) FROM device_fault_wiki WHERE id>0 AND status=0 [AND `fault_type`=?] [AND (`name` LIKE '%?%' OR `fault_code` LIKE '%?%')]"
+    conditions:
+      - "id > 0"
+      - "status = 0"
+      - "`fault_type` = ?（可选，faultType>=0）"
+      - "`name` LIKE '%?%' OR `fault_code` LIKE '%?%'（可选，searchKey非空）"
+    notes: "仅返回计数，错误时返回0"
+
+  - name: UpdateFaultWiki
+    line: 92
+    receiver: "*Fault"
+    params: [ctx context.Context, id int64, updateMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: device_fault_wiki
+    sql: "UPDATE device_fault_wiki SET ... WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: GetFaultWikiListByCode
+    line: 100
+    receiver: "*Fault"
+    params: [ctx context.Context, faultCodeList "[]string"]
+    returns: ["map[string]*model.DeviceFaultWiki", error]
+    sql_type: SELECT
+    table: device_fault_wiki
+    sql: "SELECT * FROM device_fault_wiki WHERE status=0 AND fault_code IN (?)"
+    conditions:
+      - "status = 0"
+      - "fault_code IN (?)"
+    notes: "返回 map[fault_code => wiki]"
+
+  - name: GetFaultWikiByCode
+    line: 113
+    receiver: "*Fault"
+    params: [ctx context.Context, faultCode string]
+    returns: ["*model.DeviceFaultWiki", error]
+    sql_type: SELECT
+    table: device_fault_wiki
+    sql: "SELECT * FROM device_fault_wiki WHERE status=0 AND fault_code=?"
+    conditions:
+      - "status = 0"
+      - "fault_code = ?"
+    notes: ""
+
+  - name: InsertFaultLog
+    line: 121
+    receiver: "*Fault"
+    params: [ctx context.Context, param "*model.DeviceFaultLog"]
+    returns: [error]
+    sql_type: INSERT
+    table: device_fault_log
+    sql: "INSERT INTO device_fault_log (...) VALUES (...)"
+    conditions: []
+    notes: "设置 create_time = NOW()"
+
+  - name: GetFaultLog
+    line: 126
+    receiver: "*Fault"
+    params: [ctx context.Context, faultCode string, deviceId int32]
+    returns: ["*model.DeviceFaultLog", error]
+    sql_type: SELECT
+    table: device_fault_log
+    sql: "SELECT * FROM device_fault_log WHERE fault_code=? AND device_id=? ORDER BY id DESC"
+    conditions:
+      - "fault_code = ?"
+      - "device_id = ?"
+    notes: "取最新一条（ORDER BY id DESC，但未加 LIMIT 1）"
+
+  - name: GetFaultLogList
+    line: 135
+    receiver: "*Fault"
+    params: [ctx context.Context, offset int, limit int, deviceIds "[]int32", status "[]int32"]
+    returns: ["[]*model.DeviceFaultLog", int64, error]
+    sql_type: SELECT
+    table: device_fault_log
+    sql: "SELECT * FROM device_fault_log WHERE status>=0 [AND device_id IN (?)] [AND status IN (?)] ORDER BY id DESC LIMIT ?,?"
+    conditions:
+      - "status >= 0"
+      - "device_id IN (?)（可选，deviceIds非空）"
+      - "status IN (?)（可选，status非空）"
+    notes: "分页查询（直接传入 offset, limit），先查数据再 COUNT 总数"
+
+  - name: GetLatestFaultLogListByDeviceId
+    line: 160
+    receiver: "*Fault"
+    params: [ctx context.Context, deviceIds "[]int32", status "[]int32"]
+    returns: ["map[int32]*model.DeviceFaultLog", error]
+    sql_type: SELECT
+    table: device_fault_log
+    sql: "SELECT * FROM device_fault_log WHERE device_id IN (?) AND status IN (?) ORDER BY id DESC"
+    conditions:
+      - "device_id IN (?)"
+      - "status IN (?)"
+    notes: "返回 map[device_id => 最新一条log]（Go后处理：每个device_id只保留第一条即最新的）"
+
+  - name: UpdateFaultLog
+    line: 175
+    receiver: "*Fault"
+    params: [ctx context.Context, id "[]int64", updateMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: device_fault_log
+    sql: "UPDATE device_fault_log SET ... WHERE id IN (?)"
+    conditions:
+      - "id IN (?)"
+    notes: "批量更新，空 id 列表直接返回nil"
+
+  - name: RepairFaultLog
+    line: 186
+    receiver: "*Fault"
+    params: [ctx context.Context, faultCode string, deviceId int32]
+    returns: [error]
+    sql_type: UPDATE
+    table: device_fault_log
+    sql: "UPDATE device_fault_log SET status=FaultLogStatusHadOp, operation_time=NOW() WHERE fault_code=? AND device_id=? AND status=FaultLogStatusWaiting"
+    conditions:
+      - "fault_code = ?"
+      - "device_id = ?"
+      - "status = FaultLogStatusWaiting"
+    notes: "故障修复：将等待处理状态改为已处理，记录操作时间"
+
+  - name: GetFaultLogById
+    line: 199
+    receiver: "*Fault"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.DeviceFaultLog", error]
+    sql_type: SELECT
+    table: device_fault_log
+    sql: "SELECT * FROM device_fault_log WHERE id=? ORDER BY id DESC"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: GetDeviceExceptionWiki
+    line: 208
+    receiver: "*Fault"
+    params: [ctx context.Context]
+    returns: ["[]*model.DeviceExceptionWiki", error]
+    sql_type: SELECT
+    table: device_exception_wiki
+    sql: "SELECT * FROM device_exception_wiki WHERE status=1"
+    conditions:
+      - "status = 1（constconfig.MysqlStatusOpen）"
+    notes: ""
+
+  - name: GetDeviceExceptionWikiById
+    line: 217
+    receiver: "*Fault"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.DeviceExceptionWiki", error]
+    sql_type: SELECT
+    table: device_exception_wiki
+    sql: "SELECT * FROM device_exception_wiki WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: ""

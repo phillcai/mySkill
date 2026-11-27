@@ -1,0 +1,387 @@
+file: app.go
+package: dao
+receiver: App
+lines: 724
+
+methods:
+  - name: GetAppUpgradeInfo
+    line: 25
+    receiver: "*App"
+    params: [ctx context.Context, versionCode int32, uid int32, platform int32, packageType int32]
+    returns: ["*model.AppUpgrage", error]
+    sql_type: SELECT
+    table: app_upgrage
+    sql: |
+      -- Step 1: 白名单版本（type=1）
+      SELECT * FROM app_upgrage
+      WHERE version_code > ? AND platform = ? AND package_type = ? AND type = 1 AND state = 0
+      ORDER BY version_code DESC
+
+      -- Step 2: 全量版本（type!=1）
+      SELECT * FROM app_upgrage
+      WHERE version_code > ? AND platform = ? AND package_type = ? AND type != 1 AND state = 0
+      ORDER BY version_code DESC
+    notes: |
+      Go后处理:
+      1. 白名单版本中匹配 uid 且 effective_time <= now 的最新版本
+      2. 全量版本中 effective_time <= now 且 version_code > 白名单版本的最新版本
+
+  - name: GetAppInfo
+    line: 69
+    receiver: "*App"
+    params: [ctx context.Context]
+    returns: ["*model.AppConfig", error]
+    sql_type: SELECT
+    table: app_config
+    sql: "SELECT * FROM app_config WHERE id > 0 LIMIT 1"
+
+  - name: CheckMemberStatus
+    line: 78
+    receiver: "App"
+    params: [ctx context.Context, uid int64, versionCode int32]
+    returns: [int32]
+    sql_type: NONE
+    notes: |
+      纯 Go 逻辑：校验会员积分活动是否开启。
+      1. AdminDao.GetAdminConfigValue(ctx, "member_close") 获取关闭版本号
+      2. GetAppInfo 获取 app 配置
+      3. 高版本关闭会员，白名单用户除外
+
+  - name: GetAppVersionList
+    line: 109
+    receiver: "*App"
+    params: [ctx context.Context, "req *proto.GetAppVersionListReq"]
+    returns: ["[]*model.AppUpgrage", int64, error]
+    sql_type: SELECT
+    table: app_upgrage
+    sql: |
+      SELECT COUNT(*) FROM app_upgrage WHERE 1=1 AND state = 0
+        [AND package_type = ?]
+        [AND version_code = ?]
+        [AND platform = ?]
+        [AND effective_time >= ?]
+        [AND effective_time <= ?]
+
+      SELECT * FROM app_upgrage WHERE ...
+      ORDER BY effective_time DESC LIMIT ? OFFSET ?
+
+  - name: AddAppVersion
+    line: 152
+    receiver: "*App"
+    params: [ctx context.Context, "data *model.AppUpgrage"]
+    returns: [error]
+    sql_type: INSERT
+    table: app_upgrage
+    sql: "INSERT INTO app_upgrage (...) VALUES (...)"
+    notes: create_time/update_time=NOW(), state=0
+
+  - name: DeleteAppVersion
+    line: 168
+    receiver: "*App"
+    params: [ctx context.Context, id int32]
+    returns: [error]
+    sql_type: UPDATE
+    table: app_upgrage
+    sql: "UPDATE app_upgrage SET state = 1 WHERE id = ?"
+    notes: 逻辑删除
+
+  - name: GetLastAppHotUpgrade
+    line: 177
+    receiver: "*App"
+    params: [ctx context.Context, appVersion string, versionCode int32, platform int32, packageType int32]
+    returns: ["*model.AppHotUpgrade", error]
+    sql_type: SELECT
+    table: app_hot_upgrade
+    sql: |
+      -- Step 1: 指定 platform
+      SELECT * FROM app_hot_upgrade
+      WHERE version_code > ? AND platform = ? AND effective_time <= NOW()
+        AND package_type = ? AND status = 1
+        [AND app_version = ?]
+      ORDER BY version_code DESC, id DESC LIMIT 1
+
+      -- Step 2: 全 platform (platform=0)
+      SELECT * FROM app_hot_upgrade
+      WHERE version_code > ? AND platform = 0 AND effective_time <= NOW()
+        AND package_type = ? AND status = 1
+        [AND app_version = ?]
+      ORDER BY version_code DESC, id DESC LIMIT 1
+    notes: 取两者中版本更高的
+
+  - name: SaveAppHotUpgradeLog
+    line: 215
+    receiver: "*App"
+    params: [ctx context.Context, "data *model.AppHotUpgradeLog"]
+    returns: [error]
+    sql_type: INSERT/UPDATE
+    table: app_hot_upgrade_log
+    sql: |
+      -- 查是否存在
+      SELECT * FROM app_hot_upgrade_log WHERE hot_upgrade_id = ? AND platform = ? AND did = ?
+      -- 不存在: INSERT INTO app_hot_upgrade_log (...) VALUES (...)
+      -- 存在且 state != InstallEnd: UPDATE app_hot_upgrade_log SET ... WHERE id = ?
+    notes: 热更完成后不再修改状态
+
+  - name: GetAppHotUpgradeList
+    line: 239
+    receiver: "*App"
+    params: [ctx context.Context, appVersion string, versionCode int32, packageType int32, platform int32, page int32, pageSize int32, startDate string, endDate string]
+    returns: ["[]*model.AppHotUpgrade", int64, error]
+    sql_type: SELECT
+    table: app_hot_upgrade
+    sql: |
+      SELECT COUNT(*) FROM app_hot_upgrade WHERE status = 1
+        [AND app_version = ?] [AND version_code = ?] [AND platform = ?] [AND package_type = ?]
+        [AND effective_time >= ? AND effective_time <= ?]
+
+      SELECT * FROM app_hot_upgrade WHERE ...
+      ORDER BY effective_time DESC LIMIT ? OFFSET ?
+
+  - name: DeleteAppHotUpgrade
+    line: 284
+    receiver: "*App"
+    params: [ctx context.Context, id int32]
+    returns: [error]
+    sql_type: UPDATE
+    table: app_hot_upgrade
+    sql: |
+      -- 先查: SELECT * FROM app_hot_upgrade WHERE id = ?
+      -- 更新: UPDATE app_hot_upgrade SET app_version = CONCAT(app_version, '.', id), status = 0 WHERE id = ?
+    notes: 逻辑删除，同时修改 app_version 防重名
+
+  - name: CreateAppHotUpgrade
+    line: 306
+    receiver: "*App"
+    params: [ctx context.Context, "param *model.AppHotUpgrade"]
+    returns: [error]
+    sql_type: INSERT
+    table: app_hot_upgrade
+    sql: "INSERT INTO app_hot_upgrade (...) VALUES (...)"
+
+  - name: GetAppHotUpgradeLogList
+    line: 317
+    receiver: "*App"
+    params: [ctx context.Context, hotUpgradeId int32, userId int32, platform int32, isHotUpgrade int32, isHitAb int32, state int32, page int32, pageSize int32]
+    returns: ["[]*model.AppHotUpgradeLog", int64, error]
+    sql_type: SELECT
+    table: app_hot_upgrade_log
+    sql: |
+      SELECT COUNT(*) FROM app_hot_upgrade_log WHERE 1=1
+        [AND hot_upgrade_id = ?] [AND user_id = ?] [AND platform = ?]
+        [AND is_hot_upgrade = ?] [AND is_hit_ab = ?] [AND state = ?]
+
+      SELECT * FROM app_hot_upgrade_log WHERE ...
+      ORDER BY id DESC LIMIT ? OFFSET ?
+
+  - name: AddCustomerContactRecord
+    line: 358
+    receiver: "*App"
+    params: [ctx context.Context, "param *model.CustomerContactRecord"]
+    returns: [error]
+    sql_type: INSERT
+    table: customer_contact_record
+    sql: "INSERT INTO customer_contact_record (...) VALUES (...)"
+
+  - name: UpdateCustomerContactRecord
+    line: 366
+    receiver: "*App"
+    params: [ctx context.Context, id int32, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: customer_contact_record
+    sql: "UPDATE customer_contact_record SET ..., update_time = NOW() WHERE id = ?"
+
+  - name: GetCustomerContactRecord
+    line: 378
+    receiver: "*App"
+    params: [ctx context.Context, appToken string, tableId string]
+    returns: ["map[string]*model.CustomerContactRecord", error]
+    sql_type: SELECT
+    table: customer_contact_record
+    sql: "SELECT * FROM customer_contact_record WHERE app_token = ? AND table_id = ?"
+    notes: 返回 map[recordId] -> CustomerContactRecord
+
+  - name: GetAllUsersPopConf
+    line: 393
+    receiver: "*App"
+    params: [ctx context.Context, popType int32]
+    returns: ["[]*model.UsersPopConf", error]
+    sql_type: SELECT
+    table: users_pop_conf
+    sql: |
+      SELECT * FROM users_pop_conf
+      WHERE status = 1 AND valid_begin_time < NOW() AND valid_end_time > NOW()
+        [AND pop_type = ?]  -- if popType > 0
+
+  - name: GetUsersPopConf
+    line: 407
+    receiver: "*App"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.UsersPopConf", error]
+    sql_type: COMPOSITE
+    table: users_pop_conf, users_pop_point
+    notes: |
+      1. 查全部有效弹窗
+      2. point_type=1 的调 GetUsersPopConfPointId 检查是否匹配 pointId
+      3. 过滤不匹配的
+
+  - name: GetUsersPopConfPointId
+    line: 435
+    receiver: "*App"
+    params: [ctx context.Context, "confIds []int32", pointId int32]
+    returns: ["map[int32]int32", error]
+    sql_type: SELECT
+    table: users_pop_point
+    sql: "SELECT * FROM users_pop_point WHERE conf_id IN (?) AND point_id = ?"
+    notes: 返回 map[confId] -> pointId
+
+  - name: GetUsersPopUserList
+    line: 451
+    receiver: "*App"
+    params: [ctx context.Context, "confIds []int32", userId int64]
+    returns: ["[]*model.UsersPopUser", error]
+    sql_type: SELECT
+    table: users_pop_user
+    sql: |
+      SELECT * FROM users_pop_user
+      WHERE conf_id IN (?) AND user_id = ? AND status = 0
+        AND pop_day >= ? AND pop_day <= ?
+    notes: pop_day 范围是最近30天
+
+  - name: GetUsersPopUserById
+    line: 465
+    receiver: "*App"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.UsersPopUser", error]
+    sql_type: SELECT
+    table: users_pop_user
+    sql: "SELECT * FROM users_pop_user WHERE id = ?"
+
+  - name: UpdateUsersPopUserByConfId
+    line: 475
+    receiver: "*App"
+    params: [ctx context.Context, userId int64, confId int32, "updateMap map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: users_pop_user
+    sql: "UPDATE users_pop_user SET ... WHERE user_id = ? AND conf_id = ?"
+
+  - name: DelUsersPopUserList
+    line: 486
+    receiver: "*App"
+    params: [ctx context.Context, "confIds []int32", popDay string]
+    returns: [error]
+    sql_type: DELETE
+    table: users_pop_user
+    sql: "DELETE FROM users_pop_user WHERE conf_id IN (?) AND pop_day = ?"
+
+  - name: UpdateUsersPopUserExpire
+    line: 497
+    receiver: "*App"
+    params: [ctx context.Context, popType int32, popDay string, "userIds []int64"]
+    returns: [error]
+    sql_type: UPDATE
+    table: users_pop_user
+    sql: |
+      UPDATE users_pop_user
+      SET status = -1, update_time = NOW()
+      WHERE pop_type = ? AND pop_day <= ? AND user_id IN (?) AND status = 0 AND pop_day > ?
+    notes: beginTime = 60天前
+
+  - name: CreateUsersPopUser
+    line: 513
+    receiver: "*App"
+    params: [ctx context.Context, "list []*model.UsersPopUser"]
+    returns: [error]
+    sql_type: INSERT
+    table: users_pop_user
+    sql: "INSERT INTO users_pop_user (...) VALUES (...)"
+
+  - name: UsersAddTicketAddPop
+    line: 524
+    receiver: "*App"
+    params: [ctx context.Context, "ticketUserList []*model.TicketUser"]
+    returns: [error]
+    sql_type: COMPOSITE
+    notes: |
+      为新发券创建弹窗记录:
+      1. GetAllUsersPopConf(ctx, 1) 获取弹窗配置
+      2. 为每个 popType=1 的配置和每个用户创建 UsersPopUser
+      3. CreateUsersPopUser 批量插入
+
+  - name: UsersAddGiftCardAddPop
+    line: 556
+    receiver: "*App"
+    params: [ctx context.Context, "GiftCardUserList []*model.GiftCardUser"]
+    returns: [error]
+    sql_type: COMPOSITE
+    notes: 为新礼品卡创建弹窗记录（popType=5, eventType=4）
+
+  - name: UsersAddActivityAddPop
+    line: 587
+    receiver: "*App"
+    params: [ctx context.Context, "activityUser *model.ActivityUser"]
+    returns: [error]
+    sql_type: COMPOSITE
+    notes: 为甜品活动创建弹窗记录（popType=4, eventType=3）
+
+  - name: SearchUserPopConfList
+    line: 616
+    receiver: "*App"
+    params: [ctx context.Context, "req *proto.AdminUserPopConfListReq", companyId int32]
+    returns: ["[]*model.UsersPopConf", int64, error]
+    sql_type: SELECT
+    table: users_pop_conf
+    sql: |
+      SELECT COUNT(*) FROM users_pop_conf WHERE 1=1 [AND company_id = ?]
+      SELECT * FROM users_pop_conf WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?
+
+  - name: SearchUserPopPointList
+    line: 634
+    receiver: "*App"
+    params: [ctx context.Context, "confIds []int32"]
+    returns: ["map[int32][]int32", "[]int32"]
+    sql_type: SELECT
+    table: users_pop_point
+    sql: "SELECT * FROM users_pop_point WHERE conf_id IN (?) ORDER BY id ASC"
+    notes: 返回 map[confId] -> []pointId 和全部 pointId 列表
+
+  - name: CreateUserPopConf
+    line: 655
+    receiver: "*App"
+    params: [ctx context.Context, "param *model.UsersPopConf", "list []*model.UsersPopPoint"]
+    returns: [error]
+    sql_type: INSERT
+    table: users_pop_conf, users_pop_point
+    sql: |
+      BEGIN TRANSACTION
+        INSERT INTO users_pop_conf (...) VALUES (...)
+        -- list[i].ConfId = param.Id
+        INSERT INTO users_pop_point (...) VALUES (...)  -- if len(list) > 0 && pointType=1
+      COMMIT
+
+  - name: UpdateUserPopConfById
+    line: 676
+    receiver: "*App"
+    params: [ctx context.Context, confId int32, "param map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: users_pop_conf
+    sql: "UPDATE users_pop_conf SET ..., update_time = NOW() WHERE id = ?"
+
+  - name: UpdateUserPopConf
+    line: 688
+    receiver: "*App"
+    params: [ctx context.Context, confId int32, "param *model.UsersPopConf", "list []*model.UsersPopPoint"]
+    returns: [error]
+    sql_type: UPDATE+DELETE+INSERT
+    table: users_pop_conf, users_pop_point
+    sql: |
+      BEGIN TRANSACTION
+        UPDATE users_pop_conf SET title=?, pop_type=?, expire_day=?, jump_url=?,
+          valid_begin_time=?, valid_end_time=?, bg_image_before=?, bg_image_after=?,
+          join_user=?, point_type=?, pop_num=?, update_time=NOW()
+        WHERE id = ?
+        DELETE FROM users_pop_point WHERE conf_id = ?
+        INSERT INTO users_pop_point (...) VALUES (...)  -- if len(list) > 0 && pointType=1
+      COMMIT

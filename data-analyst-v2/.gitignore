@@ -1,0 +1,12 @@
+# 本地配置（含令牌，不入仓库）
+.update-config.json
+
+# 更新临时文件
+.update-temp*
+
+# eval 测试用例和工作目录
+evals/
+*-workspace/
+
+# Node
+node_modules/

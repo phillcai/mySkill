@@ -1,0 +1,518 @@
+file: tallyman.go
+package: dao
+receiver: Tallyman
+lines: 686
+
+types:
+  - name: RecordDetailCommodityItem
+    line: 194
+    fields:
+      - OpType: int32
+      - ImageList: string
+      - PointId: int32
+      - ContainerId: int32
+      - CommodityId: int32
+      - CommodityName: string
+      - Amount: int32
+      - SupplyPrice: int32
+      - CreateTime: time.Time
+      - TallymanId: int32
+      - ShelfId: int32
+      - Id: int32
+      - Reason: string
+      - Remark: string
+      - ReasonType: int32
+
+  - name: RecordDetailCommodityNum
+    line: 254
+    fields:
+      - CommodityId: int32
+      - Amount: int32
+
+methods:
+  - name: SearchTallymanUser
+    line: 23
+    receiver: "*Tallyman"
+    params: [ctx context.Context, account string]
+    returns: ["*model.AdminUserTallyman", error]
+    sql_type: SELECT
+    table: admin_user_tallyman
+    sql: "SELECT * FROM admin_user_tallyman WHERE account = ?"
+
+  - name: GetAllTallymanList
+    line: 32
+    receiver: "*Tallyman"
+    params: [ctx context.Context]
+    returns: ["[]*model.AdminUserTallyman", error]
+    sql_type: SELECT
+    table: admin_user_tallyman
+    sql: "SELECT * FROM admin_user_tallyman WHERE status = 1"
+
+  - name: GetAllTallymanMap
+    line: 41
+    receiver: "*Tallyman"
+    params: [ctx context.Context]
+    returns: ["map[int32]*model.AdminUserTallyman", error]
+    sql_type: SELECT
+    table: admin_user_tallyman
+    sql: "SELECT * FROM admin_user_tallyman WHERE status = 1"
+    notes: 返回 map[id] -> AdminUserTallyman
+
+  - name: SearchTallymanMapByIds
+    line: 53
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "tallymanIds []int32"]
+    returns: ["map[int32]*model.AdminUserTallyman", error]
+    sql_type: SELECT
+    table: admin_user_tallyman
+    sql: "SELECT * FROM admin_user_tallyman WHERE id IN (?)"
+    notes: 返回 map[id] -> AdminUserTallyman
+
+  - name: GetTallymanListByIds
+    line: 69
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "tallymanIds []int32"]
+    returns: ["[]*model.AdminUserTallyman", error]
+    sql_type: SELECT
+    table: admin_user_tallyman
+    sql: "SELECT * FROM admin_user_tallyman WHERE id IN (?)"
+
+  - name: SearchTallymanById
+    line: 79
+    receiver: "*Tallyman"
+    params: [ctx context.Context, tallymanId int32]
+    returns: ["*model.AdminUserTallyman", error]
+    sql_type: SELECT
+    table: admin_user_tallyman
+    sql: "SELECT * FROM admin_user_tallyman WHERE id = ?"
+
+  - name: UpdateTallymanById
+    line: 86
+    receiver: "*Tallyman"
+    params: [ctx context.Context, tallymanId int32, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: admin_user_tallyman
+    sql: "UPDATE admin_user_tallyman SET ... WHERE id = ?"
+
+  - name: SaveTallymanOperationRecord
+    line: 94
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "param *model.TallymanOperationRecord"]
+    returns: [error]
+    sql_type: INSERT
+    table: tallyman_operation_record
+    sql: "INSERT INTO tallyman_operation_record (...) VALUES (...)"
+
+  - name: GetTallymanOperationRecord
+    line: 102
+    receiver: "*Tallyman"
+    params: [ctx context.Context, tallymanId int32, opType int32, page int32, pageSize int32, "searchDeviceIds []int32", "pointIds []int32"]
+    returns: ["[]*model.TallymanOperationRecord", int64, error]
+    sql_type: SELECT
+    table: tallyman_operation_record
+    sql: |
+      SELECT COUNT(*) FROM tallyman_operation_record WHERE 1=1
+        [AND tallyman_id = ?] [AND op_type = ?] [AND device_id IN (?)] [AND point_id IN (?)]
+
+      SELECT id, status, create_time, point_id, device_id, container_id, tallyman_id
+      FROM tallyman_operation_record WHERE ...
+      ORDER BY id DESC LIMIT ? OFFSET ?
+
+  - name: GetLastReplenishmentOperationTimeByPointIds
+    line: 130
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "pointIds []int32"]
+    returns: ["map[int32]time.Time", error]
+    sql_type: SELECT
+    table: tallyman_operation_record
+    sql: |
+      SELECT point_id, MAX(create_time) as create_time
+      FROM tallyman_operation_record
+      WHERE reason_type = 10
+        [AND point_id IN (?)]
+      GROUP BY point_id
+    notes: 返回 map[pointId] -> 最后补货时间
+
+  - name: GetTallymanOperationRecordDetail
+    line: 152
+    receiver: "*Tallyman"
+    params: [ctx context.Context, recordId int32]
+    returns: ["*model.TallymanOperationRecord", error]
+    sql_type: SELECT
+    table: tallyman_operation_record
+    sql: "SELECT * FROM tallyman_operation_record WHERE id = ?"
+
+  - name: SearchTallymanOperationRecord
+    line: 161
+    receiver: "*Tallyman"
+    params: [ctx context.Context, deviceId int32, containerId int32, opType int32]
+    returns: ["*model.TallymanOperationRecord", error]
+    sql_type: SELECT
+    table: tallyman_operation_record
+    sql: "SELECT * FROM tallyman_operation_record WHERE device_id = ? AND container_id = ? AND op_type = ? ORDER BY id DESC"
+
+  - name: GetTallymanOperationRecordDetailList
+    line: 170
+    receiver: "*Tallyman"
+    params: [ctx context.Context, recordId int32]
+    returns: ["[]*model.TallymanOperationRecordDetail", error]
+    sql_type: SELECT
+    table: tallyman_operation_record_detail
+    sql: "SELECT * FROM tallyman_operation_record_detail WHERE record_id = ?"
+
+  - name: GetTallymanOperationRecordDetailListMap
+    line: 179
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "recordIds []int32"]
+    returns: ["map[string]*model.TallymanOperationRecordDetail", error]
+    sql_type: SELECT
+    table: tallyman_operation_record_detail
+    sql: "SELECT * FROM tallyman_operation_record_detail WHERE record_id IN (?)"
+    notes: 返回 map["recordId-shelfId-commodityId"] -> detail
+
+  - name: SearchRecordDetailCommodityList
+    line: 213
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "req *proto.AdminInvestorTallymanRecordReq", "pointIds []int32", companyId int32]
+    returns: ["[]*RecordDetailCommodityItem", int64, error]
+    sql_type: SELECT
+    table: tallyman_operation_record as r
+    join:
+      - "RIGHT JOIN tallyman_operation_record_detail as rd ON r.id = rd.record_id"
+    sql: |
+      SELECT r.remark, r.reason, r.id, r.op_type, r.image_list, r.point_id, r.container_id,
+             rd.commodity_id, rd.commodity_name, rd.amount, rd.`supply_price`,
+             r.create_time, r.tallyman_id, rd.shelf_id, r.reason_type
+      FROM tallyman_operation_record as r
+      RIGHT JOIN tallyman_operation_record_detail as rd ON r.id = rd.record_id
+      WHERE r.company_id = ?
+        [AND r.point_id IN (?)]
+        [AND r.op_type = ?]
+        [AND rd.commodity_name LIKE ?]
+        [AND r.create_time >= ?]
+        [AND r.create_time <= ?]
+        [AND r.reason = ?]
+        [AND r.reason_type = ?]
+      ORDER BY rd.id DESC LIMIT ? OFFSET ?
+
+  - name: SearchRecordDetailCommodityNum
+    line: 260
+    receiver: "*Tallyman"
+    params: [ctx context.Context, pointId int32, reasonType int32, beginTime string, endTime string]
+    returns: ["map[int32]*RecordDetailCommodityNum", error]
+    sql_type: SELECT
+    table: tallyman_operation_record as r
+    join:
+      - "RIGHT JOIN tallyman_operation_record_detail as rd ON r.id = rd.record_id"
+    sql: |
+      SELECT rd.commodity_id as commodity_id, SUM(rd.amount) as amount
+      FROM tallyman_operation_record as r
+      RIGHT JOIN tallyman_operation_record_detail as rd ON r.id = rd.record_id
+      WHERE r.point_id = ? AND (r.reason_type = ? OR op_type = 1)
+        AND r.create_time >= ? AND r.create_time <= ?
+      GROUP BY rd.commodity_id
+    notes: 使用 master_cli 连接。返回 map[commodityId] -> RecordDetailCommodityNum
+
+  - name: SaveTallymanTasksRecord
+    line: 275
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "param *model.TallymanTasksRecord"]
+    returns: [error]
+    sql_type: INSERT
+    table: tallyman_tasks_record
+    sql: "INSERT INTO tallyman_tasks_record (...) VALUES (...)"
+
+  - name: SearchTallymanStorageTakeout
+    line: 283
+    receiver: "*Tallyman"
+    params: [ctx context.Context, orderNo string, mappingCode int32]
+    returns: ["*model.TallymanStorageTakeout", error]
+    sql_type: SELECT
+    table: tallyman_storage_takeout
+    sql: "SELECT * FROM tallyman_storage_takeout WHERE order_no = ? AND mapping_code = ?"
+
+  - name: SaveTallymanStorageTakeout
+    line: 293
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "param []*model.TallymanStorageTakeout"]
+    returns: [error]
+    sql_type: INSERT
+    table: tallyman_storage_takeout
+    sql: "INSERT INTO tallyman_storage_takeout (...) VALUES (...)"
+
+  - name: UpdateTallymanTasksRecord
+    line: 304
+    receiver: "*Tallyman"
+    params: [ctx context.Context, id int32, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: tallyman_tasks_record
+    sql: "UPDATE tallyman_tasks_record SET ..., update_time = NOW() WHERE id = ?"
+
+  - name: GetTallymanStorageTakeoutList
+    line: 314
+    receiver: "*Tallyman"
+    params: [ctx context.Context, deviceId int32, beginTimeSeconds int64, offset int, limit int]
+    returns: ["[]*model.TallymanStorageTakeout", int64, error]
+    sql_type: SELECT
+    table: tallyman_storage_takeout
+    sql: |
+      SELECT COUNT(*) FROM tallyman_storage_takeout WHERE device_id = ? AND create_time > ?
+      SELECT * FROM tallyman_storage_takeout WHERE ... ORDER BY status DESC, id DESC LIMIT ? OFFSET ?
+    notes: beginTime = NOW() - beginTimeSeconds 秒
+
+  - name: GetTallymanStorageTakeoutById
+    line: 327
+    receiver: "*Tallyman"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.TallymanStorageTakeout", error]
+    sql_type: SELECT
+    table: tallyman_storage_takeout
+    sql: "SELECT * FROM tallyman_storage_takeout WHERE id = ?"
+
+  - name: UpdateTallymanStorageTakeoutById
+    line: 334
+    receiver: "*Tallyman"
+    params: [ctx context.Context, id int64, "updateParam map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: tallyman_storage_takeout
+    sql: "UPDATE tallyman_storage_takeout SET ... WHERE id = ?"
+
+  - name: SaveTallymanStorageLog
+    line: 345
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "param []*model.TallymanStorageLog"]
+    returns: [error]
+    sql_type: INSERT
+    table: tallyman_storage_log
+    sql: "INSERT INTO tallyman_storage_log (...) VALUES (...)"
+
+  - name: GetCustomerAssistRecord
+    line: 356
+    receiver: "*Tallyman"
+    params: [ctx context.Context, id int32, pointId int32]
+    returns: ["*model.CustomerAssistRecord", error]
+    sql_type: SELECT
+    table: customer_assist_record
+    sql: |
+      SELECT * FROM customer_assist_record
+      WHERE point_id = ?
+        [AND id = ?]  -- if id > 0
+      ORDER BY id DESC LIMIT 1
+
+  - name: GetCustomerAssistLog
+    line: 369
+    receiver: "*Tallyman"
+    params: [ctx context.Context, recordId int32]
+    returns: ["[]*model.CustomerAssistLog", error]
+    sql_type: SELECT
+    table: customer_assist_log
+    sql: "SELECT * FROM customer_assist_log WHERE record_id = ? ORDER BY state ASC"
+
+  - name: CustomerAssistRecordSave1
+    line: 378
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "record *model.CustomerAssistRecord"]
+    returns: [error]
+    sql_type: INSERT/UPDATE
+    table: customer_assist_record, customer_assist_log
+    sql: |
+      -- 新建(id=0): INSERT INTO customer_assist_record (...) VALUES (...)
+      -- 更新(id>0): UPDATE customer_assist_record SET phone_region=?, phone=?, state=?, update_time=? WHERE id=?
+      -- 然后: INSERT INTO customer_assist_log (record_id, state, ...) VALUES (...)
+    notes: 非事务版本
+
+  - name: CustomerAssistRecordSave
+    line: 409
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "record *model.CustomerAssistRecord"]
+    returns: [error]
+    sql_type: INSERT/UPDATE
+    table: customer_assist_record, customer_assist_log
+    sql: |
+      BEGIN TRANSACTION
+        -- 新建(id=0): INSERT INTO customer_assist_record (...)
+        -- 更新(id>0): UPDATE customer_assist_record SET phone_region=?, phone=?, state=?, update_time=? WHERE id=?
+        INSERT INTO customer_assist_log (record_id, state, ...) VALUES (...)
+      COMMIT
+    notes: 事务版本
+
+  - name: CreateCustomerAssistLog
+    line: 436
+    receiver: "*Tallyman"
+    params: [ctx context.Context, recordId int32, state int32]
+    returns: [error]
+    sql_type: INSERT
+    table: customer_assist_log
+    sql: "INSERT INTO customer_assist_log (record_id, state, create_time, update_time) VALUES (?, ?, NOW(), NOW())"
+
+  - name: GetCustomerAssistRecordList
+    line: 446
+    receiver: "*Tallyman"
+    params: [ctx context.Context, page int32, pageSize int32]
+    returns: ["[]*model.CustomerAssistRecord", int64, error]
+    sql_type: SELECT
+    table: customer_assist_record
+    sql: |
+      -- Step 1: 查未完结记录并自动超时处理
+      SELECT * FROM customer_assist_record WHERE state < ? AND update_time > ?
+      -- Step 2: 查已完结记录分页
+      SELECT COUNT(*) FROM customer_assist_record WHERE state >= ?
+      SELECT * FROM customer_assist_record WHERE state >= ? ORDER BY id DESC LIMIT ? OFFSET ?
+    notes: |
+      Go后处理: 未完结记录中
+      - update_time超5分钟且state=Finish -> 改为FinishNoPhone
+      - update_time超20分钟且state<Finish -> 改为Timeout
+
+  - name: GetTallymanOperationRecordByPointId
+    line: 487
+    receiver: "*Tallyman"
+    params: [ctx context.Context, nextId int32, pointId int32, companyId int32, "reasonTypes []int32"]
+    returns: ["[]*model.TallymanOperationRecord", error]
+    sql_type: SELECT
+    table: tallyman_operation_record
+    sql: |
+      SELECT * FROM tallyman_operation_record
+      WHERE company_id = ? AND point_id = ? AND reason_type IN (?)
+        [AND id < ?]  -- if nextId > 0
+      ORDER BY id DESC LIMIT 100
+
+  - name: GetInventoryPointFlowMap
+    line: 500
+    receiver: "*Tallyman"
+    params: [ctx context.Context, pointId int32, companyId int32, "recordIds []int32"]
+    returns: ["map[int32][]*model.InventoryPointFlow", "[]int32", error]
+    sql_type: SELECT
+    table: inventory_point_flow
+    sql: |
+      SELECT * FROM inventory_point_flow
+      WHERE point_id = ? AND company_id = ? AND op_order_no IN (?) AND amount > 0
+    notes: 返回 map[recordId] -> []flow 和去重的 commodityIds
+
+  - name: GetAllIncompleteTasksList
+    line: 520
+    receiver: "*Tallyman"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["[]*model.TallymanTasks", error]
+    sql_type: SELECT
+    table: tallyman_tasks
+    sql: "SELECT * FROM tallyman_tasks WHERE device_id = ? AND status IN (0, 1)"
+
+  - name: InsertTallymanTasksOnlyOne
+    line: 528
+    receiver: "*Tallyman"
+    params: [ctx context.Context, pointId int32, deviceId int32, taskType int32, taskValue int32, CouponId int32]
+    returns: [int32, error]
+    sql_type: INSERT
+    table: tallyman_tasks
+    sql: |
+      -- 先查: SELECT * FROM tallyman_tasks WHERE point_id=? AND device_id=? AND task_type=? AND task_value=? AND status IN (0,1)
+      -- 存在则返回1，不存在则 INSERT 返回2
+    notes: 幂等插入
+
+  - name: UpdateTask
+    line: 545
+    receiver: "*Tallyman"
+    params: [ctx context.Context, taskId int32, status int32, opType int32, opId int32, couponState int32, remark string]
+    returns: [error]
+    sql_type: UPDATE
+    table: tallyman_tasks
+    sql: |
+      UPDATE tallyman_tasks
+      SET status=?, op_type=?, coupon_state=?, update_time=NOW()
+        [, op_id=?]  -- if opId > 0
+        [, remark=?]  -- if remark != ""
+        [, repair_time=NOW()]  -- if status=Finish
+      WHERE id = ?
+
+  - name: GetTaskById
+    line: 565
+    receiver: "*Tallyman"
+    params: [ctx context.Context, taskId int32]
+    returns: ["*model.TallymanTasks", error]
+    sql_type: SELECT
+    table: tallyman_tasks
+    sql: "SELECT * FROM tallyman_tasks WHERE id = ?"
+
+  - name: GetTaskByTaskValue
+    line: 574
+    receiver: "*Tallyman"
+    params: [ctx context.Context, deviceId int32, taskType int32, taskValue int32]
+    returns: ["*model.TallymanTasks", error]
+    sql_type: SELECT
+    table: tallyman_tasks
+    sql: "SELECT * FROM tallyman_tasks WHERE device_id = ? AND task_type = ? AND task_value = ? AND status IN (0, 1)"
+
+  - name: GetPointsLastShelfTime
+    line: 583
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "pointIds []int32"]
+    returns: ["map[int32]time.Time", error]
+    sql_type: SELECT
+    table: tallyman_operation_record
+    sql: |
+      SELECT point_id, MAX(create_time) as create_time
+      FROM tallyman_operation_record
+      WHERE point_id IN (?) AND reason_type = 10 AND create_time >= ?
+      GROUP BY point_id
+    notes: 15天内最后上架时间。返回 map[pointId] -> time
+
+  - name: CreateDeviceIssue
+    line: 614
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "param *model.DeviceIssue"]
+    returns: [error]
+    sql_type: INSERT
+    table: device_issue
+    sql: "INSERT INTO device_issue (...) VALUES (...)"
+    notes: state=1, create_time/update_time=NOW()
+
+  - name: CreateDeviceIssueTx
+    line: 622
+    receiver: "*Tallyman"
+    params: [ctx context.Context, "param *model.DeviceIssue"]
+    returns: [error]
+    sql_type: INSERT
+    table: device_issue
+    notes: 事务内版本，通过 GormTx(ctx) 获取事务
+
+  - name: UpdateDeviceIssue
+    line: 637
+    receiver: "*Tallyman"
+    params: [ctx context.Context, id int32, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: device_issue
+    sql: "UPDATE device_issue SET ..., update_time = NOW() WHERE id = ?"
+
+  - name: GetDeviceIssueMapByState
+    line: 646
+    receiver: "*Tallyman"
+    params: [ctx context.Context, state int32]
+    returns: ["map[int32][]*model.DeviceIssue", error]
+    sql_type: SELECT
+    table: device_issue
+    sql: "SELECT * FROM device_issue WHERE state = ?"
+    notes: 返回 map[pointId] -> []DeviceIssue
+
+  - name: GetDeviceIssueList
+    line: 662
+    receiver: "*Tallyman"
+    params: [ctx context.Context, state int32, page int32, pageSize int32]
+    returns: ["[]*model.DeviceIssue", int64, error]
+    sql_type: SELECT
+    table: device_issue
+    sql: |
+      SELECT COUNT(*) FROM device_issue WHERE 1=1 [AND state = ?]
+      SELECT * FROM device_issue WHERE ... ORDER BY create_time DESC LIMIT ? OFFSET ?
+
+  - name: GetDeviceIssueById
+    line: 680
+    receiver: "*Tallyman"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.DeviceIssue", error]
+    sql_type: SELECT
+    table: device_issue
+    sql: "SELECT * FROM device_issue WHERE id = ?"

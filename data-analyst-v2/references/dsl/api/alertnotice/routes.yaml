@@ -1,0 +1,38 @@
+# Auto-generated from smart-cooker/app/api/alertnotice/route.go + service.go
+# Source proto: alert_notice.proto
+# Package: alertnotice
+# Total active routes: 2
+# Total interface methods: 2
+
+service:
+  struct: Service
+  delegates:
+    alert_notice: alert_notice.AlertNotice
+  imports:
+    - alert_notice: "git.geebento.com/go/smart-cooker/app/service/alert_notice"
+
+routes:
+
+  # ===== 预警提醒 =====
+
+  - path: /alertNotice/read
+    method: GET
+    handler: AlertNoticeRead
+    summary: "预警提醒已读"
+    tags: [AlertNotice]
+    request: proto.AlertNoticeReadReq
+    response: proto.AlertNoticeReadResp
+    bind: ShouldBindQuery
+    output_mode: JSONPB
+    service_delegate: alert_notice.AlertNotice.AlertNoticeRead
+
+  - path: /alertNotice/readDevelop
+    method: GET
+    handler: AlertNoticeReadDevelop
+    summary: "技术预警提醒已读"
+    tags: [AlertNotice]
+    request: proto.AlertNoticeReadReq
+    response: proto.AlertNoticeReadResp
+    bind: ShouldBindQuery
+    output_mode: JSONPB
+    service_delegate: alert_notice.AlertNotice.AlertNoticeReadDevelop

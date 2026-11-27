@@ -1,0 +1,336 @@
+source_file: app/subcmd/scripts/send_order.go
+line_count: 1055
+package: scripts
+description: >
+  履约订单主脚本(SendOrder)：CLI入口 + Cron调度注册 + 核心履约函数（预约下发、订单完成、超时取消等）+
+  抽奖/推送/邮件/库存 等辅助定时任务
+imports:
+  - context
+  - errors
+  - fmt
+  - net/http
+  - reflect
+  - runtime
+  - time
+  - cache
+  - constconfig
+  - device_err
+  - lark
+  - luckydraw
+  - qlog
+  - robotmessage
+  - send_message
+  - constant
+  - dao
+  - model
+  - utils
+  - device_service
+  - devicex
+  - qms
+  - conf
+  - qenv
+  - cli
+  - cron/v3
+  - cast
+
+structs:
+  - name: SendOrder
+    line: 37
+    fields: []
+
+  - name: SendOrderCanUseDevices
+    line: 729
+    fields:
+      - {name: DeviceId, type: int64}
+      - {name: Time, type: int64}
+      - {name: PackageType, type: int32}
+
+functions:
+
+  - name: RegisterFunc
+    line: 39
+    params: [cmd "func() error"]
+    returns: []
+    description: >
+      通用脚本注册器：带 recover 的安全执行包装，panic 时发送 Lark 开发群告警。
+    notes: 非 prd 环境错误也会发 Lark 通知
+
+  - name: getCmdCtx
+    line: 70
+    params: []
+    returns: ["*qms.Context"]
+    description: >
+      创建脚本上下文：设置 request_id/component=cmd/uid=1/os=1。
+
+  - name: NewSendOrder
+    line: 83
+    params: []
+    returns: ["*SendOrder"]
+
+  - name: Command
+    line: 87
+    receiver: "*SendOrder"
+    params: []
+    returns: [cli.Command]
+    description: "CLI命令注册：名称 SendOrder / so，用途：履约订单脚本"
+
+  - name: Flags
+    line: 97
+    receiver: "*SendOrder"
+    params: []
+    returns: ["[]cli.Flag"]
+
+  - name: Action
+    line: 105
+    receiver: "*SendOrder"
+    params: []
+    returns: [cli.ActionFunc]
+    description: >
+      Cron调度注册入口：注册所有定时任务。
+    cron_jobs:
+      - {cron: "*/5 * * * * ?", func: Complete, desc: "5秒检查预约下发"}
+      - {cron: "0 */10 * * * ?", func: InventoryCheck, desc: "10分钟库存对齐"}
+      - {cron: "*/10 * * * * ?", func: CheckFiveMinuteNoPayOrder, desc: "10秒检查未支付释放锁定库存"}
+      - {cron: "19 * * * * ?", func: CheckAlertLog, desc: "每分钟检查预警恢复"}
+      - {cron: "*/13 * * * * ?", func: DoNewAlertNotice, desc: "每13秒新预警通知"}
+      - {cron: "*/23 * * * * ?", func: DoNewAlertNoticeToLark, desc: "每23秒预警同步飞书"}
+      - {cron: "29 2 0 * * ?", func: DoNewAlertNoticeToLarkDay, desc: "每天删除历史数据"}
+      - {cron: "31 * * * * ?", func: AutomaticRefundForEmptyOrders, desc: "每分钟自动退款空取"}
+      - {cron: "37 */5 * * * ?", func: SortTaskAdd, desc: "每5分钟检查分拣/装车任务"}
+      - {cron: "1 * * * * ?", func: SendOrderNoReply, desc: "每分钟检查60分钟未回复订单"}
+      - {cron: "10 */2 * * * ?", func: SendOrderNoBegin, desc: "每2分钟检查2小时未制作订单"}
+      - {cron: "10 1 2 * * ?", func: SyncCommodityCraftDishes, desc: "每天同步XY工艺"}
+      - {cron: "*/25 * * * * ?", func: PointDeviceAlarm, desc: "25秒告警检查"}
+      - {cron: "16 */1 * * * ?", func: DevicePreheatPlan, desc: "每分钟预热计划"}
+      - {cron: "*/30 * * * * ?", func: DeviceHeartCheck, desc: "30秒心跳检查"}
+      - {cron: "13 * * * * ?", func: ErrorOrderOnLock, desc: "每分钟异常订单解锁"}
+      - {cron: "0 0 1 * * ?", func: ReportPointDataPull, desc: "每天点位报表"}
+      - {cron: "0 0 2 5 * ?", func: ReportPointMonthDataPull, desc: "每月5号月报"}
+      - {cron: "3 0 10-22 * * ?", func: GetReportPointDataToday, desc: "小时报表"}
+      - {cron: "23 * * * * ?", func: PointTestOrderModeRecover, desc: "测试模式恢复"}
+      - {cron: "0 15 8,10,18,20 * * ?", func: DoPointReportCommodityIdsAlarm, desc: "商品库存预警"}
+      - {cron: "0 */10 11-13 * * ?", func: DoPointReportCommodityIdsAlarm, desc: "午间库存预警"}
+      - {cron: "10 */5 * * * ?", func: CookStatusNoChangeForLongTime, desc: "炒制超时告警"}
+      - {cron: "10 1 */3 * * ?", func: GiftCardExpired, desc: "礼品卡过期"}
+      - {cron: "19 57 4 * * 3,6", func: EveryDayRestartAndroidSystem, desc: "周三六重启安卓"}
+      - {cron: "16 48 4 * * ?", func: EveryDayNetsSettle, desc: "NETS结算"}
+      - {cron: "16 3 5 * * 3,6", func: EveryDayCheckDeviceMcuDevice, desc: "MCU复位检查"}
+      - {cron: "10 1 2 * * ?", func: PointSendAudioList, desc: "下发音频"}
+      - {cron: "40 */5 * * * ?", func: ComputeOrderProductExt, desc: "订单商品扩展计算"}
+      - {cron: "55 */1 * * * ?", func: DiagnosisAdyenPosWebSocket, desc: "Adyen POS检测"}
+      - {cron: "0 10 2 * * ?", func: ReportPointDataPullV2, desc: "点位报表V2"}
+      - {cron: "15 12 1 * * ?", func: ReportLastDayUserPayAll, desc: "昨日用户支付汇总"}
+      - {cron: "0 1 0 * * ?", func: BakInventory, desc: "每天库存备份"}
+      - {cron: "20 */1 * * * ?", func: DeviceLightPlan, desc: "灯光节能计划"}
+      - {cron: "0 20 2 * * ?", func: ReportPointDataPullAllV3, desc: "每日报表V3"}
+      - {cron: "17 */2 * * * ?", func: PointInventoryFix, desc: "库存对比修复"}
+      - {cron: "23 */5 * * * ?", func: PointLimitUnlockInventory, desc: "库存兜底解锁"}
+      - {cron: "30 0 * * * ?", func: GetReportPointCommodityDataHour, desc: "小时商品报表"}
+      - {cron: "45 */1 * * * ?", func: SendUserAlertRecord, desc: "用户推送(已关闭)"}
+      - {cron: "10 0 * * * ?", func: CheckMemberExpireStatus, desc: "会员过期检查"}
+      - {cron: "0 0 1 * * ?", func: ExpireYesterdayLuckyDrawRecords, desc: "过期昨日抽奖记录"}
+      - {cron: "47 * * * * ?", func: CheckLuckyDrawBudgetAlert, desc: "抽奖预算超标检查"}
+      - {cron: "36 */1 * * * ?", func: StorageBoxExpired, desc: "丰巢柜过期监控"}
+      - {cron: "33 */2 * * * ?", func: StorageBoxSaveTooLong, desc: "丰巢柜存餐过长"}
+      - {cron: "0 15 8-19 * * ?", func: XminiLongTimeNoTakeOut, desc: "Xmini滞留预警"}
+      - {cron: "0 */15 * * * ?", func: XminiInAppExpiringNotification, desc: "Xmini 90分钟App提醒"}
+      - {cron: "31 5 10,20 * * ?", func: MemberExpiredSubscription, desc: "会员自动扣款"}
+      - {cron: "37 10 11 * * ?", func: MemberExpiredSubscriptionOther, desc: "过期用户续费"}
+      - {cron: "30 * * * * ?", func: MemberPauseStatus, desc: "会员暂停监听"}
+      - {cron: "25 */5 * * * ?", func: SendEmailTooCompleteOrder, desc: "完成订单1h后发评价邮件"}
+      - {cron: "01 */1 * * * ?", func: PushUserByConf, desc: "Push任务监听"}
+      - {cron: "02 */1 * * * ?", func: OrderWaitTakeNotice, desc: "订单未取通知"}
+      - {cron: "03 */1 * * * ?", func: ProcessLuckyDrawNotification, desc: "抽奖延时通知"}
+      - {cron: "47 */2 * * * ?", func: NoCookerOrderTimeOutNotice, desc: "调料餐具超时"}
+      - {cron: "15 */5 * * * ?", func: OrderTakeSuccessDeletePickUpCode, desc: "取走后删取餐码"}
+      - {cron: "*/10 * * * * ?", func: SendPushNoPaidOrder, desc: "10秒未支付推送"}
+      - {cron: "01 */1 * * * ?", func: GetYingshiVideoTaskStatus, desc: "萤石视频任务状态"}
+      - {cron: "01 */1 * * * ?", func: YingshiVideoTaskDeviceError, desc: "设备异常录像"}
+      - {cron: "0 0 9 * * ?", func: PointSalePayAmountCheck, desc: "财务对账"}
+      - {cron: "21 */1 * * * ?", func: ErrorOrderSendTicket, desc: "异常订单发券"}
+      - {cron: "16 */2 * * * ?", func: TmpScoresExpire, desc: "积分过期"}
+      - {cron: "*/30 * * * * ?", func: QuerySmsSendStatus, desc: "短信状态查询"}
+      - {cron: "0 */1 * * * ?", func: EmailSendSchedule, desc: "邮件定时发送"}
+      - {cron: "13 04 * * * ?", func: GetFlashDealCommodity, desc: "FlashDeal刷新"}
+      - {cron: "1 1 * * * ?", func: OneHourToBiFlashDealCommodity, desc: "FlashDeal写BI"}
+      - {cron: "0 15 8,9,10,15,16,17 * * ?", func: CheckDeviceMatchCommodity, desc: "菜单匹配校验"}
+      - {cron: "0 */5 * * * ?", func: MemberExpireSendUserGift, desc: "会员月度权益赠送"}
+      - {cron: "1 */2 * * * ?", func: TakeOutOneHourPush, desc: "取走1h后评价推送"}
+      - {cron: "1 0 0 * * ?", func: SyncQueueSpiceCabinetVideo, desc: "同步调料柜录像队列"}
+      - {cron: "30 */10 0-10 * * ?", func: YingshiVideoTaskSpiceCabinet, desc: "调料柜自动录像"}
+      - {cron: "1 0 2 * * ?", func: SyncCustomerServiceSpiceCabinetVideo, desc: "客诉掉落视频同步"}
+      - {cron: "30 */10 2-5 * * ?", func: YingshiVideoTaskCustomerService, desc: "客诉视频自动录制"}
+      - {cron: "30 */20 3-6 * * ?", func: UpdateCustomerServiceVideoUrls, desc: "客诉视频写入Lark"}
+      - {cron: "3 */15 * * * ?", func: TwoOrderSendEmail, desc: "2单非会员推广邮件"}
+      - {cron: "5 */1 * * * ?", func: DeviceBindInvestor, desc: "投资商绑定"}
+      - {cron: "5 */1 * * * ?", func: SendUserFeedbackRecord, desc: "用户反馈推送"}
+      - {cron: "03 30 09 * * ?", func: SyncYingshiDevices, desc: "同步萤石设备"}
+      - {cron: "01 30 11 * * ?", func: PushFlashDealMessage(0), desc: "FlashDeal上午推送"}
+      - {cron: "03 30 17 * * ?", func: PushFlashDealMessage(1), desc: "FlashDeal下午推送"}
+      - {cron: "41 */1 * * * ?", func: DeviceUpgradeSend, desc: "设备升级下发"}
+      - {cron: "41 */5 * * * ?", func: DeviceSyncStock, desc: "同步库存MQTT"}
+      - {cron: "15 * * * * ?", func: OrderCookingTimeOut, desc: "订单赔付判断"}
+      - {cron: "03 00 00 * * ?", func: CreateCentralKitchenInventorySnapshot, desc: "央厨库存快照"}
+      - {cron: "07 35 04,08,20 * * ?", func: CarPointAssignmentBi, desc: "车辆动态分配"}
+      - {cron: "11 00 11 * * ?", func: VirtualCarClearPoint, desc: "清空虚拟车"}
+      - {cron: "07 */10 08-22 * * ?", func: BigStockWarning, desc: "大额库存预警"}
+      - {cron: "07 */5 * * * *", func: GetPointApprovalList, desc: "点位审批记录"}
+      - {cron: "47 */10 * * * *", func: GetPointApprovalStatus, desc: "审批状态检查"}
+      - {cron: "03 */30 * * * ?", func: CheckFranchiseePointList, desc: "投资商点位校验"}
+      - {cron: "09 00 * * * ?", func: InkjetPrint, desc: "喷墨测试"}
+      - {cron: "0 1 * * * ?", func: AggregateLuckyDrawHourlyState, desc: "抽奖小时聚合"}
+      - {cron: "20 */10 * * * *", func: InitCarPointTask, desc: "车辆任务生成"}
+      - {cron: "03 */5 * * * ?", func: SyncLarkApprovalList, desc: "Lark审批同步"}
+      - {cron: "51 */3 * * * ?", func: CheckLarkApprovalStatus, desc: "Lark审批状态"}
+      - {cron: "11 00 * * * ?", func: SyncCommodityListToLarkBitable, desc: "商品同步Lark"}
+      - {cron: "11 * * * * ?", func: InitCentralkitchenTask, desc: "央厨分拣单"}
+      - {cron: "53 * * * * *", func: CheckDeviceHeartbeat, desc: "设备心跳→自动停/开业"}
+      - {cron: "43 */2 * * * ?", func: CallbackAutoDispose, desc: "司机销货任务"}
+      - {cron: "09 00 08 * * ?", func: CCPPSendOrderRefund, desc: "CCPP退款交割"}
+      - {cron: "* * * * * ?", func: ProcessCancelOrderProductQueue, desc: "每秒取消订单队列"}
+      - {cron: "*/20 * * * * ?", func: CcppSearchPayment, desc: "CCPP支付查询"}
+      - {cron: "11 * * * * ?", func: CreateCarAddBoxTask, desc: "车辆装车任务"}
+      - {cron: "01 01 0 * * 0", func: CreateCentralKitchenWeekProduction, desc: "央厨周生产单"}
+      - {cron: "01 */10 * * * *", func: SyncCentralKitchenWeekProduction(0/1/2), desc: "同步央厨生产单"}
+      - {cron: "01 00 11,17 * * 5", func: CreateCentralKitchenWeekProductionByMenu, desc: "菜单生成周生产单"}
+      - {cron: "01 00 9 * * 0-5", func: UpdateCentralKitchenWeekDynamicProduction, desc: "动态增减产单"}
+      - {cron: "07 00 */2 * * *", func: "SendDeviceAutoDefrost(1)", desc: "赤普除霜开启"}
+      - {cron: "13 31,36,41,46,51,56 */2 * * *", func: "SendDeviceAutoDefrost(0)", desc: "赤普除霜关闭"}
+      - {cron: "59 0 0 * * ?", func: InitCharityTask, desc: "慈善任务初始化"}
+      - {cron: "03 01 14 * * ?", func: CheckCharityDeliveryQty, desc: "慈善回收数量预警"}
+      - {cron: "38 2/5 * * * ?", func: SyncLocationIntentStatus, desc: "点位意图状态同步"}
+      - {cron: "19 1/2 * * * ?", func: ExportTask, desc: "导出任务执行"}
+      - {cron: "00 00 23 * * ?", func: SendEmployeeTicket, desc: "员工餐优惠券"}
+      - {cron: "03 00 00 * * ?", func: AutoActivateBoxMealSpices, desc: "盒菜调料自动激活"}
+    notes: >
+      启动后还有一个 goroutine: go cmd.PaySuccessActivity() — 队列处理支付成功活动
+
+  - name: ExpireYesterdayLuckyDrawRecords
+    line: 736
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "0 0 1 * * ?" (每天1点)
+    description: >
+      每天1点过期昨天的可抽奖记录。
+    logic:
+      - dao: dao.LuckyDrawDao.ExpireYesterdayUndrawnRecords(ctx)
+
+  - name: AggregateLuckyDrawHourlyState
+    line: 751
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "0 1 * * * ?" (每小时)
+    description: >
+      每小时统计抽奖结果状态：聚合上一整小时的抽奖记录写入按小时聚合统计表。
+    logic:
+      - dao: dao.LuckyDrawDao.RebuildLastHourState(ctx)
+
+  - name: CheckLuckyDrawBudgetAlert
+    line: 766
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "47 * * * * ?" (每分钟)
+    description: >
+      每分钟检查抽奖预算是否超标：计算当天实际消耗预算(含核销率)与每日预算上限对比，
+      超标发Lark告警，同天只告警一次。
+    logic:
+      - step: 读取抽奖配置
+        dao: dao.AdminDao.GetAdminConfigValue(ctx, "luckyDrawConfig")
+      - step: 构建奖品有效成本映射 EffectiveCostMap
+      - step: 检查当天（+凌晨1点前看前一天）
+        dao: dao.LuckyDrawDao.GetDrawnPrizeCountMap(ctx, date, date)
+      - step: 超标发Lark开发群告警
+
+  - name: doOneBookSend
+    line: 834
+    receiver: "*SendOrder"
+    params: [ctx, v "*model.BookedInfo"]
+    returns: [bool]
+    description: 发送单个预约订单到设备。
+    call: device_service.Order.SendOrderToDevice(ctx, v)
+
+  - name: Complete
+    line: 839
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "*/5 * * * * ?" (每5秒)
+    description: >
+      检查可以下发的预约订单并发送。
+    logic:
+      - dao: dao.BookedDao.GetCanCookOrder(ctx, now)
+      - step: redis防并发 SetNxOrderBookInfo
+      - call: cmd.doOneBookSend(ctx, v)
+
+  - name: SystemFinishOrderList
+    line: 865
+    receiver: "*SendOrder"
+    params: []
+    returns: []
+    description: >
+      出餐后1200秒(qa=30秒)自动完成订单：更新状态+保存评价。
+    logic:
+      - dao: dao.OrderDao.GetLastOrdersByStatus(ctx, beginTime, 7)
+      - dao: dao.OrderDao.FinishOrderByAps(ctx, orderId)
+      - call: device_service.Evaluate.SaveOrderEvaluate(ctx, userId, pointId, orderNo)
+
+  - name: SystemCancelOrder
+    line: 903
+    params: [ctx, order]
+    returns: [error]
+    description: >
+      订单超时未付款取消履约。
+    logic:
+      - cache: cache.SetCancelOrderKey(ctx, orderNo)
+      - dao: dao.OrderDao.UpdateOneOrderStatus(ctx, order)
+
+  - name: TwoHourOrder
+    line: 925
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    description: >
+      检查超过2小时的订单是否超时需要释放。
+    logic:
+      - dao: dao.OrderDao.TwoHourLongOrder(ctx)
+      - call: device_err.DeviceService.SendWaitingOrderErr(ctx, orderNo)
+      - step: 根据履约状态释放 IMS/WMS 库存
+
+  - name: CheckNoStockOrder
+    line: 957
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    description: >
+      检查库存不足的订单是否已补货：重新尝试下发。
+    logic:
+      - dao: dao.BookedDao.GetNoStockOrder(ctx)
+      - call: cmd.doOneBookSend(ctx, v)
+
+  - name: OutWaitingOrderProduct
+    line: 975
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    description: >
+      对等待炒制、库存已分配、超过20分钟未取走的商品进行出库。
+    logic:
+      - dao: dao.OrderDao.BetweenTwoTimeOrder(ctx, beginTime, endTime)
+      - call: devicex.DeviceX.WmsCombineOut(ctx, products, pointId)
+      - dao: dao.OrderDao.UpdateOneOrderProduct(ctx, id, {is_wms_out: ok})
+
+  - name: SendUserAlertRecord
+    line: 1005
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "45 */1 * * * ?" (每分钟，已关闭 return nil)
+    description: >
+      发送用户推送（到货提醒/开业提醒）。已 return nil 关闭。
+    logic:
+      - dao: dao.UserDao.GetLastUsersAlertRecord(ctx, 100, now-30d)
+      - step: "alertType=1 到货提醒: 检查库存，有库存发push"
+      - step: "alertType=2 开业提醒: 点位营业中发push"

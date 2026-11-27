@@ -1,0 +1,407 @@
+source_file: dao/report_point.go
+line_count: 796
+receiver_type: ReportPoint
+singleton: ReportPointDao
+
+types:
+  - name: PointFaultCloseTime
+    line: 23
+    fields:
+      - { name: PeakTime, type: int64, comment: "高峰时段故障停业时间(秒)" }
+      - { name: NormalTime, type: int64, comment: "平常时段故障停业时间(秒)" }
+      - { name: TotalTime, type: int64, comment: "总故障停业时间(秒)" }
+
+methods:
+  # ============================================================
+  # 点位故障停业时间
+  # ============================================================
+  - name: GetPointFaultCloseTime
+    line: 37
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: day, type: string }
+    returns:
+      - type: "*PointFaultCloseTime"
+    sql: |
+      SELECT * FROM point_close_log
+      WHERE point_id = ?
+        AND (
+          (create_time >= ? AND create_time < ?)
+          OR (recover_time >= ? AND recover_time < ? AND create_time < ?)
+          OR (create_time < ? AND status = 0)
+        )
+        AND (op_type = 2 OR close_reason IN (5, 7, 8))
+    sql_type: SELECT
+    table: point_close_log
+    conditions:
+      - { field: point_id, op: "=", param: pointId }
+      - { field: create_time/recover_time, op: "range", param: "day 0:00 ~ day+1 0:00" }
+      - { field: op_type, op: "= OR IN", param: "2 or close_reason IN(5,7,8)" }
+    notes: |
+      查询故障停业记录，包含当天开始/当天恢复/跨天未恢复的。
+      Go后处理：按小时切分停业时间，区分高峰(工作日11:30-13:30,17:00-19:00)和平常时段。
+      未恢复故障计算到当天结束。
+
+  - name: calculateFaultTime
+    line: 103
+    receiver: ReportPoint
+    params:
+      - { name: closeTime, type: time.Time }
+      - { name: recoverTime, type: time.Time }
+      - { name: isWeekday, type: bool }
+      - { name: result, type: "*PointFaultCloseTime" }
+    returns: []
+    sql_type: NONE
+    notes: "纯Go计算方法，按小时切分停业时间归类到高峰/平常时段"
+
+  - name: isPeakHour
+    line: 129
+    receiver: ReportPoint
+    params:
+      - { name: t, type: time.Time }
+    returns:
+      - type: bool
+    sql_type: NONE
+    notes: "判断是否为高峰时段：工作日 11:30-13:30, 17:00-19:00"
+
+  # ============================================================
+  # 补货次数
+  # ============================================================
+  - name: GetPointRestockCount
+    line: 161
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: day, type: string }
+    returns:
+      - type: int32
+    sql_type: SELECT
+    tables:
+      - tallyman_operation_record
+      - ai_device_container
+    sql: |
+      -- 第1步：查询上架操作记录
+      SELECT * FROM tallyman_operation_record
+      WHERE point_id = ? AND reason_type = 10
+        AND create_time >= ? AND create_time < ?
+
+      -- 第2步：查询冷柜信息过滤
+      SELECT * FROM ai_device_container
+      WHERE id IN (?) AND container_type = ?
+    conditions:
+      - { field: point_id, op: "=", param: pointId }
+      - { field: reason_type, op: "=", param: "10 (上架操作)" }
+      - { field: create_time, op: "range", param: "day 0:00 ~ day+1 0:00" }
+      - { field: container_type, op: "=", param: "1(冷柜) 或 DeviceTypeDrink对应类型" }
+    notes: |
+      只考虑冷柜的补货。1小时内的操作算同一次补货。
+      Go后处理：按时间排序，间隔>1小时算新的补货。
+
+  # ============================================================
+  # 缺货小时数
+  # ============================================================
+  - name: GetPointShortageHours
+    line: 256
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: day, type: string }
+    returns:
+      - { type: int32, comment: "缺货小时数" }
+      - { type: string, comment: "缺货小时列表,逗号分隔" }
+    sql_type: SELECT
+    tables:
+      - report_point_hour / report_point_hour_{YYYYMM}
+      - commodity
+    sql: |
+      -- 第1步：查询10-19点的小时数据（分表）
+      SELECT * FROM report_point_hour_{YYYYMM}
+      WHERE point_id = ? AND day = ? AND hour >= 10 AND hour <= 19
+
+      -- 第2步：查询商品类型
+      SELECT * FROM commodity
+      WHERE id IN (?) AND commodity_type = 1
+    conditions:
+      - { field: point_id, op: "=", param: pointId }
+      - { field: day, op: "=", param: day }
+      - { field: hour, op: "BETWEEN", param: "10 AND 19" }
+      - { field: commodity_type, op: "=", param: "1 (盒菜)" }
+    notes: |
+      缺货条件：加盟商商品sku<5（周末<1）。
+      只考虑commodity_type=1的商品，remain_stock>0的为一个sku。
+      表名：day < '2025-08-28' 用 report_point_hour，否则用 report_point_hour_{YYYYMM}。
+      使用 master_cli 读。
+
+  # ============================================================
+  # 批量更新V6报表字段
+  # ============================================================
+  - name: UpdateReportPointDayV6Fields
+    line: 354
+    receiver: ReportPoint
+    params:
+      - { name: startDay, type: string }
+      - { name: endDay, type: string }
+    returns:
+      - type: error
+    sql_type: SELECT+UPDATE
+    table: report_point_day_v6
+    sql: |
+      -- 批量查询
+      SELECT * FROM report_point_day_v6
+      WHERE day >= ? AND day <= ? AND id > ?
+      ORDER BY id ASC LIMIT 500
+
+      -- 逐条更新
+      UPDATE report_point_day_v6
+      SET restocking_num = ?, peak_failure_time = ?,
+          outstock_num = ?, normal_fault_time = ?
+      WHERE id = ?
+    notes: |
+      按ID自增分批查询（每次500条），计算4个字段后逐条更新。
+      对每条记录调用 GetPointRestockCount / GetPointFaultCloseTime / GetPointShortageHours。
+
+  # ============================================================
+  # 更新V6月报投资商数据
+  # ============================================================
+  - name: UpdateInvestorPointV6ToMonth
+    line: 428
+    receiver: ReportPoint
+    params:
+      - { name: pointInfo, type: "*model.Point" }
+      - { name: month, type: string }
+    returns:
+      - type: error
+    sql_type: UPDATE
+    table: report_point_month_v6
+    sql: |
+      UPDATE report_point_month_v6
+      SET R14F = ?, R13F = ?
+      WHERE point_id = ? AND month = ?
+    notes: |
+      根据当月V6日表汇总数据计算R14F(缺货赔偿)和R13F(故障赔偿)，更新月表。
+      R14F = round(运营成本/月天数 * 缺货天数)
+      R13F = round((高峰故障分钟*10+非高峰故障分钟)/1440 * 运营成本/月天数)
+
+  # ============================================================
+  # 赔付看板
+  # ============================================================
+  - name: GetCompensationListWithPagination
+    line: 463
+    receiver: ReportPoint
+    params:
+      - { name: month, type: string }
+      - { name: pointIds, type: "[]int32" }
+      - { name: investorIds, type: "[]int32" }
+      - { name: commodityType, type: int32 }
+      - { name: sortOrder, type: string }
+      - { name: page, type: int32 }
+      - { name: pageSize, type: int32 }
+    returns:
+      - type: "[]*model.CompensationListItem"
+      - type: int32
+    sql_type: SELECT
+    tables:
+      - report_point_month_v6
+      - report_point_day_v6
+    sql_branches:
+      - condition: "commodityType == 1 (盒菜)"
+        sql: |
+          SELECT m.point_id, m.investor_id, m.R14_F as comp_amount,
+                 IFNULL(d.comp_days, 0) as comp_days
+          FROM report_point_month_v6 as m
+          LEFT JOIN (
+            SELECT point_id, investor_id, COUNT(*) as comp_days
+            FROM report_point_day_v6
+            WHERE month = ? AND R14_F > 0 [AND point_id IN ?] [AND investor_id IN ?]
+            GROUP BY point_id, investor_id
+          ) as d ON m.point_id = d.point_id AND m.investor_id = d.investor_id
+          WHERE m.month = ? AND m.investor_id > 0 AND m.point_id > 0
+            [AND m.point_id IN ?] [AND m.investor_id IN ?]
+          ORDER BY comp_days {ASC|DESC}, m.point_id ASC, m.investor_id ASC
+          LIMIT ? OFFSET ?
+      - condition: "commodityType != 1 (其他类型)"
+        sql: |
+          SELECT m.point_id, m.investor_id, 0 as comp_amount, 0 as comp_days
+          FROM report_point_month_v6 as m
+          WHERE m.month = ? AND m.investor_id > 0 AND m.point_id > 0
+            [AND m.point_id IN ?] [AND m.investor_id IN ?]
+          ORDER BY comp_days {ASC|DESC}, m.point_id ASC, m.investor_id ASC
+          LIMIT ? OFFSET ?
+    notes: "commodity_type=1时计算真实赔付天数和金额，否则返回0"
+
+  - name: buildCompensationQueryWithCalc
+    line: 509
+    receiver: ReportPoint
+    sql_type: HELPER
+    notes: "构建commodity_type=1的赔付查询SQL（LEFT JOIN子查询）"
+
+  - name: buildCompensationQueryWithZero
+    line: 565
+    receiver: ReportPoint
+    sql_type: HELPER
+    notes: "构建commodity_type!=1的赔付查询SQL（赔付数据返回0）"
+
+  # ============================================================
+  # 月度配置批量获取
+  # ============================================================
+  - name: GetMonthConfigBatch
+    line: 606
+    receiver: ReportPoint
+    params:
+      - { name: month, type: string }
+      - { name: pointIds, type: "[]int32" }
+    returns:
+      - type: "map[int32]map[int32]*model.ReportPointMonthConfig"
+    sql: |
+      SELECT * FROM report_point_month_config
+      WHERE month = ? AND point_id IN (?)
+    sql_type: SELECT
+    table: report_point_month_config
+    notes: "返回 point_id -> investor_id -> config 的嵌套映射"
+
+  # ============================================================
+  # 日报查询
+  # ============================================================
+  - name: GetDayReport
+    line: 629
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: investorId, type: int32 }
+      - { name: day, type: string }
+    returns:
+      - type: "*model.ReportPointDayV6"
+    sql: |
+      SELECT * FROM report_point_day_v6
+      WHERE point_id = ? AND investor_id = ? AND day = ?
+    sql_type: SELECT
+    table: report_point_day_v6
+
+  # ============================================================
+  # 小时报表
+  # ============================================================
+  - name: GetHourReports
+    line: 639
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: investorId, type: int32 }
+      - { name: day, type: string }
+    returns:
+      - type: "[]model.ReportPointHour"
+    sql: |
+      SELECT * FROM report_point_hour_{YYYYMM}
+      WHERE point_id = ? AND investor_id = ? AND day = ?
+    sql_type: SELECT
+    table: "report_point_hour / report_point_hour_{YYYYMM}"
+    notes: "使用 master_cli。day < '2025-08-28' 用旧表名"
+
+  # ============================================================
+  # 月度日报批量查询
+  # ============================================================
+  - name: GetMonthDayReports
+    line: 664
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: investorId, type: int32 }
+      - { name: month, type: string }
+    returns:
+      - type: "map[string]*model.ReportPointDayV6"
+    sql: |
+      SELECT day, R13_F, R14_F FROM report_point_day_v6
+      WHERE point_id = ? AND investor_id = ? AND month = ?
+    sql_type: SELECT
+    table: report_point_day_v6
+    notes: "只查赔付相关字段，返回day->日报映射"
+
+  # ============================================================
+  # 月度小时报表聚合
+  # ============================================================
+  - name: GetMonthHourReports
+    line: 692
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: investorId, type: int32 }
+      - { name: month, type: string }
+      - { name: commodityType, type: int32 }
+    returns:
+      - type: "map[string]map[int32]int32"
+    sql: |
+      SELECT rph.day, rph.hour,
+             COUNT(CASE WHEN rph.remain_stock > 0 THEN 1 END) as sku_count
+      FROM report_point_hour_{YYYYMM} rph
+      JOIN commodity c ON rph.commodity_id = c.id
+      WHERE rph.point_id = ? AND rph.investor_id = ?
+        AND rph.day >= ? AND rph.day < ?
+        AND c.commodity_type = ?
+      GROUP BY rph.day, rph.hour
+    sql_type: SELECT
+    tables:
+      - "report_point_hour_{YYYYMM}"
+      - commodity
+    notes: "数据库层聚合统计每小时SKU数，返回 day->hour->sku_count"
+
+  # ============================================================
+  # 商品查询
+  # ============================================================
+  - name: GetCommoditiesByIds
+    line: 753
+    receiver: ReportPoint
+    params:
+      - { name: commodityIds, type: "[]int32" }
+    returns:
+      - type: "[]model.Commodity"
+    sql: |
+      SELECT * FROM commodity
+      WHERE id IN (?) AND commodity_type = 1
+    sql_type: SELECT
+    table: commodity
+    notes: "只返回盒菜(commodity_type=1)"
+
+  # ============================================================
+  # 点位标记
+  # ============================================================
+  - name: IsPointMarked
+    line: 762
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: day, type: string }
+    returns:
+      - type: bool
+    sql: |
+      SELECT COUNT(*) FROM report_point_mark_v6
+      WHERE point_id = ? AND day = ? AND status = 1
+    sql_type: SELECT
+    table: report_point_mark_v6
+
+  - name: GetPointMarksByMonth
+    line: 772
+    receiver: ReportPoint
+    params:
+      - { name: pointId, type: int32 }
+      - { name: month, type: string }
+    returns:
+      - type: "map[string]bool"
+    sql: |
+      SELECT * FROM report_point_mark_v6
+      WHERE point_id = ? AND day LIKE ?% AND status = 1
+    sql_type: SELECT
+    table: report_point_mark_v6
+
+  - name: GetCommoditiesByIdsAndType
+    line: 790
+    receiver: ReportPoint
+    params:
+      - { name: commodityIds, type: "[]int32" }
+      - { name: commodityType, type: int32 }
+    returns:
+      - type: "[]model.Commodity"
+    sql: |
+      SELECT * FROM commodity
+      WHERE id IN (?) AND commodity_type = ?
+    sql_type: SELECT
+    table: commodity

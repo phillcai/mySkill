@@ -1,0 +1,114 @@
+service_file: finance.go
+package: investor
+description: 投资商财务模块，包含财务概览、月度结算单、结算确认、订单详情
+
+structs: []
+
+variables: []
+
+methods:
+
+  - name: InvestorFinanceOverview
+    line: 26
+    receiver: "*InvestorService"
+    params: [ctx *qms.Context, req *proto.InvestorFinanceOverviewReq, isCache bool]
+    returns: ["*proto.InvestorFinanceOverviewResp", error]
+    logic: >
+      投资商V2-finance-overview。
+      1) 从 Token 获取 uid。PointId=0→查投资商所有点位，否则用指定点位。
+      2) 默认 BeginTime/EndTime 为今天。SelectDay: 1=今天, 2=最近7天(T-7~T-1), 3=最近30天(T-30~T-1)。
+      3) 今天数据(SelectDay=1)走 Redis 缓存(key=investor_finance_overview_today:uid:date:pointId, TTL=600s)。
+      4) 查询 V6 报表(GetReportPointDayV6ByDayInvestorId)：
+         A1(R2F=加盟收入), A2(R7F=优惠分摊), B1(C2F=成本), B2/B2Main(C10F=运营成本),
+         CustomerNew, CustomerRepeat。按日聚合 SalesCurve。
+      5) hasToday→追加实时数据(GetPointInvestorDataV6/V5)。
+      6) EstimatedIncome = A1 - A2 - B1 - B2。
+      7) 查询 V5 报表(SearchPointReportDayV5)：
+         渠道分布(App/Screen/Takeaway)、商品销售(Box/Rice/Dessert/Drink/Seasoning/Tableware)、
+         收入明细(A1Main/Dessert/Drink/Other)、优惠明细(Discount/Coupon/GiftCard/Points)、
+         成本明细(B1Main/Dessert/Drink/Other)。
+      8) 查询商品报表(SearchReportCommodityDayV5)→按 CommodityId 合并→查商品信息→
+         按销量排序取 Top20。
+    deps:
+      - middleware.GetUid
+      - dao.PointDao.GetPointListByInvestorId
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportDao.GetReportPointDayV6ByDayInvestorId
+      - dao.ReportDao.GetPointInvestorDataV6
+      - dao.ReportDao.GetPointInvestorDataV5
+      - dao.ReportDao.SearchPointReportDayV5
+      - dao.ReportDao.SearchReportCommodityDayV5
+      - dao.Commodity.GetByIds
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+
+  - name: InvestorFinanceStatement
+    line: 202
+    receiver: "*InvestorService"
+    params: [ctx *qms.Context, req *proto.InvestorFinanceStatementReq]
+    returns: ["*proto.InvestorFinanceStatementResp", error]
+    logic: >
+      投资商V2-finance-statement（月度结算单）。
+      1) 校验 PointId!=0 且 Month 非空。当月不可查(Month >= 当月)。
+      2) 查点位信息(GetPointInfoById)。
+      3) 查月度配置(GetReportPointMonthConfigV2)。
+      4) 将 Month 转成月首日/末日作为 StatementPeriod。
+      5) 查 V5 月度报表(SearchPointReportDayV5Month)：
+         SoldItems 各品类、R1(收入明细)、R2(优惠明细)、C3(手续费 Adyen/Nets)。
+      6) 查 V6 月度报表(GetReportPointMonthV6ByInvestorId)：
+         StatementDate = 下月10号。
+         R1(R2F), R2(R7F), R3=R13F+R14F(停机+延迟补偿), R4(R6P),
+         C1(C2F), C2(C10F), C3(C11F), C4(C12F), C5(C19SF), C6(C9SF), C7(C18SF)。
+         Status: 1=Pending, 2=Completed, 3=Failed。
+         E = floor(SecurityDeposit * R12P / OperatingCost)。
+      7) R = R1 - R2 + R3。
+         特殊处理 point_id=47(新加坡美国学校): C3=C3Adyen+C3Nets, C3ShowDetail=1。
+         C = C1+C2+C3+C4+C5+C6+C7。
+         Payout = R - C + E。
+    validation: "PointId != 0, Month != '', Month < 当月"
+    deps:
+      - middleware.GetUid
+      - dao.PointDao.GetPointInfoById
+      - dao.ReportDao.GetReportPointMonthConfigV2
+      - dao.ReportDao.SearchPointReportDayV5Month
+      - dao.ReportDao.GetReportPointMonthV6ByInvestorId
+      - utils.GetMonthFirstAndLastDay
+
+  - name: InvestorFinanceStatementConfirm
+    line: 290
+    receiver: "*InvestorService"
+    params: [ctx *qms.Context, req *proto.InvestorFinanceStatementConfirmReq]
+    returns: ["*proto.InvestorFinanceStatementConfirmResp", error]
+    logic: >
+      投资商V2-finance-statement-confirm（结算确认）。
+      校验 Id!=0。查 V6 月度报表，验证未确认(status!=2)。
+      更新 status=2, confirm_time=now。
+    validation: "Id != 0, reportV6.Status != 2"
+    deps:
+      - middleware.GetUid
+      - dao.ReportDao.GetReportPointMonthV6ByInvestorId
+      - dao.ReportDao.UpdateReportPointMonthV6
+
+  - name: InvestorOrderDetail
+    line: 310
+    receiver: "*InvestorService"
+    params: [ctx *qms.Context, req *proto.InvestorOrderDetailReq]
+    returns: ["*proto.InvestorOrderDetailResp", error]
+    logic: >
+      投资订单详情。
+      1) 查订单(GetOrderByOrderNo)，校验 InvestorId 匹配当前 uid。
+      2) 查点位信息。
+      3) 查订单商品(SearchInvestorOrderProduct)。
+      4) 批量查活动配置(GetActivityConfByIds)。
+      5) 遍历商品列表(跳过 ProductSource=1 和筷子)：
+         ProductPrice=产品价+税, ActivityPrice/TicketPrice/GiftCardPrice/Scores
+         = 公司承担+投资商承担之和, PayPrice=实付。
+         FreeType=1→"member free"，>0→查活动标题。
+         FreeType=0 且未退款→累加到订单汇总(PayPrice/ProductPrice/TaxPrice 等)。
+    validation: "order.InvestorId == uid"
+    deps:
+      - middleware.GetUid
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.PointDao.GetPointInfoById
+      - dao.ReportDao.SearchInvestorOrderProduct
+      - dao.ActivityDao.GetActivityConfByIds

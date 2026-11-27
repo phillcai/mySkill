@@ -1,0 +1,428 @@
+source_file: app/service/device_service/member.go
+line_count: 885
+package: device_service
+imports:
+  - fmt
+  - math
+  - time
+  - cache
+  - ccpp
+  - strconv
+  - proto
+  - adyen_pay
+  - constconfig
+  - qlog
+  - dao
+  - errors
+  - middleware
+  - model
+  - qms
+  - conf2
+  - cast
+  - gorm2
+
+structs:
+  - name: MemberService
+    line: 27
+    fields: []
+    notes: 会员服务,单例Member
+
+singleton:
+  - "var Member = &MemberService{}"
+
+methods:
+  - name: AppMemberInfo
+    line: 32
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberInfoReq"
+    returns:
+      - "*proto.AppMemberInfoResp"
+      - error
+    logic:
+      - 获取uid,校验token
+      - 初始化data(默认MemberStatus=-1,ScoresMoney,PriceUnit=1)
+      - 获取用户信息(名称=手机区号-手机号,或邮箱)
+      - 默认头像设置
+      - 获取会员卡信息(memberUser)
+      - 检查MemberFree(免费会员资格)
+      - "有会员卡: 设置MergeMember/IsBuyMember/SubscriptionStatus/BeginTime/ExpireTime/MemberStatus等"
+      - "会员有效期内: MemberStatus=1, 计算MemberExpireSecond"
+      - "版本>=25042001且PaySuccess==1: 计算下月券时间"
+      - "重复注册(AgainRegister==2)且无FreeOrderNo: 兼容前端bug,FreeOrderNo=999"
+      - 获取pointInfo和companyId
+      - 获取积分(Base+Member+Activity-Locked)
+      - 获取会员公司配置(BaseScores/MonthPrice/QuarterPrice等)
+      - 第二件半价活动判断(NextMonthTicket)
+      - 甜品活动判断(NextMonthDessert)
+      - 获取PriceUnit
+      - "会员关闭: Scores=0, MemberStatus=关闭"
+      - 设置TaskMinPrice和GiftCardPrice
+      - "临时用户(JWTSubjectAppTmp): 清空所有会员信息"
+    dao_calls:
+      - dao.UserDao.GetUserInfo
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.CheckUserMemberProductFree
+      - dao.UserDao.GetUserPointId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.MemberDao.GetUserMemberUsersScores
+      - dao.MemberDao.GetMemberCompany
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.ActivityDao.SearchActivityUserTime
+      - dao.ActivityDao.GetActivityCommodityNum
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AppDao.CheckMemberStatus
+      - dao.ActivityDao.GetNoUsedGiftCardPriceByUserId
+    service_calls:
+      - middleware.GetUid
+      - middleware.GetUserVersion
+      - middleware.GetSubject
+    notes: 会员信息查询接口,逻辑复杂,含多种兼容处理
+
+  - name: AppMemberScoreRecord
+    line: 194
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberScoreRecordReq"
+    returns:
+      - "*proto.AppMemberScoreRecordResp"
+      - error
+    logic:
+      - 获取uid和用户信息
+      - 获取pointId和companyId
+      - 查询积分明细列表(分页)
+      - 查询临期积分(NearExpireScores/NearExpireTime)
+      - "负积分(Base+Member+Activity<0): RecordType=-1"
+      - TotalScores = Base+Member+Activity
+    dao_calls:
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.GetUserPointId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.MemberDao.GetMemberUsersScoresRecord
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.MemberDao.GetMemberUsersScoresRecordNearExpire
+    service_calls:
+      - middleware.GetUid
+
+  - name: AppMemberSubscription
+    line: 257
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberSubscriptionReq"
+    returns:
+      - "*proto.AppMemberSubscriptionResp"
+      - error
+    logic:
+      - 获取uid和版本号
+      - MemberType默认1(月卡)
+      - 判断首次订阅(isFirst=1)还是续费(isFirst=2)
+      - 获取会员公司配置(MonthPrice/QuarterPrice/HalfYearPrice)
+      - 创建会员订单(循环10次生成唯一OrderNo)
+      - "版本<25103001且CCPP支付: 创建CCPP支付单(PaymentToken)"
+    dao_calls:
+      - dao.UserDao.GetUserInfo
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.GetMemberCompanyById
+      - dao.AdminDao.SearchPointInfoById
+      - dao.MemberDao.GetMemberCompany
+      - dao.OrderDao.CreateMemberOrder
+      - dao.PayDao.GetPayWayById
+    service_calls:
+      - middleware.GetUid
+      - middleware.GetUserVersion
+      - Order.CreateOrderNo
+      - ccpp.Pay.CreatePaymentWithTokenize
+
+  - name: AppMemberCancelSubscription
+    line: 352
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberCancelSubscriptionReq"
+    returns:
+      - "*proto.AppMemberCancelSubscriptionResp"
+      - error
+    logic:
+      - 获取uid和会员卡
+      - "SubscriptionStatus==1(恢复订阅): 检查当前必须是-1且会员未过期,更新status+记录unsubscription(Reason=-99)"
+      - "默认(取消订阅): 检查当前必须是1"
+      - "  获取payWayInfo(含环境默认值fallback)"
+      - "  CCPP支付: 调CancelRecurringPayment"
+      - "  更新status=-1+记录unsubscription"
+    dao_calls:
+      - dao.MemberDao.GetUserMemberCard
+      - dao.PayDao.GetPayWayById
+      - dao.MemberDao.CancelSubscriptionUserMemberCard
+    service_calls:
+      - middleware.GetUid
+      - ccpp.Pay.CancelRecurringPayment
+    notes: 恢复/取消订阅,含CCPP取消扣款
+
+  - name: AppMemberSubscriptionPay
+    line: 426
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberSubscriptionPayReq"
+    returns:
+      - "*proto.AppMemberSubscriptionPayResp"
+      - error
+    logic:
+      - 获取uid,校验OrderNo
+      - 查询会员订单,校验未支付(PayTime<864000)且status==默认
+      - 获取PayWay
+      - 调用Adyen SubscriptionPayment
+    dao_calls:
+      - dao.OrderDao.GetMemberOrderInfo
+      - dao.PayDao.GetPayWayById
+    service_calls:
+      - middleware.GetUid
+      - adyen_pay.AdyenPayClient.SubscriptionPayment
+
+  - name: AdminCompanyMemberConfig
+    line: 460
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminCompanyMemberConfigReq"
+    returns:
+      - "*proto.AdminCompanyMemberConfigResp"
+      - error
+    logic:
+      - 获取companyId
+      - "不存在: 创建MemberCompany(BaseScores/MemberScores/DescUrl/MonthPrice)"
+      - "已存在: 更新"
+    dao_calls:
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.InsertMemberCompany
+      - dao.MemberDao.UpdateMemberCompany
+    service_calls:
+      - middleware.GetCompanyId
+
+  - name: AdminCompanyMemberRecord
+    line: 492
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminCompanyMemberRecordReq"
+    returns:
+      - "*proto.AdminCompanyMemberRecordResp"
+      - error
+    logic:
+      - 获取companyId
+      - 查询积分明细(管理端)
+      - 批量获取point和user信息
+      - TotalScores = Base+Member+Activity
+    dao_calls:
+      - dao.MemberDao.GetMemberUsersScoresRecordAdmin
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.UserDao.BatchGetUserInfo
+    service_calls:
+      - middleware.GetCompanyId
+
+  - name: AppMemberOrderCheck
+    line: 540
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberOrderCheckReq"
+    returns:
+      - "*proto.AppMemberOrderCheckResp"
+      - error
+    logic:
+      - 查询会员订单
+      - "Status==1(已支付): 获取会员卡到期时间和IsFirst"
+    dao_calls:
+      - dao.OrderDao.GetMemberOrderInfo
+      - dao.MemberDao.GetUserMemberCard
+
+  - name: AppMemberPauseStatusOpen
+    line: 562
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberPauseStatusOpenReq"
+    returns:
+      - "*proto.AppMemberPauseStatusOpenResp"
+      - error
+    logic:
+      - 获取uid和用户信息
+      - 检查会员暂停状态(已暂停/即将暂停时拒绝)
+      - 检查PauseNum>0/PauseDay>0/Status非关闭
+      - 检查会员剩余天数>=1
+      - 校验暂停天数不超PauseDay
+      - 创建暂停记录(status=即将暂停)
+    dao_calls:
+      - dao.UserDao.GetUserInfo
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.AddMemberUsersPauseRecord
+    service_calls:
+      - middleware.GetUid
+
+  - name: AppMemberPauseStatusEdit
+    line: 603
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberPauseStatusEditReq"
+    returns:
+      - "*proto.AppMemberPauseStatusEditResp"
+      - error
+    logic:
+      - 获取uid,查询暂停记录
+      - "已正常(PauseStatusDefault): 返回"
+      - "OpType==1(修改暂停):"
+      - "  即将暂停: 校验新天数<=PauseDay"
+      - "  已暂停: 只能改结束时间,扣减pause_day"
+      - "OpType==2(恢复会员):"
+      - "  即将暂停: 清空暂停时间和状态"
+      - "  已暂停: 恢复status,expire_time加回剩余天数,pause_day增加提前结束天数"
+      - "  MemberType>1: 调整NextGiftTime"
+    dao_calls:
+      - dao.MemberDao.GetMemberUsersPauseRecordByUserId
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.UpdateMemberUsersPauseRecord
+    service_calls:
+      - middleware.GetUid
+    notes: 使用gorm.Expr进行pause_day原子加减
+
+  - name: AppMemberPauseStatusRecord
+    line: 668
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberPauseStatusRecordReq"
+    returns:
+      - "*proto.AppMemberPauseStatusRecordResp"
+      - error
+    logic:
+      - 获取uid
+      - 查询暂停记录列表
+    dao_calls:
+      - dao.MemberDao.GetMemberUsersPauseRecordList
+    service_calls:
+      - middleware.GetUid
+
+  - name: AppMemberCardBuyRecord
+    line: 684
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberCardBuyRecordReq"
+    returns:
+      - "*proto.AppMemberCardBuyRecordResp"
+      - error
+    logic:
+      - 获取uid
+      - 查询会员购买记录列表(分页)
+      - MemberType==0默认为1
+    dao_calls:
+      - dao.MemberDao.GetUserMemberOrderList
+    service_calls:
+      - middleware.GetUid
+
+  - name: AppMemberCashbackSelect
+    line: 717
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberCashbackSelectReq"
+    returns:
+      - "*proto.AppMemberCashbackSelectResp"
+      - error
+    logic:
+      - 校验OrderNo和订单归属
+      - sleep 1秒防前端支付未完成
+      - 校验会员订单已支付(status==1)
+      - 获取订单商品和会员信息
+      - 检查FreeOrderNo/FreeOrderProductId为空(未领过)
+      - 调用CheckMemberCanCashback计算返现
+      - 执行返现(MemberCanCashback)
+      - 统计省钱金额(UserAddMemberSavedPrice)
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.MemberDao.GetUserMemberOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.CheckMemberCanCashback
+      - dao.MemberDao.MemberCanCashback
+      - dao.MemberDao.UserAddMemberSavedPrice
+    service_calls:
+      - middleware.GetUid
+    notes: 会员首单返现
+
+  - name: AppMemberCardList
+    line: 757
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberCardListReq"
+    returns:
+      - "*proto.AppMemberCardListResp"
+      - error
+    logic:
+      - 获取默认companyId
+      - 获取会员公司配置
+      - "默认FirstItemFree=700, FreeDessert=350(prd-usa为0)"
+      - 构建卡片列表(月卡/季卡/半年卡,含原价和PotentialPrimeSavings)
+      - 如有uid则获取积分
+    dao_calls:
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetUserMemberUsersScores
+    service_calls:
+      - middleware.GetUidByToken
+      - constconfig.GetDefaultCompanyId
+
+  - name: AppMemberCardChange
+    line: 806
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AppMemberCardChangeReq"
+    returns:
+      - "*proto.AppMemberCardChangeResp"
+      - error
+    logic:
+      - 获取uid,获取会员卡
+      - 检查会员有效
+      - 如果MemberType已等于NextMemberType则跳过
+      - 更新next_member_type
+    dao_calls:
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.UpdateUserMemberCard
+    service_calls:
+      - middleware.GetUid
+
+  - name: AdminUserMemberOrderUpdate
+    line: 829
+    receiver: "*MemberService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminUserMemberOrderUpdateReq"
+    returns:
+      - "*proto.AdminUserMemberOrderUpdateResp"
+      - error
+    logic:
+      - 校验OrderNo
+      - Redis防重(SetNxOrderRefund)
+      - 查询会员订单,只能对续费(IsFirst==2)退款
+      - Status必须==1(已支付)
+      - RefundStatus必须==0(未退款)
+      - 获取管理员信息
+      - "AdyenOnline支付: 获取payWay和adyenPayInfo,调PaymentRefund"
+      - 更新refund_status=退款中,refund_name=管理员名
+    dao_calls:
+      - dao.MemberDao.GetUserMemberOrderByOrderNo
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.PayDao.GetPayWayById
+      - dao.PayDao.FindOrderPayAdyenOnlineByOrder
+      - dao.MemberDao.UpdateMemberOrderById
+    service_calls:
+      - cache.SetNxOrderRefund
+      - middleware.GetUid
+      - adyen_pay.AdyenPayClient.PaymentRefund
+    notes: 管理员处理会员退订+退款,仅支持续费订单

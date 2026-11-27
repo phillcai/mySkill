@@ -1,0 +1,126 @@
+source_file: constant/tallyman.go
+line_count: 55
+constants:
+  - group: "TallyManOpType"
+    comment: "理货员操作记录 1:上架,2:调平,3:销货"
+    line: 4
+    values:
+      - name: TallyManOpTypePutIn
+        value: 1
+        comment: "上架"
+      - name: TallyManOpTypeBalance
+        value: 2
+        comment: "调平"
+      - name: TallyManOpTypeDispose
+        value: 3
+        comment: "销货"
+
+  - group: "TallyManCustomAssistState"
+    comment: "客户协助状态 1:已发起协助 2:顾客已接受协助 3:已完成协助，待输入手机号 4:完成，已输入手机号 5:完成，未输入手机号 6:手动取消 7:超时取消"
+    line: 26
+    values:
+      - name: TallyManCustomAssistStateInvite
+        value: 1
+        comment: "已发起协助"
+      - name: TallyManCustomAssistStateAccept
+        value: 2
+        comment: "顾客已接受协助"
+      - name: TallyManCustomAssistStateFinish
+        value: 3
+        comment: "已完成协助，待输入手机号"
+      - name: TallyManCustomAssistStateFinishPhone
+        value: 4
+        comment: "完成，已输入手机号"
+      - name: TallyManCustomAssistStateFinishNoPhone
+        value: 5
+        comment: "完成，未输入手机号"
+      - name: TallyManCustomAssistStateCancel
+        value: 6
+        comment: "手动取消"
+      - name: TallyManCustomAssistStateTimeout
+        value: 7
+        comment: "超时取消"
+
+  - group: "TallyManTaskType"
+    comment: "任务类型：1:废弃餐盒任务 2:货道解禁任务 3:调料餐具补充任务"
+    line: 35
+    values:
+      - name: TallyManTaskTypeDiscardBox
+        value: 1
+        comment: "废弃餐盒任务"
+      - name: TallyManTaskTypeShelfUnlock
+        value: 2
+        comment: "货道解禁任务"
+      - name: TallyManTaskTypeRestock
+        value: 3
+        comment: "调料餐具补充任务"
+
+  - group: "TallyManTaskMotorType"
+    comment: "任务所属机构类型 1:冷柜 2:电磁仓 3:电热仓 4:微波仓 5:暂存位"
+    line: 40
+    values:
+      - name: TallyManTaskMotorTypeRefrigerator
+        value: 1
+        comment: "冷柜"
+      - name: TallyManTaskMotorTypeMagnetic
+        value: 2
+        comment: "电磁仓"
+      - name: TallyManTaskMotorTypeElectric
+        value: 3
+        comment: "电热仓"
+      - name: TallyManTaskMotorTypeMicrowave
+        value: 4
+        comment: "微波仓"
+      - name: TallyManTaskMotorTypeTemporary
+        value: 5
+        comment: "暂存位"
+
+  - group: "TallyManTaskStatus"
+    comment: "任务状态 0:创建 1:进行中 2:完成"
+    line: 47
+    values:
+      - name: TallyManTaskStatusInit
+        value: 0
+        comment: "创建"
+      - name: TallyManTaskStatusProcessing
+        value: 1
+        comment: "进行中"
+      - name: TallyManTaskStatusFinish
+        value: 2
+        comment: "完成"
+
+  - group: "TallyManTaskOpType"
+    comment: "任务操作人 0:理货员，1:管理员 2:c端用户"
+    line: 52
+    values:
+      - name: TallyManTaskOpTypeTallyman
+        value: 0
+        comment: "理货员"
+      - name: TallyManTaskOpTypeAdmin
+        value: 1
+        comment: "管理员"
+      - name: TallyManTaskOpTypeCustomer
+        value: 2
+        comment: "c端用户"
+
+variables:
+  - name: TallyManOpTypeMap
+    type: "map[int32]string"
+    line: 8
+    entries:
+      1: "上架"
+      2: "调平"
+      3: "销货"
+
+  - name: InventoryOperationErrMap
+    type: "map[int32]string"
+    comment: "库存操作错误码"
+    line: 15
+    entries:
+      -1: "入库数大于货道容量"
+      -2: "出库数大于货道"
+      -3: "货道有其他商品库存"
+      -4: "货道类型有误"
+      -5: "货道被禁用"
+      -6: "数据操作异常"
+      -7: "数据操作异常"

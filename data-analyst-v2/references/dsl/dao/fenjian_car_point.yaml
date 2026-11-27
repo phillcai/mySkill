@@ -1,0 +1,1099 @@
+source_file: app/internal/dao/fenjian_car_point.go
+line_count: 4843
+methods:
+  # ============ 有数据库操作的函数 ============
+  - name: BatchUpdateCarPointAssignment
+    line: 28
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, assignment map[int32][]int32"
+    returns: "error"
+    sql: "事务: DELETE FROM central_kitchen_car_point; INSERT INTO central_kitchen_car_point(批量)"
+    sql_type: DELETE+INSERT(事务)
+    table: "central_kitchen_car_point"
+    conditions: "全表删除后重插"
+    notes: ""
+
+  - name: GetCentralKitchenLastCarPointLogByPointIds
+    line: 4834
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "*model.CentralKitchenCarPointLog, error"
+    sql: "SELECT * FROM central_kitchen_car_point_log WHERE point_id IN (?) AND car_id IN (2,14,15) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_point_log"
+    conditions: "point_id IN(?), car_id IN(2,14,15)"
+    notes: "只查2,14,15号车; 最近一条记录"
+
+  # ============ 纯内存算法函数(无直接SQL) ============
+  # 以下95个函数全部是车辆点位分配算法的不同实现和辅助函数
+  # 它们通过调用其他DAO方法获取数据,然后在内存中执行地理计算、聚类、负载均衡等算法
+  # 不包含直接的数据库查询
+
+  - name: GetCarCenterStatistics
+    line: 65
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[string]interface{}, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "调用GetCentralKitchenCarList; 内存统计车辆中心点覆盖率"
+
+  - name: VehiclePointAssignmentAlgorithm
+    line: 110
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32][]int32, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "车辆补货点位分配算法V1; 调用GetCentralKitchenCarList/PointDao; 考虑中心点距离+车辆类型+地理聚类+负载均衡"
+
+  - name: clusterNearbyPoints
+    line: 270
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, points []*model.Point, assignedPoints map[int32]bool"
+    returns: "[][]int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "BFS聚类,5公里半径"
+
+  - name: calculateClusterCenter
+    line: 328
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, cluster []int32, pointMap map[int32]*model.Point"
+    returns: "struct{Lng,Lat float64}"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "计算聚类中心坐标"
+
+  - name: findPointById
+    line: 360
+    receiver: "*FenJianCar"
+    params: "points []*model.Point, pointId int32"
+    returns: "*model.Point"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "辅助函数"
+
+  - name: balanceLoad
+    line: 370
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, cars, allDistances, assignedPoints"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "负载均衡调整"
+
+  - name: redistributePoints
+    line: 395
+    receiver: "*FenJianCar"
+    params: "ctx, overloadedCarId, assignment, cars, allDistances, assignedPoints, excessPoints"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "重新分配点位"
+
+  - name: removePointFromSlice
+    line: 451
+    receiver: "*FenJianCar"
+    params: "slice []int32, pointId int32"
+    returns: "[]int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "辅助函数"
+
+  - name: AdvancedVehiclePointAssignmentAlgorithm
+    line: 469
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32, validCars []*model.CentralKitchenCar"
+    returns: "map[int32][]int32, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "高级分配算法; 5阶段: 类型限制->2km聚合->最少绑定优先->负载均衡->边界优化"
+
+  - name: filterIncompatiblePoints
+    line: 559
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, pointExtMap"
+    returns: "[]*model.Point, []int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "过滤无兼容车辆的点位"
+
+  - name: assignByPointCarClusters
+    line: 586
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, allDistances, pointExtMap, assignment, assignedPoints, radius"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "2km内聚合分配"
+
+  - name: clusterPointsByDistance
+    line: 614
+    receiver: "*FenJianCar"
+    params: "ctx, points, assignedPoints, radius"
+    returns: "[][]int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "BFS按距离聚合"
+
+  - name: assignByMinBindingPoints
+    line: 669
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, allDistances, pointExtMap, assignment, assignedPoints"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "按绑定点位最少的车优先分配; 含4种策略回退"
+
+  - name: assignByFallback
+    line: 752
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, allDistances, assignment, assignedPoints, targetCar, pointExtMap"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "兜底: 强制分配最近点位"
+
+  - name: assignRemainingPoints
+    line: 791
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, allDistances, assignment, assignedPoints, pointExtMap"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "最终兜底: 确保所有点位被分配"
+
+  - name: assignByDirection
+    line: 845
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, allDistances, assignment, assignedPoints, targetCar, pointExtMap"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "按方位(东南西北)分配远距离点位"
+
+  - name: assignByDistanceDifference
+    line: 878
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, allDistances, assignment, assignedPoints, targetCar, pointExtMap"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "按距离差最大选择"
+
+  - name: assignByCarCenterRadius
+    line: 978
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, allDistances, assignment, assignedPoints, radius, pointExtMap"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "按车辆中心点半径分配"
+
+  - name: assignByVehicleTypeRestriction
+    line: 1053
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, allDistances, pointExtMap, assignment, assignedPoints"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "按车辆类型限制分配"
+
+  - name: calculateCarsCenter
+    line: 1085
+    receiver: "*FenJianCar"
+    params: "cars []*model.CentralKitchenCar"
+    returns: "struct{Lng,Lat float64}"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "计算所有车辆中心点"
+
+  - name: calculateCarDirections
+    line: 1115
+    receiver: "*FenJianCar"
+    params: "cars, centerPoint"
+    returns: "map[int32]string"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "计算每辆车方位"
+
+  - name: calculateDirection
+    line: 1130
+    receiver: "*FenJianCar"
+    params: "centerLng, centerLat, pointLng, pointLat float64"
+    returns: "string"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "东南西北方位计算"
+
+  - name: calculatePointDirection
+    line: 1155
+    receiver: "*FenJianCar"
+    params: "point, centerPoint"
+    returns: "string"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "辅助函数"
+
+  - name: GenerateAssignmentCSV
+    line: 1167
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, assignment map[int32][]int32"
+    returns: "string, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "生成CSV格式分配结果; 调用其他DAO获取数据"
+
+  - name: calculateAllDistances
+    line: 1251
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars"
+    returns: "[]PointCarDistance"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "使用Redis GEO计算距离"
+
+  - name: isCarCompatibleWithPoint
+    line: 1276
+    receiver: "*FenJianCar"
+    params: "ctx, car, point, pointExtMap"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "检查车辆兼容性"
+
+  - name: CheckIsCarCompatibleWithPoint
+    line: 1294
+    receiver: "*FenJianCar"
+    params: "ctx, car, point, pointExtMap"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "简化版兼容性检查(不检查补货权限)"
+
+  - name: AssignPointsByClusterAndTypeLimit
+    line: 1316
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32, validCars []*model.CentralKitchenCar"
+    returns: "map[int32][]int32, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "2公里聚类+类型限制+区域集中算法"
+
+  - name: AssignPointsByVoronoiClusterWithTypeLimit
+    line: 1425
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32, validCars []*model.CentralKitchenCar"
+    returns: "map[int32][]int32, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "Voronoi分区+2km聚类+类型限制+允许跨区算法"
+
+  - name: OptimizedVehiclePointAssignment
+    line: 1678
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32, validCars []*model.CentralKitchenCar"
+    returns: "map[int32][]int32, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "优化版算法; 6步: 类型限制->Voronoi分区->区域聚类->预均衡->分配->负载均衡->边界优化"
+
+  - name: KMeansVehiclePointAssignment
+    line: 2144
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32, validCars []*model.CentralKitchenCar"
+    returns: "map[int32][]int32, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "KMeans聚类算法; 6步: 类型限制->2km聚类->KMeans分配->负载均衡->高级均衡->边界优化"
+
+  - name: AdvancedVehiclePointAssignmentAlgorithmNew
+    line: 3016
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32, validCars []*model.CentralKitchenCar, checkCompatibility bool, isOld bool"
+    returns: "map[int32][]int32, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "最新版算法(实际isOld=true强制走旧算法); 8步流程"
+
+  - name: FilterCompatiblePoints
+    line: 3105
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32, validCars []*model.CentralKitchenCar"
+    returns: "[]*model.Point, []int32, []int32, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "过滤兼容点位; 调用PointDao"
+
+  # 以下辅助算法函数省略详细参数,全部无SQL
+  - name: processRestrictedPoints
+    line: 1760
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, pointExtMap, assignment, assignedPoints, carLoad"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "处理有车辆类型限制的点位"
+
+  - name: createVoronoiRegions
+    line: 1803
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, assignedPoints"
+    returns: "map[int32][]*model.Point"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "Voronoi分区"
+
+  - name: createClustersInRegions
+    line: 1845
+    receiver: "*FenJianCar"
+    params: "ctx, regionPoints, cars, pointMap, pointExtMap, assignedPoints"
+    returns: "[]ClusterInfo"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "区域内2km聚类"
+
+  - name: assignClustersToCars
+    line: 1900
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, cars, assignment, carLoad"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "分配聚类到车辆"
+
+  - name: optimizeLoadBalance
+    line: 1953
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, cars, clusters, pointMap, pointExtMap, carLoad"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "负载均衡优化"
+
+  - name: preBalanceClusters
+    line: 2041
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, cars"
+    returns: "[]ClusterInfo"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "预均衡聚类分配"
+
+  - name: processRestrictedPointsKMeans
+    line: 2221
+    receiver: "*FenJianCar"
+    params: "ctx, points, cars, pointExtMap, assignment, assignedPoints, carLoad"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "KMeans版类型限制处理"
+
+  - name: forceCluster2km
+    line: 2272
+    receiver: "*FenJianCar"
+    params: "ctx, points, assignedPoints"
+    returns: "[]KMeansCluster"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "2km强制聚类"
+
+  - name: kmeansAssignClusters
+    line: 2342
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, cars, pointMap, pointExtMap, assignment, carLoad"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "KMeans聚类分配"
+
+  - name: kmeansLoadBalance
+    line: 2466
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, cars, clusters, pointMap, pointExtMap, carLoad"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "KMeans负载均衡"
+
+  - name: kmeansPreAllocate
+    line: 2554
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, cars, pointMap, pointExtMap"
+    returns: "[]KMeansCluster"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "KMeans预分配"
+
+  - name: advancedLoadBalance
+    line: 2595
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, cars, allDistances, pointExtMap, assignedPoints"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "高级负载均衡(最大差异3个)"
+
+  - name: kmeansAdvancedLoadBalance
+    line: 2689
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, cars, clusters, pointMap, pointExtMap, carLoad"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "KMeans高级负载均衡"
+
+  - name: optimizeBoundaryPoints
+    line: 2779
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, cars, pointMap, maxDiff"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "KMeans边界点优化(成对互换+单点迁移+强制归区)"
+
+  - name: advancedBoundaryPoints
+    line: 2883
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, cars, pointMap, maxDiff"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "Advanced专用边界点优化"
+
+  - name: geoDist
+    line: 2987
+    receiver: "*FenJianCar"
+    params: "point *model.Point, car *model.CentralKitchenCar"
+    returns: "float64"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "使用Redis GEO计算距离"
+
+  - name: getAllValidPoints
+    line: 3149
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "[]*model.Point, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "调用PointDao.SearchPointListByIds"
+
+  - name: kMeansClusteringWithDistanceConstraint
+    line: 3169
+    receiver: "*FenJianCar"
+    params: "ctx, points, numClusters, maxDistanceM"
+    returns: "[]*PointCluster, error"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "K-means聚类(1km约束+从西到东分块)"
+
+  - name: initializeClustersFromWestToEast
+    line: 3200
+    receiver: "*FenJianCar"
+    params: "points, numClusters"
+    returns: "[]*PointCluster"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "按经度分段初始化聚类中心"
+
+  - name: calculateSegmentCenter
+    line: 3230
+    receiver: "*FenJianCar"
+    params: "points []*model.Point"
+    returns: "float64, float64"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "计算段中心"
+
+  - name: optimizeClustersByKMeans
+    line: 3245
+    receiver: "*FenJianCar"
+    params: "ctx, points, clusters, maxIterations"
+    returns: "[]*PointCluster"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "K-means迭代优化"
+
+  - name: enforceStrictDistanceConstraint
+    line: 3293
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, maxDistanceM"
+    returns: "[]*PointCluster"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "严格距离约束"
+
+  - name: findViolatingPoints
+    line: 3333
+    receiver: "*FenJianCar"
+    params: "ctx, cluster, maxDistanceM"
+    returns: "[]*model.Point"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "找出违反距离约束的点"
+
+  - name: findBestClusterForPoint
+    line: 3362
+    receiver: "*FenJianCar"
+    params: "ctx, point, clusters, excludeClusterId, maxDistanceM"
+    returns: "*PointCluster"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "为点找最佳聚类"
+
+  - name: removePointFromCluster
+    line: 3400
+    receiver: "*FenJianCar"
+    params: "points, pointToRemove"
+    returns: "[]*model.Point"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "辅助函数"
+
+  - name: balanceClusterSizes
+    line: 3410
+    receiver: "*FenJianCar"
+    params: "ctx, clusters"
+    returns: "[]*PointCluster"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "均衡聚类大小"
+
+  - name: moveBoundaryPoint
+    line: 3459
+    receiver: "*FenJianCar"
+    params: "ctx, fromCluster, toCluster"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "移动边界点"
+
+  - name: validateAndLogClusters
+    line: 3497
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, maxDistanceM"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "验证和记录聚类结果"
+
+  - name: calculateNewClusterCenter
+    line: 3533
+    receiver: "*FenJianCar"
+    params: "points []*model.Point"
+    returns: "float64, float64"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "计算新聚类中心"
+
+  - name: assignClustersToVehicles
+    line: 3548
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, validCars"
+    returns: "map[int32][]int32, error"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "按距离+负载分配聚类给车辆"
+
+  - name: optimizedClusterAssignment
+    line: 3570
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, validCars"
+    returns: "map[int32][]int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "优化的聚类分配"
+
+  - name: assignClustersByNearestDistance
+    line: 3595
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, validCars"
+    returns: "map[int32][]int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "按最近距离分配"
+
+  - name: assignClustersByBalancedLoad
+    line: 3627
+    receiver: "*FenJianCar"
+    params: "ctx, clusters, validCars, targetPointsPerCar"
+    returns: "map[int32][]int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "均衡负载分配"
+
+  - name: calculateAssignmentPriority
+    line: 3714
+    receiver: "*FenJianCar"
+    params: "distance, clusterSize, targetSize"
+    returns: "float64"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "计算分配优先级"
+
+  - name: findClusterById
+    line: 3726
+    receiver: "*FenJianCar"
+    params: "clusters, clusterId"
+    returns: "*PointCluster"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "辅助函数"
+
+  - name: findBestCarForCluster
+    line: 3736
+    receiver: "*FenJianCar"
+    params: "cluster, validCars, carLoads"
+    returns: "int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "为聚类找最佳车辆"
+
+  - name: balanceVehicleLoads
+    line: 3770
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, clusters, validCars"
+    returns: "map[int32][]int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "车辆负载均衡"
+
+  - name: calculateLoadStats
+    line: 3827
+    receiver: "*FenJianCar"
+    params: "assignment, validCars"
+    returns: "LoadStats"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "计算负载统计"
+
+  - name: performBalanceOperation
+    line: 3867
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, loadStats, validCars, pointCoordMap"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "执行均衡操作"
+
+  - name: findTargetCarForMove
+    line: 3900
+    receiver: "*FenJianCar"
+    params: "ctx, fromCarId, loadStats, validCars"
+    returns: "int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "找目标车辆迁移"
+
+  - name: buildPointCoordinateMap
+    line: 3927
+    receiver: "*FenJianCar"
+    params: "ctx, assignment"
+    returns: "map[int32]PointCoord, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "调用PointDao构建坐标map"
+
+  - name: findBestPointToMove
+    line: 3954
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, fromCarId, toCarId, validCars, pointCoordMap"
+    returns: "int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "找最佳迁移点位"
+
+  - name: movePointBetweenCars
+    line: 4006
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, pointId, fromCarId, toCarId"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "迁移点位"
+
+  - name: logFinalBalanceResults
+    line: 4021
+    receiver: "*FenJianCar"
+    params: "ctx, loadStats"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "记录均衡结果日志"
+
+  - name: validateAndLogAssignment
+    line: 4045
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, validCars"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "验证分配结果"
+
+  - name: reassignIncompatiblePoints
+    line: 4074
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, validCars, allPoints"
+    returns: "error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "重新分配不兼容点位; 调用PointDao"
+
+  - name: loadBalanceOptimizationNew
+    line: 4157
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, validCars, allPoints, checkCompatibility"
+    returns: "error"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "新版负载均衡优化"
+
+  - name: logAssignmentResults
+    line: 4216
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, version"
+    returns: "error"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "记录分配日志"
+
+  - name: calculateDistance
+    line: 4245
+    receiver: "*FenJianCar"
+    params: "lng1, lat1, lng2, lat2"
+    returns: "float64"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "欧氏距离计算"
+
+  - name: findMinLoadCar
+    line: 4252
+    receiver: "*FenJianCar"
+    params: "validCars, assignment"
+    returns: "*model.CentralKitchenCar"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "找最小负载车辆"
+
+  - name: isLoadBalanced
+    line: 4268
+    receiver: "*FenJianCar"
+    params: "validCars, assignment"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "判断是否均衡"
+
+  - name: findBestDonorCar
+    line: 4294
+    receiver: "*FenJianCar"
+    params: "ctx, minLoadCar, validCars, assignment"
+    returns: "*model.CentralKitchenCar"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "找最佳捐赠车辆"
+
+  - name: moveClosestCompatiblePoint
+    line: 4390
+    receiver: "*FenJianCar"
+    params: "ctx, donorCar, minLoadCar, assignment, allPoints, checkCompatibility"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "迁移最近兼容点位"
+
+  - name: logFinalLoadDistribution
+    line: 4438
+    receiver: "*FenJianCar"
+    params: "ctx, validCars, assignment"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "最终负载分布日志"
+
+  - name: fixDistanceAssignmentErrors
+    line: 4446
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, validCars, allPoints"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "修正距离分配错误"
+
+  - name: calculateDistanceThreshold
+    line: 4544
+    receiver: "*FenJianCar"
+    params: "currentDist, minDist"
+    returns: "float64"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "计算距离阈值"
+
+  - name: checkSpecificPointAssignment
+    line: 4563
+    receiver: "*FenJianCar"
+    params: "ctx, pointId, assignment, validCars, pointMap"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "检查特定点位分配"
+
+  - name: forceCorrectDistanceAssignment
+    line: 4612
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, validCars, allPoints"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "强制距离修正"
+
+  - name: logDetailedAssignmentResults
+    line: 4712
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, validCars, allPoints"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "详细分配结果日志"
+
+  - name: finalLoadBalanceCheck
+    line: 4754
+    receiver: "*FenJianCar"
+    params: "ctx, assignment, validCars"
+    returns: ""
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "最终负载均衡检查"
+
+  # ============ 非receiver的辅助函数 ============
+  - name: containsAll
+    line: 1632
+    receiver: ""
+    params: "a []int32, b []int32"
+    returns: "bool"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "判断a是否包含b所有元素"
+
+  - name: removePoints
+    line: 1646
+    receiver: ""
+    params: "a []int32, b []int32"
+    returns: "[]int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "从a中移除b所有元素"
+
+  - name: findCarById
+    line: 1661
+    receiver: ""
+    params: "cars []*model.CentralKitchenCar, id int32"
+    returns: "*model.CentralKitchenCar"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "辅助函数"
+
+  - name: min
+    line: 2998
+    receiver: ""
+    params: "a, b int"
+    returns: "int"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "辅助函数"

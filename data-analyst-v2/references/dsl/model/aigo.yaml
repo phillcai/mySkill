@@ -1,0 +1,36 @@
+source_file: app/internal/model/aigo.go
+line_count: 33
+imports: []
+
+structs:
+  - name: AigoProduct
+    comment: "商品表"
+    table_name: aigo_product
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: ImgUrl
+        type: string
+        column: img_url
+        json: img_url
+      - name: Name
+        type: string
+        column: name
+        json: name
+
+  - name: JbdDeviceProductCode
+    comment: "240商品炒菜码映射表（无TableName方法，注释掉了）"
+    fields:
+      - name: ProductId
+        type: int64
+        column: productId
+        json: productId
+      - name: Cookcode
+        type: string
+        column: cookcode
+        json: cookcode
+
+# 注：文件中有被注释掉的 JbdDeviceProductCode.TableName(), JbdDishesCraft 结构体（已废弃）

@@ -1,0 +1,33 @@
+source_file: constant/yingshi.go
+line_count: 14
+constants:
+  - group: "YingshiVideoTaskState"
+    comment: "任务状态：0-已完成，1-排队中，2-进行中，3-已结束，4-异常结束，5-暂停中，6-已取消，7-未开始"
+    line: 4
+    values:
+      - name: YingshiVideoTaskStateComplete
+        value: 0
+        comment: "已完成"
+      - name: YingshiVideoTaskStateWaiting
+        value: 1
+        comment: "排队中"
+      - name: YingshiVideoTaskStateProcessing
+        value: 2
+        comment: "进行中"
+      - name: YingshiVideoTaskStateFinished
+        value: 3
+        comment: "已结束"
+      - name: YingshiVideoTaskStateExceptionFail
+        value: 4
+        comment: "异常结束"
+      - name: YingshiVideoTaskStatePause
+        value: 5
+        comment: "暂停中"
+      - name: YingshiVideoTaskStateCancel
+        value: 6
+        comment: "已取消"
+      - name: YingshiVideoTaskStateNotStart
+        value: 7
+        comment: "未开始"
+
+variables: []

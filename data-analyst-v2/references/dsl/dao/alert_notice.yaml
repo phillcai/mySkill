@@ -1,0 +1,103 @@
+dao_file: alert_notice.go
+receiver: AlertNotice
+struct_var: AlertNoticeDao
+methods:
+
+  - name: GetAlertNoticeGroup
+    line: 23
+    receiver: "*AlertNotice"
+    params: [ctx context.Context, ids "[]int32"]
+    returns: [ret "map[int32]*model.AlertNoticeGroup", err error]
+    sql_type: select
+    table: alert_notice_group
+    sql: "SELECT * FROM alert_notice_group WHERE id IN (?) AND status = 1"
+    conditions:
+      - id IN (?)
+      - status = 1
+    notes: >
+      先从 cache 并发获取，未命中的 ID 再查 DB。
+      查询结果写回 cache。返回 map，key=group.Id。
+
+  - name: GetAlertNoticeConfigByKey
+    line: 71
+    receiver: "*AlertNotice"
+    params: [ctx context.Context, name string]
+    returns: [info *model.AlertNoticeConfig, err error]
+    sql_type: select
+    table: alert_notice_config
+    sql: "SELECT * FROM alert_notice_config WHERE name = ? AND status = 1 LIMIT 1"
+    conditions:
+      - name = ?
+      - status = 1
+    notes: 使用 First()，先查 cache 未命中再查 DB，结果写回 cache
+
+  - name: GetLastAlertNoticeInfo
+    line: 94
+    receiver: "*AlertNotice"
+    params: [ctx context.Context, alertId int32, pointId int32, deviceId int32, code int32]
+    returns: [info *model.CacheAlertNoticeInfo, err error]
+    sql_type: select
+    table: alert_notice_record
+    sql: "SELECT * FROM alert_notice_record WHERE alert_id = ? AND point_id = ? AND device_id = ? ORDER BY id DESC"
+    conditions:
+      - alert_id = ?
+      - point_id = ?
+      - device_id = ?
+    notes: >
+      先查 cache，未命中查 DB。ORDER BY id DESC 取最新记录。
+      将 DB model 转换为 CacheAlertNoticeInfo。此处不写入缓存，由调用方自行写入。
+
+  - name: AlertNoticeRead
+    line: 124
+    receiver: "*AlertNotice"
+    params: [ctx context.Context, id int32, alertId int32, pointId int32, deviceId int32]
+    returns: [bool]
+    sql_type: update
+    table: alert_notice_record
+    sql: "UPDATE alert_notice_record SET read_total = read_total + 1, update_time = NOW() WHERE id = ? AND alert_id = ? AND point_id = ? AND device_id = ?"
+    conditions:
+      - id = ?
+      - alert_id = ?
+      - point_id = ?
+      - device_id = ?
+    notes: 使用 gorm.Expr 原子递增 read_total，返回 bool 表示是否影响行
+
+  - name: CreatAlertNoticeRecord
+    line: 145
+    receiver: "*AlertNotice"
+    params: [ctx context.Context, info *model.AlertNoticeRecord]
+    returns: [err error]
+    sql_type: insert
+    table: alert_notice_record
+    sql: "INSERT INTO alert_notice_record (...) VALUES (...)"
+    conditions: []
+    notes: 自动设置 create_time 和 update_time 为 time.Now()
+
+  - name: UpdateAlertNoticeRecord
+    line: 152
+    receiver: "*AlertNotice"
+    params: [ctx context.Context, info *model.AlertNoticeRecord]
+    returns: [err error]
+    sql_type: update
+    table: alert_notice_record
+    sql: >
+      UPDATE alert_notice_record SET notice_channel=?, alert_content=?,
+      send_total=?, receive_user_id=?, send_status=?, message_id=?,
+      failed_message=?, business_id=?, update_time=NOW() WHERE id = ?
+    conditions:
+      - id = ?
+    notes: >
+      id=0 时直接返回。failed_message 超过 2048 字符会截断。
+      显式指定更新字段列表。
+
+  - name: GetAlertNoticeRecord
+    line: 176
+    receiver: "*AlertNotice"
+    params: [ctx context.Context, id int32]
+    returns: [info *model.AlertNoticeRecord, err error]
+    sql_type: select
+    table: alert_notice_record
+    sql: "SELECT * FROM alert_notice_record WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: ""

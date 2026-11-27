@@ -1,0 +1,213 @@
+service_file: app_review_collector.go
+package: feedback
+description: App 评价采集器，采集取餐评分和食物评价，按 SKU 聚合后通过 LLM 摘要和过滤，写入 feedback 系统
+
+structs:
+  - name: AppReviewCollector
+    fields:
+      - name: geminiClient
+        type: "*gemini.Client"
+      - name: feedbackService
+        type: "*FeedbackService"
+
+  - name: PickupStats
+    fields:
+      - name: TotalRatings
+        type: int
+      - name: AverageRating
+        type: float64
+      - name: Star5
+        type: int
+      - name: Star4
+        type: int
+      - name: Star3
+        type: int
+      - name: Star2
+        type: int
+      - name: Star1
+        type: int
+
+  - name: FoodStats
+    fields:
+      - name: AvgFoodStar
+        type: float64
+      - name: AvgPriceStar
+        type: float64
+      - name: AvgRecommendStar
+        type: float64
+
+methods:
+
+  - name: NewAppReviewCollector
+    line: 24
+    receiver: "(constructor)"
+    params: []
+    returns: ["*AppReviewCollector"]
+    logic: >
+      构造函数。初始化 geminiClient(gemini.GetClient()) 和 feedbackService。
+    deps:
+      - gemini.GetClient
+
+  - name: CollectDailyReviews
+    line: 32
+    receiver: "*AppReviewCollector"
+    params: [ctx context.Context, startDate time.Time, endDate time.Time]
+    returns: [int, error]
+    logic: >
+      采集指定日期范围内的取餐评分和食物评价。
+      1) collectPickupRatings - 采集取餐评分（无评论分析，仅统计）。
+      2) collectFoodReviews - 按 SKU 聚合食物评价，LLM 摘要和过滤。
+      任一步骤失败仅记录日志，不中断整体流程。返回总采集数。
+    deps:
+      - self.collectPickupRatings
+      - self.collectFoodReviews
+
+  - name: collectPickupRatings
+    line: 62
+    receiver: "*AppReviewCollector"
+    params: [ctx context.Context, startDate time.Time, endDate time.Time]
+    returns: [int, error]
+    logic: >
+      采集取餐评分，聚合为一条每日反馈。
+      1) 从 EvaluateDao 获取日期范围内的取餐评分。
+      2) calculatePickupStats 计算统计信息（总数、平均分、星级分布）。
+      3) 构建内容摘要字符串。
+      4) 预分类为 Feedback/AppUIUXComments。
+      5) 创建 FeedbackIngestionDTO(SourceChannel=InApp, SourceType=OrderReview,
+         SourceId="pickup_YYYYMMDD")，调用 IngestFeedback 写入。
+    deps:
+      - dao.EvaluateDao.GetPickupRatingsByDateRange
+      - self.calculatePickupStats
+      - self.feedbackService.IngestFeedback
+
+  - name: collectFoodReviews
+    line: 124
+    receiver: "*AppReviewCollector"
+    params: [ctx context.Context, startDate time.Time, endDate time.Time]
+    returns: [int, error]
+    logic: >
+      采集食物评价，按 SKU 分组处理。
+      1) 从 EvaluateDao 获取日期范围内的食物评分。
+      2) groupReviewsBySKU 按 commodity_id 分组。
+      3) 遍历每个 SKU 调用 processSKUReviews。
+      4) LLM 调用间隔 100ms 限速。
+    deps:
+      - dao.EvaluateDao.GetFoodRatingsByDateRange
+      - self.groupReviewsBySKU
+      - self.processSKUReviews
+
+  - name: processSKUReviews
+    line: 160
+    receiver: "*AppReviewCollector"
+    params: [ctx context.Context, commodityId int32, reviews []*model.OrderEvaluateCommodity, date time.Time]
+    returns: [bool, error]
+    logic: >
+      处理单个 SKU 的评价。
+      1) 获取商品信息(Commodity.GetById)。
+      2) 提取非空评论。无评论→跳过。
+      3) LLM 摘要并判断是否有建设性内容(summarizeAndFilterComments)。
+         非建设性(全是简单夸赞)→跳过创建反馈。
+      4) calculateFoodStats 计算食物/价格/推荐评分均值。
+      5) 构建 content（包含评分摘要和 LLM 摘要）。
+      6) 预分类为 Feedback/FoodTasteBad。
+      7) IngestFeedback 写入(SourceId="food_YYYYMMDD_commodityId")。
+    deps:
+      - dao.Commodity.GetById
+      - self.summarizeAndFilterComments
+      - self.calculateFoodStats
+      - self.feedbackService.IngestFeedback
+
+  - name: summarizeAndFilterComments
+    line: 248
+    receiver: "*AppReviewCollector"
+    params: [ctx context.Context, dishName string, comments []string]
+    returns: [string, bool, error]
+    logic: >
+      LLM 摘要评论并判断是否有建设性内容。
+      构建 prompt 让 Gemini 判断评论是否包含具体细节/问题/建议。
+      使用 responseSchema 结构化输出(is_constructive + summary)。
+      返回摘要文本和是否有建设性。
+    deps:
+      - self.geminiClient.GenerateContent
+      - self.formatCommentsForPrompt
+
+  - name: calculatePickupStats
+    line: 315
+    receiver: "*AppReviewCollector"
+    params: [ratings []*model.OrderEvaluateNew]
+    returns: ["*PickupStats"]
+    logic: >
+      计算取餐评分统计：总数、平均分、各星级(1-5)计数。
+    deps: []
+
+  - name: calculateFoodStats
+    line: 362
+    receiver: "*AppReviewCollector"
+    params: [reviews []*model.OrderEvaluateCommodity]
+    returns: ["*FoodStats"]
+    logic: >
+      计算食物评分统计：FoodStar/PriceStar/RecommendStar 的平均值。
+    deps: []
+
+  - name: groupReviewsBySKU
+    line: 379
+    receiver: "*AppReviewCollector"
+    params: [reviews []*model.OrderEvaluateCommodity]
+    returns: ["map[int32][]*model.OrderEvaluateCommodity"]
+    logic: >
+      按 commodity_id 分组评价。
+    deps: []
+
+  - name: formatCommentsForPrompt
+    line: 389
+    receiver: "*AppReviewCollector"
+    params: [comments []string]
+    returns: [string]
+    logic: >
+      格式化评论为编号列表，最多50条（防 token 超限）。
+    deps: []
+
+  - name: getCommodityInfo
+    line: 400
+    receiver: "*AppReviewCollector"
+    params: [ctx context.Context, commodityId int32]
+    returns: ["*model.Commodity", error]
+    logic: >
+      通过 GormDB 直接查询商品信息（备用方法）。
+    deps:
+      - dao.GormDB
+
+  - name: checkIfRequiresCustomerServiceAction
+    line: 413
+    receiver: "*AppReviewCollector"
+    params: [ctx context.Context, content string, foodStar int32, itemName string]
+    returns: [bool, error]
+    logic: >
+      LLM 判断评价是否需要客服处理。
+      构建中文 prompt，判断标准：质量问题/服务问题/明确不满/改进建议→需要，
+      空内容/简单正面/无细节负面→不需要。
+      使用 responseSchema(requires_action + reasoning)。
+    deps:
+      - self.geminiClient.GenerateContent
+
+  - name: IngestLowRatingReview
+    line: 478
+    receiver: "*AppReviewCollector"
+    params: [ctx context.Context, startTime time.Time, endTime time.Time]
+    returns: [int, error]
+    logic: >
+      采集低评分(food_star<6)的食物评价并逐条写入 feedback。
+      1) GetLowFoodRatingsByDateRange 获取低分评价。
+      2) 逐条处理：获取商品信息→LLM 判断是否需客服处理(checkIfRequiresCustomerServiceAction)。
+         LLM 失败时默认需要处理(requiresAction=true)。
+      3) 不需处理→预分类 Others/NoInfoComment/Low。
+         需要处理→预分类 Feedback/FoodTasteBad/Medium。
+      4) 查订单信息补充 UserId/DeviceId/PointId/Phone。
+      5) 查商品信息补充 Title。
+      6) IngestFeedback 写入。
+    deps:
+      - dao.EvaluateDao.GetLowFoodRatingsByDateRange
+      - dao.Commodity.GetById
+      - dao.OrderDao.GetOrderByOrderNo
+      - self.checkIfRequiresCustomerServiceAction
+      - self.feedbackService.IngestFeedback

@@ -1,0 +1,988 @@
+source_files:
+  - app/api/activity/route.go   # 1452 lines
+  - app/api/activity/service.go  # 337 lines
+  - app/api/activity/lucky_draw_trigger.go  # 61 lines (抽奖通知手动触发)
+module: activity
+routes:
+  # ======================== 礼品卡配置管理 ========================
+  - method: POST
+    path: /admin/activityGiftCardConfSave
+    handler: ActivityGiftCardConfSave
+    line: 224
+    summary: 保存礼品卡配置
+    service_method: ActivityGiftCardConfSave
+    service_line: 20
+    params:
+      req: proto.ActivityGiftCardConfSaveReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityGiftCardConfSave
+    notes: null
+
+  - method: POST
+    path: /admin/activityGiftCardConfUpdate
+    handler: ActivityGiftCardConfUpdate
+    line: 242
+    summary: 修改礼品卡配置状态
+    service_method: ActivityGiftCardConfUpdate
+    service_line: 27
+    params:
+      req: proto.ActivityGiftCardConfUpdateReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityGiftCardConfUpdate
+    notes: null
+
+  - method: POST
+    path: /admin/activityGiftCardConfList
+    handler: ActivityGiftCardConfList
+    line: 260
+    summary: 查询礼品卡配置列表
+    service_method: ActivityGiftCardConfList
+    service_line: 32
+    params:
+      req: proto.ActivityGiftCardConfListReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.ActivityGiftCardConfListResp
+    calls:
+      - device_service.Activity.ActivityGiftCardConfList
+    notes: null
+
+  - method: POST
+    path: /tallyman/activityGiftCardConfList
+    handler: ActivityGiftCardConfList
+    line: 260
+    summary: 查询礼品卡配置列表(tallyman复用)
+    service_method: ActivityGiftCardConfList
+    service_line: 32
+    params:
+      req: proto.ActivityGiftCardConfListReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.ActivityGiftCardConfListResp
+    calls:
+      - device_service.Activity.ActivityGiftCardConfList
+    notes: 与 /admin/activityGiftCardConfList 共用同一 handler
+
+  # ======================== 礼品卡用户管理 ========================
+  - method: POST
+    path: /admin/activityGiftCardUserList
+    handler: ActivityGiftCardUserList
+    line: 284
+    summary: 查询礼品卡领取列表
+    service_method: ActivityGiftCardUserList
+    service_line: 37
+    params:
+      req: proto.ActivityGiftCardUserListReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.ActivityGiftCardUserListResp
+    calls:
+      - device_service.Activity.ActivityGiftCardUserList
+    notes: null
+
+  - method: POST
+    path: /admin/activityGiftCardUseOrder
+    handler: ActivityGiftCardUseOrder
+    line: 308
+    summary: 查询礼品卡使用关联订单号
+    service_method: ActivityGiftCardUseOrder
+    service_line: 42
+    params:
+      req: proto.ActivityGiftCardUseOrderReq (JSON body)
+    resp: proto.ActivityGiftCardUseOrderResp
+    calls:
+      - device_service.Activity.ActivityGiftCardUseOrder
+    notes: null
+
+  - method: GET
+    path: /admin/activityGiftCardUserListExport
+    handler: ActivityGiftCardUserListExport
+    line: 792
+    summary: 查询礼品卡领取列表导出
+    service_method: ActivityGiftCardUserListExport
+    service_line: 169
+    params:
+      cardCode: query string
+      beginTime: query string
+      endTime: query string
+    resp: proto.ActivityGiftCardUserListResp
+    calls:
+      - device_service.Activity.ActivityGiftCardUserListExport
+    notes: GET请求, ShouldBindQuery; 响应直接JSONPB输出
+
+  - method: POST
+    path: /admin/activityGiftCardSendByAdmin
+    handler: ActivityGiftCardSendByAdmin
+    line: 814
+    summary: 礼品卡发放
+    service_method: ActivityGiftCardSendByAdmin
+    service_line: 174
+    params:
+      req: proto.ActivityGiftCardSendByAdminReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityGiftCardSendByAdmin
+    notes: null
+
+  - method: POST
+    path: /tallyman/activityGiftCardSendByAdmin
+    handler: ActivityGiftCardSendByAdmin
+    line: 814
+    summary: 礼品卡发放(tallyman复用)
+    service_method: ActivityGiftCardSendByAdmin
+    service_line: 174
+    params:
+      req: proto.ActivityGiftCardSendByAdminReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityGiftCardSendByAdmin
+    notes: 与 /admin/activityGiftCardSendByAdmin 共用同一 handler
+
+  # ======================== 活动信息管理 ========================
+  - method: POST
+    path: /admin/activityInfoSave
+    handler: ActivityInfoSave
+    line: 326
+    summary: 新增修改活动
+    service_method: ActivityInfoSave
+    service_line: 47
+    params:
+      req: proto.ActivityInfoSaveReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityInfoSave
+    notes: 绑定失败返回 ErrBadRequest.AppendData(err.Error())
+
+  - method: POST
+    path: /admin/activityInfoList
+    handler: ActivityInfoList
+    line: 344
+    summary: 活动列表
+    service_method: ActivityInfoList
+    service_line: 52
+    params:
+      req: proto.ActivityInfoListReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.ActivityInfoListResp
+    calls:
+      - device_service.Activity.ActivityInfoList
+    notes: null
+
+  - method: POST
+    path: /admin/activityInfoUpdate
+    handler: ActivityInfoUpdate
+    line: 368
+    summary: 修改活动状态
+    service_method: ActivityInfoUpdate
+    service_line: 57
+    params:
+      req: proto.ActivityInfoUpdateReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityInfoUpdate
+    notes: null
+
+  # ======================== 手机号验证码(活动/登录) ========================
+  - method: POST
+    path: /app/phoneActivityVerifyCode
+    handler: AppPhoneActivityVerifyCode
+    line: 386
+    summary: 活动手机号校验验证码
+    service_method: AppPhoneActivityVerifyCode
+    service_line: 62
+    params:
+      req: proto.AppPhoneActivityVerifyCodeReq (JSON body)
+    resp: proto.AppPhoneActivityVerifyCodeResp
+    calls:
+      - device_service.Activity.AppPhoneActivityVerifyCode
+    notes: null
+
+  - method: POST
+    path: /app/phoneActivitySendCode
+    handler: AppPhoneActivitySendCode
+    line: 404
+    summary: 手机号发送验证码
+    service_method: AppPhoneActivitySendCode
+    service_line: 67
+    params:
+      req: proto.AppPhoneActivitySendCodeReq (JSON body)
+    resp: proto.AppPhoneActivitySendCodeResp
+    calls:
+      - device_service.Activity.AppPhoneActivitySendCode
+    notes: null
+
+  - method: POST
+    path: /app/loginPhoneSendCode
+    handler: AppLoginPhoneSendCode
+    line: 422
+    summary: App-手机号登录发送验证码
+    service_method: AppLoginPhoneSendCode
+    service_line: 72
+    params:
+      req: proto.AppLoginPhoneSendCodeReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.AppLoginPhoneSendCode
+    notes: service层手动转换resp为ActivitySuccessResp(仅保留Code+Message)
+
+  - method: POST
+    path: /app/loginPhoneVerifyCode
+    handler: AppLoginPhoneVerifyCode
+    line: 440
+    summary: App-手机号登录验证验证码
+    service_method: AppLoginPhoneVerifyCode
+    service_line: 81
+    params:
+      req: proto.AppLoginPhoneVerifyCodeReq (JSON body)
+    resp: proto.AppLoginPhoneVerifyCodeResp
+    calls:
+      - device_service.Activity.AppLoginPhoneVerifyCode
+    notes: null
+
+  - method: POST
+    path: /app/loginPhoneSendCodeV2
+    handler: AppLoginPhoneSendCodeV2
+    line: 1305
+    summary: App-手机号登录发送验证码v2
+    service_method: AppLoginPhoneSendCodeV2
+    service_line: 299
+    params:
+      req: proto.AppLoginPhoneSendCodeReq (JSON body)
+    resp: proto.AppLoginPhoneSendCodeResp
+    calls:
+      - device_service.Activity.AppLoginPhoneSendCode
+    notes: V2版返回AppLoginPhoneSendCodeResp(非ActivitySuccessResp); 底层调同一个device_service方法
+
+  # ======================== 点餐屏活动查询 ========================
+  - method: POST
+    path: /devicex/searchActivityInfo
+    handler: DeviceXSearchActivityInfo
+    line: 458
+    summary: 点餐屏-查询是否有活动类信息
+    service_method: DeviceXSearchActivityInfo
+    service_line: 86
+    params:
+      req: proto.DeviceXSearchActivityInfoReq (JSON body)
+    resp: proto.DeviceXSearchActivityInfoResp
+    calls:
+      - device_service.Activity.DeviceXSearchActivityInfo
+    notes: null
+
+  # ======================== H5/App 礼品卡查询 ========================
+  - method: POST
+    path: /app/phoneActivityGiftCardList
+    handler: AppPhoneActivityGiftCardList
+    line: 476
+    summary: h5-查询所有礼品卡
+    service_method: AppPhoneActivityGiftCardList
+    service_line: 91
+    params:
+      req: proto.AppPhoneActivityGiftCardListReq (JSON body)
+    resp: proto.AppPhoneActivityGiftCardListResp
+    calls:
+      - device_service.Activity.AppPhoneActivityGiftCardList
+    notes: null
+
+  - method: POST
+    path: /app/phoneActivityInfo
+    handler: AppPhoneActivityInfo
+    line: 494
+    summary: h5-查询活动详情
+    service_method: AppPhoneActivityInfo
+    service_line: 96
+    params:
+      req: proto.AppPhoneActivityInfoReq (JSON body)
+    resp: proto.AppPhoneActivityInfoResp
+    calls:
+      - device_service.Activity.AppPhoneActivityInfo
+    notes: null
+
+  - method: POST
+    path: /app/activityGiftCardUserListNew
+    handler: AppActivityGiftCardUserListNew
+    line: 512
+    summary: app-查询所有礼品卡-分商户
+    service_method: AppActivityGiftCardUserListNew
+    service_line: 101
+    params:
+      req: proto.AppActivityGiftCardUserListNewReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.AppActivityGiftCardUserListNewResp
+    calls:
+      - device_service.Activity.AppActivityGiftCardUserListNew
+    notes: null
+
+  # ======================== 礼品卡购买/订单/流水 ========================
+  - method: POST
+    path: /app/giftCardBuyList
+    handler: AppGiftCardBuyList
+    line: 536
+    summary: app-礼品卡购买列表
+    service_method: AppGiftCardBuyList
+    service_line: 106
+    params:
+      req: proto.AppGiftCardBuyListReq (JSON body)
+    resp: proto.AppGiftCardBuyListResp
+    calls:
+      - device_service.Activity.AppGiftCardBuyList
+    notes: null
+
+  - method: POST
+    path: /app/giftCardCreateOrder
+    handler: AppGiftCardCreateOrder
+    line: 554
+    summary: app-礼品卡购买创建订单
+    service_method: AppGiftCardCreateOrder
+    service_line: 111
+    params:
+      req: proto.AppGiftCardCreateOrderReq (JSON body)
+    resp: proto.AppGiftCardCreateOrderResp
+    calls:
+      - device_service.Activity.AppGiftCardCreateOrder
+    notes: null
+
+  - method: POST
+    path: /app/giftCardOrderList
+    handler: AppGiftCardOrderList
+    line: 572
+    summary: app-礼品卡购买订单查询
+    service_method: AppGiftCardOrderList
+    service_line: 116
+    params:
+      req: proto.AppGiftCardOrderListReq (JSON body)
+    resp: proto.AppGiftCardOrderListResp
+    calls:
+      - device_service.Activity.AppGiftCardOrderList
+    notes: null
+
+  - method: POST
+    path: /app/giftCardUseFlow
+    handler: AppGiftCardUseFlow
+    line: 590
+    summary: App-礼品卡流水
+    service_method: AppGiftCardUseFlow
+    service_line: 121
+    params:
+      req: proto.AppGiftCardUseFlowReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.AppGiftCardUseFlowResp
+    calls:
+      - device_service.Activity.AppGiftCardUseFlow
+    notes: null
+
+  # ======================== 折扣优惠活动 ========================
+  - method: POST
+    path: /admin/activityDiscountConfSave
+    handler: ActivityDiscountConfSave
+    line: 614
+    summary: 折扣优惠活动-新增、修改
+    service_method: ActivityDiscountConfSave
+    service_line: 126
+    params:
+      req: proto.ActivityDiscountConfInfo (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityDiscountConfSave
+    notes: handler层TrimSpace ValidBeginTime/ValidEndTime; ReplaceAll空格 OrderBeginTime/OrderEndTime
+
+  - method: POST
+    path: /admin/activityDiscountConfList
+    handler: ActivityDiscountConfList
+    line: 637
+    summary: 折扣优惠活动-列表
+    service_method: ActivityDiscountConfList
+    service_line: 131
+    params:
+      req: proto.ActivityDiscountConfListReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.ActivityDiscountConfListResp
+    calls:
+      - device_service.Activity.ActivityDiscountConfList
+    notes: null
+
+  - method: POST
+    path: /admin/activityDiscountUserList
+    handler: ActivityDiscountUserList
+    line: 661
+    summary: 折扣优惠活动-查询活动用户
+    service_method: ActivityDiscountUserList
+    service_line: 136
+    params:
+      req: proto.ActivityDiscountUserListReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.ActivityDiscountUserListResp
+    calls:
+      - device_service.Activity.ActivityDiscountUserList
+    notes: null
+
+  - method: POST
+    path: /admin/activityDiscountUserSave
+    handler: ActivityDiscountUserSave
+    line: 685
+    summary: 折扣优惠活动-新增删除用户
+    service_method: ActivityDiscountUserSave
+    service_line: 141
+    params:
+      req: proto.ActivityDiscountUserSaveReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityDiscountUserSave
+    notes: null
+
+  - method: POST
+    path: /admin/activityDiscountConfFinish
+    handler: ActivityDiscountConfFinish
+    line: 703
+    summary: 折扣优惠活动-结束活动
+    service_method: ActivityDiscountConfFinish
+    service_line: 146
+    params:
+      req: proto.ActivityDiscountConfFinishReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityDiscountConfFinish
+    notes: null
+
+  - method: POST
+    path: /admin/activityDiscountImportUser
+    handler: ActivityDiscountImportUser
+    line: 721
+    summary: 折扣优惠活动-导入用户
+    service_method: ActivityDiscountImportUser
+    service_line: 151
+    params:
+      activity_id: query param (cast.ToInt32)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityDiscountImportUser
+    notes: 不用ShouldBindJSON, 从query参数获取activity_id
+
+  - method: POST
+    path: /app/activityDiscountUserCanJoin
+    handler: ActivityDiscountUserCanJoin
+    line: 736
+    summary: 折扣优惠活动-获取用户能参与的列表
+    service_method: ActivityDiscountUserCanJoin
+    service_line: 156
+    params:
+      req: proto.ActivityDiscountUserCanJoinReq (JSON body)
+    resp: proto.ActivityDiscountUserCanJoinResp
+    calls:
+      - device_service.Activity.ActivityDiscountUserCanJoin(ctx, req, true)
+    notes: service层传入第三个参数 true
+
+  - method: POST
+    path: /app/activityDiscountNewUserList
+    handler: ActivityDiscountNewUserList
+    line: 754
+    summary: 折扣优惠活动-获取30天拉新活动列表
+    service_method: ActivityDiscountNewUserList
+    service_line: 161
+    params:
+      req: proto.ActivityDiscountNewUserListReq (JSON body)
+    resp: proto.ActivityDiscountUserCanJoinResp
+    calls:
+      - device_service.Activity.ActivityDiscountNewUserList
+    notes: null
+
+  - method: POST
+    path: /app/activityDiscountNewUserSubmit
+    handler: ActivityDiscountNewUserSubmit
+    line: 772
+    summary: 折扣优惠活动-30天拉新活动-用户提交
+    service_method: ActivityDiscountNewUserSubmit
+    service_line: 166
+    params:
+      req: proto.ActivityDiscountNewUserSubmitReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityDiscountNewUserSubmit
+    notes: null
+
+  - method: POST
+    path: /devicex/activityDiscountUserCanJoin
+    handler: ActivityDeviceXDiscountUserCanJoin
+    line: 1137
+    summary: 折扣优惠活动-点位参与的列表
+    service_method: ActivityDeviceXDiscountUserCanJoin
+    service_line: 254
+    params:
+      req: proto.ActivityDiscountUserCanJoinReq (JSON body)
+    resp: proto.ActivityDiscountUserCanJoinResp
+    calls:
+      - device_service.Activity.ActivityDeviceXDiscountUserCanJoin
+    notes: null
+
+  # ======================== 超时赔付活动 ========================
+  - method: POST
+    path: /admin/activityReparationPointSave
+    handler: ActivityReparationPointSave
+    line: 832
+    summary: 超时赔付活动-保存数据
+    service_method: ActivityReparationPointSave
+    service_line: 179
+    params:
+      req: proto.ActivityReparationPointSaveReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityReparationPointSave
+    notes: null
+
+  - method: POST
+    path: /admin/activityReparationPointSearch
+    handler: ActivityReparationPointSearch
+    line: 850
+    summary: 超时赔付活动-查询
+    service_method: ActivityReparationPointSearch
+    service_line: 184
+    params:
+      req: proto.ActivityReparationPointSearchReq (JSON body)
+    resp: proto.ActivityReparationPointSearchResp
+    calls:
+      - device_service.Activity.ActivityReparationPointSearch
+    notes: null
+
+  # ======================== 不加购调研(Feedback) ========================
+  - method: POST
+    path: /devicex/activityFeedbackQuestion
+    handler: ActivityFeedbackQuestion
+    line: 868
+    summary: 不加购调研-点位获取问题-点餐屏使用
+    service_method: ActivityFeedbackQuestion
+    service_line: 189
+    params:
+      req: proto.ActivityFeedbackQuestionReq (JSON body)
+    resp: proto.ActivityFeedbackQuestionResp
+    calls:
+      - device_service.Activity.ActivityFeedbackQuestion
+    notes: null
+
+  - method: POST
+    path: /devicex/activityFeedbackSubmitReply
+    handler: ActivityFeedbackSubmitReply
+    line: 886
+    summary: 不加购调研-提交回复-点餐屏使用
+    service_method: ActivityFeedbackSubmitReply
+    service_line: 194
+    params:
+      req: proto.ActivityFeedbackSubmitReplyReq (JSON body)
+    resp: proto.ActivityFeedbackSubmitReplyResp
+    calls:
+      - device_service.Activity.ActivityFeedbackSubmitReply
+    notes: null
+
+  - method: POST
+    path: /devicex/activityFeedbackSubmitPhone
+    handler: ActivityFeedbackSubmitPhone
+    line: 904
+    summary: 不加购调研-提交手机号-点餐屏使用
+    service_method: ActivityFeedbackSubmitPhone
+    service_line: 199
+    params:
+      req: proto.ActivityFeedbackSubmitPhoneReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - device_service.Activity.ActivityFeedbackSubmitPhone
+    notes: null
+
+  - method: POST
+    path: /admin/activityFeedbackSearchList
+    handler: ActivityFeedbackSearchList
+    line: 922
+    summary: 不加购调研-查询记录-后台使用
+    service_method: ActivityFeedbackSearchList
+    service_line: 204
+    params:
+      req: proto.ActivityFeedbackSearchListReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.ActivityFeedbackSearchListResp
+    calls:
+      - device_service.Activity.ActivityFeedbackSearchList
+    notes: null
+
+  - method: GET
+    path: /admin/activityFeedbackSearchListExport
+    handler: ActivityFeedbackSearchListExport
+    line: 945
+    summary: 不加购调研-导出记录-后台使用
+    service_method: ActivityFeedbackSearchListExport
+    service_line: 209
+    params:
+      page: query (cast.ToInt32)
+      page_size: query (cast.ToInt32)
+      phone: query string
+      is_register: query (cast.ToInt32)
+      point_id: query (cast.ToInt32)
+      begin_time: query string
+      end_time: query string
+    resp: proto.ActivityFeedbackSearchListResp
+    calls:
+      - device_service.Activity.ActivityFeedbackSearchListExport
+    notes: GET请求, 手动从query参数构建req; 响应直接JSONPB输出
+
+  # ======================== 邀请好友 ========================
+  - method: POST
+    path: /app/activityInviteRecord
+    handler: AppActivityInviteRecord
+    line: 970
+    summary: 邀请好友-历史记录
+    service_method: AppActivityInviteRecord
+    service_line: 214
+    params:
+      req: proto.AppActivityInviteRecordReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.AppActivityInviteRecordResp
+    calls:
+      - device_service.Activity.AppActivityInviteRecord
+    notes: null
+
+  - method: POST
+    path: /app/activityInviteConfig
+    handler: AppActivityInviteConfig
+    line: 994
+    summary: 邀请好友-H5-获取活动信息
+    service_method: AppActivityInviteConfig
+    service_line: 219
+    params:
+      req: proto.AppActivityInviteConfigReq (JSON body)
+    resp: proto.AppActivityInviteConfigResp
+    calls:
+      - device_service.Activity.AppActivityInviteConfig
+    notes: null
+
+  - method: POST
+    path: /app/activityInviteSendCode
+    handler: AppActivityInviteSendCode
+    line: 1012
+    summary: 邀请好友-H5-输入手机号-发送验证码
+    service_method: AppActivityInviteSendCode
+    service_line: 224
+    params:
+      req: proto.AppActivityInviteSendCodeReq (JSON body)
+    resp: proto.AppActivityInviteSendCodeResp
+    calls:
+      - device_service.Activity.AppActivityInviteSendCode
+    notes: null
+
+  - method: POST
+    path: /app/activityInviteVerifyCode
+    handler: AppActivityInviteVerifyCode
+    line: 1030
+    summary: 邀请好友-H5-验证验证码
+    service_method: AppActivityInviteVerifyCode
+    service_line: 229
+    params:
+      req: proto.AppActivityInviteVerifyCodeReq (JSON body)
+    resp: proto.AppActivityInviteVerifyCodeResp
+    calls:
+      - device_service.Activity.AppActivityInviteVerifyCode
+    notes: null
+
+  - method: POST
+    path: /admin/activityInviteHistory
+    handler: AdminActivityInviteHistory
+    line: 1048
+    summary: 邀请好友-后台记录
+    service_method: AdminActivityInviteHistory
+    service_line: 234
+    params:
+      req: proto.AdminActivityInviteHistoryReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.AdminActivityInviteHistoryResp
+    calls:
+      - device_service.Activity.AdminActivityInviteHistory
+    notes: null
+
+  - method: GET
+    path: /admin/activityInviteHistoryExport
+    handler: AdminActivityInviteHistoryExport
+    line: 1071
+    summary: 邀请好友-后台记录-导出
+    service_method: AdminActivityInviteHistoryExport
+    service_line: 239
+    params:
+      user_id: query (cast.ToInt64)
+      phone: query string
+      friend_user_id: query (cast.ToInt64)
+      friend_phone: query string
+      page: query (cast.ToInt32)
+      page_size: query (cast.ToInt32)
+      defaults: { page: 1, page_size: 50000 }
+    resp: proto.AdminActivityInviteHistoryResp
+    calls:
+      - device_service.Activity.AdminActivityInviteHistoryExport
+    notes: GET请求, 手动从query参数构建req; 导出默认page_size=50000; 响应直接JSONPB输出
+
+  # ======================== 会员任务 ========================
+  - method: POST
+    path: /app/activityMemberTask
+    handler: AppActivityMemberTask
+    line: 1101
+    summary: 获取会员任务列表
+    service_method: AppActivityMemberTask
+    service_line: 244
+    params:
+      req: proto.AppActivityMemberTaskReq (JSON body)
+    resp: proto.AppActivityMemberTaskResp
+    calls:
+      - device_service.Activity.AppActivityMemberTask
+    notes: null
+
+  # ======================== 用户默认点位 ========================
+  - method: POST
+    path: /app/getUserDefaultPoint
+    handler: AppGetUserDefaultPoint
+    line: 1119
+    summary: 获取用户默认点位
+    service_method: AppGetUserDefaultPoint
+    service_line: 249
+    params:
+      req: proto.AppGetUserDefaultPointReq (JSON body)
+    resp: proto.AppGetUserDefaultPointResp
+    calls:
+      - device_service.Activity.AppGetUserDefaultPoint
+    notes: null
+
+  - method: POST
+    path: /app/getUserDefaultPointNew
+    handler: AppGetUserDefaultPointNew
+    line: 1155
+    summary: 获取用户默认点位-新版
+    service_method: AppGetUserDefaultPointNew
+    service_line: 259
+    params:
+      req: proto.AppGetUserDefaultPointReq (JSON body)
+    resp: proto.AppGetUserDefaultPointNewResp
+    calls:
+      - device_service.Activity.AppGetUserDefaultPointNew
+    notes: null
+
+  # ======================== 用户在点位能参与的活动 ========================
+  - method: POST
+    path: /app/pointJoinActivity
+    handler: AppPointJoinActivity
+    line: 1173
+    summary: 用户在点位能参与的活动
+    service_method: AppPointJoinActivity
+    service_line: 264
+    params:
+      req: proto.AppPointJoinActivityReq (JSON body)
+    resp: proto.AppPointJoinActivityResp
+    calls:
+      - device_service.Activity.AppPointJoinActivity
+    notes: null
+
+  - method: POST
+    path: /app/pointJoinActivityV2
+    handler: AppPointJoinActivityV2
+    line: 1287
+    summary: 用户在点位能参与的活动-返回互斥的活动
+    service_method: AppPointJoinActivityV2
+    service_line: 294
+    params:
+      req: proto.AppPointJoinActivityReq (JSON body)
+    resp: proto.AppPointJoinActivityResp
+    calls:
+      - device_service.Activity.AppPointJoinActivityV2
+    notes: null
+
+  # ======================== 弹窗配置 ========================
+  - method: POST
+    path: /admin/userPopConfList
+    handler: AdminUserPopConfList
+    line: 1191
+    summary: 弹窗配置列表
+    service_method: AdminUserPopConfList
+    service_line: 269
+    params:
+      req: proto.AdminUserPopConfListReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.AdminUserPopConfListResp
+    calls:
+      - device_service.Activity.AdminUserPopConfList
+    notes: null
+
+  - method: POST
+    path: /admin/userPopConfSave
+    handler: AdminUserPopConfSave
+    line: 1215
+    summary: 弹窗配置保存
+    service_method: AdminUserPopConfSave
+    service_line: 274
+    params:
+      req: proto.AdminUserPopConfListItem (JSON body)
+    resp: proto.AdminUserPopConfSaveResp
+    calls:
+      - device_service.Activity.AdminUserPopConfSave
+    notes: null
+
+  - method: POST
+    path: /admin/userPopConfStatueUpdate
+    handler: AdminUserPopConfStatueUpdate
+    line: 1233
+    summary: 弹窗配置上下架
+    service_method: AdminUserPopConfStatueUpdate
+    service_line: 279
+    params:
+      req: proto.AdminUserPopConfStatueUpdateReq (JSON body)
+    resp: proto.AdminUserPopConfStatueUpdateResp
+    calls:
+      - device_service.Activity.AdminUserPopConfStatueUpdate
+    notes: null
+
+  # ======================== 用户反馈 ========================
+  - method: POST
+    path: /app/userFeedbackRecordUpload
+    handler: AppUserFeedbackRecordUpload
+    line: 1251
+    summary: 用户反馈埋点
+    service_method: AppUserFeedbackRecordUpload
+    service_line: 284
+    params:
+      req: proto.AppUserFeedbackRecordUploadReq (JSON body)
+    resp: proto.AppUserFeedbackRecordUploadResp
+    calls:
+      - device_service.Activity.AppUserFeedbackRecordUpload
+    notes: null
+
+  - method: POST
+    path: /app/userFeedbackRecordSubmit
+    handler: AppUserFeedbackRecordSubmit
+    line: 1269
+    summary: 用户反馈回复
+    service_method: AppUserFeedbackRecordSubmit
+    service_line: 289
+    params:
+      req: proto.AppUserFeedbackRecordSubmitReq (JSON body)
+    resp: proto.AppUserFeedbackRecordSubmitResp
+    calls:
+      - device_service.Activity.AppUserFeedbackRecordSubmit
+    notes: null
+
+  # ======================== 慈善活动 ========================
+  - method: POST
+    path: /admin/activityCharitySave
+    handler: ActivityCharitySave
+    line: 1323
+    summary: 慈善活动-保存
+    service_method: ActivityCharitySave
+    service_line: 304
+    params:
+      req: proto.ActivityCharitySaveReq (JSON body)
+    resp: proto.ActivitySuccessResp
+    calls:
+      - fenjian.Car.ActivityCharitySave
+    notes: 注意调用的是 fenjian.Car 而非 device_service.Activity
+
+  - method: POST
+    path: /admin/activityCharityGet
+    handler: ActivityCharityGet
+    line: 1341
+    summary: 慈善活动-查询
+    service_method: ActivityCharityGet
+    service_line: 309
+    params:
+      req: proto.ActivityCharityGetReq (JSON body)
+    resp: proto.ActivityCharityGetResp
+    calls:
+      - fenjian.Car.ActivityCharityGet
+    notes: 注意调用的是 fenjian.Car 而非 device_service.Activity
+
+  # ======================== 买一送一 ========================
+  - method: POST
+    path: /app/buyOneGetOneGiftList
+    handler: AppBuyOneGetOneGiftList
+    line: 1359
+    summary: 查询买一送一活动的赠品
+    service_method: AppBuyOneGetOneGiftList
+    service_line: 314
+    params:
+      req: proto.AppBuyOneGetOneGiftListReq (JSON body)
+    resp: proto.AppBuyOneGetOneGiftListResp
+    calls:
+      - device_service.Activity.AppBuyOneGetOneGiftList
+    notes: handler层直接JSONPB输出, 不走appHttp.Output
+
+  - method: POST
+    path: /devicex/buyOneGetOneGiftList
+    handler: AppBuyOneGetOneGiftList
+    line: 1359
+    summary: 查询买一送一活动的赠品(devicex复用)
+    service_method: AppBuyOneGetOneGiftList
+    service_line: 314
+    params:
+      req: proto.AppBuyOneGetOneGiftListReq (JSON body)
+    resp: proto.AppBuyOneGetOneGiftListResp
+    calls:
+      - device_service.Activity.AppBuyOneGetOneGiftList
+    notes: 与 /app/buyOneGetOneGiftList 共用同一 handler
+
+  # ======================== 抽奖(App端，从member迁移) ========================
+  - method: POST
+    path: /app/memberLuckyDraw
+    handler: AppMemberLuckyDraw
+    line: 1393
+    summary: 用户主动抽奖
+    service_method: AppMemberLuckyDraw
+    service_line: 319
+    params:
+      req: proto.AppMemberLuckyDrawReq (JSON body)
+    resp: proto.AppMemberLuckyDrawResp
+    calls:
+      - device_service.LuckyDraw.AppMemberLuckyDraw
+    notes: 从 member 模块迁移至 activity
+
+  - method: POST
+    path: /app/memberLuckyDrawLeftTimes
+    handler: AppMemberLuckyDrawLeftTimes
+    line: 1411
+    summary: 获取用户当日抽奖剩余次数
+    service_method: AppMemberLuckyDrawLeftTimes
+    service_line: 324
+    params:
+      req: proto.AppMemberLuckyDrawLeftTimesReq (无需JSON绑定)
+    resp: proto.AppMemberLuckyDrawLeftTimesResp
+    calls:
+      - device_service.LuckyDraw.AppMemberLuckyDrawLeftTimes
+    notes: handler层不做ShouldBindJSON, 直接调用service
+
+  - method: POST
+    path: /app/memberLuckyDrawHistory
+    handler: AppMemberLuckyDrawHistory
+    line: 1425
+    summary: 获取用户抽奖历史记录
+    service_method: AppMemberLuckyDrawHistory
+    service_line: 329
+    params:
+      req: proto.AppMemberLuckyDrawHistoryReq (JSON body)
+    resp: proto.AppMemberLuckyDrawHistoryResp
+    calls:
+      - device_service.LuckyDraw.AppMemberLuckyDrawHistory
+    notes: null
+
+  - method: POST
+    path: /app/memberLuckyDrawPrizeList
+    handler: AppMemberLuckyDrawPrizeList
+    line: 1443
+    summary: 获取抽奖奖项列表（积分和优惠券）
+    service_method: AppMemberLuckyDrawPrizeList
+    service_line: 334
+    params:
+      req: proto.AppMemberLuckyDrawPrizeListReq (JSON body)
+    resp: proto.AppMemberLuckyDrawPrizeListResp
+    calls:
+      - device_service.LuckyDraw.AppMemberLuckyDrawPrizeList
+    notes: null
+
+  # ======================== 抽奖通知手动触发(测试用) ========================
+  - method: POST
+    path: /admin/triggerLuckyDrawNotification
+    handler: handleTriggerLuckyDrawNotification
+    source_file: app/api/activity/lucky_draw_trigger.go
+    line: 35
+    summary: QA手动触发抽奖通知（跳过Redis去重）
+    params:
+      type: "string, reminder20/lastReminder23/couponReminder/couponExpiring"
+    resp: "{code, msg, data: {type, total_sent}}"
+    calls:
+      - device_service.LuckyDraw.TriggerLuckyDrawNotification
+    notes: 独立注册函数 RegisterLuckyDrawTrigger; 不走标准 HTTPServer 接口; 测试用途

@@ -1,0 +1,714 @@
+source_files:
+  route: api/devicex/route.go
+  service: api/devicex/service.go
+module: devicex
+routes:
+  - method: POST
+    path: /devicex/binding
+    handler: DeviceXBinding
+    line: 162
+    service_method: DeviceXBinding
+    service_line: 71
+    params: [{name: input, type: DeviceXBindingReq, source: body}]
+    calls: ["dao.DeviceDao.GetDeviceInfo", "dao.DeviceDao.GetDeviceInfoByImei", "dao.DeviceDao.DeviceBinding"]
+    notes: "IMEI绑定餐厅Id"
+
+  - method: POST
+    path: /devicex/getByIMei
+    handler: DeviceXGetByIMei
+    line: 163
+    service_method: DeviceXGetByIMei
+    service_line: 98
+    params: [{name: input, type: DeviceXGetByIMeiReq, source: body}]
+    calls: ["dao.DeviceDao.GetDeviceInfoByImei"]
+    notes: "通过IMEI获取餐厅Id"
+
+  - method: POST
+    path: /devicex/menu
+    handler: DeviceXMenu
+    line: 164
+    service_method: DeviceXMenu
+    service_line: 207
+    params: [{name: input, type: DeviceXMenuReq, source: body}]
+    calls: ["device_service.Inventory.ApiGetPointMenuStocksNew", "device_service.Devicex.DeviceXMenuFlashDeal", "dao.AdminDao.GetAllAdPointListByPointId"]
+    notes: "获取菜单, 含广告Banner逻辑"
+
+  - method: POST
+    path: /devicex/homePage
+    handler: DeviceXHomePage
+    line: 165
+    service_method: DeviceXHomePage
+    service_line: 287
+    params: [{name: input, type: DeviceXHomePageReq, source: body}]
+    calls: ["dao.DeviceDao.GetDeviceInfo", "dao.AdminDao.GetPointBusinessTimeByPointId", "dao.AdminDao.SearchPointInfoById", "dao.BrandDao.GetPointBrandIds", "device_service.Devicex.CheckDeviceCanOrder"]
+    notes: "获取首页布局, 含营业时间/品牌/广告/点位状态等复杂逻辑"
+
+  - method: POST
+    path: /devicex/createOrder
+    handler: DeviceXCreateOrder
+    line: 166
+    service_method: DeviceXCreateOrder
+    service_line: 593
+    params: [{name: input, type: DeviceXCreateOrderReq, source: body}]
+    calls: ["device_service.Order.DeviceOrderCreateV2", "device_service.Order.CreateOrderWxScanPay", "device_service.Pay.CreatePayNowPayment", "adyen_pay.AdyenPayClient.CreateTerminalCloudAPIClient", "ccpp.Pay.CreatePaymentPayNowWithTokenize"]
+    notes: "创建匿名订单, 含多种支付方式处理逻辑"
+
+  - method: POST
+    path: /devicex/searchOrder
+    handler: DeviceXSearchOrder
+    line: 167
+    service_method: DeviceXSearchOrder
+    service_line: 953
+    params: [{name: input, type: DeviceXSearchOrderReq, source: body}]
+    calls: ["dao.OrderDao.GetOrderProductList", "dao.OrderDao.GetOrderByOrderNo", "dao.Inventory.FindInventoryShelfList", "dao.BookedDao.GetBookedByOrderNo"]
+    notes: "根据订单号查询订单明细, 含复杂的库存/货道/工艺逻辑"
+
+  - method: POST
+    path: /devicex/eventReport
+    handler: DeviceXEventReport
+    line: 168
+    service_method: DeviceXEventReport
+    service_line: 1476
+    params: [{name: input, type: DeviceXEventReportReq, source: body}]
+    calls: ["dao.OrderDao.GetOrderProductById", "dao.OrderDao.UpdateOrderAndProduct", "devicex.DeviceX.WmsCombineOut", "device_service.Devicex.SaveReportLog"]
+    notes: "事件上报--老版本--废弃, handler额外调用SaveReportLog"
+
+  - method: POST
+    path: /devicex/doorOpened
+    handler: DeviceXDoorOpened
+    line: 169
+    service_method: DeviceXDoorOpened
+    service_line: 1657
+    params: [{name: input, type: DeviceXDoorOpenedReq, source: body}]
+    calls: []
+    notes: "开门结果通知, 直接返回ok"
+
+  - method: POST
+    path: /devicex/doorClosed
+    handler: DeviceXDoorClosed
+    line: 170
+    service_method: DeviceXDoorClosed
+    service_line: 1662
+    params: [{name: input, type: DeviceXDoorClosedReq, source: body}]
+    calls: []
+    notes: "取餐柜关门结果通知, 直接返回ok"
+
+  - method: POST
+    path: /devicex/unbindList
+    handler: DeviceXUnBindList
+    line: 171
+    service_method: DeviceXUnBindList
+    service_line: 50
+    params: [{name: input, type: DeviceXUnBindListReq, source: body}]
+    calls: ["dao.DeviceDao.GetDeviceList"]
+    notes: "获取未绑定的餐厅列表"
+
+  - method: POST
+    path: /devicex/container
+    handler: DeviceXContainer
+    line: 172
+    service_method: DeviceXContainer
+    service_line: 118
+    params: [{name: input, type: DeviceXContainerReq, source: body}]
+    calls: ["dao.DeviceDao.GetContainerByDeviceId", "dao.DeviceDao.GetContainerShelfByContainerId", "dao.DeviceDao.GetDeviceInfo"]
+    notes: "获取货道配置"
+
+  - method: POST
+    path: /tallyman/container
+    handler: DeviceXContainer
+    line: 173
+    service_method: DeviceXContainer
+    service_line: 118
+    params: [{name: input, type: DeviceXContainerReq, source: body}]
+    calls: ["dao.DeviceDao.GetContainerByDeviceId", "dao.DeviceDao.GetContainerShelfByContainerId", "dao.DeviceDao.GetDeviceInfo"]
+    notes: "理货员复用-获取货道配置"
+
+  - method: POST
+    path: /devicex/orderCallback
+    handler: DeviceXOrderCallback
+    line: 174
+    service_method: DeviceXOrderCallback
+    service_line: 1667
+    params: [{name: input, type: DeviceXOrderCallbackReq, source: body}]
+    calls: ["dao.DeviceDao.GetDeviceInfo", "dao.BookedDao.GetBookedByOrderNo", "device_order.OrderService.SendOneOrderNew"]
+    notes: "订单接收回调"
+
+  - method: POST
+    path: /devicex/ping
+    handler: DeviceXPing
+    line: 175
+    service_method: DeviceXPing
+    service_line: 1736
+    params: [{name: input, type: DeviceXPingReq, source: body}]
+    calls: ["dao.DeviceDao.GetDeviceInfo", "dao.DeviceDao.DeviceHeartbeatTime", "cache.SetDeviceHeartbeatTime", "device_service.Point.UpdatePointStatus", "alert_notice.AlertNotice.DeviceXPingAlertNotice"]
+    notes: "设备心跳, 含设备状态/异常处理/告警/点位状态联动等复杂逻辑"
+
+  - method: POST
+    path: /devicex/cookMenu
+    handler: DeviceCookMenu
+    line: 176
+    service_method: DeviceCookMenu
+    service_line: 2048
+    params: [{name: input, type: DeviceCookMenuReq, source: body}]
+    calls: ["dao.TmpDao.InsertCookMenu", "dao.DeviceDao.GetDeviceList", "device_service.NewService().SendCookMenu"]
+    notes: "新建炒菜工艺"
+
+  - method: POST
+    path: /devicex/error
+    handler: DeviceXError
+    line: 177
+    service_method: DeviceXError
+    service_line: 2084
+    params: [{name: input, type: DeviceXErrorReq, source: body}]
+    calls: ["dao.DeviceDao.GetDeviceInfo", "device_service.Devicex.PushMetrics", "device_service.Report.DoPhoneWarning", "cache.SetDeviceMcuList"]
+    notes: "设备异常上报, 含发热仓/微波仓/调料柜/内置餐具/丰巢柜等多种状态处理"
+
+  - method: POST
+    path: /devicex/device_metrics
+    handler: DeviceMetrics
+    line: 178
+    service_method: DeviceMetrics
+    service_line: 2725
+    params: [{name: input, type: DeviceMetricsRequest, source: body}]
+    calls: ["device_service.Devicex.PushMetrics", "device_service.Devicex.DeviceXPointAlarm"]
+    notes: "设备通用上报接口"
+
+  - method: POST
+    path: /devicex/waitingOrder
+    handler: DeviceXWaitingOrder
+    line: 179
+    service_method: DeviceXWaitingOrder
+    service_line: 2737
+    params: [{name: input, type: DeviceXWaitingOrderReq, source: body}]
+    calls: ["dao.OrderDao.GetWaitingOrderList"]
+    notes: "查询已发送且未制作的订单号"
+
+  - method: POST
+    path: /devicex/getCookMenu
+    handler: DeviceGetCookMenu
+    line: 180
+    service_method: DeviceGetCookMenu
+    service_line: 2748
+    params: [{name: input, type: DeviceGetCookMenuReq, source: body}]
+    calls: ["dao.DeviceDao.SelectCookFirmware"]
+    notes: "获取最近的炒菜工艺"
+
+  - method: POST
+    path: /devicex/clearBinding
+    handler: DeviceXClearBinding
+    line: 181
+    service_method: DeviceXClearBinding
+    service_line: 2770
+    params: [{name: input, type: DeviceXClearBindingReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXClearBinding"]
+    notes: "IMEI解除绑定"
+
+  - method: POST
+    path: /devicex/getEventReport
+    handler: DeviceXGetEventReport
+    line: 182
+    service_method: DeviceXGetEventReport
+    service_line: 2775
+    params: [{name: input, type: DeviceXGetEventReportReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGetEventReport"]
+    notes: "查询事件上报"
+
+  - method: POST
+    path: /devicex/faultLogReport
+    handler: AdminFaultLogReport
+    line: 183
+    service_method: AdminFaultLogReport
+    service_line: 2780
+    params: [{name: input, type: AdminFaultLogReportReq, source: body}]
+    calls: ["device_service.Fault.AdminFaultLogReport"]
+    notes: "故障日志上报"
+
+  - method: POST
+    path: /devicex/getScreenByImei
+    handler: DeviceXGetScreenByImei
+    line: 184
+    service_method: DeviceXGetScreenByImei
+    service_line: 2785
+    params: [{name: input, type: DeviceXGetScreenByImeiReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGetScreenByImei"]
+    notes: "通过imei获取点餐屏Id"
+
+  - method: POST
+    path: /devicex/screenPing
+    handler: DeviceXScreenPing
+    line: 185
+    service_method: DeviceXScreenPing
+    service_line: 2790
+    params: [{name: input, type: DeviceXScreenPingReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXScreenPing"]
+    notes: "设备点餐屏心跳"
+
+  - method: POST
+    path: /devicex/screenOrderModeSendCode
+    handler: DeviceXScreenOrderModeSendCode
+    line: 186
+    service_method: DeviceXScreenOrderModeSendCode
+    service_line: 2795
+    params: [{name: input, type: DeviceXScreenOrderModeSendCodeReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXScreenOrderModeSendCode"]
+    notes: "设备点餐屏切换测试下单-发送验证码"
+
+  - method: POST
+    path: /devicex/screenOrderModeSendVerify
+    handler: DeviceXScreenOrderModeSendVerify
+    line: 187
+    service_method: DeviceXScreenOrderModeSendVerify
+    service_line: 2800
+    params: [{name: input, type: DeviceXScreenOrderModeSendVerifyReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXScreenOrderModeSendVerify"]
+    notes: "设备点餐屏切换测试下单-校验验证码"
+
+  - method: POST
+    path: /devicex/screenOrderModeSendNormal
+    handler: DeviceXScreenOrderModeSendNormal
+    line: 188
+    service_method: DeviceXScreenOrderModeSendNormal
+    service_line: 2810
+    params: [{name: input, type: DeviceXScreenOrderModeSendNormalReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXScreenOrderModeSendNormal"]
+    notes: "设备点餐屏切换测试下单-切回正常"
+
+  - method: POST
+    path: /devicex/notifyCallBack
+    handler: DeviceXNotifyCallBack
+    line: 189
+    service_method: DeviceXNotifyCallBack
+    service_line: 2815
+    params: [{name: input, type: DeviceXNotifyCallBackReq, source: body}]
+    calls: ["dao.OrderDao.GetOrderByOrderNo", "device_service.Order.OrderPayCallBack", "device_service.Devicex.DeviceXOrderInfoPrint", "device_service.App.OrderCancel", "adyen_pay.AdyenPayClient.AbortTerminalCloudAPIClient"]
+    notes: "设备支付回调 httpCode非200间隔2s重复通知10次, 含NETS/Adyen/CCPP多种支付处理"
+
+  - method: POST
+    path: /devicex/cookEventReport
+    handler: DeviceXCookEventReport
+    line: 190
+    service_method: DeviceXCookEventReport
+    service_line: 2989
+    params: [{name: input, type: DeviceXCookEventReportReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXCookEventReport"]
+    notes: "炒制事件上报"
+
+  - method: POST
+    path: /devicex/orderInfoPrint
+    handler: DeviceXOrderInfoPrint
+    line: 191
+    service_method: DeviceXOrderInfoPrint
+    service_line: 2994
+    params: [{name: input, type: DeviceXOrderInfoPrintReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXOrderInfoPrint"]
+    notes: "打印小票信息"
+
+  - method: POST
+    path: /app/orderInfoPrint
+    handler: DeviceXOrderInfoPrint
+    line: 192
+    service_method: DeviceXOrderInfoPrint
+    service_line: 2994
+    params: [{name: input, type: DeviceXOrderInfoPrintReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXOrderInfoPrint"]
+    notes: "App复用-打印小票信息"
+
+  - method: POST
+    path: /devicex/getAdMaterial
+    handler: DeviceXGetAdMaterial
+    line: 193
+    service_method: DeviceXGetAdMaterial
+    service_line: 2999
+    params: [{name: input, type: DeviceXGetAdMaterialReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGetAdMaterial"]
+    notes: "点餐屏幕或者一体机获取广告"
+
+  - method: POST
+    path: /devicex/newAppUpgrade
+    handler: DeviceXNewAppUpgrade
+    line: 194
+    service_method: DeviceXNewAppUpgrade
+    service_line: 3009
+    params: [{name: input, type: DeviceXNewAppUpgradeReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXNewAppUpgrade"]
+    notes: "一体机程序软件升级, handler中使用dto.DeviceXNewAppUpgradeReqTemp兼容int/string DeviceId"
+
+  - method: POST
+    path: /devicenew/api/device_upgrade
+    handler: DeviceXNewAppUpgrade
+    line: 195
+    service_method: DeviceXNewAppUpgrade
+    service_line: 3009
+    params: [{name: input, type: DeviceXNewAppUpgradeReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXNewAppUpgrade"]
+    notes: "新设备升级路径复用"
+
+  - method: POST
+    path: /devicex/checkSystemPassword
+    handler: DeviceXCheckSystemPassword
+    line: 196
+    service_method: DeviceXCheckSystemPassword
+    service_line: 3014
+    params: [{name: input, type: DeviceXCheckSystemPasswordReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXCheckSystemPassword"]
+    notes: "设置页面校验密码"
+
+  - method: POST
+    path: /devicex/getPreheatPlan
+    handler: DeviceXGetPreheatPlan
+    line: 197
+    service_method: DeviceXGetPreheatPlan
+    service_line: 3019
+    params: [{name: input, type: DeviceXGetPreheatPlanReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGetPreheatPlan"]
+    notes: "查询当天的设备预热计划"
+
+  - method: POST
+    path: /devicex/getTemperatureList
+    handler: DeviceXGetTemperatureList
+    line: 198
+    service_method: DeviceXGetTemperatureList
+    service_line: 3024
+    params: [{name: input, type: DeviceXGetTemperatureListReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGetTemperatureList"]
+    notes: "查询设备温度曲线"
+
+  - method: POST
+    path: /devicex/preheatPlanCallBack
+    handler: DeviceXPreheatPlanCallBack
+    line: 199
+    service_method: DeviceXPreheatPlanCallBack
+    service_line: 3029
+    params: [{name: input, type: DeviceXPreheatPlanCallBackReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXPreheatPlanCallBack"]
+    notes: "预热回调"
+
+  - method: POST
+    path: /devicex/errorOrderList
+    handler: DeviceXErrorOrderList
+    line: 200
+    service_method: DeviceXErrorOrderList
+    service_line: 3034
+    params: [{name: input, type: DeviceXErrorOrderListReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXErrorOrderList"]
+    notes: "查询半小时内的异常未处理的订单"
+
+  - method: POST
+    path: /devicex/initConfig
+    handler: DeviceXInitConfig
+    line: 201
+    service_method: DeviceXInitConfig
+    service_line: 3039
+    params: [{name: input, type: DeviceXInitConfigReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXInitConfig"]
+    notes: "获取设备配置"
+
+  - method: POST
+    path: /tallyman/initConfig
+    handler: DeviceXInitConfig
+    line: 202
+    service_method: DeviceXInitConfig
+    service_line: 3039
+    params: [{name: input, type: DeviceXInitConfigReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXInitConfig"]
+    notes: "理货员复用-获取设备配置"
+
+  - method: POST
+    path: /devicex/updatePointStatus
+    handler: DeviceXUpdatePointStatus
+    line: 203
+    service_method: DeviceXUpdatePointStatus
+    service_line: 3045
+    params: [{name: input, type: DeviceXUpdatePointStatusReq, source: body}]
+    calls: ["device_service.Tallyman.TallymanToolsPointStatusSwitch"]
+    notes: "修改点位状态, 内部转调TallymanToolsPointStatusSwitch"
+
+  - method: POST
+    path: /devicex/orderCookListReport
+    handler: DeviceXOrderCookListReport
+    line: 204
+    service_method: DeviceXOrderCookListReport
+    service_line: 3061
+    params: [{name: input, type: DeviceXOrderCookListReportReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXOrderCookListReport"]
+    notes: "取餐屏制作列表数据上报"
+
+  - method: POST
+    path: /devicex/checkTableware
+    handler: DeviceXCheckTableware
+    line: 205
+    service_method: DeviceXCheckTableware
+    service_line: 3066
+    params: [{name: input, type: DeviceXCheckTablewareReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXCheckTableware"]
+    notes: "检查餐具是否充足"
+
+  - method: POST
+    path: /devicex/getRecommendCommodity
+    handler: DeviceXGetRecommendCommodity
+    line: 206
+    service_method: DeviceXGetRecommendCommodity
+    service_line: 3072
+    params: [{name: input, type: DeviceXGetRecommendCommodityReq, source: body}]
+    calls: ["dao.DeviceDao.SearchDeviceScreenById", "device_service.Devicex.DeviceXGetRecommendCommodity"]
+    notes: "查询推荐商品, 先通过screenId获取pointId"
+
+  - method: POST
+    path: /devicex/getCommodityExtend
+    handler: DeviceXGetCommodityExtend
+    line: 207
+    service_method: DeviceXGetCommodityExtend
+    service_line: 3086
+    params: [{name: input, type: DeviceXGetCommodityExtendReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGetCommodityExtend"]
+    notes: "查询商品扩展信息"
+
+  - method: POST
+    path: /devicex/globalCodeSendVerify
+    handler: DeviceXGlobalCodeSendVerify
+    line: 208
+    service_method: DeviceXGlobalCodeSendVerify
+    service_line: 2805
+    params: [{name: input, type: DeviceXGlobalCodeSendVerifyReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGlobalCodeSendVerify"]
+    notes: "统一验证码-校验验证码"
+
+  - method: POST
+    path: /devicex/mQttCallBack
+    handler: DeviceXMQttCallBack
+    line: 209
+    service_method: DeviceXMQttCallBack
+    service_line: 3091
+    params: [{name: input, type: DeviceXMQttCallBackReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXMQttCallBack"]
+    notes: "设备接收到mqtt的callback"
+
+  - method: POST
+    path: /devicex/reportAllProduct
+    handler: DeviceXReportAllProduct
+    line: 210
+    service_method: DeviceXReportAllProduct
+    service_line: 3096
+    params: [{name: input, type: DeviceXReportAllProductReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXReportAllProduct"]
+    notes: "上报当前时间设备所有的商品信息-发生改变立即上报"
+
+  - method: POST
+    path: /devicex/getAdMaterialV2
+    handler: DeviceXGetAdMaterialV2
+    line: 211
+    service_method: DeviceXGetAdMaterialV2
+    service_line: 3004
+    params: [{name: input, type: DeviceXGetAdMaterialReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGetAdMaterialV2"]
+    notes: "点餐屏幕或者一体机获取广告-V2"
+
+  - method: POST
+    path: /devicex/reportClearanceStatus
+    handler: DeviceXReportClearanceStatus
+    line: 212
+    service_method: DeviceXReportClearanceStatus
+    service_line: 3101
+    params: [{name: input, type: DeviceXReportClearanceStatusReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXReportClearanceStatus"]
+    notes: "上报设备清仓结果"
+
+  - method: POST
+    path: /devicex/pointStatusSwitch
+    handler: DeviceXPointStatusSwitch
+    line: 213
+    service_method: DeviceXPointStatusSwitch
+    service_line: 3106
+    params: [{name: input, type: DeviceXPointStatusSwitchReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXPointStatusSwitch"]
+    notes: "设置页面-暂停营业-恢复营业"
+
+  - method: POST
+    path: /devicex/signaling/ack
+    handler: DeviceSignalingAck
+    line: 214
+    service_method: DeviceSignalingAck
+    service_line: 3111
+    params: [{name: input, type: DeviceSignalingAckReq, source: body}]
+    calls: ["device_service.Devicex.DeviceSignalingAck"]
+    notes: "运维信令ack"
+
+  - method: POST
+    path: /devicex/adyenTerminalDiagnosis
+    handler: DeviceXAdyenTerminalDiagnosis
+    line: 215
+    service_method: DeviceXAdyenTerminalDiagnosis
+    service_line: 3117
+    params: [{name: input, type: DeviceXAdyenTerminalDiagnosisReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXAdyenTerminalDiagnosis"]
+    notes: "adyen支付查询POS机是否在线"
+
+  - method: POST
+    path: /devicex/adyenTransactionStatus
+    handler: DeviceXAdyenTransactionStatus
+    line: 216
+    service_method: DeviceXAdyenTransactionStatus
+    service_line: 3122
+    params: [{name: input, type: DeviceXAdyenTransactionStatusReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXAdyenTransactionStatus"]
+    notes: "adyen支付查询POS机是否启动"
+
+  - method: POST
+    path: /devicex/orderCompletePhone
+    handler: DeviceXOrderCompletePhone
+    line: 217
+    service_method: DeviceXOrderCompletePhone
+    service_line: 3127
+    params: [{name: input, type: DeviceXOrderCompletePhoneReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXOrderCompletePhone"]
+    notes: "订单补充手机号"
+
+  - method: POST
+    path: /app/orderCompletePhone
+    handler: DeviceXOrderCompletePhone
+    line: 218
+    service_method: DeviceXOrderCompletePhone
+    service_line: 3127
+    params: [{name: input, type: DeviceXOrderCompletePhoneReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXOrderCompletePhone"]
+    notes: "App复用-订单补充手机号"
+
+  - method: POST
+    path: /devicex/searchOrderProductByMappingCode
+    handler: DeviceXSearchOrderProductByMappingCode
+    line: 219
+    service_method: DeviceXSearchOrderProductByMappingCode
+    service_line: 3132
+    params: [{name: input, type: DeviceXSearchOrderProductByMappingCodeReq, source: body}]
+    calls: ["dao.OrderDao.GetOrderProductListByMappingCode", "dao.OrderDao.GetOrderByOrderNo", "dao.Inventory.FindInventoryShelfList"]
+    notes: "查询包裹餐盒信息, 含复杂的库存/货道/工艺逻辑"
+
+  - method: POST
+    path: /devicex/storageBoxReport
+    handler: DeviceXStorageBoxReport
+    line: 220
+    service_method: DeviceXStorageBoxReport
+    service_line: 3389
+    params: [{name: input, type: DeviceXStorageBoxReportReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXStorageBoxReport"]
+    notes: "丰巢柜数据上报"
+
+  - method: POST
+    path: /devicex/containerNew
+    handler: DeviceXContainerNew
+    line: 221
+    service_method: DeviceXContainerNew
+    service_line: 3394
+    params: [{name: input, type: DeviceXContainerReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXContainerNew"]
+    notes: "获取货道配置-新版"
+
+  - method: POST
+    path: /devicex/getOrderNoByPickUpCode
+    handler: DeviceXGetOrderNoByPickUpCode
+    line: 222
+    service_method: DeviceXGetOrderNoByPickUpCode
+    service_line: 3399
+    params: [{name: input, type: DeviceXGetOrderNoByPickUpCodeReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXGetOrderNoByPickUpCode"]
+    notes: "Xmini通过取餐号查询订单-24小时内"
+
+  - method: POST
+    path: /devicex/pushDiscardBox
+    handler: DeviceXPushDiscardBox
+    line: 223
+    service_method: DeviceXPushDiscardBox
+    service_line: 3404
+    params: [{name: input, type: DeviceXPushDiscardBoxReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXPushDiscardBox"]
+    notes: "推出废弃餐盒"
+
+  - method: POST
+    path: /devicex/syncShelfStock
+    handler: DeviceXSyncShelfStock
+    line: 224
+    service_method: DeviceXSyncShelfStock
+    service_line: 3409
+    params: [{name: input, type: DeviceXSyncShelfStockReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXSyncShelfStock"]
+    notes: "根据设备id获取货道库存"
+
+  - method: POST
+    path: /devicex/orderProductStockReport
+    handler: DeviceXOrderProductStockReport
+    line: 225
+    service_method: DeviceXOrderProductStockReport
+    service_line: 3414
+    params: [{name: input, type: DeviceXOrderProductStockReportReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXOrderProductStockReport"]
+    notes: "订单商品库存取走上报"
+
+  - method: POST
+    path: /devicex/upgradeResultReport
+    handler: DeviceXUpgradeResultReport
+    line: 226
+    service_method: DeviceXUpgradeResultReport
+    service_line: 3419
+    params: [{name: input, type: DeviceXUpgradeResultReportReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXUpgradeResultReport"]
+    notes: "上报设备升级结果"
+
+  - method: POST
+    path: /devicex/devicexTrial
+    handler: DeviceXTrial
+    line: 227
+    service_method: DeviceXTrial
+    service_line: 3424
+    params: [{name: input, type: DeviceXCreateOrderReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXTrial"]
+    notes: "试算"
+
+  - method: POST
+    path: /devicex/boxCheck
+    handler: DeviceXBoxCheck
+    line: 228
+    service_method: DeviceXBoxCheck
+    service_line: 3429
+    params: [{name: input, type: DeviceXBoxCheckReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXBoxCheck"]
+    notes: "设备商品有效期识别 请求失败不处理"
+
+  - method: POST
+    path: /devicex/searchOrderProductForDevice
+    handler: DeviceXSearchOrderProductForDevice
+    line: 229
+    service_method: DeviceXSearchOrderProductForDevice
+    service_line: 3435
+    params: [{name: input, type: DeviceXSearchOrderProductForDeviceReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXSearchOrderProductForDevice"]
+    notes: "聚合点位查询订单商品列表"
+
+  - method: POST
+    path: /devicex/sessionReport
+    handler: DeviceSessionReport
+    line: 230
+    service_method: DeviceSessionReport
+    service_line: 3440
+    params: [{name: input, type: DeviceSessionReportReq, source: body}]
+    calls: ["device_service.Devicex.DeviceSessionReport"]
+    notes: "点餐屏 菜单session上报"
+
+  - method: POST
+    path: /app/sessionReport
+    handler: DeviceSessionReport
+    line: 231
+    service_method: DeviceSessionReport
+    service_line: 3440
+    params: [{name: input, type: DeviceSessionReportReq, source: body}]
+    calls: ["device_service.Devicex.DeviceSessionReport"]
+    notes: "App复用-菜单session上报"
+
+  - method: POST
+    path: /devicex/queryBeverageServingStatus
+    handler: DeviceXQueryBeverageServingStatus
+    line: 232
+    service_method: DeviceXQueryBeverageServingStatus
+    service_line: 3446
+    params: [{name: input, type: DeviceXQueryServingStatusReq, source: body}]
+    calls: ["device_service.Devicex.DeviceXQueryBeverageServingStatus"]
+    notes: "点餐屏查询饮料柜出餐状态"

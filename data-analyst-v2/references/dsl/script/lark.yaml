@@ -1,0 +1,360 @@
+source_file: app/subcmd/scripts/lark.go
+line_count: 2355
+functions:
+  - name: SendReport.SyncLarkUserInfo
+    line: 42
+    params: []
+    returns: ["error"]
+    logic: "每日同步Lark用户信息: 调用AdminLarkUserSync, 失败发Lark告警"
+    dao_calls: []
+    service_calls: ["device_service.Admin.AdminLarkUserSync", "lark.AlertNoticeDevelop"]
+    notes: ""
+
+  - name: SendOrder.SyncLarkApprovalList
+    line: 56
+    params: ["approvalType int32", "startTimeStr string"]
+    returns: ["error"]
+    logic: |
+      每5分钟同步Lark审批列表:
+      1. 根据环境获取审批码列表(prd-sg/qa)
+      2. 遍历审批码→获取审批实例ID→过滤已存在记录
+      3. 获取审批详情(发起人/状态/表单数据)
+      4. 批量创建审批记录到lark_approval表
+    dao_calls:
+      - "dao.AdminDao.GetLarkUserMap"
+      - "dao.LarkDao.GetLarkApprovalMap"
+      - "dao.LarkDao.CreateLarkApproval"
+    service_calls: ["lark.GetApprovalInstanceIds", "lark.GetApprovalInstanceDetail"]
+    notes: "approvalType: 0=全部, 1=商品上架, 2=点位"
+
+  - name: SendOrder.CheckLarkApprovalStatus
+    line: 197
+    params: []
+    returns: ["error"]
+    logic: |
+      每1分钟检查Lark审批状态:
+      1. 获取审批中列表
+      2. 逐个获取详情→计算最后操作时间
+      3. 如有更新→调用handleLarkApproval处理
+      4. 更新审批信息(状态/表单/任务列表)
+    dao_calls:
+      - "dao.LarkDao.GetLarkApprovalListByStatus"
+      - "dao.LarkDao.UpdateLarkApproval"
+    service_calls: ["lark.GetApprovalInstanceDetail", "handleLarkApproval"]
+    notes: ""
+
+  - name: handleLarkApproval
+    line: 260
+    params: ["ctx *qms.Context", "approval *model.LarkApproval"]
+    returns: ["error"]
+    logic: "处理Lark审批: 防并发(SetNx 300秒)→按审批类型分发(商品上架/点位)"
+    dao_calls: []
+    service_calls: ["cache.SetNx", "cache.DelNx", "handleCommodityApproval", "handlePointApproval"]
+    notes: ""
+
+  - name: handleCommodityApproval
+    line: 280
+    params: ["ctx *qms.Context", "approval *model.LarkApproval"]
+    returns: ["error"]
+    logic: "处理商品上架审批: 当前代码直接return, 全部逻辑被注释"
+    dao_calls: []
+    service_calls: []
+    notes: "功能已禁用"
+
+  - name: handlePointApproval
+    line: 421
+    params: ["ctx *qms.Context", "approval *model.LarkApproval"]
+    returns: ["error"]
+    logic: |
+      处理点位审批(核心, ~750行):
+      1. 非审批中/已审批/已撤回→删除点位并告警
+      2. 获取点位类型字典→解析表单数据
+      3. 文件转存到OSS(图片/视频/合同/补货路线图)
+      4. 自动创建点位(名称/地址/营业时间/税率/清真类型)
+      5. 获取/更新点位信息和扩展信息(类型/BD/运营费/租金/水电/联系人)
+      6. 处理审批节点:
+         - upload contract: AI合同对比→写评论
+         - confirm opening time: 健康食品上架通知
+         - confirm estimated installation date: 安装中
+         - equipment installation: 待开业→绑定设备/POS机
+      7. 更新点位开业状态(审核中→安装中→待开业→开业中)
+      8. 开业前24h: 自动推荐最近补货车辆
+      9. 绑定设备后: 设置支付方式/调料柜位置/删除旧菜单/同步设备信息
+      10. 保存车辆类型限制
+      11. 绑定投资商
+      12. 绑定菜单价格策略(盒菜/饮料/甜品/调料/小吃)
+      13. 审批完成: 核查缺少信息(广告/扩展/菜单)
+      14. 保存补货路线图
+    dao_calls:
+      - "dao.SysDictDao.GetSysDictList"
+      - "dao.AdminDao.SearchPointByName"
+      - "dao.PointDao.GetPointExtInfo"
+      - "dao.PointDao.SavePointExtInfo"
+      - "dao.AdminDao.UpdatePointInfoByMap"
+      - "dao.AdminDao.GetAdPointList"
+      - "dao.AdminDao.GetLarkUserBDSales"
+      - "dao.FenJianCarDao.GetPointListByCentralKitchenCarPoint"
+      - "dao.FenJianCarDao.GetCarListByCentralKitchenCarPoint"
+      - "dao.Commodity.DeleteMenu"
+      - "dao.Commodity.UpdateMenuInfo"
+      - "dao.DeviceDao.UpdateDevice"
+      - "dao.DeviceDao.UpdateDeviceExt"
+    service_calls:
+      - "device_service.Admin.AdminPointInfoSave"
+      - "device_service.Admin.AdminPointInfoSearch"
+      - "device_service.Admin.AdminMenuPriceStrategyBind"
+      - "device_service.Admin.AdminMenuRestrictionSave"
+      - "device_service.Push.SendPreOpenPointMessageToFranchisee"
+      - "lark.AlertNoticeDevelop"
+      - "lark.CreateApprovalComment"
+      - "google_map.GetLatLngByAddress"
+      - "cache.SetNx"
+      - "cache.PointGeo.GeoDistBetweenPoint"
+      - "pointBindDevicePos"
+      - "pointBindFranchisee"
+      - "compareContract"
+    notes: "核心点位审批自动化流程"
+
+  - name: getPointMainPriceStrategyId
+    line: 1171
+    params: ["ctx *qms.Context", "pointId int32"]
+    returns: ["strategyId int32", "err error"]
+    logic: |
+      获取点位盒菜价格策略ID:
+      1. 获取所有盒菜价格策略
+      2. 根据点位类型确定基础价格(8/19/22/23→+$0.50, 17/12/3→+$1.00, 24→+$2.00, 20→+$2.50)
+      3. 叠加租金水电费: <=200不增加, <=500额外+$0.5, >500额外+$1
+      4. 从策略列表中匹配价格
+    dao_calls: ["dao.AdminDao.GetPriceStrategyListByCommodityType", "dao.PointDao.GetPointExtInfo"]
+    service_calls: []
+    notes: "定价逻辑: 点位类型+租金水电费成本"
+
+  - name: pointBindFranchisee
+    line: 1234
+    params: ["ctx *qms.Context", "pointInfo *proto.AdminPointInfoSearchData", "approval *model.LarkApproval"]
+    returns: ["investorId int32", "err error"]
+    logic: |
+      点位绑定投资商:
+      1. new franchisee→创建新投资商
+      2. existing franchisee→按名称查找
+      3. 默认→使用AIKIT投资商
+      4. 绑定投资商(开业日期+2天开始, 1年有效期)
+      5. 设置点位补货时间(从审批表单解析)
+    dao_calls:
+      - "dao.AdminDao.GetAdminUserInvestorByName"
+      - "dao.BIDao.UpdateDeliveryPointRestrictionsDetail"
+    service_calls:
+      - "device_service.Admin.AdminUserInvestorSave"
+      - "device_service.Admin.AdminInvestorNewPointSave"
+    notes: ""
+
+  - name: pointBindDevicePos
+    line: 1382
+    params: ["ctx *qms.Context", "pointInfo *proto.AdminPointInfoSearchData", "approval *model.LarkApproval"]
+    returns: ["deviceId int32", "err error"]
+    logic: |
+      点位绑定设备和POS机:
+      1. 获取设备信息→校验是否已绑定其他点位
+      2. 创建设备扩展(不存在时)
+      3. 设置默认运营费(X1.3=1600/月, Xmini/X1.5=1400/月)
+      4. 绑定调料柜货道
+      5. 绑定POS机SN码
+    dao_calls:
+      - "dao.DeviceDao.GetDeviceInfo"
+      - "dao.DeviceDao.GetAddDeviceExt"
+      - "dao.PointDao.SavePointExtInfo"
+      - "dao.DeviceDao.UpdateDevice"
+    service_calls: ["BindDeviceSpiceCabinet"]
+    notes: ""
+
+  - name: BindDeviceSpiceCabinet
+    line: 1458
+    params: ["ctx *qms.Context", "deviceId int32"]
+    returns: ["error"]
+    logic: |
+      绑定设备调料柜货道(当前直接return nil):
+      1. 获取设备信息→获取同模板参考设备
+      2. 对比内置/外置调料柜货道配置
+      3. 参考设备的货道菜品绑定复制到新设备
+    dao_calls:
+      - "dao.DeviceDao.GetDeviceInfo"
+      - "dao.DeviceDao.GetDeviceListByTmpId"
+      - "dao.DeviceDao.BatchGetContainerByDeviceId"
+      - "dao.Inventory.BatchGetInventoryShelfByDeviceId"
+      - "dao.Inventory.InventoryShelfBindCommodityId"
+    service_calls: []
+    notes: "功能已禁用(第一行return nil)"
+
+  - name: SendNewPointMessageToFranchisee
+    line: 1568
+    params: ["ctx *qms.Context"]
+    returns: ["error"]
+    logic: "创建点位后发送新点位消息给加盟商: 获取投资商列表→过滤订阅者→Expo推送"
+    dao_calls: ["dao.AdminDao.GetAllInvestorList"]
+    service_calls: ["expo.SendMessageToMerchants"]
+    notes: ""
+
+  - name: sendPointEmailToFranchisee
+    line: 1585
+    params: ["ctx *qms.Context", "approval *model.LarkApproval"]
+    returns: ["error"]
+    logic: "创建点位后发送邮件给加盟商: 获取邮件模板→遍历投资商→发送邮件"
+    dao_calls:
+      - "dao.EmailDao.GetEmailTemplateByCode"
+      - "dao.AdminDao.GetAllInvestorList"
+    service_calls: ["appHttp.GetFileContentFromURL", "send_message.SendEmailByTemplate"]
+    notes: "模板code=100000000004754, 仅SerialNumber>=202509120014"
+
+  - name: showInvestor
+    line: 1653
+    params: ["formatData *model.PointApprovalFormData", "approval *model.LarkApproval", "taskList []*larkapproval.InstanceTask", "oldIsShowInvestor int32"]
+    returns: ["isShowInvestor int32"]
+    logic: "判断点位是否对投资商展示: 加盟商已选→不展示; Eric审批节点选择不开放→关闭"
+    dao_calls: []
+    service_calls: []
+    notes: "Eric的larkUid=d6ddf144"
+
+  - name: BatchUploadFileToOss
+    line: 1688
+    params: ["ctx *qms.Context", "filePathList []string", "filePre string"]
+    returns: ["fileOssList []string", "err error"]
+    logic: "批量上传文件到OSS"
+    dao_calls: []
+    service_calls: ["UploadFileToOss"]
+    notes: ""
+
+  - name: UploadFileToOss
+    line: 1705
+    params: ["ctx *qms.Context", "fileUrl string", "filePre string"]
+    returns: ["string", "error"]
+    logic: "从URL下载文件→获取扩展名→MD5命名→上传到OSS"
+    dao_calls: []
+    service_calls: ["http.UploadFile"]
+    notes: ""
+
+  - name: SendOrder.CheckFranchiseePointList
+    line: 1754
+    params: []
+    returns: ["error"]
+    logic: |
+      每30分钟校验加盟商点位列表:
+      1. 获取待开业点位→到开业时间更新为开业中(is_monitor=1)
+      2. 获取可选点位列表→加盟商未选择+到开业时间→关闭展示
+    dao_calls:
+      - "dao.PointDao.GetPointListByOpenStatus"
+      - "dao.PointDao.GetPointExtList"
+      - "dao.AdminDao.UpdatePointInfoByMap"
+      - "dao.LarkDao.GetSelectablePointList"
+    service_calls: []
+    notes: ""
+
+  - name: SendOrder.TempHandlePointApproval
+    line: 1822
+    params: []
+    returns: ["error"]
+    logic: |
+      临时处理点位审批(仅执行一次):
+      1. 获取Lark用户/老审批/新审批映射
+      2. 遍历老审批中不在新审批的记录
+      3. 获取审批详情→转换表单数据→创建lark_approval记录
+    dao_calls:
+      - "dao.AdminDao.GetLarkUserMap"
+      - "dao.PointApprovalDao.GetAllPointApprovalMap"
+      - "dao.LarkDao.GetAllLarkApprovalMap"
+      - "dao.LarkDao.CreateLarkApproval"
+    service_calls: ["lark.GetApprovalInstanceDetail"]
+    notes: "数据迁移脚本"
+
+  - name: contractComparisonResult (struct)
+    line: 1982
+    params: []
+    returns: []
+    logic: "合同对比结果结构: Primary(租赁条款/商业条款/终止条款), Difference, Risk, Summary"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: extractionResult (struct)
+    line: 2016
+    params: []
+    returns: []
+    logic: "第一阶段提取结果: is_our_template, rent, utilities, gto, notification_period"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: analyzeContract
+    line: 2025
+    params: ["ctx context.Context", "standardURL string", "reviewURL string"]
+    returns: ["*contractComparisonResult", "error"]
+    logic: |
+      调用Gemini AI分析合同(两阶段):
+      1. 阶段1: 提取信息+判断模板类型(是否为我方标准模板)
+      2. 非我方模板→直接返回提取信息
+      3. 我方模板→阶段2: 与标准模板对比分析差异和风险
+    dao_calls: []
+    service_calls: ["gemini.GetClient().GenerateContentWithFile"]
+    notes: ""
+
+  - name: buildExtractionPrompt
+    line: 2081
+    params: []
+    returns: ["string"]
+    logic: "构建第一阶段提取提示词: 判断模板类型+提取租金/水电费/GTO/终止通知期"
+    dao_calls: []
+    service_calls: []
+    notes: "检查标题是否包含INSTACHEF MACHINE"
+
+  - name: getExtractionSchema
+    line: 2125
+    params: []
+    returns: ["map[string]interface{}"]
+    logic: "返回第一阶段JSON Schema"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: formatExtractionForComparison
+    line: 2155
+    params: ["extracted *extractionResult"]
+    returns: ["string"]
+    logic: "将提取结果格式化为文本"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: buildResultFromExtraction
+    line: 2169
+    params: ["extracted *extractionResult"]
+    returns: ["*contractComparisonResult"]
+    logic: "第三方模板: 将提取结果转换为最终结果(不进行对比)"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: buildComparisonPrompt
+    line: 2204
+    params: ["extractedInfo string"]
+    returns: ["string"]
+    logic: "构建第二阶段对比提示词: 差异定义(填空白!=差异, 修改条款=差异)"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: getResponseSchema
+    line: 2218
+    params: []
+    returns: ["map[string]interface{}"]
+    logic: "返回Gemini响应JSON Schema"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: compareContract
+    line: 2322
+    params: ["ctx context.Context", "standardURL string", "reviewURL string"]
+    returns: ["string", "error"]
+    logic: "对比两份合同: 调用analyzeContract→格式化为纯文本(商业条款/终止条款/风险提示)"
+    dao_calls: []
+    service_calls: ["analyzeContract"]
+    notes: ""

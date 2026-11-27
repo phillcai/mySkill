@@ -1,0 +1,32 @@
+service_file: virtual.go
+package: fenjian
+description: 分拣虚拟车辆相关-父车回库判断
+
+structs: []
+
+variables: []
+
+methods:
+
+  - name: FenJianCarVirtualFatherCreateCallback
+    line: 10
+    receiver: "*CarService"
+    params: [ctx *qms.Context, batchNo string, fatherCarId int32, taskId int32]
+    returns: []
+    logic: >
+      判断父车是否需要生成回库任务。
+      ⚠️ 函数开头直接 return，后续逻辑不会执行（已禁用）。
+      原逻辑：
+      1) 查父车信息和子虚拟车ID列表。
+      2) 获取虚拟车车上货架(CarFrameStateInCar)→查商品库存。
+      3) 总库存=0→不需回库，直接返回。
+      4) 查所有车辆(含父车和虚拟车)的任务列表(GetCentralKitchenCarTasksIndexList)。
+      5) 排除当前 taskId，统计补盒任务(CarTaskTypeAddBox)和补货任务(CarTaskTypePointReplenish)数。
+      6) 无其他任务(taskNum=0)→生成回库任务(DriverAddCarCallBackTask)。
+    deps:
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+      - dao.FenJianCarDao.GetCentralKitchenVirtualCarById
+      - dao.FenJianCarDao.GetCentralKitchenCarFrameByCarIds
+      - dao.FenJianCarDao.GetCentralKitchenFrameStock
+      - dao.FenJianCarDao.GetCentralKitchenCarTasksIndexList
+      - dao.FenJianCarDao.DriverAddCarCallBackTask

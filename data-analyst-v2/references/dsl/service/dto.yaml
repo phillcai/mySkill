@@ -1,0 +1,15 @@
+service_file: dto.go
+package: device_service
+description: 设备路由器信息DTO
+
+structs:
+
+  - name: DeviceRouterInfoValue
+    note: 路由器信息上报数据结构
+    fields:
+      - {name: SN, type: string, json: sn}
+      - {name: ICCID, type: string, json: iccid}
+      - {name: SimType, type: int32, json: simType}
+      - {name: WiFiPassword, type: string, json: wifiPassword}
+      - {name: SimCardSignal, type: string, json: simCardSignal}
+      - {name: RouterType, type: int32, json: routerType}

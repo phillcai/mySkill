@@ -1,0 +1,4347 @@
+source_file: dao/order.go
+line_count: 3521
+methods:
+  - name: BatchGetOrderProductRefundStatus
+    line: 33
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]int32"
+      - type: error
+    sql: |
+      SELECT * FROM order_product_ext WHERE order_product_id IN (?)
+    sql_type: SELECT
+    table: order_product_ext
+    conditions:
+      - "order_product_id IN (?)"
+    notes: "查询退款状态: 1退款中 2已退款 3申请中。还有两个子查询见下方"
+
+  - name: BatchGetOrderProductRefundStatus_sub1
+    line: 40
+    receiver: "*Order"
+    params: []
+    returns: []
+    sql: |
+      SELECT * FROM order_refund WHERE order_no = ? AND status = ?
+    sql_type: SELECT
+    table: order_refund
+    conditions:
+      - "order_no = ?"
+      - "status = ? (constconfig.OrderRefundStatusDoing)"
+    notes: "BatchGetOrderProductRefundStatus 内部子查询: 查退款中的记录"
+
+  - name: BatchGetOrderProductRefundStatus_sub2
+    line: 59
+    receiver: "*Order"
+    params: []
+    returns: []
+    sql: |
+      SELECT * FROM order_refund_apply WHERE order_no = ? AND status IN (?)
+    sql_type: SELECT
+    table: order_refund_apply
+    conditions:
+      - "order_no = ?"
+      - "status IN (Pending, Checking, Approved, Refunding, Refunded, Finished)"
+    notes: "BatchGetOrderProductRefundStatus 内部子查询: 查退款申请中的记录"
+
+  - name: BatchGetOrderProductRefundStatusWithoutApply
+    line: 85
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]int32"
+      - type: error
+    sql: |
+      SELECT * FROM order_product_ext WHERE order_product_id IN (?)
+    sql_type: SELECT
+    table: order_product_ext
+    conditions:
+      - "order_product_id IN (?)"
+    notes: "不含退款申请单的退款状态查询。还查 order_refund WHERE order_no=? AND status=?(Doing)"
+
+  - name: GetOrderListByPhoneAndSource
+    line: 113
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: phone
+        type: string
+      - name: source
+        type: int32
+      - name: status
+        type: "[]int32"
+      - name: deviceId
+        type: int32
+      - name: beginTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE phone = ? AND status IN (?) AND source = ? AND device_id = ? AND create_time >= ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "phone = ?"
+      - "status IN (?)"
+      - "source = ?"
+      - "device_id = ?"
+      - "create_time >= ? (默认 now-24h)"
+    notes: "查询用户已支付的订单数"
+
+  - name: GetOrderNoByCommodity
+    line: 125
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceIds
+        type: "[]int32"
+      - name: commodityMap
+        type: "map[int32]int32"
+      - name: beginTime
+        type: string
+    returns:
+      - type: "[]string"
+      - type: error
+    sql: |
+      -- 第一步
+      SELECT * FROM order_create_product WHERE device_id IN (?) AND create_time >= ? AND commodity_id = ? AND qty = ?
+      -- 第二步
+      SELECT * FROM order_create_product WHERE order_no IN (?)
+    sql_type: SELECT
+    table: order_create_product
+    conditions:
+      - "device_id IN (?)"
+      - "create_time >= ? (默认 now-24h)"
+      - "commodity_id = ?"
+      - "qty = ?"
+    notes: "通过菜品查询订单号，Go层做map比对过滤"
+
+  - name: GetOrderNumByUserId
+    line: 174
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userId
+        type: int64
+    returns:
+      - type: int64
+    sql: |
+      SELECT COUNT(*) FROM `order` WHERE user_id = ? AND status NOT IN (0, -3, -4)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "user_id = ?"
+      - "status NOT IN (0, -3, -4)"
+    notes: "查询用户已支付的订单数"
+
+  - name: GetFirstOrderInfo
+    line: 183
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: startDate
+        type: string
+    returns:
+      - type: "*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE point_id = ? AND status NOT IN (0, -3, -4) AND create_time >= ? LIMIT 1
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "point_id = ?"
+      - "status NOT IN (0, -3, -4)"
+      - "create_time >= ?"
+    notes: "查第一条有效订单"
+
+  - name: GetOrderNowNeedPackingNum
+    line: 192
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: int32
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND create_time >= ? AND status > 0 AND error_num = 0
+        AND cook_state >= 0 AND cook_state < 11 AND commodity_type IN (1,2)
+        AND save_shelf_id > 0 AND locked_state = 1
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "create_time >= now()-6h"
+      - "status > 0"
+      - "error_num = 0"
+      - "cook_state >= 0 AND cook_state < 11"
+      - "commodity_type IN (1,2)"
+      - "save_shelf_id > 0"
+      - "locked_state = 1"
+    notes: "获取当前设备已下单的订单需要的包裹数，Go层统计mapping_code去重"
+
+  - name: GetOrderProductListByCookStateAndErrorNum
+    line: 209
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT a.* FROM order_product AS a
+      LEFT JOIN order_ext AS c ON a.order_no = c.order_no
+      WHERE (
+        (a.create_time > ? AND a.create_time < ? AND c.is_booked = 0)
+        OR
+        (a.create_time > ? AND a.create_time < ? AND c.is_booked = 1 AND c.book_start_time > ?)
+      )
+      AND a.cook_state = 2 AND a.error_num != 0 AND a.source = 0
+      AND a.has_agreement = 0 AND a.error_time <= ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "JOIN order_ext ON order_no"
+      - "cook_state = 2"
+      - "error_num != 0"
+      - "source = 0"
+      - "has_agreement = 0"
+    notes: "获取异常空取的商品"
+
+  - name: GetTakeSuccessOrder
+    line: 225
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE status = ? AND take_time >= ? AND take_time <= ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "status = ? (OrderStatusFinish)"
+      - "take_time >= ?"
+      - "take_time <= ?"
+    notes: "获取订单完成1小时后的订单"
+
+  - name: IsDeviceLastOrder
+    line: 233
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: orderId
+        type: int
+    returns:
+      - type: bool
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND id > ? LIMIT 1
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "id > ?"
+    notes: "判断是否为设备最后一个订单"
+
+  - name: GetPickUpCodeExist
+    line: 245
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: code
+        type: int64
+      - name: fatherId
+        type: int32
+    returns:
+      - type: string
+    sql: ""
+    sql_type: REDIS
+    table: ""
+    conditions: []
+    notes: "Redis GET 取餐码是否存在"
+
+  - name: AddPickUpCodeLock
+    line: 254
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: code
+        type: int64
+      - name: orderNo
+        type: string
+      - name: fatherId
+        type: int32
+    returns:
+      - type: bool
+    sql: ""
+    sql_type: REDIS
+    table: ""
+    conditions: []
+    notes: "Redis SETNX 新增取餐码锁, 48h TTL"
+
+  - name: DeletePickUpCodeLock
+    line: 263
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: code
+        type: int64
+      - name: fatherId
+        type: int32
+    returns:
+      - type: int64
+    sql: ""
+    sql_type: REDIS
+    table: ""
+    conditions: []
+    notes: "Redis DEL 删除取餐码锁"
+
+  - name: GetOrderPickUpCodeByDeviceId
+    line: 271
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: orderNo
+        type: string
+    returns:
+      - type: int64
+    sql: ""
+    sql_type: REDIS
+    table: ""
+    conditions: []
+    notes: "Redis SETNX 循环生成取餐码, 48h TTL, 失败时回退到DB查询"
+
+  - name: GetOrderPickUpCodeByPointId
+    line: 293
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: orderNo
+        type: string
+    returns:
+      - type: int64
+    sql: ""
+    sql_type: REDIS
+    table: ""
+    conditions: []
+    notes: "Redis SETNX 按点位循环生成取餐码"
+
+  - name: GetOrderPickUpCodeByOrderAndPointId
+    line: 315
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: code
+        type: int
+    returns:
+      - type: int64
+    sql: |
+      SELECT pickup_code FROM `order` WHERE point_id = ? AND create_time >= ? AND pay_time > '2020-01-01'
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "point_id = ?"
+      - "create_time >= now()-2d"
+      - "pay_time > '2020-01-01'"
+    notes: "从DB查已用取餐码避免重复"
+
+  - name: GetOrderNoByPickupCode
+    line: 339
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: code
+        type: int
+    returns:
+      - type: string
+    sql: |
+      SELECT order_no FROM `order`
+      WHERE device_id = ? AND create_time >= ? AND pay_time > '2020-01-01' AND pickup_code = ?
+      ORDER BY id DESC LIMIT 1
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "create_time >= now()-49h"
+      - "pay_time > '2020-01-01'"
+      - "pickup_code = ?"
+    notes: "先查Redis, 未命中查DB, ORDER BY id DESC"
+
+  - name: GetOrderNoByPickupCodeAndPointId
+    line: 362
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: code
+        type: int
+    returns:
+      - type: string
+    sql: |
+      SELECT order_no FROM `order`
+      WHERE point_id = ? AND create_time >= ? AND pay_time > '2020-01-01' AND pickup_code = ?
+      ORDER BY id DESC LIMIT 1
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "point_id = ?"
+      - "create_time >= now()-49h"
+      - "pay_time > '2020-01-01'"
+      - "pickup_code = ?"
+    notes: "按点位查取餐码对应订单号"
+
+  - name: BatchGetOrderNoByPickupCode
+    line: 380
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: code
+        type: int64
+      - name: limit
+        type: int
+    returns:
+      - type: "[]*model.Order"
+    sql: |
+      SELECT * FROM `order`
+      WHERE device_id = ? AND create_time >= ? AND pay_time > '2020-01-01' AND pickup_code = ?
+      ORDER BY id DESC LIMIT ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "create_time >= now()-24h"
+      - "pay_time > '2020-01-01'"
+      - "pickup_code = ?"
+    notes: "批量查找取餐码"
+
+  - name: GetOrderPickUpCodeByOrder
+    line: 389
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: code
+        type: int
+    returns:
+      - type: int64
+    sql: |
+      SELECT pickup_code FROM `order` WHERE device_id = ? AND create_time >= ? AND pay_time > '2020-01-01'
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "create_time >= now()-2d"
+      - "pay_time > '2020-01-01'"
+    notes: "查已用取餐码避免重复(按设备)"
+
+  - name: TakeawayInsertOrder
+    line: 414
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: order
+        type: "*model.Order"
+      - name: orderProductList
+        type: "[]*model.OrderProduct"
+      - name: booked
+        type: "*model.BookedInfo"
+      - name: ticketId
+        type: int64
+      - name: orderCreateProduct
+        type: "[]*model.OrderCreateProduct"
+      - name: giftCardList
+        type: "[]*model.GiftCardUser"
+      - name: giftCardUseList
+        type: "[]*model.GiftCardUseOrder"
+      - name: activityOrderLog
+        type: "*model.ActivityOrderLog"
+    returns:
+      - type: error
+    sql: |
+      -- 事务内:
+      INSERT INTO `order` (...)
+      INSERT INTO order_product (...)
+      INSERT INTO booked_info (...)
+      INSERT INTO order_create_product (...)  -- if len > 0
+      UPDATE ticket_user SET order_no=?, status=?, use_time=? WHERE id=?  -- if ticketId>0
+      INSERT INTO gift_card_use_order (...)  -- if len > 0
+      UPDATE gift_card_user SET status=?, remain_price=?, update_time=? WHERE id=?  -- for each
+      INSERT INTO activity_order_log (...)  -- if activityId>0
+    sql_type: INSERT
+    table: order
+    conditions: []
+    notes: "外卖来源创建系统订单, 事务"
+
+  - name: InsertOrder
+    line: 468
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: order
+        type: "*model.Order"
+      - name: orderProductList
+        type: "[]*model.OrderProduct"
+      - name: booked
+        type: "*model.BookedInfo"
+      - name: ticketId
+        type: int64
+      - name: orderCreateProduct
+        type: "[]*model.OrderCreateProduct"
+      - name: giftCardList
+        type: "[]*model.GiftCardUser"
+      - name: giftCardUseList
+        type: "[]*model.GiftCardUseOrder"
+      - name: activityOrderLog
+        type: "*model.ActivityOrderLog"
+    returns:
+      - type: error
+    sql: |
+      -- 同 TakeawayInsertOrder 事务逻辑
+      INSERT INTO `order` (...)
+      INSERT INTO order_product (...)
+      INSERT INTO booked_info (...)
+      INSERT INTO order_create_product (...)
+      UPDATE ticket_user SET order_no=?, status=?, use_time=? WHERE id=?
+      INSERT INTO gift_card_use_order (...)
+      UPDATE gift_card_user SET status=?, remain_price=?, update_time=? WHERE id=?
+      INSERT INTO activity_order_log (...)
+    sql_type: INSERT
+    table: order
+    conditions: []
+    notes: "创建订单, 事务"
+
+  - name: CreateOrderNo
+    line: 519
+    receiver: "*Order"
+    params: []
+    returns:
+      - type: string
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "生成订单号, 纯计算无SQL"
+
+  - name: CreateGiftCardOrderNo
+    line: 526
+    receiver: "*Order"
+    params: []
+    returns:
+      - type: string
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "生成礼品卡订单号(GF开头), 无SQL"
+
+  - name: GetOrderListByPayed
+    line: 533
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT COUNT(*) FROM `order`
+      WHERE point_id = ? AND status NOT IN (-4, -3, 0) AND pay_time > '2020-01-01'
+        AND create_time >= ? AND create_time <= ?
+
+      SELECT * FROM `order`
+      WHERE point_id = ? AND status NOT IN (-4, -3, 0) AND pay_time > '2020-01-01'
+        AND create_time >= ? AND create_time <= ?
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "point_id = ?"
+      - "status NOT IN (SystemCancel, UserCancel, Default)"
+      - "pay_time > '2020-01-01'"
+      - "create_time >= ? (可选)"
+      - "create_time <= ? (可选)"
+    notes: "获取某一时间段内所有已支付的订单, 分页"
+
+  - name: GetOrderByOrderNo
+    line: 557
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE order_no = ? LIMIT 1
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "order_no = ?"
+    notes: "根据订单号获取订单, 用First"
+
+  - name: GetOrderByPickUpCode
+    line: 566
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: pickupCode
+        type: int64
+      - name: beginTime
+        type: string
+    returns:
+      - type: "*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND pickup_code = ? AND create_time > ? ORDER BY id DESC LIMIT 1
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "pickup_code = ?"
+      - "create_time > ?"
+    notes: "根据取餐码获取订单"
+
+  - name: GetAllErrorOrderDay
+    line: 575
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE status = ? AND error_time > ? AND error_time < ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "status = ? (OrderStatusError)"
+      - "error_time > ?"
+      - "error_time < ?"
+    notes: "获取异常订单列表"
+
+  - name: GetOrderByOrderIds
+    line: 584
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderIds
+        type: "[]int64"
+    returns:
+      - type: "map[int64]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE id IN (?)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "id IN (?)"
+    notes: "根据id批量查询订单"
+
+  - name: GetOrderByOrderId
+    line: 600
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderId
+        type: int64
+    returns:
+      - type: "*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE id = ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "id = ?"
+    notes: "根据id查询单个订单"
+
+  - name: GetOrderByCreateTime
+    line: 612
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE create_time >= ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "create_time >= ?"
+    notes: "查询最近时间的订单"
+
+  - name: GetOrderByOrderNos
+    line: 621
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE order_no IN (?)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "order_no IN (?)"
+    notes: "根据订单号批量获取订单list"
+
+  - name: GetOrderMapByOrderNos
+    line: 630
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: "map[string]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE order_no IN (?)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "order_no IN (?)"
+    notes: "根据订单号获取订单map"
+
+  - name: GetOrderMapReportByOrderNos
+    line: 644
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: "map[string]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE order_no IN (?)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "order_no IN (?)"
+    notes: "分批5000条查询, 报表用"
+
+  - name: GetOrderProductList
+    line: 671
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no = ? ORDER BY take_code_num ASC
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+    notes: "获取订单商品列表"
+
+  - name: GetOrderProductListByMappingCode
+    line: 679
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: mappingCode
+        type: int32
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND mapping_code = ? AND create_time > ? AND status >= 1 AND cook_state != 16
+      ORDER BY id DESC LIMIT 2
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "mapping_code = ?"
+      - "create_time > now()-12h"
+      - "status >= 1"
+      - "cook_state != 16"
+    notes: "按mapping_code查询商品"
+
+  - name: GetOrderProductMap
+    line: 688
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "map[int32]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no = ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+    notes: "获取订单商品map"
+
+  - name: GetOrderProductListByTakeCode
+    line: 704
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: takeCode
+        type: string
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no = ? AND take_code = ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "take_code = ?"
+    notes: "根据订单号、取餐号获取商品"
+
+  - name: FindWaitCookProductList
+    line: 713
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND create_time > ? AND save_shelf_id > 0
+        AND status IN (1,2,3,11,12,13) AND commodity_type IN (1,2)
+        AND error_num = 0 AND locked_state = 1
+      ORDER BY take_code_num ASC
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "create_time > now()-2h"
+      - "save_shelf_id > 0"
+      - "status IN (1,2,3,11,12,13)"
+      - "commodity_type IN (1,2)"
+      - "error_num = 0"
+      - "locked_state = 1"
+    notes: "获取2小时内待制作商品, Go层重排序"
+
+  - name: GetOrderProductQtyMap
+    line: 736
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "map[int32]int32"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no = ? ORDER BY take_code_num ASC
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+    notes: "获取订单商品数量, 调用GetOrderProductList后Go层统计"
+
+  - name: GetOrderProductListByOrderNos
+    line: 753
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no IN (?)"
+    notes: "批量获取订单商品列表"
+
+  - name: GetOrderProductByOrderNoList
+    line: 765
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNoList
+        type: "[]string"
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no IN (?)"
+    notes: "同上, 另一个函数名"
+
+  - name: GetOrderProductById
+    line: 774
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int32
+    returns:
+      - type: "*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE id = ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "id = ?"
+    notes: "根据id获取单个订单商品"
+
+  - name: GetOrderProductByIds
+    line: 783
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: ids
+        type: "[]int32"
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE id IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "id IN (?)"
+    notes: "批量获取订单商品"
+
+  - name: GetOrderProductMapByIds
+    line: 792
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: ids
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE id IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "id IN (?)"
+    notes: "批量获取订单商品map"
+
+  - name: GetOrderProductReportMapByIds
+    line: 808
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: ids
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE id IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "id IN (?)"
+    notes: "分批5000条查询, 报表用"
+
+  - name: GetOrderProductOtherStatus
+    line: 835
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: int64
+    sql: |
+      SELECT COUNT(*) FROM order_product
+      WHERE order_no = ? AND id NOT IN (?) AND status <= ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "id NOT IN (?)"
+      - "status <= ? (OrderStatusCooking)"
+    notes: "查询订单其他商品还未炒制完成的数量"
+
+  - name: GetOrderProductNotCooking
+    line: 843
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderProductIds
+        type: "[]int32"
+      - name: cookState
+        type: int32
+    returns:
+      - type: int64
+    sql: |
+      -- 无 orderProductIds 时:
+      SELECT COUNT(*) FROM order_product WHERE order_no = ? AND cook_state < ? AND commodity_type IN (1,2)
+      -- 有 orderProductIds 时:
+      SELECT COUNT(*) FROM order_product WHERE order_no = ? AND id NOT IN (?) AND cook_state < ? AND commodity_type IN (1,2)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "cook_state < ?"
+      - "commodity_type IN (1,2)"
+    notes: "查未炒制的数量"
+
+  - name: GetOrderProductNotFinish
+    line: 858
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: int64
+    sql: |
+      SELECT COUNT(*) FROM order_product WHERE order_no = ? AND id NOT IN (?) AND status != ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "id NOT IN (?)"
+      - "status != ? (OrderStatusFinish)"
+    notes: "查订单其他商品还未完成的数量"
+
+  - name: GetOrderProductStatusPutInTake
+    line: 867
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND id NOT IN (?) AND cook_state IN (13,14)
+        AND create_time >= ? AND error_num IN (0, -94)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "id NOT IN (?)"
+      - "cook_state IN (13,14)"
+      - "create_time >= now()-2h"
+      - "error_num IN (0, -94)"
+    notes: "查询其他商品待取餐的列表"
+
+  - name: GetOrderProductNotByStatus
+    line: 877
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderProductIds
+        type: "[]int32"
+      - name: orderStatus
+        type: "[]int32"
+    returns:
+      - type: int64
+    sql: |
+      SELECT COUNT(*) FROM order_product
+      WHERE order_no = ? AND id NOT IN (?) AND status NOT IN (?)
+        AND commodity_type IN (1,2) AND delay_status = 0
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "id NOT IN (?)"
+      - "status NOT IN (?)"
+      - "commodity_type IN (1,2)"
+      - "delay_status = 0"
+    notes: "查未到达指定状态的商品数量"
+
+  - name: GetOrderProductSeasoningAndTableware
+    line: 886
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "[]*model.OrderProduct"
+    sql: |
+      SELECT * FROM order_product WHERE order_no = ? AND commodity_type IN (3,4)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "commodity_type IN (3,4)"
+    notes: "查询订单的所有调料餐具"
+
+  - name: GetOrderProductNotCookEnd
+    line: 899
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: int64
+    sql: |
+      SELECT COUNT(*) FROM order_product
+      WHERE order_no = ? AND id NOT IN (?) AND status NOT IN (?, ?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "id NOT IN (?)"
+      - "status NOT IN (OrderStatusWaiting, OrderStatusCooking)"
+    notes: "查未制作完成的菜品数"
+
+  - name: UpdateOrder
+    line: 908
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: order
+        type: "*model.Order"
+      - name: orderProductList
+        type: "[]*model.OrderProduct"
+    returns:
+      - type: error
+    sql: |
+      -- 事务内:
+      UPDATE `order` SET status = ?, update_time = ? WHERE id = ?
+      UPDATE order_product SET status = ?, update_time = ?, take_container_id = ?, take_shelf_id = ?, is_wms_out = ?, cook_state = ? WHERE id = ?  -- for each
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "id = ?"
+    notes: "修改订单状态, 事务"
+
+  - name: CheckXminiFinishCook
+    line: 928
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderInfo
+        type: "*model.Order"
+    returns:
+      - type: bool
+      - type: error
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "检查xmini是否完成炒制, 调用GetOrderProductList, Go层逻辑判断"
+
+  - name: CheckFinishOrder
+    line: 960
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: deviceInfo
+        type: "*model.AiDevice"
+    returns:
+      - type: bool
+      - type: error
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "检查订单是否完成, 调用GetOrderProductList, Go层逻辑判断"
+
+  - name: UpdateOrderAndProduct
+    line: 1008
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderMap
+        type: "map[string]interface{}"
+      - name: orderProductMap
+        type: "map[string]interface{}"
+      - name: apsOrderDeliveryMap
+        type: "map[string]interface{}"
+      - name: apsOrderDeliveryProductsMap
+        type: "map[string]interface{}"
+      - name: orderId
+        type: int
+      - name: orderProductId
+        type: int32
+      - name: orderNo
+        type: string
+      - name: commodityId
+        type: int32
+    returns:
+      - type: "*model.OrderProduct"
+      - type: error
+    sql: |
+      -- 事务内(动态):
+      UPDATE `order` SET ... WHERE id = ?
+      INSERT INTO order_product (...)  -- if newProduct
+      UPDATE order_product SET ... WHERE order_no = ? AND deal_pid = ? AND source = 0  -- if olddealPid
+      UPDATE order_product SET ... WHERE id = ?
+      UPDATE aps_order_delivery_products SET ... WHERE order_no = ? AND commodity_id = ?
+      UPDATE aps_order_delivery SET ... WHERE order_no = ? AND type = 1
+    sql_type: UPDATE
+    table: order
+    conditions: []
+    notes: "炒制单个状态上报更新, 复杂事务"
+
+  - name: GetOrderProductByShelf
+    line: 1089
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: status
+        type: int32
+      - name: containerId
+        type: int32
+      - name: shelfId
+        type: int32
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no = ? AND status = ? AND take_container_id = ? AND take_shelf_id = ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "status = ?"
+      - "take_container_id = ?"
+      - "take_shelf_id = ?"
+    notes: "获取待开门的订单商品"
+
+  - name: GetOrderProductNoFinish
+    line: 1098
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: ids
+        type: "[]int"
+    returns:
+      - type: int64
+    sql: |
+      SELECT COUNT(*) FROM order_product WHERE order_no = ? AND status != ? AND id NOT IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "status != ? (OrderStatusFinish)"
+      - "id NOT IN (?)"
+    notes: "查询未取餐的订单商品数"
+
+  - name: FinishOrder
+    line: 1107
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: order
+        type: "*model.Order"
+      - name: orderProductList
+        type: "[]*model.OrderProduct"
+      - name: containerShelf
+        type: "*model.AiDeviceContainerShelf"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE `order` SET status = ?, update_time = ? WHERE id = ?
+      UPDATE order_product SET status = ?, update_time = ? WHERE id = ?  -- for each
+      UPDATE ai_device_container_shelf SET status = ?, update_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: order
+    conditions: []
+    notes: "订单完成取餐, 事务"
+
+  - name: FinishOrderByAps
+    line: 1128
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int64
+    returns:
+      - type: error
+    sql: |
+      UPDATE `order` SET status = 8, update_time = ? WHERE id = ? AND status = 7
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "id = ?"
+      - "status = 7"
+    notes: "APS完成订单"
+
+  - name: SendOrderToDevice
+    line: 1136
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderProductList
+        type: "[]*model.OrderProduct"
+      - name: order
+        type: "*model.Order"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE `order` SET status = ? WHERE id = ?
+      UPDATE order_product SET save_shelf_id = ?, save_container_id = ?, locked_time = ?, is_wms_out = ?, locked_state = 1 WHERE id = ?  -- for each
+    sql_type: UPDATE
+    table: order
+    conditions: []
+    notes: "发送订单、更新商品所在货道"
+
+  - name: SendOrderToDeviceNew
+    line: 1156
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderProductList
+        type: "[]*model.OrderProduct"
+      - name: order
+        type: "*model.Order"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE `order` SET status = ? WHERE id = ?
+      UPDATE order_product SET save_shelf_id=?, save_container_id=?, locked_time=?, locked_state=1, is_wms_out=?, take_code=?, take_code_num=?, status=?, device_id=?, mapping_code=? WHERE id = ?  -- for each
+    sql_type: UPDATE
+    table: order
+    conditions: []
+    notes: "发送订单、更新商品所在货道,更新takecode"
+
+  - name: PaySuccess
+    line: 1176
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderProductList
+        type: "[]*model.OrderProduct"
+      - name: order
+        type: "*model.Order"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE `order` SET status = ?, user_id = ?, paid = ? WHERE id = ?
+      UPDATE order_product SET status = ? WHERE id = ?  -- for each
+    sql_type: UPDATE
+    table: order
+    conditions: []
+    notes: "支付成功"
+
+  - name: GetPutInOrder
+    line: 1202
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: userId
+        type: int64
+    returns:
+      - type: "*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND user_id = ? AND status = ? AND create_time > ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "user_id = ?"
+      - "status = ? (OrderStatusPutInTake)"
+      - "create_time > now()-2h"
+    notes: "获取待取餐的订单"
+
+  - name: GetLastOrdersByStatus
+    line: 1212
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginTime
+        type: string
+      - name: status
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE create_time >= ? AND update_time <= ? AND status = ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "create_time >= nowDay"
+      - "update_time <= ?"
+      - "status = ?"
+    notes: "获取该订单状态下多长时间不改变的订单"
+
+  - name: CancelOrder
+    line: 1222
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: order
+        type: "*model.Order"
+      - name: bookInfo
+        type: "*model.BookedInfo"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE `order` SET status = ?, cancel_time = ? WHERE id = ?
+      UPDATE order_product SET status = ? WHERE order_no = ?
+      UPDATE booked_info SET status = ? WHERE id = ?
+    sql_type: UPDATE
+    table: order
+    conditions: []
+    notes: "取消订单, 事务"
+
+  - name: FindOrderMonitorList
+    line: 1247
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int64
+      - name: cType
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      -- cType == 0:
+      SELECT order_no,status,user_id,take_code,op_take,source,create_time FROM `order`
+      WHERE point_id = ? AND create_time >= ? AND (status = ? OR status >= 1)
+      -- cType != 0:
+      SELECT order_no,status,user_id,take_code,op_take,source,create_time FROM `order`
+      WHERE point_id = ? AND create_time >= ? AND status = ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "point_id = ?"
+      - "create_time >= now()-1d"
+    notes: "订单监控, 24小时内订单"
+
+  - name: GetPayTimeOutOrder
+    line: 1268
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: createTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE status = ? AND create_time >= ? AND create_time <= ? AND lock_status = ?
+      LIMIT 20
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "status = ? (OrderStatusDefault)"
+      - "create_time >= now()-24h"
+      - "create_time <= ?"
+      - "lock_status = ? (OrderStockLockStatusLocking)"
+    notes: "获取超时未支付的订单"
+
+  - name: UpdateOneOrderStatus
+    line: 1278
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: order
+        type: "*model.Order"
+    returns:
+      - type: error
+    sql: |
+      UPDATE `order` SET status = ?, update_time = ?, cancel_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "id = ?"
+    notes: "修改订单状态, 取消时额外设cancel_time"
+
+  - name: UpdateOrderErrorByOrderNos
+    line: 1289
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+      - name: errMsg
+        type: string
+    returns:
+      - type: error
+    sql: |
+      UPDATE `order` SET status = -1, error_time = ?, update_time = ?, err_reason = ?
+      WHERE order_no IN (?) AND status NOT IN (-1, -10, -11)
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "order_no IN (?)"
+      - "status NOT IN (-1, -10, -11)"
+    notes: "批量标记订单异常"
+
+  - name: UpdateOneOrder
+    line: 1297
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int64
+      - name: param
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE `order` SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "id = ?"
+    notes: "修改订单(动态字段)"
+
+  - name: UpdateOneOrderByOrderNo
+    line: 1305
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: param
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE `order` SET ... WHERE order_no = ?
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "order_no = ?"
+    notes: "修改订单BY orderNo"
+
+  - name: GetOrderByUserPhone
+    line: 1313
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int
+      - name: phone
+        type: string
+    returns:
+      - type: "*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE id != ? AND phone = ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "id != ?"
+      - "phone = ?"
+    notes: "查找外卖员是否送过其他订单"
+
+  - name: UpdateOrderCookNum
+    line: 1325
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: order
+        type: "*model.Order"
+    returns:
+      - type: error
+    sql: |
+      UPDATE `order` SET cook_num = ?, update_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "id = ?"
+    notes: "修改订单炒制次数"
+
+  - name: GetUnFinishOrder
+    line: 1333
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: orderStatus
+        type: "[]int"
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND status IN (?)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "status IN (?)"
+    notes: "获取待制作和制作中的订单"
+
+  - name: GetUnFinishOrderByPointId
+    line: 1342
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int64
+      - name: orderStatus
+        type: "[]int"
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE point_id = ? AND create_time > ? AND status IN (?)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "point_id = ?"
+      - "create_time > now()-2h"
+      - "status IN (?)"
+    notes: "获取2小时内未制作订单(按点位)"
+
+  - name: UpdateStatusByOrderNo
+    line: 1353
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: status
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE `order` SET status = ?, update_time = ? WHERE order_no = ?
+      UPDATE order_product SET status = ?, update_time = ? WHERE order_no = ?
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "order_no = ?"
+    notes: "修改订单+商品状态, 事务"
+
+  - name: UpdateOrderStatusByOrderNo
+    line: 1370
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: status
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      UPDATE `order` SET status = ?, update_time = ?, take_time = ? WHERE order_no = ?
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "order_no = ?"
+    notes: "修改订单主表状态, 完成时设take_time"
+
+  - name: GetOrderProductCooking
+    line: 1382
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: statusList
+        type: "[]int32"
+    returns:
+      - type: "[]*model.OrderProduct"
+    sql: |
+      SELECT * FROM order_product WHERE order_no = ? AND status IN (?) AND cooker_type = ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "status IN (?)"
+      - "cooker_type = ? (CookerTypeDishes)"
+    notes: "获取订单炒制中的菜品"
+
+  - name: GetOrderProductByOrderNoAndStatus
+    line: 1392
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: "[]string"
+      - name: status
+        type: "[]int32"
+    returns:
+      - type: "[]*model.OrderProduct"
+    sql: |
+      SELECT * FROM order_product WHERE order_no IN (?) AND status IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no IN (?)"
+      - "status IN (?)"
+    notes: "批量查询订单号的特定状态商品"
+
+  - name: GetOrderProductDishesByRice
+    line: 1405
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: status
+        type: "[]int32"
+    returns:
+      - type: "[]*model.OrderProduct"
+    sql: |
+      -- 第一步: 查米饭
+      SELECT * FROM order_product WHERE device_id = ? AND status IN (?) AND cooker_type = ? AND create_time > ?
+      -- 第二步: 查同包裹菜品
+      SELECT * FROM order_product WHERE device_id = ? AND cooker_type = ? AND take_code IN (?) AND order_no IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "status IN (?)"
+      - "create_time > now()-6h"
+    notes: "查询米饭同一包裹的菜"
+
+  - name: GetOrderProductRiceByDishes
+    line: 1433
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: status
+        type: "[]int32"
+    returns:
+      - type: "[]*model.OrderProduct"
+    sql: |
+      -- 第一步: 查菜品
+      SELECT * FROM order_product WHERE device_id = ? AND status IN (?) AND cooker_type = ? AND create_time > ?
+      -- 第二步: 查同包裹米饭
+      SELECT * FROM order_product WHERE device_id = ? AND cooker_type = ? AND take_code IN (?) AND order_no IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "status IN (?)"
+      - "create_time > now()-6h"
+    notes: "查询菜品同包裹下的米饭"
+
+  - name: GetOrderProductByStatus
+    line: 1461
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: statusList
+        type: "[]int32"
+      - name: errorNum
+        type: int32
+      - name: cookState
+        type: "[]int32"
+      - name: cookerType
+        type: int32
+    returns:
+      - type: "[]int32"
+      - type: "[]string"
+      - type: "map[int32]*model.OrderProduct"
+    sql: |
+      SELECT * FROM order_product
+      WHERE commodity_type IN (1,2) AND error_num = ? AND device_id = ? AND create_time > ?
+        AND status IN (?) AND cook_state IN (?) AND cooker_type = ?
+      LIMIT 1000
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "commodity_type IN (1,2)"
+      - "error_num = ?"
+      - "device_id = ?"
+      - "create_time > now()-6h"
+      - "status IN (?) (可选)"
+      - "cook_state IN (?) (可选)"
+      - "cooker_type = ? (可选)"
+    notes: "根据状态获取订单的商品"
+
+  - name: MarkOrderProductErrorCode
+    line: 1494
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNoList
+        type: "[]string"
+      - name: orderProductIdList
+        type: "[]int32"
+      - name: errorNum
+        type: int32
+      - name: saveCache
+        type: bool
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE `order` SET status = ?, update_time = ?, error_time = ?, err_reason = ?
+        WHERE order_no IN (?) AND status IN (?, ?)
+      UPDATE order_product SET error_num = ?, update_time = ?, error_time = ? WHERE id IN (?)
+      UPDATE booked_info SET status = ?, update_time = ? WHERE order_no IN (?) AND status IN (?)
+    sql_type: UPDATE
+    table: order
+    conditions: []
+    notes: "将订单标记成异常, 事务"
+
+  - name: MarkOneOrderProductErrorCode
+    line: 1529
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderUpdateMap
+        type: "map[string]interface{}"
+      - name: orderProductIdList
+        type: "[]int32"
+      - name: errorNum
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE `order` SET ... WHERE order_no = ?
+      UPDATE order_product SET error_num = ?, update_time = ?, error_time = ? WHERE id IN (?)
+      UPDATE booked_info SET status = ?, update_time = ? WHERE order_no = ? AND status IN (?)
+    sql_type: UPDATE
+    table: order
+    conditions: []
+    notes: "将单个订单标记为异常, 事务"
+
+  - name: UpdateOrderProductByOrderNos
+    line: 1553
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE aps_order_delivery_products SET cooker_type = 2, update_time = ? WHERE order_no IN (?) AND cooker_status = 1 AND cooker_type = 1
+      UPDATE aps_order_delivery SET need_user_cooker = 1, update_time = ? WHERE order_no IN (?) AND need_user_cooker = 0 AND type = 1
+      -- 事务外:
+      UPDATE order_product SET cooker_type = 2, update_time = ? WHERE order_no IN (?) AND status IN (1, 11, 12) AND cooker_type = 1
+    sql_type: UPDATE
+    table: order_product
+    conditions: []
+    notes: "点位修改非自动接单状态"
+
+  - name: GetWaitingOrderList
+    line: 1577
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]string"
+    sql: |
+      -- 第一步:
+      SELECT a.order_no FROM order_product AS a
+      LEFT JOIN `order` AS b ON a.order_no = b.order_no
+      WHERE a.device_id = ? AND a.cook_state >= 0 AND a.cook_state < 16
+        AND a.create_time > ? AND a.error_num = 0 AND b.pay_time > '2020-01-01'
+      GROUP BY a.order_no
+      -- 第二步:
+      SELECT order_no FROM booked_info WHERE device_id = ? AND status = ? AND order_no IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "JOIN order ON order_no"
+      - "device_id = ?"
+      - "create_time > now()-2h"
+    notes: "查询2小时内已发送给硬件但还是待制作的订单"
+
+  - name: TwoHourLongOrder
+    line: 1600
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*TwoHourLongOrder"
+      - type: error
+    sql: |
+      SELECT `order`.order_no, `order`.device_id FROM `order`
+      LEFT JOIN booked_info ON booked_info.order_no = `order`.order_no
+      WHERE `order`.status = ? AND booked_info.booked_time_begin < ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "JOIN booked_info ON order_no"
+      - "order.status = ? (OrderStatusWaiting)"
+      - "booked_info.booked_time_begin < now()-2h"
+    notes: "查询超过2小时未制作的订单"
+
+  - name: SearchOrder
+    line: 1613
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminSearchOrderReq"
+      - name: pointIds
+        type: "[]int32"
+      - name: companyId
+        type: int32
+      - name: notInStatus
+        type: "[]int32"
+    returns:
+      - type: "[]*model.Order"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE company_id = ?
+        AND order_no = ? (可选)
+        AND point_id IN (?) (可选)
+        AND status = ? (可选, 99=不过滤)
+        AND status NOT IN (?) (可选)
+        AND source = ? (可选, 99=不过滤)
+        AND user_id = ? (可选)
+        AND order_mode = ? (可选)
+        AND create_time >= ? AND create_time <= ? (可选)
+        AND pay_time > '2020-01-01' (pageSize>=1000或isPay=1)
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "company_id = ?"
+      - "动态条件拼接"
+    notes: "后台订单查询, 分页, 动态条件"
+
+  - name: BatchSearchOrder
+    line: 1673
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminSearchOrderReq"
+      - name: pointIds
+        type: "[]int32"
+      - name: companyId
+        type: int32
+      - name: startId
+        type: int32
+      - name: count
+        type: int
+    returns:
+      - type: "[]*model.Order"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE company_id = ? AND ... AND id < ?
+      ORDER BY id DESC LIMIT ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "company_id = ?"
+      - "id < ? (游标分页)"
+    notes: "批量查询订单, 游标分页"
+
+  - name: CreateOrderRefundHistory
+    line: 1720
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: refund
+        type: "*model.OrderRefund"
+      - name: orderInfo
+        type: "*model.Order"
+      - name: orderParam
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      -- 事务, 分支逻辑:
+      UPDATE `order` SET ... WHERE id = ?
+      -- Adyen/DeviceToOnline分支:
+      SELECT * FROM order_refund WHERE refund_no = ? ORDER BY id DESC
+      UPDATE order_refund SET ... WHERE id = ?  -- 退款中→更新
+      INSERT INTO order_refund (...)  -- 新建
+      UPDATE order_product_ext SET is_refund = 1 WHERE order_product_id IN (?)  -- 退款成功时
+      UPDATE user_payment_info SET total_refund = total_refund + ? WHERE user_id = ?  -- App/Wechat
+      -- Default分支:
+      SELECT * FROM order_refund WHERE order_no = ? ORDER BY id DESC
+      -- 同上逻辑
+    sql_type: INSERT
+    table: order_refund
+    conditions: []
+    notes: "创建订单退款记录, 复杂事务, 含积分退还"
+
+  - name: CancelOrderReturnScoresByProductId
+    line: 1806
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: orderProductIds
+        type: string
+    returns:
+      - type: int32
+      - type: error
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "根据商品id退积分, 调用BatchGetOrderProductExtById, Go层计算"
+
+  - name: UpdateOrderRefundProductId
+    line: 1869
+    receiver: "*Order"
+    params:
+      - name: tx
+        type: "*gorm.DB"
+      - name: orderProductIds
+        type: string
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product_ext SET is_refund = 1 WHERE order_product_id IN (?)
+    sql_type: UPDATE
+    table: order_product_ext
+    conditions:
+      - "order_product_id IN (?)"
+    notes: "更新订单退款的商品id"
+
+  - name: UpdateMemberOrderRefund
+    line: 1886
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE member_users SET subscription_status = -1, update_time = ? WHERE user_id = ?  -- if subscriptionStatus==1
+      UPDATE member_orders SET refund_status = ?, update_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: member_users
+    conditions: []
+    notes: "会员退款成功, 事务"
+
+  - name: UpdateOrderRefundHistory
+    line: 1919
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: refundNo
+        type: string
+      - name: refundAmount
+        type: int32
+      - name: orderInfo
+        type: "*model.Order"
+    returns:
+      - type: error
+    sql: |
+      -- 查退款单:
+      SELECT * FROM order_refund WHERE refund_no = ? ORDER BY status ASC
+      -- 事务:
+      UPDATE `order` SET refund_status = 2, refund_price = refund_price + ?, update_time = ? WHERE id = ?
+      UPDATE order_refund SET refund_price = ?, status = 2, update_time = ?, refund_time = ?, refund_scores = ? WHERE id = ?
+      -- 或 INSERT INTO order_refund (...)
+      UPDATE order_product_ext SET is_refund = 1 WHERE order_product_id IN (?)
+      UPDATE user_payment_info SET total_refund = total_refund + ? WHERE user_id = ?
+    sql_type: UPDATE
+    table: order_refund
+    conditions: []
+    notes: "更新订单退款记录 退款成功"
+
+  - name: UpdateOrderRefundApplyStatus
+    line: 1990
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: applyNo
+        type: string
+      - name: status
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_refund_apply SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: order_refund_apply
+    conditions:
+      - "id = ?"
+    notes: "更新申请单状态流转, 失败时可能改为优惠券退款"
+
+  - name: SearchOrderRefundByRefundNo
+    line: 2032
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: refundNo
+        type: string
+    returns:
+      - type: "*model.OrderRefund"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund WHERE refund_no = ? ORDER BY id DESC LIMIT 1
+    sql_type: SELECT
+    table: order_refund
+    conditions:
+      - "refund_no = ?"
+    notes: "退款单查询"
+
+  - name: SearchOrderRefundByOrderNo
+    line: 2041
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "*model.OrderRefund"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund WHERE order_no = ? ORDER BY id DESC LIMIT 1
+    sql_type: SELECT
+    table: order_refund
+    conditions:
+      - "order_no = ?"
+    notes: "退款单查询"
+
+  - name: GetOrderRefundByOrderNo
+    line: 2050
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "[]*model.OrderRefund"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund WHERE order_no = ? ORDER BY id DESC
+    sql_type: SELECT
+    table: order_refund
+    conditions:
+      - "order_no = ?"
+    notes: "根据订单号查询退款记录列表"
+
+  - name: UpdateOrderRefund
+    line: 2059
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: refundId
+        type: int64
+      - name: updateMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_refund SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: order_refund
+    conditions:
+      - "id = ?"
+    notes: "更新退款记录"
+
+  - name: GetOrderRefundApplyByApplyNo
+    line: 2064
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: applyNo
+        type: string
+    returns:
+      - type: "*model.OrderRefundApply"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund_apply WHERE apply_no = ? LIMIT 1
+    sql_type: SELECT
+    table: order_refund_apply
+    conditions:
+      - "apply_no = ?"
+    notes: "根据申请编号查询退款申请"
+
+  - name: SearchOrderRefundByOrderNoList
+    line: 2073
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "[]*model.OrderRefund"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund WHERE order_no = ? ORDER BY id ASC
+    sql_type: SELECT
+    table: order_refund
+    conditions:
+      - "order_no = ?"
+    notes: "查询订单退款多条记录"
+
+  - name: SearchOrderRefundByYesterday
+    line: 2082
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.OrderRefund"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund WHERE create_time >= ? AND create_time <= ? AND status = ?
+    sql_type: SELECT
+    table: order_refund
+    conditions:
+      - "create_time >= yesterday 00:00:00"
+      - "create_time <= yesterday 23:59:59"
+      - "status = ? (OrderRefundStatusDoing)"
+    notes: "查询昨天的退款中的订单"
+
+  - name: BatchSearchOrderRefundByOrderNo
+    line: 2093
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: "map[string]*model.OrderRefund"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund WHERE order_no IN (?) AND status = ? ORDER BY id DESC
+    sql_type: SELECT
+    table: order_refund
+    conditions:
+      - "order_no IN (?)"
+      - "status = ? (OrderRefundStatusSuccess)"
+    notes: "批量查询退款单(已成功)"
+
+  - name: MatchRefundOrder
+    line: 2106
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: beginRefundTime
+        type: string
+      - name: endRefundTime
+        type: string
+      - name: payPrice
+        type: int32
+    returns:
+      - type: "*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE device_id = ? AND status NOT IN (0, -3, -4) AND pay_price = ?
+        AND create_time >= ? AND create_time <= ? AND refund_status = ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "status NOT IN (0, -3, -4)"
+      - "pay_price = ?"
+      - "create_time >= ? AND create_time <= ?"
+      - "refund_status = 0"
+    notes: "匹配退款的订单"
+
+  - name: MatchAppNayaxOrder
+    line: 2115
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+      - name: payPrice
+        type: int32
+      - name: pointId
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE status NOT IN (0, -3, -4) AND pay_price = ?
+        AND pay_time >= ? AND pay_time <= ? AND source = ? AND point_id = ?
+      LIMIT 5
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "status NOT IN (0, -3, -4)"
+      - "pay_price = ?"
+      - "pay_time >= ? AND pay_time <= ?"
+      - "source = ? (OrderSourceFromScreen)"
+      - "point_id = ?"
+    notes: "匹配app nayax支付的订单"
+
+  - name: SearchRefundOrder
+    line: 2142
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminSearchOrderReq"
+      - name: pointIds
+        type: "[]int32"
+      - name: companyId
+        type: int32
+      - name: paymentType
+        type: int32
+    returns:
+      - type: "[]*OrderRefundListItem"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT order_refund.status as refund_status, order_refund.refund_no, order_refund.refund_price,
+        order_refund.refund_time, order_refund.refund_msg, order_refund.pay_sn,
+        `order`.phone, order_refund.point_id, order_refund.order_no,
+        `order`.create_time as order_create_time, order_refund.op_name,
+        order_refund.refund_gift_card_price, `order`.payment_type, `order`.take_code, `order`.source
+      FROM `order`
+      RIGHT JOIN order_refund ON order_refund.order_no = `order`.order_no
+      WHERE order.company_id = ? AND ...
+      ORDER BY order_refund.id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "RIGHT JOIN order_refund ON order_no"
+      - "order.company_id = ?"
+      - "动态条件"
+    notes: "退款单查询, 分页, 动态条件"
+
+  - name: InsertOrderPrepay
+    line: 2188
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.OrderPrepay"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO order_prepay (...)
+    sql_type: INSERT
+    table: order_prepay
+    conditions: []
+    notes: "生成预支付单"
+
+  - name: SearchOrderPrepay
+    line: 2194
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "*model.OrderPrepay"
+      - type: error
+    sql: |
+      SELECT * FROM order_prepay WHERE order_no = ?
+    sql_type: SELECT
+    table: order_prepay
+    conditions:
+      - "order_no = ?"
+    notes: "查找预支付单"
+
+  - name: BetweenTwoTimeOrder
+    line: 2203
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE status IN (?, ?, ?) AND locked_time > ? AND locked_time < ? AND is_wms_out = ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "status IN (Waiting, SendDevice, DeviceRec)"
+      - "locked_time > ? AND locked_time < ?"
+      - "is_wms_out = 0"
+    notes: "查询时间段内的未炒制的菜品"
+
+  - name: UpdateOneOrderProduct
+    line: 2212
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: id
+        type: int64
+      - name: param
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: order_product
+    conditions:
+      - "id = ?"
+    notes: "修改单个订单商品"
+
+  - name: BatchUpdateOrderProduct
+    line: 2220
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: ids
+        type: "[]int64"
+      - name: param
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product SET ... WHERE id IN (?)
+    sql_type: UPDATE
+    table: order_product
+    conditions:
+      - "id IN (?)"
+    notes: "批量修改订单商品"
+
+  - name: BatchClearOrderProduct
+    line: 2231
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: ids
+        type: "[]int64"
+      - name: param
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product SET ... WHERE id IN (?) AND clearance_status = 0
+    sql_type: UPDATE
+    table: order_product
+    conditions:
+      - "id IN (?)"
+      - "clearance_status = 0"
+    notes: "批量一键清仓"
+
+  - name: DoOneOrderProductError
+    line: 2239
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: v
+        type: "*model.OrderProduct"
+      - name: errorCode
+        type: int
+    returns:
+      - type: error
+    sql: |
+      -- 事务:
+      UPDATE order_product SET error_num = ?, error_time = ? WHERE id = ?
+      UPDATE `order` SET status = -1, update_time = ? WHERE order_no = ?
+    sql_type: UPDATE
+    table: order_product
+    conditions: []
+    notes: "修改单个订单商品异常, 事务"
+
+  - name: UpdateOrderProductErrorNum
+    line: 2253
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderProduct
+        type: "*model.OrderProduct"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product SET update_time = ?, save_container_id = ?, save_shelf_id = ? WHERE id = ?
+    sql_type: UPDATE
+    table: order_product
+    conditions:
+      - "id = ?"
+    notes: "修改上个商品失败次数(实际更新container/shelf)"
+
+  - name: UpdateOrderProductByMappingCode
+    line: 2265
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: mappingCode
+        type: int32
+      - name: updateParam
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product SET ..., update_time = ? WHERE order_no = ? AND mapping_code = ?
+    sql_type: UPDATE
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "mapping_code = ?"
+    notes: "更新商品by mapping_code"
+
+  - name: UpdateOrderProductByOrderSearch
+    line: 2276
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: deviceId
+        type: int32
+      - name: mapDate
+        type: "map[string]interface{}"
+      - name: ids
+        type: "[]int32"
+      - name: addCookIds
+        type: "[]int32"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product SET ... WHERE order_no = ? AND device_id = ? AND status IN (1,11) AND id IN (?)
+      INSERT INTO devicex_cook_report_log (...)  -- for each addCookIds
+    sql_type: UPDATE
+    table: order_product
+    conditions:
+      - "order_no = ?"
+      - "device_id = ?"
+      - "status IN (1,11)"
+      - "id IN (?)"
+    notes: "更新订单商品并新增cook_report_log"
+
+  - name: BatchUpdateOrderProductByIds
+    line: 2300
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: list
+        type: "[]*model.OrderProduct"
+      - name: updateMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product SET ... WHERE id IN (?)
+    sql_type: UPDATE
+    table: order_product
+    conditions:
+      - "id IN (?)"
+    notes: "批量修改订单商品by ids"
+
+  - name: GetCookReportStateByIds
+    line: 2321
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: "[]*CookReportState"
+      - type: error
+    sql: |
+      SELECT order_product_id, MAX(cook_state) AS cook_state
+      FROM devicex_cook_report_log
+      WHERE device_id = ? AND order_product_id IN (?)
+      GROUP BY order_product_id
+    sql_type: SELECT
+    table: devicex_cook_report_log
+    conditions:
+      - "device_id = ?"
+      - "order_product_id IN (?)"
+    notes: "查询订单商品id最终的炒制状态"
+
+  - name: GetOrderProductByUnLockError
+    line: 2330
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "map[string][]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE status > 0 AND (error_num != 0 OR expired_auto_out = 2)
+        AND create_time > ? AND create_time < ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "status > 0"
+      - "error_num != 0 OR expired_auto_out = 2"
+      - "create_time > now()-8h"
+      - "create_time < now()-30s"
+    notes: "查询异常且锁定的订单商品"
+
+  - name: GetOrderProductsByShelf
+    line: 2349
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: containerId
+        type: int32
+      - name: shelfId
+        type: int32
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND save_container_id = ? AND save_shelf_id = ?
+        AND locked_state = 1 AND is_wms_out = 0
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "save_container_id = ?"
+      - "save_shelf_id = ?"
+      - "locked_state = 1"
+      - "is_wms_out = 0"
+    notes: "查询锁定指定货道的订单商品"
+
+  - name: GetOrderProductByUnLockSpice
+    line: 2359
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "map[string][]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT a.* FROM order_product AS a
+      LEFT JOIN `order` AS b ON a.order_no = b.order_no
+      WHERE a.create_time > ? AND a.create_time < ?
+        AND a.status > 0 AND a.locked_state = 1 AND a.is_wms_out = 0
+        AND a.commodity_type IN (3,4,5,6,8)
+        AND ((b.take_time > '2001-01-01' AND b.take_time <= ?)
+          OR (b.err_operator_time > '2001-01-01' AND b.err_operator_time < ?))
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "JOIN order ON order_no"
+      - "create_time > now()-3d AND < now()-90min"
+      - "commodity_type IN (3,4,5,6,8)"
+      - "locked_state = 1 AND is_wms_out = 0"
+    notes: "查询调料餐具解锁"
+
+  - name: GetOrderListByError
+    line: 2381
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE device_id = ? AND err_operator_id = 0 AND create_time > ?
+        AND status = ? AND app_receive_time > ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "err_operator_id = 0"
+      - "create_time > now()-14h"
+      - "status = ? (OrderStatusError)"
+      - "app_receive_time > ? (max of now()-3h or lastReset)"
+    notes: "根据订单号获取异常订单"
+
+  - name: GetOrderListByErrorToUnlock
+    line: 2401
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND create_time > ? AND status IN (-1, -10)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "create_time > now()-5h"
+      - "status IN (-1, -10)"
+    notes: "获取异常订单(解锁用)"
+
+  - name: GetOrderListByLastTenMinute
+    line: 2411
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND create_time > ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "create_time > now()-10min"
+    notes: "获取设备最近10分钟的订单"
+
+  - name: GetWaitCookerOrderProductByDeviceId
+    line: 2421
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: bookedTimeBegin
+        type: time.Time
+      - name: orderNo
+        type: string
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      -- 第一步:
+      SELECT a.order_no FROM booked_info AS a
+      LEFT JOIN `order` AS b ON a.order_no = b.order_no
+      WHERE a.device_id = ? AND a.booked_time_begin >= ? AND a.booked_time_begin <= ?
+        AND b.pay_time > '2020-01-01' AND b.create_time > ?
+      -- 第二步:
+      SELECT * FROM order_product
+      WHERE order_no IN (?) AND commodity_type IN (1,2) AND cook_state < 15
+        AND error_num = 0 AND locked_state != 2
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "JOIN booked_info + order"
+    notes: "根据设备获取待炒制商品"
+
+  - name: GetOrderCreateProductList
+    line: 2444
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: menuCommodityType
+        type: int32
+    returns:
+      - type: "[]*model.OrderCreateProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_create_product WHERE order_no = ? AND menu_commodity_type = ? (可选)
+    sql_type: SELECT
+    table: order_create_product
+    conditions:
+      - "order_no = ?"
+      - "menu_commodity_type = ? (可选)"
+    notes: "根据订单号查询套餐信息"
+
+  - name: GetPointOrderProductOutNum
+    line: 2457
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: dateTime
+        type: string
+    returns:
+      - type: "map[int32]int32"
+      - type: error
+    sql: |
+      SELECT a.commodity_id, COUNT(a.id) AS out_num
+      FROM order_product AS a
+      LEFT JOIN `order` AS b ON a.order_no = b.order_no
+      WHERE b.point_id = ? AND b.pay_time > '2020-01-01'
+        AND a.create_time >= ? AND a.create_time < ? AND a.is_wms_out = 1
+      GROUP BY commodity_id
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "JOIN order ON order_no"
+      - "point_id = ?"
+      - "pay_time > '2020-01-01'"
+      - "is_wms_out = 1"
+    notes: "获取点位商品出库数"
+
+  - name: GetPointOrderProductOutAndSale
+    line: 2470
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+      - name: dateTime
+        type: string
+    returns:
+      - type: "map[int32]*model.OrderProductOutNum"
+      - type: error
+    sql: |
+      SELECT a.commodity_id, a.commodity_name,
+        SUM(CASE WHEN a.is_wms_out=1 AND a.delay_status!=1 THEN 1 ELSE 0 END) AS out_num,
+        SUM(CASE WHEN a.source=0 AND b.order_mode=1 THEN 1 ELSE 0 END) AS sale_num
+      FROM order_product AS a
+      LEFT JOIN `order` AS b ON a.order_no = b.order_no
+      WHERE b.point_id = ? AND b.pay_time > '2020-01-01'
+        AND a.create_time >= ? AND a.create_time < ? AND a.product_price > 0
+      GROUP BY commodity_id
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "JOIN order ON order_no"
+      - "point_id = ?"
+      - "pay_time > '2020-01-01'"
+      - "product_price > 0"
+    notes: "获取点位商品销量和出库数"
+
+  - name: UpdateCookingProductErr
+    line: 2483
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+      - name: errNum
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no IN (?) AND error_num = 0 AND cook_state >= ? AND cook_state < ?
+      UPDATE order_product SET error_num = ?, error_time = ?, update_time = ? WHERE id IN (?)
+    sql_type: UPDATE
+    table: order_product
+    conditions:
+      - "order_no IN (?)"
+      - "error_num = 0"
+      - "cook_state >= CookStateWaitTakeBox AND < CookStateOutOk"
+    notes: "复位中断, 将炒制中未完成的商品置为异常"
+
+  - name: GetOrderListByErrorTenMinutes
+    line: 2510
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: status
+        type: int32
+    returns:
+      - type: "[]string"
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND status = ? AND error_time > ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "status = ?"
+      - "error_time > now()-OrderErrorWorking秒"
+    notes: "获取10分钟内的异常订单"
+
+  - name: GetDayOrderListByTakeOut
+    line: 2524
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.Order"
+    sql: |
+      SELECT * FROM `order`
+      WHERE status = ? AND take_time > ? AND take_time < ? AND source = ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "status = ? (OrderStatusFinish)"
+      - "take_time > now()-2h AND < now()-1h"
+      - "source = ? (OrderSourceFromApp)"
+    notes: "获取2-1小时的取餐完成的订单"
+
+  - name: GetDayOrderListByStatus
+    line: 2535
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: status
+        type: int32
+    returns:
+      - type: "[]string"
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND status = ? AND create_time > ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "status = ?"
+      - "create_time > now()-12h"
+    notes: "获取12小时内的订单"
+
+  - name: GetDayOrderProductListByStatus
+    line: 2549
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]string"
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND cook_state >= 2 AND cook_state <= 13
+        AND create_time > ? AND error_num = 0 AND commodity_type IN (1,2)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "cook_state >= 2 AND <= 13"
+      - "create_time > now()-12h"
+      - "error_num = 0"
+      - "commodity_type IN (1,2)"
+    notes: "获取12小时内的炒制中订单商品"
+
+  - name: GetWaitCookOrderProductList
+    line: 2563
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]string"
+    sql: |
+      -- 第一步:
+      SELECT * FROM order_product
+      WHERE device_id = ? AND cook_state IN (0,1) AND status IN (1,11,12)
+        AND create_time > ? AND error_num = 0 AND commodity_type IN (1,2)
+        AND locked_state = 1 AND is_wms_out = 0
+      -- 第二步:
+      SELECT a.order_no FROM `order` AS a
+      LEFT JOIN booked_info AS b ON a.order_no = b.order_no
+      WHERE a.device_id = ? AND a.create_time > ? AND a.order_no IN (?)
+        AND a.status = 1 AND b.status = 1
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "create_time > now()-12h"
+    notes: "获取已下发待制作订单"
+
+  - name: GetHasSendWaitCookOrderList
+    line: 2585
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE device_id = ? AND status = ? AND create_time > ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "status = ? (OrderStatusError)"
+      - "create_time > now()-6h"
+    notes: "获取6小时内异常订单"
+
+  - name: GetWaitBuCookOrderProductList
+    line: 2595
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+    returns:
+      - type: "[]string"
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND cook_state IN (0,1) AND status IN (1,11,12)
+        AND create_time > ? AND error_num = 0 AND commodity_type IN (1,2)
+        AND locked_state = 1 AND is_wms_out = 0 AND source = 1
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "create_time > now()-1h"
+      - "source = 1"
+    notes: "获取已下发待制作补单订单"
+
+  - name: CreateOrderMqttLog
+    line: 2614
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.OrderMqttLog"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO order_mqtt_log (...)
+    sql_type: INSERT
+    table: order_mqtt_log
+    conditions: []
+    notes: "新增mqtt发送记录"
+
+  - name: GetOrderMqttLogByOrderNo
+    line: 2622
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: mqttType
+        type: string
+    returns:
+      - type: "*model.OrderMqttLog"
+      - type: error
+    sql: |
+      SELECT * FROM order_mqtt_log WHERE order_no = ? AND mqtt_type = ? ORDER BY id DESC LIMIT 1
+    sql_type: SELECT
+    table: order_mqtt_log
+    conditions:
+      - "order_no = ?"
+      - "mqtt_type = ?"
+    notes: "查询是否有发送记录"
+
+  - name: GetOrderMqttLogByOneId
+    line: 2631
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: oneId
+        type: int64
+    returns:
+      - type: "*model.OrderMqttLog"
+      - type: error
+    sql: |
+      SELECT * FROM order_mqtt_log WHERE one_id = ? ORDER BY id DESC LIMIT 1
+    sql_type: SELECT
+    table: order_mqtt_log
+    conditions:
+      - "one_id = ?"
+    notes: "查询mqtt发送记录by one_id"
+
+  - name: UpdateOrderMqttLogById
+    line: 2640
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: Id
+        type: int64
+      - name: paramMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_mqtt_log SET ..., update_time = ? WHERE id = ?
+    sql_type: UPDATE
+    table: order_mqtt_log
+    conditions:
+      - "id = ?"
+    notes: "修改mqtt发送记录"
+
+  - name: GetOrderProductByDeviceNow
+    line: 2649
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: beginCookState
+        type: int32
+      - name: endCookState
+        type: int32
+      - name: beginTime
+        type: string
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND cook_state >= ? AND cook_state <= ? AND create_time > ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "cook_state >= ? AND <= ?"
+      - "create_time > ?"
+    notes: "根据设备当前处理中的订单商品"
+
+  - name: AddOrderProductExt
+    line: 2658
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: list
+        type: "[]*model.OrderProductExt"
+    returns:
+      - type: error
+    sql: |
+      -- 对每条记录:
+      SELECT * FROM order_product_ext WHERE order_product_id = ?
+      -- 不存在时: INSERT INTO order_product_ext (...)
+      -- 存在时: UPDATE order_product_ext SET ... WHERE id = ?
+    sql_type: INSERT
+    table: order_product_ext
+    conditions:
+      - "order_product_id = ?"
+    notes: "新增或更新orderProductExt"
+
+  - name: UpdateOrderProductExtMembers
+    line: 2692
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: list
+        type: "[]*model.OrderProductExt"
+    returns:
+      - type: error
+    sql: |
+      -- 对每条记录:
+      SELECT * FROM order_product_ext WHERE order_product_id = ?
+      -- 不存在: INSERT INTO order_product_ext (...)
+      -- 存在: UPDATE order_product_ext SET send_base_scores=?, send_member_scores=? WHERE id = ?
+    sql_type: UPDATE
+    table: order_product_ext
+    conditions:
+      - "order_product_id = ?"
+    notes: "更新会员积分"
+
+  - name: GetOrderProductExtById
+    line: 2723
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderProductId
+        type: int32
+    returns:
+      - type: "*model.OrderProductExt"
+      - type: error
+    sql: |
+      SELECT * FROM order_product_ext WHERE order_product_id = ?
+    sql_type: SELECT
+    table: order_product_ext
+    conditions:
+      - "order_product_id = ?"
+    notes: "查询单个订单商品扩展"
+
+  - name: BatchGetOrderProductExtById
+    line: 2730
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.OrderProductExt"
+      - type: error
+    sql: |
+      SELECT * FROM order_product_ext WHERE order_product_id IN (?)
+    sql_type: SELECT
+    table: order_product_ext
+    conditions:
+      - "order_product_id IN (?)"
+    notes: "批量查询订单商品扩展"
+
+  - name: GetOrderNumByStatus
+    line: 2751
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: beginTime
+        type: string
+    returns:
+      - type: "[]*OrderNum"
+      - type: error
+    sql: |
+      SELECT COUNT(id) AS num, status FROM `order`
+      WHERE device_id = ? AND create_time >= ?
+      GROUP BY status
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id = ?"
+      - "create_time >= ?"
+    notes: "查询设备订单按状态统计"
+
+  - name: BatchGetOrderProductExtByIdNew
+    line: 2760
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderProductIds
+        type: "[]int32"
+    returns:
+      - type: "map[int32]*model.OrderProductExt"
+      - type: error
+    sql: |
+      SELECT * FROM order_product_ext WHERE order_product_id IN (?)
+    sql_type: SELECT
+    table: order_product_ext
+    conditions:
+      - "order_product_id IN (?)"
+    notes: "分批5000条查询"
+
+  - name: GetOrderListByStatus
+    line: 2794
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: status
+        type: "[]int32"
+      - name: beginTime
+        type: string
+      - name: phone
+        type: string
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE id > 0 AND device_id = ? AND create_time > ? AND status IN (?) AND phone LIKE ?
+      ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "动态条件"
+    notes: "获取根据订单状态筛选订单, 分页"
+
+  - name: GetOrderListByStatusNoTotal
+    line: 2821
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: status
+        type: "[]int32"
+      - name: beginTime
+        type: string
+      - name: page
+        type: int32
+      - name: pageSize
+        type: int32
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT a.* FROM `order` AS a
+      LEFT JOIN order_product AS b ON a.order_no = b.order_no
+      WHERE b.device_id = ? AND a.status IN (?) AND a.create_time > ?
+      GROUP BY a.order_no ORDER BY id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "JOIN order_product ON order_no"
+      - "device_id = ?"
+      - "status IN (?)"
+      - "create_time > ?"
+    notes: "获取订单(不含总数)"
+
+  - name: GetOrderErrorNumByDeviceId
+    line: 2835
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceIds
+        type: "[]int32"
+      - name: beginTime
+        type: string
+    returns:
+      - type: "map[int32]int32"
+      - type: error
+    sql: |
+      SELECT * FROM `order` WHERE device_id IN (?) AND status = ? AND create_time > ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id IN (?)"
+      - "status = ? (OrderStatusError)"
+      - "create_time > ?"
+    notes: "获取设备异常订单数"
+
+  - name: GetOrderSuccessNumByDeviceId
+    line: 2848
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceIds
+        type: "[]int32"
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+    returns:
+      - type: "map[int32][]*model.OrderSuccessNum"
+      - type: error
+    sql: |
+      SELECT device_id, source, COUNT(*) AS order_num,
+        SUM(CASE WHEN pay_time > '2020-01-01' THEN 1 ELSE 0 END) AS pay_num
+      FROM `order`
+      WHERE device_id IN (?) AND create_time >= ? AND create_time <= ?
+        AND order_mode = 1 AND source IN (5,9)
+      GROUP BY device_id, source
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "device_id IN (?)"
+      - "create_time >= ? AND <= ?"
+      - "order_mode = 1"
+      - "source IN (5,9)"
+    notes: "批量获取设备订单成功数"
+
+  - name: InsertOrderExt
+    line: 2868
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderExt
+        type: "*model.OrderExt"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO order_ext (...)
+    sql_type: INSERT
+    table: order_ext
+    conditions: []
+    notes: "添加订单扩展信息"
+
+  - name: BatchSearchOrderExtMap
+    line: 2879
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: "map[string]*model.OrderExt"
+      - type: error
+    sql: |
+      SELECT * FROM order_ext WHERE order_no IN (?)
+    sql_type: SELECT
+    table: order_ext
+    conditions:
+      - "order_no IN (?)"
+    notes: "批量查询订单扩展信息"
+
+  - name: SearchOrderExt
+    line: 2895
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "*model.OrderExt"
+      - type: error
+    sql: |
+      SELECT * FROM order_ext WHERE order_no = ?
+    sql_type: SELECT
+    table: order_ext
+    conditions:
+      - "order_no = ?"
+    notes: "查询订单扩展"
+
+  - name: UpdateOrderExt
+    line: 2907
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: paramMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_ext SET ... WHERE order_no = ?
+    sql_type: UPDATE
+    table: order_ext
+    conditions:
+      - "order_no = ?"
+    notes: "更新订单扩展信息"
+
+  - name: UpdateTakeTime
+    line: 2915
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: "*qms.Context"
+      - name: orderNo
+        type: string
+      - name: reportTime
+        type: time.Time
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_ext SET end_take_time = ? WHERE order_no = ?
+    sql_type: UPDATE
+    table: order_ext
+    conditions:
+      - "order_no = ?"
+    notes: "更新订单出餐时间(仅当新时间大于已有时间)"
+
+  - name: GetOrderProductListByLockStateAndTime
+    line: 2927
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.OrderProduct"
+      - type: error
+    sql: |
+      -- Raw SQL with UNION (主库):
+      SELECT a.* FROM order_product AS a LEFT JOIN `order` AS b ON a.order_no = b.order_no
+      WHERE b.create_time > @oneDayBefore AND b.create_time < @oneHourBefore AND b.pay_time > '2020-01-01'
+        AND a.locked_state = 1 AND a.is_wms_out = 0
+        AND a.dishes_time > @oneAndAHalfDayBeforeUnixTime AND a.dishes_time < @twoHoursBeforeUnixTime
+      UNION
+      SELECT a.* FROM order_product AS a LEFT JOIN `order` AS b ON ... LEFT JOIN booked_info AS c ON ...
+      WHERE ... AND a.source = 0 AND b.pay_time < @sixHoursBefore AND c.booked_time_id = 0
+      UNION
+      SELECT a.* FROM order_product AS a LEFT JOIN `order` AS b ON ...
+      WHERE ... AND b.status IN (7)
+      UNION
+      SELECT a.* FROM order_product AS a LEFT JOIN `order` AS b ON ... LEFT JOIN booked_info AS c ON ...
+      WHERE ... AND a.source = 0 AND c.booked_time_id > 0 AND c.booked_time_begin < @sixHoursBefore
+      UNION
+      SELECT a.* FROM order_product AS a LEFT JOIN `order` AS b ON ...
+      WHERE a.source = 1 AND ...
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "5个UNION分支"
+      - "locked_state = 1 AND is_wms_out = 0"
+    notes: "兜底解锁逻辑, 使用主库GetMasterDb().Raw()"
+
+  - name: CreateMemberOrder
+    line: 2993
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: param
+        type: "*model.MemberOrders"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO member_orders (...)
+    sql_type: INSERT
+    table: member_orders
+    conditions: []
+    notes: "创建会员订单"
+
+  - name: GetMemberOrderInfo
+    line: 3000
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "*model.MemberOrders"
+      - type: error
+    sql: |
+      SELECT * FROM member_orders WHERE order_no = ?
+    sql_type: SELECT
+    table: member_orders
+    conditions:
+      - "order_no = ?"
+    notes: "查询会员订单"
+
+  - name: UpdateMemberOrder
+    line: 3012
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+      - name: paramMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE member_orders SET ..., update_time = ? WHERE order_no = ?
+    sql_type: UPDATE
+    table: member_orders
+    conditions:
+      - "order_no = ?"
+    notes: "更新会员订单"
+
+  - name: GetOrderProductMapByStorage
+    line: 3021
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: orderNoList
+        type: "[]string"
+      - name: mappingCodes
+        type: "[]int32"
+    returns:
+      - type: "map[string]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND order_no NOT IN (?) AND mapping_code IN (?)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "order_no NOT IN (?)"
+      - "mapping_code IN (?)"
+    notes: "查询丰巢柜中的商品"
+
+  - name: GetOrderProductListMapByStorage
+    line: 3037
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: orderNoList
+        type: "[]string"
+      - name: mappingCodes
+        type: "[]int32"
+    returns:
+      - type: "map[string][]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product
+      WHERE device_id = ? AND order_no IN (?) AND mapping_code IN (?) AND commodity_type IN (1,2)
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "order_no IN (?)"
+      - "mapping_code IN (?)"
+      - "commodity_type IN (1,2)"
+    notes: "查询丰巢柜中的商品列表"
+
+  - name: GetOrderMappingNumber
+    line: 3062
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: deviceId
+        type: int32
+      - name: orderNoList
+        type: "[]string"
+    returns:
+      - type: "map[string]int32"
+      - type: error
+    sql: |
+      SELECT order_no, COUNT(DISTINCT mapping_code) AS packing_num
+      FROM order_product
+      WHERE device_id = ? AND order_no IN (?) AND mapping_code > 0
+      GROUP BY order_no
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "device_id = ?"
+      - "order_no IN (?)"
+      - "mapping_code > 0"
+    notes: "查询订单包裹数量"
+
+  - name: GetOrderListByNoPay
+    line: 3091
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: status
+        type: int32
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+      - name: limit
+        type: int
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE status = ? AND create_time >= ? AND create_time <= ? AND source = ?
+      ORDER BY id ASC LIMIT ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "status = ?"
+      - "create_time >= ? AND <= ?"
+      - "source = ? (OrderSourceFromApp)"
+    notes: "获取未支付的订单"
+
+  - name: GetUserAppOrderWithBoxRecent
+    line: 3105
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: uid
+        type: int64
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT DISTINCT o.* FROM `order` AS o
+      JOIN order_product AS op ON o.order_no = op.order_no
+      WHERE o.user_id = ? AND o.status NOT IN (0,-3,-4) AND o.source = ?
+        AND o.pay_time >= ? AND o.pay_time <= ?
+        AND op.commodity_type = ?
+      ORDER BY pay_time DESC
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "JOIN order_product ON order_no"
+      - "user_id = ?"
+      - "status NOT IN (0,-3,-4)"
+      - "source = App"
+      - "commodity_type = Box"
+    notes: "获取用户在App渠道最近的已支付盒菜订单"
+
+  - name: GetUserAppNonMemberOrders
+    line: 3129
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: uid
+        type: int64
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE user_id = ? AND status NOT IN (0,-3,-4) AND source = ?
+        AND pay_time >= ? AND pay_time <= ?
+        AND order_no NOT IN (SELECT order_no FROM member_orders WHERE user_id = ?)
+      ORDER BY pay_time DESC
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "user_id = ?"
+      - "status NOT IN (0,-3,-4)"
+      - "source = App"
+      - "排除 member_orders"
+    notes: "获取用户App渠道已支付非会员订单"
+
+  - name: GetUserKioskBoxOrders
+    line: 3153
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: uid
+        type: int64
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT DISTINCT o.* FROM `order` AS o
+      JOIN order_product AS op ON o.order_no = op.order_no
+      WHERE o.user_id = ? AND o.status NOT IN (0,-3,-4) AND o.source = ?
+        AND o.pay_time >= ? AND o.pay_time <= ?
+        AND op.commodity_type = ?
+      ORDER BY pay_time DESC
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "JOIN order_product"
+      - "source = Screen"
+      - "commodity_type = Box"
+    notes: "获取用户Kiosk渠道的已支付盒菜订单"
+
+  - name: GetUserAppOrderCount
+    line: 3178
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: uid
+        type: int64
+    returns:
+      - type: int64
+      - type: error
+    sql: |
+      SELECT COUNT(*) FROM `order`
+      WHERE user_id = ? AND status NOT IN (0,-3,-4) AND source = ? AND pay_time >= '2022-01-01 00:00:00'
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "user_id = ?"
+      - "status NOT IN (0,-3,-4)"
+      - "source = App"
+      - "pay_time >= '2022-01-01 00:00:00'"
+    notes: "获取用户App渠道累计已支付订单数"
+
+  - name: GetOrderListByTime
+    line: 3193
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE status >= ? AND create_time >= ? AND create_time <= ? AND pay_time > 20200101
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "status >= ? (OrderStatusWaiting)"
+      - "create_time >= ? AND <= ?"
+      - "pay_time > 20200101"
+    notes: "获取时间段内的有效订单"
+
+  - name: GetOrderProductMapByOrderNos
+    line: 3203
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: "map[string][]*model.OrderProduct"
+      - type: error
+    sql: |
+      SELECT * FROM order_product WHERE order_no IN (?) ORDER BY commodity_type ASC
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no IN (?)"
+    notes: "获取订单商品列表, 按commodity_type排序"
+
+  - name: GetNoCookerOrderListByInTime
+    line: 3223
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT a.order_no,a.point_id,a.device_id,a.create_time,b.end_take_time as update_time,a.phone,a.source,a.take_code,a.pickup_code
+      FROM `order` AS a
+      LEFT JOIN order_ext AS b ON a.order_no = b.order_no
+      WHERE a.status IN (7,8) AND a.create_time >= ? AND a.create_time <= ?
+        AND a.pay_time > 20200101 AND b.end_take_time < ? AND a.order_mode = 1 AND b.pre_...
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "JOIN order_ext ON order_no"
+      - "status IN (7,8)"
+    notes: "获取支付超1小时订单解锁(含调料未领取过滤)"
+
+  - name: GetOrderListByInTime
+    line: 3258
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT a.order_no,a.point_id,a.device_id,a.create_time,b.end_take_time as update_time,a.phone,a.source,a.take_code,a.pickup_code
+      FROM `order` AS a
+      LEFT JOIN order_ext AS b ON a.order_no = b.order_no
+      WHERE a.status IN (7,8) AND a.create_time >= ? AND a.create_time <= ?
+        AND a.pay_time > 20200101 AND b.end_take_time > ? AND b.end_take_time <= ?
+        AND a.order_mode = 1 AND a.source IN (5)
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "JOIN order_ext ON order_no"
+      - "status IN (7,8)"
+      - "source IN (5)"
+    notes: "获取出餐超过2分钟没输码领取的订单"
+
+  - name: GetisNotAllSeasoningOrderNos
+    line: 3293
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNos
+        type: "[]string"
+    returns:
+      - type: "map[string]int32"
+      - type: error
+    sql: |
+      SELECT order_no FROM order_product
+      WHERE order_no IN (?) AND commodity_type IN (1,2) AND source = 0
+      GROUP BY order_no
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no IN (?)"
+      - "commodity_type IN (1,2)"
+      - "source = 0"
+    notes: "获取不全是调料的订单号"
+
+  - name: GetOrderListByStatusAndTakeTime
+    line: 3307
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: status
+        type: int32
+      - name: beginTime
+        type: string
+      - name: endTime
+        type: string
+      - name: limit
+        type: int
+    returns:
+      - type: "[]*model.Order"
+      - type: error
+    sql: |
+      SELECT * FROM `order`
+      WHERE status = ? AND take_time >= ? AND take_time <= ?
+      ORDER BY id ASC LIMIT ?
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "status = ?"
+      - "take_time >= ? AND <= ?"
+    notes: "根据订单状态获取取餐区间段的订单"
+
+  - name: GetLast7OrderCount
+    line: 3321
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: pointId
+        type: int32
+    returns:
+      - type: int64
+    sql: |
+      SELECT COUNT(*) FROM `order`
+      WHERE point_id = ? AND create_time >= ? AND create_time <= ?
+        AND order_mode = 1 AND pay_time > 20200101
+    sql_type: SELECT
+    table: order
+    conditions:
+      - "point_id = ?"
+      - "create_time >= now()-7d AND <= now()-7d+1h"
+      - "order_mode = 1"
+      - "pay_time > 20200101"
+    notes: "获取7天前同时间段后一小时的销售订单数据"
+
+  - name: GetOrderBagNumByOrderNo
+    line: 3332
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: int
+      - type: int
+      - type: int
+      - type: error
+    sql: |
+      SELECT COUNT(*) FROM order_product WHERE order_no = ?
+      SELECT COUNT(*) FROM order_product WHERE order_no = ? AND commodity_type = ?
+    sql_type: SELECT
+    table: order_product
+    conditions:
+      - "order_no = ?"
+    notes: "获取订单的打包带、非盒菜数量、取餐口数量"
+
+  - name: CreateOrderRefundApply
+    line: 3354
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: refundApply
+        type: "*model.OrderRefundApply"
+    returns:
+      - type: error
+    sql: |
+      INSERT INTO order_refund_apply (...)
+    sql_type: INSERT
+    table: order_refund_apply
+    conditions: []
+    notes: "创建退款申请记录"
+
+  - name: GetOrderRefundApplyByOrderNo
+    line: 3364
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderNo
+        type: string
+    returns:
+      - type: "[]*model.OrderRefundApply"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund_apply WHERE order_no = ?
+    sql_type: SELECT
+    table: order_refund_apply
+    conditions:
+      - "order_no = ?"
+    notes: "根据订单号查询退款申请列表"
+
+  - name: GetOrderRefundApplyList
+    line: 3373
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+    returns:
+      - type: "[]*model.OrderRefundApply"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund_apply WHERE status = ? AND create_time >= ? LIMIT 100
+    sql_type: SELECT
+    table: order_refund_apply
+    conditions:
+      - "status = ? (Pending)"
+      - "create_time >= now()-3d"
+    notes: "查询待审核的退款申请列表"
+
+  - name: GetOrderRefundApplyById
+    line: 3383
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: applyId
+        type: int64
+    returns:
+      - type: "*model.OrderRefundApply"
+      - type: error
+    sql: |
+      SELECT * FROM order_refund_apply WHERE id = ? LIMIT 1
+    sql_type: SELECT
+    table: order_refund_apply
+    conditions:
+      - "id = ?"
+    notes: "根据ID获取退款申请"
+
+  - name: UpdateOrderStatusToCancel
+    line: 3392
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: order
+        type: "*model.Order"
+      - name: orderProductList
+        type: "[]*model.OrderProduct"
+    returns:
+      - type: error
+    sql: |
+      UPDATE `order` SET status = ?, update_time = ? WHERE order_no = ?
+    sql_type: UPDATE
+    table: order
+    conditions:
+      - "order_no = ?"
+    notes: "退款后全退→更新订单状态为管理员取消, Go层逻辑判断"
+
+  - name: UpdateOrderRefundApply
+    line: 3424
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: applyId
+        type: int64
+      - name: updateMap
+        type: "map[string]interface{}"
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_refund_apply SET ... WHERE id = ?
+    sql_type: UPDATE
+    table: order_refund_apply
+    conditions:
+      - "id = ?"
+    notes: "更新退款申请"
+
+  - name: SearchOrderRefundApplyList
+    line: 3429
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: req
+        type: "*proto.AdminRefundApplyListReq"
+      - name: companyId
+        type: int32
+      - name: userIds
+        type: "[]int64"
+    returns:
+      - type: "[]*model.OrderRefundApply"
+      - type: int64
+      - type: error
+    sql: |
+      SELECT a.* FROM order_refund_apply AS a
+      LEFT JOIN `order` AS o ON a.order_no = o.order_no (当companyId>0)
+      WHERE o.company_id = ? AND a.apply_no = ? AND a.order_no = ? AND a.user_id = ? ...
+      ORDER BY a.id DESC LIMIT ? OFFSET ?
+    sql_type: SELECT
+    table: order_refund_apply
+    conditions:
+      - "动态条件: apply_no, order_no, user_id, status, apply_price_type, apply_reason等"
+    notes: "后台退款申请单列表查询, 分页"
+
+  - name: BatchUpdateOrderProductExtIsRefund
+    line: 3503
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: orderProductIds
+        type: "[]int32"
+      - name: isRefund
+        type: int32
+    returns:
+      - type: error
+    sql: |
+      UPDATE order_product_ext SET is_refund = ? WHERE order_product_id IN (?)
+    sql_type: UPDATE
+    table: order_product_ext
+    conditions:
+      - "order_product_id IN (?)"
+    notes: "批量更新订单商品扩展表的is_refund字段"
+
+  - name: CountOrderRefundApplyByUserId
+    line: 3513
+    receiver: "*Order"
+    params:
+      - name: ctx
+        type: context.Context
+      - name: userId
+        type: int64
+      - name: beginTime
+        type: time.Time
+      - name: statusList
+        type: "[]int32"
+    returns:
+      - type: int64
+      - type: error
+    sql: |
+      SELECT COUNT(*) FROM order_refund_apply
+      WHERE user_id = ? AND create_time >= ? AND status IN (?)
+    sql_type: SELECT
+    table: order_refund_apply
+    conditions:
+      - "user_id = ?"
+      - "create_time >= ?"
+      - "status IN (?)"
+    notes: "统计用户在指定时间内的退款申请数量"

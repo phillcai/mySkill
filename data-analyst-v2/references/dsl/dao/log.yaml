@@ -1,0 +1,1051 @@
+# Auto-generated from smart-cooker/app/internal/dao/log.go
+# Total methods: 62
+
+receiver: "*Log"
+variable: "LogDao = Log{}"
+
+methods:
+
+  - name: InsertLogAdminOperation
+    line: 28
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.LogAdminOperation"
+    returns: "error"
+    sql_type: INSERT
+    table: log_admin_operation
+    sql: "INSERT INTO log_admin_operation (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: SearchLogAdminOperation
+    line: 36
+    receiver: "*Log"
+    params: "ctx context.Context, userId int64, path string, page, pageSize int32, beginTime, endTime string"
+    returns: "([]*model.LogAdminOperation, int64, error)"
+    sql_type: SELECT
+    table: log_admin_operation
+    sql: |
+      SELECT COUNT(*) FROM log_admin_operation WHERE 1=1 [AND path = ?] [AND user_id = ?] [AND create_time >= ?] [AND create_time <= ?];
+      SELECT * FROM log_admin_operation WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "optional: path = ?"
+      - "optional: user_id = ?"
+      - "optional: create_time >= ? (len==19)"
+      - "optional: create_time <= ? (len==19)"
+    notes: "Paginated. Time format validation: must be 19 chars (YYYY-MM-DD HH:MM:SS)"
+
+  - name: DeviceErrorLogRepair
+    line: 63
+    receiver: "*Log"
+    params: "ctx context.Context, deviceId int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: device_error_log
+    sql: "UPDATE device_error_log SET update_time = NOW(), status = 2, operation_time = NOW() WHERE device_id = ? AND status = 1 AND create_time > ?"
+    conditions:
+      - "device_id = ?"
+      - "status = 1"
+      - "create_time > NOW() - 1 day"
+    notes: ""
+
+  - name: InsertDeviceErrorLog
+    line: 76
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.DeviceErrorLog"
+    returns: "error"
+    sql_type: INSERT
+    table: device_error_log
+    sql: "INSERT INTO device_error_log (...) VALUES (...)"
+    conditions: []
+    notes: "Skips error_code -1, -2, -9 (restart/test). Auto-fills position_list from GetDeviceWorkinfo. Sets status=1, timestamps"
+
+  - name: GetDeviceErrorLogOne
+    line: 94
+    receiver: "*Log"
+    params: "ctx context.Context, id int64"
+    returns: "(*model.DeviceErrorLog, error)"
+    sql_type: SELECT
+    table: device_error_log
+    sql: "SELECT * FROM device_error_log WHERE id = ? LIMIT 1"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: InsertDeviceErrorLogOnlyOne
+    line: 103
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.DeviceErrorLog"
+    returns: "(int32, error)"
+    sql_type: SELECT_OR_INSERT
+    table: device_error_log
+    sql: |
+      SELECT * FROM device_error_log WHERE device_id = ? AND error_code = ? AND recover_time < '2006-01-02 15:04:05' LIMIT 1;
+      -- If exists (id>0): return 1 (skip)
+      -- If not: INSERT INTO device_error_log (...) VALUES (...); return 2
+    conditions:
+      - "device_id = ? AND error_code = ? AND recover_time < TimeFormat"
+    notes: "Only inserts if no unrecovered log exists for this device+error_code. Returns 1=existed, 2=created"
+
+  - name: UpdateDeviceErrorLog
+    line: 124
+    receiver: "*Log"
+    params: "ctx context.Context, id int64, paramMap map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: device_error_log
+    sql: "UPDATE device_error_log SET ..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: RecoverDeviceErrorLog
+    line: 133
+    receiver: "*Log"
+    params: "ctx context.Context, deviceId int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: device_error_log
+    sql: "UPDATE device_error_log SET update_time=NOW(), recover_time=NOW(), status=2, operation_name='system', operation_time=NOW() WHERE device_id=? AND recover_time < '2006-01-02 15:04:05'"
+    conditions:
+      - "device_id = ?"
+      - "recover_time < TimeFormat (unrecovered)"
+    notes: ""
+
+  - name: RecoverDeviceErrorLogByCode
+    line: 148
+    receiver: "*Log"
+    params: "ctx context.Context, deviceId int32, errorCode int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: device_error_log
+    sql: "UPDATE device_error_log SET update_time=NOW(), recover_time=NOW(), status=2 WHERE device_id=? AND error_code=? AND recover_time < '2006-01-02 15:04:05'"
+    conditions:
+      - "device_id = ?"
+      - "error_code = ?"
+      - "recover_time < TimeFormat"
+    notes: ""
+
+  - name: GetDeviceErrorLogList
+    line: 161
+    receiver: "*Log"
+    params: "ctx context.Context, deviceIds []int32, status int32, beginTime string, page, pageSize int32"
+    returns: "([]*model.DeviceErrorLog, int64, error)"
+    sql_type: SELECT
+    table: device_error_log
+    sql: |
+      SELECT COUNT(*) FROM device_error_log WHERE status = ? [AND create_time >= 'beginTime 00:00:00'] [AND device_id IN (?)];
+      SELECT * FROM device_error_log WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "status = ?"
+      - "optional: create_time >= ?"
+      - "optional: device_id IN (?)"
+    notes: "Paginated"
+
+  - name: GetDeviceErrorLogListByCode
+    line: 185
+    receiver: "*Log"
+    params: "ctx context.Context, lastId, minute int32, errCode []int32"
+    returns: "([]*model.DeviceErrorLog, error)"
+    sql_type: SELECT
+    table: device_error_log
+    sql: "SELECT * FROM device_error_log WHERE id > ? [AND error_code IN (?)] AND create_time >= ? ORDER BY id ASC"
+    conditions:
+      - "id > ?"
+      - "optional: error_code IN (?)"
+      - "create_time >= NOW() - minute minutes (default 60)"
+    notes: ""
+
+  - name: InsertDeviceWorkinfo
+    line: 204
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.DeviceWorkinfo"
+    returns: "error"
+    sql_type: INSERT_OR_UPDATE
+    table: device_workinfo
+    sql: |
+      -- First checks if exists:
+      SELECT * FROM device_workinfo WHERE device_id = ? ORDER BY id DESC LIMIT 1;
+      -- If exists: UPDATE device_workinfo SET position_list = ? WHERE id = ?;
+      -- If not: INSERT INTO device_workinfo (...) VALUES (...);
+    conditions:
+      - "device_id = ?"
+    notes: "Upsert pattern"
+
+  - name: GetDeviceWorkinfo
+    line: 227
+    receiver: "*Log"
+    params: "ctx context.Context, deviceId int32"
+    returns: "(*model.DeviceWorkinfo, error)"
+    sql_type: SELECT
+    table: device_workinfo
+    sql: "SELECT * FROM device_workinfo WHERE device_id = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "device_id = ?"
+    notes: ""
+
+  - name: GetNewDeviceMcuLog
+    line: 236
+    receiver: "*Log"
+    params: "ctx context.Context, deviceId int32"
+    returns: "(*model.DeviceMcuLog, error)"
+    sql_type: SELECT
+    table: device_mcu_log
+    sql: "SELECT * FROM device_mcu_log WHERE device_id = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "device_id = ?"
+    notes: ""
+
+  - name: GetDeviceMcuLogByTime
+    line: 245
+    receiver: "*Log"
+    params: "ctx context.Context, deviceId int32, beginTime, endTime string, limit int32"
+    returns: "([]*model.DeviceMcuLog, error)"
+    sql_type: SELECT
+    table: device_mcu_log
+    sql: "SELECT * FROM device_mcu_log WHERE device_id = ? AND create_time > ? AND create_time < ? ORDER BY id DESC LIMIT ?"
+    conditions:
+      - "device_id = ?"
+      - "create_time > ? AND create_time < ?"
+    notes: ""
+
+  - name: CreateDeviceProcessingLog
+    line: 255
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.DeviceProcessingLog"
+    returns: "error"
+    sql_type: INSERT
+    table: device_processing_log
+    sql: "INSERT INTO device_processing_log (...) VALUES (...)"
+    conditions: []
+    notes: "Auto-sets create_time, update_time"
+
+  - name: GetDeviceProcessingLog
+    line: 265
+    receiver: "*Log"
+    params: "ctx context.Context, orderProductId int32, opType int32"
+    returns: "(*model.DeviceProcessingLog, error)"
+    sql_type: SELECT
+    table: device_processing_log
+    sql: "SELECT * FROM device_processing_log WHERE order_product_id = ? AND op_type = ? LIMIT 1"
+    conditions:
+      - "order_product_id = ?"
+      - "op_type = ?"
+    notes: ""
+
+  - name: BatchGetDeviceProcessingLog
+    line: 277
+    receiver: "*Log"
+    params: "ctx context.Context, deviceIds []int32, page, pageSize int32"
+    returns: "([]*model.DeviceProcessingLog, int64, error)"
+    sql_type: SELECT
+    table: device_processing_log
+    sql: |
+      SELECT COUNT(*) FROM device_processing_log WHERE id > 0 [AND device_id IN (?)];
+      SELECT * FROM device_processing_log WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "id > 0"
+      - "optional: device_id IN (?)"
+    notes: "Paginated"
+
+  - name: AddTallymanRepeatLog
+    line: 295
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.TallymanRepeatLog"
+    returns: "error"
+    sql_type: INSERT
+    table: tallyman_repeat_log
+    sql: "INSERT INTO tallyman_repeat_log (...) VALUES (...)"
+    conditions: []
+    notes: "If new_order_product_id==0, sets it to unix timestamp"
+
+  - name: BatchAddTallymanRepeatLog
+    line: 304
+    receiver: "*Log"
+    params: "ctx context.Context, param []*model.TallymanRepeatLog"
+    returns: "error"
+    sql_type: INSERT
+    table: tallyman_repeat_log
+    sql: "INSERT INTO tallyman_repeat_log (...) VALUES (...), (...), ..."
+    conditions: []
+    notes: "Batch insert"
+
+  - name: BatchGetTallymanRepeatLog
+    line: 315
+    receiver: "*Log"
+    params: "ctx context.Context, orderProductId []int32"
+    returns: "(map[int32]*model.TallymanRepeatLog, error)"
+    sql_type: SELECT
+    table: tallyman_repeat_log
+    sql: "SELECT * FROM tallyman_repeat_log WHERE id IN (SELECT MAX(id) FROM tallyman_repeat_log WHERE order_product_id IN (?) GROUP BY order_product_id)"
+    conditions:
+      - "order_product_id IN (?)"
+    notes: "Uses subquery to get latest record per order_product_id. Returns map keyed by order_product_id"
+
+  - name: GetRepeatLogMapByOrderNo
+    line: 330
+    receiver: "*Log"
+    params: "ctx context.Context, orderNo string"
+    returns: "(map[int32]*model.TallymanRepeatLog, error)"
+    sql_type: SELECT
+    table: tallyman_repeat_log
+    sql: "SELECT * FROM tallyman_repeat_log WHERE order_no = ?"
+    conditions:
+      - "order_no = ?"
+    notes: "Returns map keyed by order_product_id"
+
+  - name: GetRepeatLogByOrderProductId
+    line: 346
+    receiver: "*Log"
+    params: "ctx context.Context, orderProductId int32"
+    returns: "(*model.TallymanRepeatLog, error)"
+    sql_type: SELECT
+    table: tallyman_repeat_log
+    sql: "SELECT * FROM tallyman_repeat_log WHERE order_product_id = ? LIMIT 1"
+    conditions:
+      - "order_product_id = ?"
+    notes: ""
+
+  - name: InsertNayaxPayLog
+    line: 358
+    receiver: "*Log"
+    params: "ctx context.Context, param []*model.NayaxPayLog"
+    returns: "error"
+    sql_type: INSERT
+    table: nayax_pay_log
+    sql: "INSERT INTO nayax_pay_log (...) VALUES (...), (...), ..."
+    conditions: []
+    notes: "Batch insert"
+
+  - name: UpdateNayaxPayLog
+    line: 368
+    receiver: "*Log"
+    params: "ctx context.Context, id int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: nayax_pay_log
+    sql: "UPDATE nayax_pay_log SET ..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: BatchNayaxPayLog
+    line: 380
+    receiver: "*Log"
+    params: "ctx context.Context, beginId, endId int"
+    returns: "([]*model.NayaxPayLog, error)"
+    sql_type: SELECT
+    table: nayax_pay_log
+    sql: "SELECT * FROM nayax_pay_log WHERE order_no = '' AND id >= ? AND id < ? ORDER BY id ASC"
+    conditions:
+      - "order_no = ''"
+      - "id >= ? AND id < ?"
+    notes: "Only fetches records with empty order_no"
+
+  - name: BatchNayaxPayLogByOrderNo
+    line: 389
+    receiver: "*Log"
+    params: "ctx context.Context, orderNos []string"
+    returns: "(map[string]*model.NayaxPayLog, error)"
+    sql_type: SELECT
+    table: nayax_pay_log
+    sql: "SELECT * FROM nayax_pay_log WHERE order_no IN (?) ORDER BY id ASC"
+    conditions:
+      - "order_no IN (?)"
+    notes: "Returns map keyed by order_no"
+
+  - name: BatchAdyenPayLogByOrderNo
+    line: 405
+    receiver: "*Log"
+    params: "ctx context.Context, orderNos []string"
+    returns: "(map[string]string, error)"
+    sql_type: SELECT
+    table: order_pay_adyen
+    sql: "SELECT order_no, payment_account FROM order_pay_adyen WHERE order_no IN (?) AND status = 1 ORDER BY id ASC"
+    conditions:
+      - "order_no IN (?)"
+      - "status = 1"
+    notes: "Returns map[order_no]payment_account"
+
+  - name: BatchAdyenOnlinePayLogByOrderNo
+    line: 422
+    receiver: "*Log"
+    params: "ctx context.Context, orderNos []string"
+    returns: "(map[string]string, error)"
+    sql_type: SELECT
+    table: order_pay_adyen_online
+    sql: "SELECT order_no, session_id FROM order_pay_adyen_online WHERE order_no IN (?) AND status = 1 ORDER BY id ASC"
+    conditions:
+      - "order_no IN (?)"
+      - "status = 1"
+    notes: "Returns map[order_no]session_id"
+
+  - name: GetBatchPointCloseLog
+    line: 438
+    receiver: "*Log"
+    params: "ctx context.Context, pointId int32, status int32, opType int32"
+    returns: "([]*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT * FROM point_close_log WHERE point_id = ? AND status = ? AND op_type >= ? ORDER BY id DESC LIMIT 10"
+    conditions:
+      - "point_id = ?"
+      - "status = ?"
+      - "op_type >= ?"
+    notes: ""
+
+  - name: InsertAdyenPosLog
+    line: 450
+    receiver: "*Log"
+    params: "ctx context.Context, param []*model.AdyenPosLog"
+    returns: "error"
+    sql_type: INSERT
+    table: adyen_pos_log
+    sql: "INSERT INTO adyen_pos_log (...) VALUES (...), (...), ..."
+    conditions: []
+    notes: "Batch insert"
+
+  - name: GetAdyenPosLogByOrderNo
+    line: 461
+    receiver: "*Log"
+    params: "ctx context.Context, orderNo string"
+    returns: "([]*model.AdyenPosLog, error)"
+    sql_type: SELECT
+    table: adyen_pos_log
+    sql: "SELECT * FROM adyen_pos_log WHERE order_no = ?"
+    conditions:
+      - "order_no = ?"
+    notes: ""
+
+  - name: BatchSearchPointCloseLog
+    line: 473
+    receiver: "*Log"
+    params: "ctx context.Context, pointId int32, page int32, pageSize int32"
+    returns: "([]*model.PointCloseLog, int64, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: |
+      SELECT COUNT(*) FROM point_close_log WHERE point_id = ?;
+      SELECT * FROM point_close_log WHERE point_id = ? ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "point_id = ?"
+    notes: "Paginated"
+
+  - name: BatchSearchPointCloseLogDayByPointDayRange
+    line: 488
+    receiver: "*Log"
+    params: "ctx context.Context, pointDayRangeList []*model.GetInvestorPointDayRangeResult, offset int32, limit int32"
+    returns: "([]*model.PointCloseLogDay, int64, error)"
+    sql_type: SELECT
+    table: point_close_log_day
+    sql: |
+      SELECT COUNT(*) FROM point_close_log_day WHERE op_type > 0 AND close_second > 61
+        AND ((point_id = ? AND recover_time >= ? AND recover_time <= ?) OR ...);
+      SELECT * FROM point_close_log_day WHERE ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "op_type > 0 AND close_second > 61"
+      - "dynamic OR conditions per pointDayRange: point_id + recover_time range"
+    notes: "Uses model PointCloseLogDay. Dynamic OR clause built from pointDayRangeList"
+
+  - name: BatchGetPointCloseLogMap
+    line: 514
+    receiver: "*Log"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "(map[int32]*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT * FROM point_close_log WHERE point_id IN (?) AND status = 0 AND op_type IN (1,4,6)"
+    conditions:
+      - "point_id IN (?)"
+      - "status = 0"
+      - "op_type IN (1,4,6)"
+    notes: "Returns map keyed by point_id"
+
+  - name: BatchSearchPointCloseLogList
+    line: 528
+    receiver: "*Log"
+    params: "ctx context.Context, req *proto.AdminPointCloseLogListReq, companyId int32"
+    returns: "([]*model.PointCloseLog, int64, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: |
+      SELECT COUNT(*) FROM point_close_log WHERE op_type > 0
+        [AND point_id IN (?)] [AND close_reason IN (?)]
+        [AND close_second <= 600 / close_second between ranges / close_second > 86400];
+      SELECT * FROM ... ORDER BY id DESC LIMIT ? OFFSET ?;
+    conditions:
+      - "op_type > 0"
+      - "optional: point_id IN (?)"
+      - "optional: close_reason IN (?)"
+      - "optional: close_second range based on req.CloseTime (1-5)"
+    notes: "Complex admin query. Uses PointDao.SearchPointAndPointExtToIds and DeviceDao.GetPointIdListByDevice for filtering. CloseTime: 1=<=10min, 2=10-30min, 3=30-60min, 4=1-24h, 5=>1day"
+
+  - name: GetLastPointCloseLog
+    line: 575
+    receiver: "*Log"
+    params: "ctx context.Context, pointId int32"
+    returns: "(*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT * FROM point_close_log WHERE point_id = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "point_id = ?"
+    notes: ""
+
+  - name: GetThreePointCloseLogList
+    line: 586
+    receiver: "*Log"
+    params: "ctx context.Context, beginTime string"
+    returns: "([]*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT * FROM point_close_log WHERE create_time >= ? OR (create_time >= ? AND recover_time < '2000-01-01 00:00:00') ORDER BY id ASC"
+    conditions:
+      - "create_time >= yesterday OR (create_time >= 3 days ago AND recover_time < '2000-01-01')"
+    notes: "Gets yesterday's logs + unrecovered logs from past 3 days"
+
+  - name: GetTodayHasPayPointCloseLog
+    line: 603
+    receiver: "*Log"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "(map[int32]*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT point_id, SUM(close_timeout_price) AS close_timeout_price, SUM(peak_minutes) AS peak_minutes, SUM(off_peak_minutes) AS off_peak_minutes FROM point_close_log WHERE status = -1 AND recover_time >= ? AND point_id IN (?) GROUP BY point_id ORDER BY id DESC"
+    conditions:
+      - "status = -1"
+      - "recover_time >= today"
+      - "point_id IN (?)"
+    notes: "Aggregate query grouped by point_id"
+
+  - name: GetLastRecoverPointCloseLog
+    line: 616
+    receiver: "*Log"
+    params: "ctx context.Context, beginTime string, hasReturn bool"
+    returns: "([]*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT * FROM point_close_log WHERE status = -1 AND recover_time >= ? [AND close_second = 0] ORDER BY id DESC"
+    conditions:
+      - "status = -1"
+      - "recover_time >= ?"
+      - "optional: close_second = 0 (when hasReturn=true)"
+    notes: ""
+
+  - name: GetTodayPointCloseLog
+    line: 629
+    receiver: "*Log"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "([]*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT * FROM point_close_log WHERE create_time >= 'today 00:00:00' AND point_id IN (?) ORDER BY id DESC"
+    conditions:
+      - "create_time >= today 00:00:00"
+      - "point_id IN (?)"
+    notes: ""
+
+  - name: GetTodayHasPayPointCloseLogDay
+    line: 639
+    receiver: "*Log"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "(map[int32]*model.PointCloseLogDay, error)"
+    sql_type: SELECT
+    table: point_close_log_day
+    sql: "SELECT point_id, SUM(close_timeout_price) AS close_timeout_price, SUM(peak_minutes) AS peak_minutes, SUM(off_peak_minutes) AS off_peak_minutes FROM point_close_log_day WHERE status IN (1,2) AND recover_time >= ? AND point_id IN (?) GROUP BY point_id ORDER BY id DESC"
+    conditions:
+      - "status IN (1,2)"
+      - "recover_time >= today"
+      - "point_id IN (?)"
+    notes: "Uses point_close_log_day table (not point_close_log)"
+
+  - name: GetNearPointCloseLogList
+    line: 652
+    receiver: "*Log"
+    params: "ctx context.Context"
+    returns: "([]*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT * FROM point_close_log WHERE recover_time > ? AND close_second = 0 ORDER BY id DESC"
+    conditions:
+      - "recover_time > NOW() - 5 minutes"
+      - "close_second = 0"
+    notes: ""
+
+  - name: UpdatePointCloseLog
+    line: 662
+    receiver: "*Log"
+    params: "ctx context.Context, id int32, updateParam map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: point_close_log
+    sql: "UPDATE point_close_log SET ..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: RecoveryPointCloseLog
+    line: 671
+    receiver: "*Log"
+    params: "ctx context.Context, pointId int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: point_close_log
+    sql: "UPDATE point_close_log SET status = -1, update_time = NOW(), recover_time = NOW() WHERE point_id = ? AND status = 0"
+    conditions:
+      - "point_id = ?"
+      - "status = 0"
+    notes: "MysqlStatusClose = -1"
+
+  - name: BatchGetLastPointCloseLog
+    line: 680
+    receiver: "*Log"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "(map[int32]*model.PointCloseLog, error)"
+    sql_type: SELECT
+    table: point_close_log
+    sql: "SELECT * FROM point_close_log WHERE (point_id, id) IN (SELECT point_id, MAX(id) FROM point_close_log WHERE point_id IN (?) GROUP BY point_id)"
+    conditions:
+      - "point_id IN (?)"
+    notes: "Subquery to get latest record per point_id. Returns map keyed by point_id"
+
+  - name: InsertAlertLog
+    line: 696
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.AlertLog"
+    returns: "error"
+    sql_type: INSERT
+    table: alert_log
+    sql: "INSERT INTO alert_log (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: RecoveryAlertLog
+    line: 704
+    receiver: "*Log"
+    params: "ctx context.Context, pointId, alertType int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: alert_log, alert_notice_record_new
+    sql: |
+      UPDATE alert_log SET alert_status = 2, update_time = NOW(), recovery_time = NOW() WHERE point_id = ? AND alert_status IN (0,1) AND alert_type = ?;
+      UPDATE alert_notice_record_new SET status = 4, update_time = NOW(), recovery_time = NOW() WHERE point_id = ? AND status != 4 AND alert_type = ?;
+    conditions:
+      - "point_id = ? AND alert_status IN (0,1) AND alert_type = ?"
+      - "point_id = ? AND status != 4 AND alert_type = ?"
+    notes: "Updates both alert_log and alert_notice_record_new"
+
+  - name: GetDealAlertNoticeListNewStatusAndTime
+    line: 719
+    receiver: "*Log"
+    params: "ctx context.Context"
+    returns: "([]*model.AlertNoticeRecordNew, error)"
+    sql_type: SELECT
+    table: alert_notice_record_new
+    sql: "SELECT * FROM alert_notice_record_new WHERE status != 4 AND create_time > ? AND create_time < ? ORDER BY id DESC LIMIT 5000"
+    conditions:
+      - "status != 4"
+      - "create_time > NOW() - 30 days"
+      - "create_time < NOW() - 1 minute"
+    notes: ""
+
+  - name: GetAlertLogByPointAndAlertCode
+    line: 728
+    receiver: "*Log"
+    params: "ctx context.Context, pointId, alertCode int32"
+    returns: "(*model.AlertLog, error)"
+    sql_type: SELECT
+    table: alert_log
+    sql: "SELECT * FROM alert_log WHERE point_id = ? AND alert_status IN (0,1) AND alert_code = ? AND create_time > ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "point_id = ?"
+      - "alert_status IN (0,1)"
+      - "alert_code = ?"
+      - "create_time > NOW() - 5 days"
+    notes: ""
+
+  - name: RecoveryAlertLogByAlertCode
+    line: 737
+    receiver: "*Log"
+    params: "ctx context.Context, pointId, alertCode int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: alert_log, alert_notice_record_new
+    sql: |
+      UPDATE alert_log SET alert_status = 2, update_time = NOW(), recovery_time = NOW() WHERE point_id = ? AND alert_status IN (0,1) AND alert_code = ?;
+      UPDATE alert_notice_record_new SET status = 4, update_time = NOW(), recovery_time = NOW() WHERE point_id = ? AND status != 4 AND alert_code = ?;
+    conditions:
+      - "point_id = ? AND alert_status IN (0,1) AND alert_code = ?"
+      - "point_id = ? AND status != 4 AND alert_code = ?"
+    notes: ""
+
+  - name: GetDealAlertLogByPoint
+    line: 751
+    receiver: "*Log"
+    params: "ctx context.Context, pointId int32"
+    returns: "([]*model.AlertLog, error)"
+    sql_type: SELECT
+    table: alert_log
+    sql: "SELECT * FROM alert_log WHERE point_id = ? AND alert_status IN (0,1) ORDER BY id DESC LIMIT 100"
+    conditions:
+      - "point_id = ?"
+      - "alert_status IN (0,1)"
+    notes: ""
+
+  - name: GetDealAlertLogByPointAndALertStatus
+    line: 760
+    receiver: "*Log"
+    params: "ctx context.Context, pointId, alertStatus int32"
+    returns: "([]*model.AlertLog, error)"
+    sql_type: SELECT
+    table: alert_log
+    sql: "SELECT * FROM alert_log WHERE point_id = ? AND alert_status = ? ORDER BY id DESC LIMIT 100"
+    conditions:
+      - "point_id = ?"
+      - "alert_status = ?"
+    notes: ""
+
+  - name: GetDealAlertLogByStatusAndTime
+    line: 769
+    receiver: "*Log"
+    params: "ctx context.Context"
+    returns: "([]*model.AlertLog, error)"
+    sql_type: SELECT
+    table: alert_log
+    sql: "SELECT * FROM alert_log WHERE alert_status IN (0,1) AND create_time > ? AND create_time < ? ORDER BY id DESC LIMIT 5000"
+    conditions:
+      - "alert_status IN (0,1)"
+      - "create_time > NOW() - 2 days"
+      - "create_time < NOW() - 2 minutes"
+    notes: ""
+
+  - name: GetDealAlertLogByPoints
+    line: 778
+    receiver: "*Log"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "([]*model.AlertLogCnt, error)"
+    sql_type: SELECT
+    table: alert_notice_record_new
+    sql: "SELECT point_id, CASE WHEN status=0 THEN 0 ELSE 1 END AS alert_status, COUNT(*) AS count FROM alert_notice_record_new WHERE point_id IN (?) AND status != 4 AND type IN (1,6) GROUP BY point_id, alert_status"
+    conditions:
+      - "point_id IN (?)"
+      - "status != 4"
+      - "type IN (1,6)"
+    notes: "Uses alert_notice_record_new (not alert_log). Groups by point_id and derived alert_status"
+
+  - name: UpdateAlertNoticeRecordFaultCause
+    line: 786
+    receiver: "*Log"
+    params: "ctx context.Context, pointId, faultCause int32"
+    returns: "error"
+    sql_type: UPDATE
+    table: alert_notice_record_new
+    sql: "UPDATE alert_notice_record_new SET fault_cause = ?, update_time = NOW() WHERE point_id = ? AND status != 4 AND type IN (1,6)"
+    conditions:
+      - "point_id = ?"
+      - "status != 4"
+      - "type IN (1,6)"
+    notes: ""
+
+  - name: UpdateAlertLogMap
+    line: 798
+    receiver: "*Log"
+    params: "ctx context.Context, alertId int32, param map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: alert_log
+    sql: "UPDATE alert_log SET ..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: UpdateAlertLogMapByPointId
+    line: 807
+    receiver: "*Log"
+    params: "ctx context.Context, pointId int32, param map[string]interface{}"
+    returns: "error"
+    sql_type: UPDATE
+    table: alert_log
+    sql: "UPDATE alert_log SET ..., update_time = NOW() WHERE point_id = ? AND alert_status = 0"
+    conditions:
+      - "point_id = ?"
+      - "alert_status = 0"
+    notes: ""
+
+  - name: GetDealAlertNewLogByPointAndALertStatus
+    line: 817
+    receiver: "*Log"
+    params: "ctx context.Context, pointId, alertStatus int32"
+    returns: "([]*model.AlertNoticeRecordNew, error)"
+    sql_type: SELECT
+    table: alert_notice_record_new
+    sql: |
+      -- If alertStatus==0:
+      SELECT * FROM alert_notice_record_new WHERE point_id=? AND status=0 AND type IN (1,6) ORDER BY id DESC LIMIT 100;
+      -- If alertStatus==1:
+      SELECT * FROM alert_notice_record_new WHERE point_id=? AND status IN (1,2,3) AND type IN (1,6) ORDER BY id DESC LIMIT 100;
+    conditions:
+      - "point_id = ?"
+      - "status=0 or status IN (1,2,3) depending on alertStatus"
+      - "type IN (1,6)"
+    notes: ""
+
+  - name: InsertCallPhoneAlertLog
+    line: 831
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.CallPhoneAlertLog"
+    returns: "error"
+    sql_type: INSERT
+    table: call_phone_alert_log
+    sql: "INSERT INTO call_phone_alert_log (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: InsertDeviceMqttLog
+    line: 839
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.DeviceMqttLog"
+    returns: "error"
+    sql_type: INSERT
+    table: device_mqtt_log
+    sql: "INSERT INTO device_mqtt_log (...) VALUES (...)"
+    conditions: []
+    notes: "Auto-sets create_time, update_time"
+
+  - name: InsertPointSessionLog
+    line: 849
+    receiver: "*Log"
+    params: "ctx context.Context, param *model.PointSessionLog"
+    returns: "error"
+    sql_type: INSERT
+    table: point_session_log
+    sql: "INSERT INTO point_session_log (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: InsertAlertNoticeRecordNew
+    line: 857
+    receiver: "*Log"
+    params: "ctx context.Context, model *model.AlertNoticeRecordNew"
+    returns: "error"
+    sql_type: INSERT
+    table: alert_notice_record_new
+    sql: "INSERT INTO alert_notice_record_new (...) VALUES (...)"
+    conditions: []
+    notes: "Auto-sets create_time, update_time"
+
+  - name: UpdateAlertNoticeRecordNew
+    line: 867
+    receiver: "*Log"
+    params: "ctx context.Context, model *model.AlertNoticeRecordNew"
+    returns: "error"
+    sql_type: UPDATE
+    table: alert_notice_record_new
+    sql: "UPDATE alert_notice_record_new SET ... WHERE id = ?"
+    conditions:
+      - "id = ?"
+    notes: "Uses Save (full update)"
+
+  - name: GetAlertNoticeRecordNew
+    line: 876
+    receiver: "*Log"
+    params: "ctx context.Context, alertId int32"
+    returns: "(*model.AlertNoticeRecordNew, error)"
+    sql_type: SELECT
+    table: alert_notice_record_new
+    sql: "SELECT * FROM alert_notice_record_new WHERE id = ? LIMIT 1"
+    conditions:
+      - "id = ?"
+    notes: ""
+
+  - name: GetAlertNoticeConfigNewByMessageId
+    line: 885
+    receiver: "*Log"
+    params: "ctx context.Context, messageId string"
+    returns: "(*model.AlertNoticeRecordNew, error)"
+    sql_type: SELECT
+    table: alert_notice_record_new, alert_notice_record_lark
+    sql: "SELECT t1.* FROM alert_notice_record_new AS t1 LEFT JOIN alert_notice_record_lark AS t2 ON t1.id = t2.record_id WHERE t2.message_id = ? LIMIT 1"
+    conditions:
+      - "t2.message_id = ?"
+    notes: "JOIN query"
+
+  - name: GetAlertNoticeMessageIds
+    line: 894
+    receiver: "*Log"
+    params: "ctx context.Context, recordId int32"
+    returns: "([]string, error)"
+    sql_type: SELECT
+    table: alert_notice_record_lark
+    sql: "SELECT * FROM alert_notice_record_lark WHERE record_id = ?"
+    conditions:
+      - "record_id = ?"
+    notes: "Returns list of message_id strings"
+
+  - name: GetAlertNoticeConfigNew
+    line: 907
+    receiver: "*Log"
+    params: "ctx context.Context, alertCode int32"
+    returns: "(*model.AlertNoticeConfigNew, error)"
+    sql_type: SELECT
+    table: alert_notice_config_new
+    sql: "SELECT * FROM alert_notice_config_new WHERE alert_code = ? AND status = 1 LIMIT 1"
+    conditions:
+      - "alert_code = ?"
+      - "status = 1"
+    notes: "Uses Redis cache (300s TTL). First() not Find()"
+
+  - name: SaveAlertNoticeRecordLark
+    line: 933
+    receiver: "*Log"
+    params: "ctx context.Context, infos []*model.AlertNoticeRecordLark"
+    returns: "error"
+    sql_type: INSERT
+    table: alert_notice_record_lark
+    sql: "INSERT INTO alert_notice_record_lark (...) VALUES (...), (...), ..."
+    conditions: []
+    notes: "Batch insert"
+
+  - name: GetAlertNoticeRecordLarkList
+    line: 944
+    receiver: "*Log"
+    params: "ctx context.Context, recordId int32"
+    returns: "([]*model.AlertNoticeRecordLark, error)"
+    sql_type: SELECT
+    table: alert_notice_record_lark
+    sql: "SELECT * FROM alert_notice_record_lark WHERE record_id = ?"
+    conditions:
+      - "record_id = ?"
+    notes: ""
+
+  - name: GetAlertNoticeRecordNewByStatus
+    line: 953
+    receiver: "*Log"
+    params: "ctx context.Context"
+    returns: "([]*model.AlertNoticeRecordNew, error)"
+    sql_type: SELECT
+    table: alert_notice_record_new
+    sql: "SELECT * FROM alert_notice_record_new WHERE create_time >= ? AND ((status=0 AND notify_num < notify_max AND notify_time <= ?) OR (status=1 AND last_deal_time <= ? AND last_deal_has_send=0)) ORDER BY id DESC"
+    conditions:
+      - "create_time >= NOW() - 7 days"
+      - "complex OR: (status=0 AND notify pending) OR (status=1 AND deal timeout)"
+    notes: ""
+
+  - name: GetAlertNoticeRecordNewByAlertCode
+    line: 963
+    receiver: "*Log"
+    params: "ctx context.Context, pointId, alertCode, postionId int32"
+    returns: "(*model.AlertNoticeRecordNew, error)"
+    sql_type: SELECT
+    table: alert_notice_record_new
+    sql: "SELECT * FROM alert_notice_record_new WHERE point_id = ? AND create_time >= ? AND alert_code = ? AND status IN (0,1) AND postion_id = ? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "point_id = ?"
+      - "create_time >= NOW() - 30 days"
+      - "alert_code = ?"
+      - "status IN (0,1)"
+      - "postion_id = ?"
+    notes: ""
+
+  - name: GetAlertNoticeRecordNewByAlertCodeAnd
+    line: 974
+    receiver: "*Log"
+    params: "ctx context.Context, pointId, alertCode int32"
+    returns: "(*model.AlertNoticeRecordNew, error)"
+    sql_type: SELECT
+    table: alert_notice_record_new
+    sql: "SELECT * FROM alert_notice_record_new WHERE point_id = ? AND create_time >= ? AND alert_code = ? AND status IN (0,1) ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "point_id = ?"
+      - "create_time >= NOW() - 30 days"
+      - "alert_code = ?"
+      - "status IN (0,1)"
+    notes: "Same as above but without postion_id filter"
+
+  - name: GetAlertNoticeConfigNewList
+    line: 984
+    receiver: "*Log"
+    params: "ctx context.Context"
+    returns: "([]*model.AlertNoticeConfigNew, error)"
+    sql_type: SELECT
+    table: alert_notice_config_new
+    sql: "SELECT * FROM alert_notice_config_new WHERE status = 1"
+    conditions:
+      - "status = 1"
+    notes: "Uses Redis cache (300s TTL)"
+
+  - name: GetOrderProductNum
+    line: 1011
+    receiver: "*Log"
+    params: "ctx context.Context, device *model.AiDevice"
+    returns: "(int32, int32)"
+    sql_type: SELECT
+    table: device_cook_record
+    sql: "SELECT * FROM device_cook_record WHERE device_number = ? AND create_time > ?"
+    conditions:
+      - "device_number = cast(device.Id)"
+      - "create_time > NOW() - 10 minutes"
+    notes: "Counts wave(cooker_type=2) and hot(cooker_type=1) records. Note: device_number stored as string of device.Id"
+
+  - name: DoAlarmReportALlItems
+    line: 1034
+    receiver: "*Log"
+    params: "ctx context.Context, device *model.AiDevice, itemList []*proto.DeviceXReportAllProductItem"
+    returns: "(bool, string)"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "Complex alarm logic. Only DB call is GetOrderProductNum and OrderDao.GetOrderProductById. Mostly in-memory checks on item states and timeouts"
+
+  - name: SlsLogParams
+    line: 1118
+    receiver: "*Log"
+    params: "oldJson, newJson, adminUser, requestId, tableName string, keys []string, keysDesc []string, targetId int32"
+    returns: "error"
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: "No DB operations. Sends admin operation logs to Aliyun SLS (log service)"
+
+  - name: GetTodayPointCloseLogDayPay
+    line: 1182
+    receiver: "*Log"
+    params: "ctx context.Context, pointId int32, beginTime, endTime string"
+    returns: "(model.PointCloseLogDay, error)"
+    sql_type: SELECT
+    table: point_close_log_day
+    sql: "SELECT SUM(close_timeout_price) AS close_timeout_price, SUM(peak_minutes) AS peak_minutes, SUM(off_peak_minutes) AS off_peak_minutes, point_id FROM point_close_log_day WHERE point_id = ? AND recover_time >= ? AND recover_time <= ? AND status IN (1,2)"
+    conditions:
+      - "point_id = ?"
+      - "recover_time >= ? AND recover_time <= ?"
+      - "status IN (1,2)"
+    notes: "Aggregate query. Uses point_close_log_day table. Note: model name mismatch in original code comment"
+
+  - name: BatchInsertPointCloseLogDay
+    line: 1191
+    receiver: "*Log"
+    params: "ctx context.Context, data []*model.PointCloseLogDay"
+    returns: "error"
+    sql_type: INSERT
+    table: point_close_log_day
+    sql: "INSERT INTO point_close_log_day (...) VALUES (...), (...), ..."
+    conditions: []
+    notes: "Batch insert in chunks of 100"
+
+  - name: DeletePointCloseLogDayByLogIds
+    line: 1216
+    receiver: "*Log"
+    params: "ctx context.Context, logIds []int32, needAll int32"
+    returns: "error"
+    sql_type: DELETE
+    table: point_close_log_day
+    sql: |
+      -- If needAll==1:
+      DELETE FROM point_close_log_day WHERE log_id IN (?);
+      -- Else:
+      DELETE FROM point_close_log_day WHERE log_id IN (?) AND DATE(create_time) = 'yesterday';
+    conditions:
+      - "log_id IN (?)"
+      - "optional: DATE(create_time) = yesterday (when needAll != 1)"
+    notes: "Conditional delete: all records or only yesterday's"

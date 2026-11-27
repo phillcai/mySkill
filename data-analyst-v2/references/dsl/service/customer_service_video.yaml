@@ -1,0 +1,263 @@
+source_file: app/service/device_service/customer_service_video.go
+line_count: 1062
+package: device_service
+imports:
+  - encoding/json
+  - fmt
+  - strconv
+  - time
+  - cache
+  - constconfig
+  - lark
+  - qlog
+  - zendesk
+  - internalConf
+  - constant
+  - dao
+  - model
+  - util
+  - utils
+  - alert_notice
+  - qms
+
+structs:
+  - name: CSVideoService
+    line: 25
+    fields: []
+    notes: 客服工单视频录制服务,单例CSVideo
+
+  - name: CustomerServiceVideoUpdate
+    line: 30
+    fields:
+      - LarkRecordId: string
+      - VideoFileId: int32
+      - VideoType: int32
+      - OrderNo: string
+      - PointId: int32
+      - CompanyId: int32
+      - StartTime: string
+      - EndTime: string
+      - CreatedAt: int64
+      - RetryCount: int
+      - RecordRetryCount: int
+    notes: 待更新视频URL的任务,存Redis ZSet
+
+  - name: CustomerServiceVideoQueue
+    line: 44
+    fields:
+      - TicketId: int64
+      - OrderNo: string
+      - PointId: int32
+      - CompanyId: int32
+      - VideoType: int32
+      - StartTime: string
+      - EndTime: string
+      - IssueType: string
+      - Reason: string
+      - LarkRecordId: string
+    notes: 视频录制队列任务
+
+singleton:
+  - "var CSVideo = &CSVideoService{}"
+
+methods:
+  - name: SyncCustomerServiceVideoTask
+    line: 59
+    receiver: "*CSVideoService"
+    params:
+      - ctx: "*qms.Context"
+      - tickets: "[]zendesk.Ticket"
+    returns:
+      - int32  # totalTickets
+      - int32  # processedOrders
+      - int32  # queuedVideos
+      - error
+    logic:
+      - 清理5天前过期任务+发Lark告警
+      - 提取工单信息和订单号(ExtractTicketInfo)
+      - 批量获取订单/设备/炒制日志/订单商品
+      - "视频需求分类(videoRequiredIssueTypes):"
+      - "  condiments/cutleries/drinks/desserts_unable_to_dispense"
+      - "  chicken_breast_unable_to_dispense"
+      - "  item_stuck_at_ring"
+      - "  2.desserts/drinks/condiment/cutlery_unable_to_dispense"
+      - "不需要视频的工单: 直接写入machine ticket Lark表格"
+      - "需要视频的工单:"
+      - "  提取配送时间(ExtractDispensingTime)"
+      - "  校验录制时间不超10分钟,结束时间不在1分钟内"
+      - "  确定视频类型(DetermineVideoType)"
+      - "  VideoType==-1时录两个摄像头(冷柜+调料柜)"
+      - "  检查点位视频配置(GetPointVideoConfig)"
+      - "  检查是否已有相同录制任务(去重)"
+      - "  获取点位/设备信息,写入item drop Lark表格"
+      - "  构建队列数据写入Redis ZSet"
+    dao_calls:
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.DeviceDao.GetCookReportLogsByOrderNos
+      - dao.OrderDao.GetOrderProductMapByOrderNos
+      - dao.PointVideoDao.GetPointVideoConfig
+      - dao.PointVideoDao.GetPointVideoListByBusinessIds
+      - dao.PointDao.GetPointInfoById
+    service_calls:
+      - cache.GetZSet
+      - cache.DelZSet
+      - cache.AddZSet
+      - zendesk.ZendeskClient.ExtractTicketInfo
+      - util.RemoveDuplicateElement
+      - lark.Lark.GetCommonNoticeClient().InsertBitableRecord
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+      - ExtractDispensingTime
+      - DetermineVideoType
+    notes:
+      - 核心任务分发方法
+      - Lark表格字段包括订单号/日期/点位名/货品/客诉分类/原因/设备类型/下单时间/设备ID/货道
+
+  - name: YingshiVideoTaskCustomerService
+    line: 409
+    receiver: "*CSVideoService"
+    params:
+      - ctx: "*qms.Context"
+    returns:
+      - int32  # processedCount
+      - int32  # failedCount
+      - error
+    logic:
+      - 获取Redis ZSet中当前时间前的所有任务
+      - 按点位分组,每个点位只处理一个任务
+      - 解析任务数据(CustomerServiceVideoQueue)
+      - 调用Admin.CreateYingshiVideoTask创建莹石视频录制任务
+      - "失败: 更新Lark状态为Failed,删除任务"
+      - "成功: 更新Lark状态为Processing"
+      - 创建CustomerServiceVideoUpdate加入更新队列(30分钟后检查)
+      - 删除已处理任务
+      - 1小时最多发一次失败预警
+    dao_calls: []
+    service_calls:
+      - cache.GetZSet
+      - cache.DelZSet
+      - cache.AddZSet
+      - cache.SetNx
+      - Admin.CreateYingshiVideoTask
+      - lark.Lark.GetCommonNoticeClient().UpdateBitableRecord
+      - alert_notice.AlertNotice.CommonNoticeLarkDevelop
+    notes: 10分钟执行一次的定时任务
+
+  - name: UpdateCustomerServiceVideoUrls
+    line: 531
+    receiver: "*CSVideoService"
+    params:
+      - ctx: "*qms.Context"
+    returns:
+      - int32  # processedCount
+      - int32  # retryCount
+      - int32  # expiredCount
+      - error
+    logic:
+      - 获取Redis ZSet中应检查的更新任务
+      - "过期(48小时): 更新Lark为Timeout,删除"
+      - "查询视频文件状态:"
+      - "  查询失败+重试>4次: 更新Lark为Failed,删除"
+      - "  查询失败+重试<4次: 10分钟后重试"
+      - "  State==0且有URL(完成): 更新Lark添加视频链接(冷柜/调料柜),删除"
+      - "  State==4(异常):"
+      - "    RecordRetryCount<1: 重新创建录制任务,30分钟后检查"
+      - "    已重试1次: 最终失败"
+      - "  State==1/2(进行中):"
+      - "    重试>4次(80分钟): 超时"
+      - "    否则: 10分钟后重试"
+    dao_calls:
+      - dao.PointVideoDao.GetPointVideoListByIds
+    service_calls:
+      - cache.GetZSet
+      - cache.DelZSet
+      - cache.AddZSet
+      - Admin.CreateYingshiVideoTask
+      - lark.Lark.GetCommonNoticeClient().UpdateBitableRecord
+    notes:
+      - 20分钟执行一次的定时任务
+      - Lark视频字段区分冷柜和调料饮料柜
+      - 录制最多重试1次
+
+  - name: ExtractDispensingTime
+    line: 765
+    receiver: "*CSVideoService"
+    params:
+      - orderNo: string
+      - cookTimeMap: "map[string]time.Time"
+    returns:
+      - startTime: time.Time
+      - endTime: time.Time
+      - error
+    logic:
+      - 从cookTimeMap获取cookstate=3的时间
+      - startTime = cookTime - 20秒
+      - endTime = startTime + 2分钟
+    dao_calls: []
+    service_calls: []
+    notes: 基于出餐完成时间(cookstate=3)提取录制时间范围
+
+  - name: BackfillCustomerServiceVideoToLark
+    line: 781
+    receiver: "*CSVideoService"
+    params:
+      - ctx: "*qms.Context"
+      - startDate: string
+      - endDate: string
+    returns:
+      - int32  # totalTickets
+      - int32  # videosFound
+      - int32  # larkInserted
+      - int32  # larkFailed
+      - error
+    logic:
+      - 初始化Zendesk客户端
+      - 构建日期范围查询,搜索工单
+      - 只处理需要视频的工单类型
+      - 批量获取订单/设备/炒制日志/订单商品/已有视频记录
+      - 遍历工单:
+      - "  提取配送时间"
+      - "  查找已完成视频(State==0且有URL)"
+      - "  获取点位/设备信息"
+      - "  构建Lark字段(含视频链接)"
+      - "  插入Lark表格(Status=Completed)"
+    dao_calls:
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.DeviceDao.GetCookReportLogsByOrderNos
+      - dao.OrderDao.GetOrderProductMapByOrderNos
+      - dao.PointVideoDao.GetPointVideoListByBusinessIds
+      - dao.PointDao.GetPointInfoById
+    service_calls:
+      - zendesk.ZendeskClient.BuildMachineRangeQuery
+      - zendesk.ZendeskClient.SearchTickets
+      - zendesk.ZendeskClient.ExtractTicketInfo
+      - util.RemoveDuplicateElement
+      - ExtractDispensingTime
+      - lark.Lark.GetCommonNoticeClient().InsertBitableRecord
+    notes: 补录工具,处理视频录制成功但Lark插入失败的情况
+
+  - name: DetermineVideoType
+    line: 1001
+    receiver: "*CSVideoService"
+    params:
+      - ctx: "*qms.Context"
+      - device: "*model.AiDevice"
+      - orderProducts: "[]*model.OrderProduct"
+    returns:
+      - int32
+    logic:
+      - "DeviceTypeX: 返回PointVideoTypeCondiment(调料柜)"
+      - "DeviceTypeDrink: 返回PointVideoTypeRefrigerator(冷柜)"
+      - 收集非盒菜非米饭商品的SaveContainerId
+      - "无调料类商品: 返回冷柜"
+      - 批量获取柜子信息
+      - "ContainerTypeSelf(内置调料柜): 对应冷柜摄像头"
+      - "ContainerTypeXiaoliao(外置调料柜): 对应调料柜摄像头"
+      - "两者都有: 返回-1(需要录两个)"
+      - "只有外置: 返回调料柜"
+      - "其他: 返回冷柜"
+    dao_calls:
+      - dao.DeviceDao.BatchGetDeviceContainerByIds
+    service_calls: []
+    notes: 返回-1表示需要同时录制冷柜和调料柜两个摄像头

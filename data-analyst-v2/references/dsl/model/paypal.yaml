@@ -1,0 +1,155 @@
+source_file: app/internal/model/paypal.go
+line_count: 56
+imports:
+  - time
+
+structs:
+  - name: OrderPayPaypal
+    table_name: order_pay_paypal
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+      - name: PaypalPayId
+        type: string
+        column: paypal_pay_id
+        json: paypal_pay_id
+        comment: "paypal支付id"
+      - name: ApproveUrl
+        type: string
+        column: approve_url
+        json: approve_url
+        comment: "支付url"
+      - name: CaptureUrl
+        type: string
+        column: capture_url
+        json: capture_url
+        comment: "查询支付状态url"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Status
+        type: int32
+        column: status
+        json: status
+      - name: CapturesId
+        type: string
+        column: captures_id
+        json: captures_id
+      - name: PayerId
+        type: string
+        column: payer_id
+        json: payer_id
+      - name: EmailAddress
+        type: string
+        column: email_address
+        json: email_address
+      - name: RefundUrl
+        type: string
+        column: refund_url
+        json: refund_url
+
+  - name: UsersThirdAccount
+    comment: "用户第三方账户表"
+    table_name: users_third_account
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+      - name: AccountType
+        type: int32
+        column: account_type
+        json: account_type
+        comment: "账户类型1:paypal"
+      - name: PayerId
+        type: string
+        column: payer_id
+        json: payer_id
+        comment: "第三方用户id"
+      - name: EmailAddress
+        type: string
+        column: email_address
+        json: email_address
+        comment: "email"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "name"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Status
+        type: int32
+        column: status
+        json: status
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+
+  - name: OrderPayStripe
+    table_name: order_pay_stripe
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Status
+        type: int32
+        column: status
+        json: status
+      - name: PaymentIntentId
+        type: string
+        column: payment_intent_id
+        json: payment_intent_id
+        comment: "客户支付id"
+      - name: ClientSecret
+        type: string
+        column: client_secret
+        json: client_secret
+        comment: "客户支付秘钥"
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        comment: "支付方式id"

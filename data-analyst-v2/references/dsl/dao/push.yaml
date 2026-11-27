@@ -1,0 +1,141 @@
+file: push.go
+receiver: Push
+singleton: PushDao
+
+methods:
+  - name: GetPushConfig
+    line: 23
+    receiver: "*Push"
+    params: [ctx context.Context, week string, minute string, eventType int32]
+    returns: ["[]*model.UsersPushConf", error]
+    sql_type: SELECT
+    table: users_push_conf
+    sql: "SELECT * FROM users_push_conf WHERE status=1 AND (week='all' OR week=?) AND event_type=? [AND minute=?]"
+    conditions:
+      - "status = 1（constconfig.MysqlStatusOpen）"
+      - "(week = 'all' OR week = ?)"
+      - "event_type = ?"
+      - "minute = ?（可选，minute非空）"
+    notes: ""
+
+  - name: GetPushConfigByOne
+    line: 36
+    receiver: "*Push"
+    params: [ctx context.Context, week string, minute string, eventType int32]
+    returns: ["*model.UsersPushConf", error]
+    sql_type: SELECT
+    table: users_push_conf
+    sql: "SELECT * FROM users_push_conf WHERE status=1 AND (week='all' OR week=?) AND event_type=? [AND minute=?]"
+    conditions:
+      - "status = 1（constconfig.MysqlStatusOpen）"
+      - "(week = 'all' OR week = ?)"
+      - "event_type = ?"
+      - "minute = ?（可选，minute非空）"
+    notes: "与 GetPushConfig 条件相同，但只返回单条记录"
+
+  - name: GetUserIdByUserType
+    line: 49
+    receiver: "*Push"
+    params: [ctx context.Context, userType int32, limit int]
+    returns: ["[]int64", error]
+    sql_type: SELECT
+    table: t_app_push
+    sql: "SELECT * FROM t_app_push WHERE user_type=? AND dt=? LIMIT ?"
+    conditions:
+      - "user_type = ?"
+      - "dt = yesterday（now()-1天，格式 YYYY-MM-DD）"
+    notes: "使用 GormDB('master_bi') BI库连接，返回 user_id 列表"
+
+  - name: StringReplaceBody
+    line: 69
+    receiver: "*Push"
+    params: [ctx context.Context, pushConf "*model.UsersPushConf", userInfo "*model.Users", order "*model.Order", pointName string]
+    returns: [error]
+    sql_type: NONE
+    table: ""
+    sql: ""
+    conditions: []
+    notes: >
+      非DB方法。模板标签替换，处理 pushConf.Body 和 pushConf.BodyEmail 中的占位符：
+      {userName} → userInfo.Nickname
+      {takeCode} → order.TakeCode
+      {orderTime} → order.CreateTime
+      {memberExpirationDate} → memberCard.ExpireTime（调用 MemberDao 获取）
+      {pointName} → pointName 参数
+      {unSubscribeLink} → 生成退订URL（含签名）
+      {ReviewUrl} → pushConf.ExtMessage
+
+  - name: GetUsersPushUnsubscribe
+    line: 114
+    receiver: "*Push"
+    params: [ctx context.Context, uid int64, pushConfId int32]
+    returns: [bool]
+    sql_type: SELECT
+    table: users_push_unsubscribe
+    sql: "SELECT * FROM users_push_unsubscribe WHERE user_id=? AND push_conf_id=?"
+    conditions:
+      - "user_id = ?"
+      - "push_conf_id = ?"
+    notes: >
+      带 Redis 缓存（7天TTL），缓存key格式: UsersPushUnsubscribe:{uid}:{pushConfId}。
+      缓存值 '1'=已退订, '0'=未退订。
+      DB查询：id>0 表示已退订。
+
+  - name: AddUsersPushUnsubscribe
+    line: 136
+    receiver: "*Push"
+    params: [ctx context.Context, param "*model.UsersPushUnsubscribe"]
+    returns: [error]
+    sql_type: INSERT
+    table: users_push_unsubscribe
+    sql: "INSERT INTO users_push_unsubscribe (...) VALUES (...)"
+    conditions: []
+    notes: "userId<=0 时跳过。插入后更新 Redis 缓存为 '1'（7天TTL）"
+
+  - name: AddUsersPushRecord
+    line: 149
+    receiver: "*Push"
+    params: [ctx context.Context, param "[]*model.UsersPushRecord"]
+    returns: [error]
+    sql_type: INSERT
+    table: users_push_record
+    sql: "INSERT INTO users_push_record (...) VALUES (...)"
+    conditions: []
+    notes: "批量插入，空列表跳过"
+
+  - name: AddUsersPushTask
+    line: 160
+    receiver: "*Push"
+    params: [ctx context.Context, param "*model.UsersPushTask"]
+    returns: [error]
+    sql_type: INSERT
+    table: users_push_task
+    sql: "INSERT INTO users_push_task (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: GetUsersPushTaskList
+    line: 168
+    receiver: "*Push"
+    params: [ctx context.Context, hourMinute string]
+    returns: ["[]*model.UsersPushTask", error]
+    sql_type: SELECT
+    table: users_push_task
+    sql: "SELECT * FROM users_push_task WHERE status=1 AND minute=? AND create_time>=?"
+    conditions:
+      - "status = 1（constconfig.MysqlStatusOpen）"
+      - "minute = ?"
+      - "create_time >= now()-12h"
+    notes: "只查12小时内的任务"
+
+  - name: UpdateUsersPushTaskStatus
+    line: 180
+    receiver: "*Push"
+    params: [ctx context.Context, id int32, status int32]
+    returns: [error]
+    sql_type: UPDATE
+    table: users_push_task
+    sql: "UPDATE users_push_task SET status=?, update_time=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "id<=0 时跳过"

@@ -1,0 +1,722 @@
+source_file: model/device.go
+line_count: 400
+constants:
+  - name: DeviceType
+    comment: "类型定义 1：主控 2：发热仓 3：微波仓 4:丰巢柜 5丰巢柜异常 6调料柜门 7暂存仓 8丰巢柜主控 9自研饮料柜主控 10果昔机主控 11果昔机搅拌机"
+    line: 6
+    values:
+      - { name: DeviceTypeMcu, value: 1, comment: "主控" }
+      - { name: DeviceTypeHot, value: 2, comment: "发热仓" }
+      - { name: DeviceTypeMic, value: 3, comment: "微波仓" }
+      - { name: DeviceTypeStorageBox, value: 4, comment: "丰巢柜" }
+      - { name: DeviceTypeStorageErr, value: 5, comment: "丰巢柜异常" }
+      - { name: DeviceTypeDoorStatus, value: 6, comment: "调料柜门" }
+      - { name: DeviceTypeCache, value: 7, comment: "暂存仓" }
+      - { name: DeviceTypeFengchaoMcu, value: 8, comment: "丰巢柜主控" }
+      - { name: DeviceTypeSelfDrinkMcu, value: 9, comment: "自研饮料柜主控" }
+      - { name: DeviceTypeSmoothieHost, value: 10, comment: "果昔机主控" }
+      - { name: DeviceTypeSmoothieBlend, value: 11, comment: "果昔机搅拌机" }
+      - { name: DeviceTypeInnerCondiment, value: 15, comment: "内置调料柜门" }
+
+  - name: DeviceStatusHot
+    comment: "发热仓状态"
+    line: 22
+    values:
+      - { name: DeviceStatusHotInit, value: 0, comment: "未初始化" }
+      - { name: DeviceStatusHotReset, value: 1, comment: "复位中" }
+      - { name: DeviceStatusHotIdle, value: 2, comment: "空闲未预热" }
+      - { name: DeviceStatusHotPreheat, value: 3, comment: "预热中" }
+      - { name: DeviceStatusHotIdle2, value: 4, comment: "空闲已预热" }
+      - { name: DeviceStatusHotCooking, value: 5, comment: "炒制中" }
+      - { name: DeviceStatusHotCookSuccess, value: 6, comment: "炒制成功" }
+      - { name: DeviceStatusHotCookFail, value: 7, comment: "炒制失败" }
+      - { name: DeviceStatusHotError, value: 8, comment: "异常" }
+      - { name: DeviceStatusHotAging, value: 9, comment: "老化中" }
+      - { name: DeviceStatusHotBootloader, value: 10, comment: "bootloader状态" }
+      - { name: DeviceStatusHotUpgrade, value: 11, comment: "固件升级中" }
+      - { name: DeviceStatusHotUpgradeSuccess, value: 12, comment: "固件升级成功" }
+      - { name: DeviceStatusHotUpgradeFail, value: 13, comment: "固件升级失败" }
+      - { name: DeviceStatusHotDisable, value: 255, comment: "禁用" }
+
+  - name: DeviceStatusMic
+    comment: "微波仓状态"
+    line: 59
+    values:
+      - { name: DeviceStatusMicInit, value: 0, comment: "未复位" }
+      - { name: DeviceStatusMicReset, value: 1, comment: "复位中" }
+      - { name: DeviceStatusMicIdle, value: 2, comment: "空闲" }
+      - { name: DeviceStatusMicBusy, value: 3, comment: "忙" }
+      - { name: DeviceStatusMicCookSuccess, value: 4, comment: "制作完成" }
+      - { name: DeviceStatusMicCookFail, value: 5, comment: "制作失败" }
+      - { name: DeviceStatusMicError, value: 6, comment: "异常" }
+      - { name: DeviceStatusMicDisable, value: 255, comment: "禁用" }
+
+  - name: DeviceStatusMcu
+    comment: "主控状态"
+    line: 84
+    values:
+      - { name: DeviceStatusMcuInit, value: 0, comment: "未初始化" }
+      - { name: DeviceStatusMcuReset, value: 1, comment: "复位中" }
+      - { name: DeviceStatusMcuIdle, value: 2, comment: "空闲" }
+      - { name: DeviceStatusMcuRun, value: 3, comment: "运行中" }
+      - { name: DeviceStatusMcuError, value: 4, comment: "异常" }
+      - { name: DeviceStatusMcuAging, value: 5, comment: "老化中" }
+      - { name: DeviceStatusMcuBootloader, value: 6, comment: "bootloader状态" }
+      - { name: DeviceStatusMcuUpgrade, value: 7, comment: "升级中" }
+      - { name: DeviceStatusMcuUpgradeSuccess, value: 8, comment: "升级成功" }
+      - { name: DeviceStatusMcuUpgradeFail, value: 9, comment: "升级失败" }
+      - { name: DeviceStatusMcuBoxTypeErr, value: 24, comment: "餐盒类型错误" }
+      - { name: DeviceStatusMcuColdErr, value: 25, comment: "冷柜货道异常" }
+      - { name: DeviceStatusMcuColdSendErr, value: 26, comment: "冷柜送盒异常" }
+      - { name: DeviceStatusMcuSideSendErr, value: 27, comment: "副柜送盒异常" }
+      - { name: DeviceStatusMcuSideStoreErr, value: 28, comment: "副柜存盒异常" }
+      - { name: DeviceStatusMcuSidePackErr, value: 29, comment: "副柜打包异常" }
+      - { name: DeviceStatusMcuSideOutErr, value: 30, comment: "副柜出包异常" }
+      - { name: DeviceStatusMcuHotErr, value: 31, comment: "发热仓异常" }
+      - { name: DeviceStatusMcuMicErr, value: 32, comment: "微波仓异常" }
+      - { name: DeviceStatusMcuPackPosErr, value: 33, comment: "打包机构未就位" }
+      - { name: DeviceStatusMcuBoxExistErr, value: 34, comment: "存在滞留餐盒" }
+      - { name: DeviceStatusMcuPosErr, value: 35, comment: "机构未就位" }
+      - { name: DeviceStatusMcuNeedReset, value: 36, comment: "需要复位" }
+      - { name: DeviceStatusMcuOutErr, value: 37, comment: "出餐柜异常" }
+      - { name: DeviceStatusMcuTemplateErr, value: 38, comment: "模板冲突" }
+      - { name: DeviceStatusMcuForkErr, value: 39, comment: "副柜叉子自检异常" }
+      - { name: DeviceStatusMcuOtherErr2, value: 40, comment: "其他异常" }
+      - { name: DeviceStatusMcuOtherErr, value: 48, comment: "其他异常" }
+      - { name: DeviceStatusMcuXminiManual, value: 50, comment: "手动模式(xmini)" }
+      - { name: DeviceStatusMcuXminiColdTimeout, value: 51, comment: "冷柜超时(xmini)" }
+      - { name: DeviceStatusMcuXminiSideTimeout, value: 52, comment: "副柜超时(xmini)" }
+      - { name: DeviceStatusMcuXminiPackTimeout, value: 53, comment: "打包超时(xmini)" }
+      - { name: DeviceStatusMcuInnerCondimentDoorErr, value: 15, comment: "内置调料柜门异常（自动禁用）" }
+
+vars:
+  - name: DeviceStatusHotMap
+    type: "map[int32]string"
+    line: 40
+    comment: "发热仓状态码->中文映射"
+  - name: DeviceStatusMicMap
+    type: "map[int32]string"
+    line: 70
+    comment: "微波仓状态码->中文映射"
+  - name: DeviceStatusMcuMap
+    type: "map[int32]string"
+    line: 120
+    comment: "主控状态码->中文映射"
+  - name: DeviceXminiStatusMcuMap
+    type: "map[int32]string"
+    line: 151
+    comment: "Xmini主控状态码->中文映射"
+  - name: DeviceStatusSelfDrinkMcuMap
+    type: "map[int32]string"
+    line: 188
+    comment: "自研饮料柜主控状态码->中文映射"
+
+structs:
+  - name: DeviceMcuStatus
+    table: ~
+    comment: "设备MCU状态(非DB表)"
+    line: 199
+    fields:
+      - name: DeviceType
+        type: int32
+        column: device_type
+        json: device_type
+        comment: "1：主控 2：发热仓 3：微波仓"
+      - name: DeviceNum
+        type: int32
+        column: device_num
+        json: device_num
+        comment: "设备编号 从0开始"
+      - name: DeviceStatus
+        type: int32
+        column: device_status
+        json: device_status
+        comment: "设备状态 1：正常 2：故障 8故障 255禁用"
+
+  - name: DeviceReceiptMachineStatus
+    table: ~
+    comment: "设备收据机状态(非DB表)"
+    line: 205
+    fields:
+      - name: Id
+        type: string
+        column: ~
+        json: id
+        comment: ""
+      - name: Status
+        type: string
+        column: status
+        json: status
+        comment: "状态"
+
+  - name: DeviceOperationSignalingLog
+    table: device_operation_signaling_log
+    comment: ""
+    line: 226
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: ""
+      - name: ReqId
+        type: string
+        column: req_id
+        json: req_id
+        comment: ""
+      - name: SendCode
+        type: string
+        column: send_code
+        json: send_code
+        comment: ""
+      - name: AckCode
+        type: string
+        column: ack_code
+        json: ack_code
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: AdminRemark
+        type: string
+        column: admin_remark
+        json: admin_remark
+        comment: ""
+      - name: AdminUid
+        type: int32
+        column: admin_uid
+        json: admin_uid
+        comment: ""
+      - name: AdminName
+        type: string
+        column: admin_name
+        json: admin_name
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "device_operation_signaling_log"
+        line: 240
+
+  - name: AiDeviceStorageBox
+    table: ai_device_storage_box
+    comment: "设备-丰巢柜"
+    line: 245
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+        comment: "货道id"
+      - name: MappingCode
+        type: int32
+        column: mapping_code
+        json: mapping_code
+        comment: "包裹映射码"
+      - name: PutinTime
+        type: time.Time
+        column: putin_time
+        json: putin_time
+        comment: "放入时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "ai_device_storage_box"
+        line: 257
+
+  - name: TallymanStorageTakeout
+    table: tallyman_storage_takeout
+    comment: "设备-丰巢柜-运维取出未履约记录"
+    line: 262
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未操作,1:操作部分,-1:全部操作"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+        comment: "货道id"
+      - name: MappingCode
+        type: int32
+        column: mapping_code
+        json: mapping_code
+        comment: "包裹映射码"
+      - name: TakeoutTime
+        type: time.Time
+        column: takeout_time
+        json: takeout_time
+        comment: "丰巢柜取出时间"
+      - name: TakeoutType
+        type: int32
+        column: takeout_type
+        json: takeout_type
+        comment: "丰巢柜取出类型 0:默认,1:手动，2:机器自动"
+      - name: OrderProductIds
+        type: string
+        column: order_product_ids
+        json: order_product_ids
+        comment: "订单商品ids"
+      - name: TakeCode
+        type: string
+        column: take_code
+        json: take_code
+        comment: "取餐号"
+    methods:
+      - name: TableName
+        returns: string
+        value: "tallyman_storage_takeout"
+        line: 277
+
+  - name: TallymanStorageLog
+    table: tallyman_storage_log
+    comment: "设备-丰巢柜-运维操作记录"
+    line: 282
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未操作"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: OrderProductId
+        type: int32
+        column: order_product_id
+        json: order_product_id
+        comment: "订单商品唯一id"
+      - name: HasAgreement
+        type: int32
+        column: has_agreement
+        json: has_agreement
+        comment: "是否履约 1:履约 2:未履约"
+      - name: ActionType
+        type: int32
+        column: action_type
+        json: action_type
+        comment: "0:正常出 1:手动出仓，2:机器自动出仓"
+    methods:
+      - name: TableName
+        returns: string
+        value: "tallyman_storage_log"
+        line: 294
+
+  - name: DeviceMqttLog
+    table: device_mqtt_log
+    comment: "设备-丰巢柜-运维操作记录"
+    line: 299
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未操作"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: DeviceId
+        type: string
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: Param
+        type: string
+        column: param
+        json: param
+        comment: "发送内容"
+      - name: MqttType
+        type: string
+        column: mqtt_type
+        json: mqtt_type
+        comment: ""
+      - name: AdminName
+        type: string
+        column: admin_name
+        json: admin_name
+        comment: "操作人"
+    methods:
+      - name: TableName
+        returns: string
+        value: "device_mqtt_log"
+        line: 310
+
+  - name: DeviceTotalPower
+    table: device_total_power
+    comment: "设备总KW"
+    line: 315
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未操作"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "智能零售柜id"
+      - name: TotalPower
+        type: string
+        column: total_power
+        json: total_power
+        comment: "总功率"
+      - name: TotalWavePower
+        type: string
+        column: total_wave_power
+        json: total_wave_power
+        comment: "微波总功率"
+    methods:
+      - name: TableName
+        returns: string
+        value: "device_total_power"
+        line: 325
+
+  - name: DeviceOperateLog
+    table: device_operate_log
+    comment: "设备操作记录表"
+    line: 330
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未操作"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: ""
+      - name: TargetType
+        type: int32
+        column: target_type
+        json: target_type
+        comment: "1-发热仓操作,2-微波仓操作,3-主控,4-app只记录远程,5-丰巢柜,6-暂存位,7-冷副柜暂停/启用,8-冷柜货道,9-调料柜货道,11-内置调料柜货道"
+      - name: TargetValue
+        type: int32
+        column: target_value
+        json: target_value
+        comment: "对应type详见文档"
+      - name: OpValue
+        type: int32
+        column: op_value
+        json: op_value
+        comment: "几号仓或货道"
+      - name: ReportTime
+        type: time.Time
+        column: report_time
+        json: report_time
+        comment: "时间"
+      - name: OpName
+        type: string
+        column: op_name
+        json: op_name
+        comment: "操作人"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "device_operate_log"
+        line: 344
+
+  - name: DevicexShelfReportLog
+    table: devicex_shelf_report_log
+    comment: "设备操作记录表"
+    line: 361
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0:未操作"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: ""
+      - name: OrderProductId
+        type: int32
+        column: order_product_id
+        json: order_product_id
+        comment: "炒制商品表id"
+      - name: ContainerId
+        type: int32
+        column: container_id
+        json: container_id
+        comment: "子柜id"
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+        comment: "货道id"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "devicex_shelf_report_log"
+        line: 373
+
+  - name: AiDeviceExt
+    table: ai_device_ext
+    comment: "设备扩展表"
+    line: 378
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: ""
+      - name: BatterySize
+        type: int32
+        column: battery_size
+        json: battery_size
+        comment: "电池最大容量"
+      - name: BatteryRemain
+        type: int32
+        column: battery_remain
+        json: battery_remain
+        comment: "电池剩余百分比"
+      - name: BatteryType
+        type: int32
+        column: battery_type
+        json: battery_type
+        comment: "电池类型 1:德业 2万洋"
+      - name: BatteryLimit
+        type: string
+        column: battery_limit
+        json: battery_limit
+        comment: "限制配置"
+      - name: HasLedScreen
+        type: int32
+        column: has_led_screen
+        json: has_led_screen
+        comment: "是否有LED屏 0:否 1:是"
+      - name: HasBattery
+        type: int32
+        column: has_battery
+        json: has_battery
+        comment: "是否有电池 0:否 1:是"
+      - name: SimCardType
+        type: int32
+        column: sim_card_type
+        json: sim_card_type
+        comment: "SIM卡 1:M1 2:Singtel"
+      - name: SimCardNum
+        type: string
+        column: sim_card_num
+        json: sim_card_num
+        comment: "SIM卡号"
+      - name: RouterType
+        type: int32
+        column: router_type
+        json: router_type
+        comment: "路由器品牌 0:其他 1:老路由器 2:智联物联千兆 3：智联物联百兆 4：四信"
+      - name: RouterSnCode
+        type: string
+        column: router_sn_code
+        json: router_sn_code
+        comment: "路由器SN号"
+      - name: WifiPassword
+        type: string
+        column: wifi_password
+        json: wifi_password
+        comment: "WiFi密码"
+      - name: SimIccid
+        type: string
+        column: sim_iccid
+        json: sim_iccid
+        comment: "iccid"
+      - name: SimCardSignal
+        type: string
+        column: sim_card_signal
+        json: sim_card_signal
+        comment: "signal"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: ""
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "ai_device_ext"
+        line: 398

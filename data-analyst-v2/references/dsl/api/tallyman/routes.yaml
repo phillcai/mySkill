@@ -1,0 +1,902 @@
+source_files:
+  route: api/tallyman/route.go
+  service: api/tallyman/service.go
+module: tallyman
+notes: |
+  大部分路由在RegisterHTTP中统一指向TallymanCommon handler(通用请求转发),
+  实际通过device_service.Tallyman.TallymanCommon内部路由分发。
+  少数路由直接指向独立handler(condimentCabinetTempChange/condimentCabinetTempList/containerShelfStatus)。
+  每个接口在route.go中仍有独立的handler函数定义(用于Swagger文档),但路由注册时大部分被TallymanCommon覆盖。
+
+routes:
+  # ==================== 理货员基础操作 ====================
+  - method: POST
+    path: /tallyman/userLogin
+    handler: TallymanCommon
+    line: 195
+    service_method: TallymanUserLogin
+    service_line: 25
+    params: []
+    calls: ["device_service.Tallyman.TallymanUserLogin"]
+    notes: "理货员登录, 路由指向TallymanCommon(通用转发), handler定义在line:289"
+
+  - method: POST
+    path: /tallyman/userUpdatePassword
+    handler: TallymanCommon
+    line: 196
+    service_method: TallymanUserUpdatePassword
+    service_line: 30
+    params: []
+    calls: ["util.CheckPasswordLever", "device_service.Tallyman.TallymanUserUpdatePassword"]
+    notes: "理货员修改密码, 路由指向TallymanCommon, service层有密码强度校验, handler定义在line:307"
+
+  - method: POST
+    path: /tallyman/pointList
+    handler: TallymanCommon
+    line: 197
+    service_method: TallymanPointList
+    service_line: 38
+    params:
+      - {name: page_size, type: int32, source: body}
+      - {name: page, type: int32, source: body}
+    calls: ["device_service.Tallyman.TallymanPointList"]
+    notes: "理货员点位列表, 路由指向TallymanCommon, handler默认pageSize=300/page=1, handler定义在line:325"
+
+  - method: POST
+    path: /tallyman/pointInfo
+    handler: TallymanCommon
+    line: 198
+    service_method: TallymanPointInfo
+    service_line: 43
+    params: []
+    calls: ["device_service.Tallyman.TallymanPointInfo"]
+    notes: "理货员点位详情, 路由指向TallymanCommon, handler定义在line:349"
+
+  - method: POST
+    path: /tallyman/pointCommodity
+    handler: TallymanCommon
+    line: 199
+    service_method: TallymanPointCommodity
+    service_line: 48
+    params: []
+    calls: ["device_service.Tallyman.TallymanPointCommodity"]
+    notes: "点位商品库, 路由指向TallymanCommon, handler定义在line:367"
+
+  # ==================== 上架/调平/销货 ====================
+  - method: POST
+    path: /tallyman/commodityPutInPre
+    handler: TallymanCommon
+    line: 200
+    service_method: TallymanCommodityPutInPre
+    service_line: 53
+    params: []
+    calls: ["device_service.Tallyman.TallymanCommodityPutInPre"]
+    notes: "预上架试算, 路由指向TallymanCommon, handler定义在line:385"
+
+  - method: POST
+    path: /tallyman/commodityPutInSubmit
+    handler: TallymanCommon
+    line: 201
+    service_method: TallymanCommodityPutInSubmit
+    service_line: 58
+    params: []
+    calls: ["device_service.Tallyman.TallymanCommodityPutInSubmit"]
+    notes: "上架提交, 路由指向TallymanCommon, handler定义在line:403"
+
+  - method: POST
+    path: /tallyman/commodityBalance
+    handler: TallymanCommon
+    line: 202
+    service_method: TallymanCommodityBalance
+    service_line: 63
+    params: []
+    calls: ["device_service.Tallyman.TallymanCommodityBalance"]
+    notes: "调平, 路由指向TallymanCommon, handler定义在line:421"
+
+  - method: POST
+    path: /tallyman/commodityDispose
+    handler: TallymanCommon
+    line: 203
+    service_method: TallymanCommodityDispose
+    service_line: 68
+    params: []
+    calls: ["device_service.Tallyman.TallymanCommodityDispose"]
+    notes: "销货, 路由指向TallymanCommon, handler定义在line:439"
+
+  # ==================== 操作记录 ====================
+  - method: POST
+    path: /tallyman/operationRecord
+    handler: TallymanCommon
+    line: 204
+    service_method: TallymanOperationRecord
+    service_line: 73
+    params:
+      - {name: page_size, type: int32, source: body}
+      - {name: page, type: int32, source: body}
+    calls: ["device_service.Tallyman.TallymanOperationRecord"]
+    notes: "查询理货员操作记录, 路由指向TallymanCommon, handler默认pageSize=20/page=1, handler定义在line:457"
+
+  - method: POST
+    path: /tallyman/operationDetail
+    handler: TallymanCommon
+    line: 205
+    service_method: TallymanOperationDetail
+    service_line: 78
+    params: []
+    calls: ["device_service.Tallyman.TallymanOperationDetail"]
+    notes: "查询理货员操作明细, 路由指向TallymanCommon, handler定义在line:481"
+
+  # ==================== 物料告警 ====================
+  - method: POST
+    path: /tallyman/getPointAlarmList
+    handler: TallymanCommon
+    line: 206
+    service_method: TallymanGetPointAlarmList
+    service_line: 83
+    params: []
+    calls: ["device_service.Tallyman.TallymanGetPointAlarmList"]
+    notes: "物料告警列表查询, 路由指向TallymanCommon, handler定义在line:499"
+
+  - method: POST
+    path: /tallyman/updatePointAlarm
+    handler: TallymanCommon
+    line: 207
+    service_method: TallymanUpdatePointAlarm
+    service_line: 88
+    params: []
+    calls: ["device_service.Tallyman.TallymanUpdatePointAlarm"]
+    notes: "物料告警下发, 路由指向TallymanCommon, handler定义在line:517"
+
+  # ==================== 打包袋 ====================
+  - method: POST
+    path: /tallyman/packingBagFull
+    handler: TallymanCommon
+    line: 208
+    service_method: TallymanPackingBagFull
+    service_line: 93
+    params: []
+    calls:
+      - "dao.DeviceDao.GetDeviceInfo"
+      - "dao.PointDao.GetPointAlarmNoFinishList"
+      - "device_service.Tallyman.TallymanUpdatePointAlarm"
+      - "dao.PointDao.SavePointSupplementBagInfo"
+      - "device_service.Tallyman.TallymanPackingBagFull"
+      - "dao.AdminDao.SearchPointInfoById"
+      - "device_service.Devicex.PackageUpdateSendMqtt"
+      - "alert_notice.AlertNotice.RecoverAlertNoticeLark"
+      - "dao.LogDao.GetBatchPointCloseLog"
+      - "device_service.Tallyman.TallymanToolsPointStatusSwitch"
+    notes: "打包袋补满, 路由指向TallymanCommon, service层有复杂业务逻辑(预警处理/自动营业), handler定义在line:535"
+
+  - method: POST
+    path: /tallyman/packingBagSearch
+    handler: TallymanCommon
+    line: 209
+    service_method: TallymanPackingBagSearch
+    service_line: 146
+    params: []
+    calls: ["device_service.Tallyman.TallymanPackingBagSearch"]
+    notes: "打包袋查询, 路由指向TallymanCommon, handler定义在line:553"
+
+  # ==================== 分拣上架 ====================
+  - method: POST
+    path: /tallyman/commodityPutInNewPre
+    handler: TallymanCommon
+    line: 210
+    service_method: TallymanCommodityPutInNewPre
+    service_line: 151
+    params: []
+    calls: ["device_service.Tallyman.TallymanCommodityPutInNewPre"]
+    notes: "根据当日分拣+剩余预上架, 路由指向TallymanCommon, handler定义在line:571"
+
+  - method: POST
+    path: /tallyman/commodityPutInNewSubmit
+    handler: TallymanCommon
+    line: 211
+    service_method: TallymanCommodityPutInNewSubmit
+    service_line: 157
+    params: []
+    calls: ["device_service.Tallyman.TallymanCommodityPutInNewSubmit"]
+    notes: "分拣上架提交, 路由指向TallymanCommon, handler定义在line:589"
+
+  # ==================== 运维人员-点位/设备 ====================
+  - method: POST
+    path: /tallyman/toolsPointList
+    handler: TallymanCommon
+    line: 212
+    service_method: TallymanToolsPointList
+    service_line: 163
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsPointList"]
+    notes: "运维人员-点位列表, 路由指向TallymanCommon, handler定义在line:607"
+
+  - method: POST
+    path: /tallyman/toolsDeviceDetail
+    handler: TallymanCommon
+    line: 213
+    service_method: TallymanToolsDeviceDetail
+    service_line: 168
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsDeviceDetail"]
+    notes: "运维人员-设备详情, 路由指向TallymanCommon, handler定义在line:625"
+
+  - method: POST
+    path: /devicex/toolsDeviceDetail
+    handler: TallymanCommon
+    line: 214
+    service_method: TallymanToolsDeviceDetail
+    service_line: 168
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsDeviceDetail"]
+    notes: "运维人员-设备详情(devicex路径别名), 路由指向TallymanCommon"
+
+  - method: POST
+    path: /tallyman/toolsDeviceMqtt
+    handler: TallymanCommon
+    line: 215
+    service_method: TallymanToolsDeviceMqtt
+    service_line: 173
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsDeviceMqtt"]
+    notes: "运维人员-mqtt通知(暂停/运行设备/设备复位), 路由指向TallymanCommon, handler定义在line:643"
+
+  # ==================== 运维人员-故障/异常 ====================
+  - method: POST
+    path: /tallyman/toolsFaultSubmit
+    handler: TallymanCommon
+    line: 216
+    service_method: TallymanToolsFaultSubmit
+    service_line: 178
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsFaultSubmit"]
+    notes: "运维人员-处理故障, 路由指向TallymanCommon, handler定义在line:661"
+
+  - method: POST
+    path: /tallyman/toolsErrorSubmit
+    handler: TallymanCommon
+    line: 217
+    service_method: TallymanToolsErrorSubmit
+    service_line: 183
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsErrorSubmit"]
+    notes: "运维人员-处理异常, 路由指向TallymanCommon, handler定义在line:679"
+
+  - method: POST
+    path: /tallyman/toolsFaultRecords
+    handler: TallymanCommon
+    line: 218
+    service_method: TallymanToolsFaultRecords
+    service_line: 188
+    params:
+      - {name: page, type: int32, source: body}
+      - {name: page_size, type: int32, source: body}
+    calls: ["device_service.Tallyman.TallymanToolsFaultRecords"]
+    notes: "运维人员-故障记录, 路由指向TallymanCommon, handler默认page=1/pageSize=20, handler定义在line:697"
+
+  - method: POST
+    path: /tallyman/toolsErrorRecords
+    handler: TallymanCommon
+    line: 219
+    service_method: TallymanToolsErrorRecords
+    service_line: 193
+    params:
+      - {name: page, type: int32, source: body}
+      - {name: page_size, type: int32, source: body}
+    calls: ["device_service.Tallyman.TallymanToolsErrorRecords"]
+    notes: "运维人员-异常记录, 路由指向TallymanCommon, handler默认page=1/pageSize=20, handler定义在line:721"
+
+  - method: POST
+    path: /tallyman/toolsGetRunParam
+    handler: TallymanCommon
+    line: 220
+    service_method: TallymanToolsGetRunParam
+    service_line: 198
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsGetRunParam"]
+    notes: "运维人员-查询运行参数, 路由指向TallymanCommon, handler定义在line:745"
+
+  # ==================== 运维人员-滞留订单 ====================
+  - method: POST
+    path: /tallyman/toolsGetErrorOrder
+    handler: TallymanCommon
+    line: 221
+    service_method: TallymanToolsGetErrorOrder
+    service_line: 203
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsGetErrorOrder"]
+    notes: "运维人员-查询设备滞留订单, 路由指向TallymanCommon, handler定义在line:763"
+
+  - method: POST
+    path: /tallyman/toolsSendErrorOrder
+    handler: TallymanCommon
+    line: 222
+    service_method: TallymanToolsSendErrorOrder
+    service_line: 208
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsSendErrorOrder"]
+    notes: "运维人员-处理滞留订单, 路由指向TallymanCommon, handler定义在line:781"
+
+  - method: POST
+    path: /tallyman/toolsSendErrorOrderRecords
+    handler: TallymanCommon
+    line: 223
+    service_method: TallymanToolsSendErrorOrderRecords
+    service_line: 213
+    params:
+      - {name: page, type: int32, source: body}
+      - {name: page_size, type: int32, source: body}
+    calls: ["device_service.Tallyman.TallymanToolsSendErrorOrderRecords"]
+    notes: "运维人员-订单处理记录, 路由指向TallymanCommon, handler默认page=1/pageSize=20, handler定义在line:799"
+
+  - method: POST
+    path: /tallyman/toolsSendProductClearance
+    handler: TallymanCommon
+    line: 224
+    service_method: TallymanToolsSendProductClearance
+    service_line: 218
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsSendProductClearance"]
+    notes: "运维人员-一键清仓, 路由指向TallymanCommon, handler定义在line:823"
+
+  - method: POST
+    path: /tallyman/toolsWaitingSendAgain
+    handler: TallymanCommon
+    line: 225
+    service_method: TallymanToolsWaitingSendAgain
+    service_line: 223
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsWaitingSendAgain"]
+    notes: "运维人员-待取盒餐盒-重新下发, 路由指向TallymanCommon, handler定义在line:859"
+
+  - method: POST
+    path: /tallyman/toolsPointStatusSwitch
+    handler: TallymanCommon
+    line: 226
+    service_method: TallymanToolsPointStatusSwitch
+    service_line: 228
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsPointStatusSwitch"]
+    notes: "运维人员-暂停营业/恢复营业, 路由指向TallymanCommon, service层设置默认OpType, handler定义在line:877"
+
+  - method: POST
+    path: /tallyman/toolsProductRepeatAll
+    handler: TallymanCommon
+    line: 227
+    service_method: TallymanToolsProductRepeatAll
+    service_line: 236
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsProductRepeatAll"]
+    notes: "运维人员-全部商品补发, 路由指向TallymanCommon, handler定义在line:895"
+
+  - method: POST
+    path: /tallyman/toolsExceptionRecovery
+    handler: TallymanCommon
+    line: 228
+    service_method: TallymanToolsExceptionRecovery
+    service_line: 241
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsExceptionRecovery"]
+    notes: "运维人员-异常恢复指令, 路由指向TallymanCommon, handler定义在line:913"
+
+  - method: POST
+    path: /tallyman/toolsExceptionList
+    handler: TallymanCommon
+    line: 229
+    service_method: TallymanToolsExceptionList
+    service_line: 246
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsExceptionList"]
+    notes: "运维人员-设备问题点列表, 路由指向TallymanCommon, handler定义在line:931"
+
+  # ==================== 运维人员-订单查询 ====================
+  - method: POST
+    path: /tallyman/toolsSearchOrderList
+    handler: TallymanCommon
+    line: 230
+    service_method: TallymanToolsSearchOrderList
+    service_line: 251
+    params:
+      - {name: page, type: int32, source: body}
+      - {name: page_size, type: int32, source: body}
+    calls: ["device_service.Tallyman.TallymanToolsSearchOrderList"]
+    notes: "运维人员-查询24小时内的订单, 路由指向TallymanCommon, handler默认page=1/pageSize=20, handler定义在line:969"
+
+  - method: POST
+    path: /tallyman/toolsSearchOrderDetail
+    handler: TallymanCommon
+    line: 231
+    service_method: TallymanToolsSearchOrderDetail
+    service_line: 256
+    params: []
+    calls: ["device_service.Admin.AdminSearchOrderDetail"]
+    notes: "运维人员-订单详细信息, 路由指向TallymanCommon, service层调用Admin服务, handler定义在line:993"
+
+  - method: POST
+    path: /tallyman/toolsOrderProductMakeList
+    handler: TallymanCommon
+    line: 232
+    service_method: TallymanToolsOrderProductMakeList
+    service_line: 261
+    params: []
+    calls: ["device_service.Admin.AdminOrderProductMakeList"]
+    notes: "运维人员-订单商品炒制详情, 路由指向TallymanCommon, service层调用Admin服务, handler定义在line:1011"
+
+  - method: POST
+    path: /tallyman/toolsOrderSetError
+    handler: TallymanCommon
+    line: 233
+    service_method: TallymanToolsOrderSetError
+    service_line: 266
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsOrderSetError"]
+    notes: "运维人员-订单设置为异常, 路由指向TallymanCommon, handler定义在line:1029"
+
+  - method: POST
+    path: /tallyman/toolsOrderContinueCooker
+    handler: TallymanCommon
+    line: 234
+    service_method: TallymanToolsOrderContinueCooker
+    service_line: 271
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsOrderContinueCooker"]
+    notes: "运维人员-订单继续运行, 路由指向TallymanCommon, handler定义在line:1047"
+
+  # ==================== 设备信令 ====================
+  - method: POST
+    path: /tallyman/deviceSignalingSend
+    handler: TallymanCommon
+    line: 235
+    service_method: TallymanDeviceSignalingSend
+    service_line: 274
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceSignalingSend"]
+    notes: "运维设备信令发送, 路由指向TallymanCommon, handler定义在line:841"
+
+  - method: POST
+    path: /tallyman/deviceSignalingStatusQuery
+    handler: TallymanCommon
+    line: 236
+    service_method: TallymanDeviceSignalingStatusQuery
+    service_line: 279
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceSignalingStatusQuery"]
+    notes: "运维设备信令发送后状态查询, 路由指向TallymanCommon, handler定义在line:950"
+
+  - method: POST
+    path: /tallyman/toolsOrderProductList
+    handler: TallymanCommon
+    line: 237
+    service_method: TallymanToolsOrderProductList
+    service_line: 285
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsOrderProductList"]
+    notes: "运维人员-订单餐盒状态查询(cook_state=255表示取消), 路由指向TallymanCommon, handler定义在line:1065"
+
+  # ==================== 运维工具3 ====================
+  - method: POST
+    path: /tallyman/toolsPointCloseHistory
+    handler: TallymanCommon
+    line: 238
+    service_method: TallymanToolsPointCloseHistory
+    service_line: 291
+    params:
+      - {name: page, type: int32, source: body}
+      - {name: page_size, type: int32, source: body}
+    calls: ["device_service.Tallyman.TallymanToolsPointCloseHistory"]
+    notes: "运维工具3-点位停业历史记录, 路由指向TallymanCommon, handler默认page=1/pageSize=20, handler定义在line:1083"
+
+  - method: POST
+    path: /tallyman/toolsPointOpenSwitch
+    handler: TallymanCommon
+    line: 239
+    service_method: TallymanToolsPointOpenSwitch
+    service_line: 296
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsPointOpenSwitch"]
+    notes: "运维工具3-查询是否可以开启营业, 路由指向TallymanCommon, handler定义在line:1107"
+
+  - method: POST
+    path: /tallyman/toolsPointDeviceSetIng
+    handler: TallymanCommon
+    line: 240
+    service_method: TallymanToolsPointDeviceSetIng
+    service_line: 301
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsPointDeviceSetIng"]
+    notes: "运维工具3-查询设备设置信息, 路由指向TallymanCommon, handler定义在line:1125"
+
+  - method: POST
+    path: /tallyman/toolsGetStatusByKey
+    handler: TallymanCommon
+    line: 241
+    service_method: TallymanToolsGetStatusByKey
+    service_line: 306
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsGetStatusByKey"]
+    notes: "运维工具3-根据key查询设备状态, 路由指向TallymanCommon, handler定义在line:1143"
+
+  - method: POST
+    path: /tallyman/getMotorConfigList
+    handler: TallymanCommon
+    line: 242
+    service_method: TallymanGetMotorConfigList
+    service_line: 311
+    params: []
+    calls: ["device_service.Maintenance.TallymanGetMotorConfigList"]
+    notes: "运维工具-获取电机配置, 路由指向TallymanCommon, service层调用Maintenance服务, handler定义在line:1233"
+
+  # ==================== 理货tasks ====================
+  - method: POST
+    path: /tallyman/tasksInitPage
+    handler: TallymanCommon
+    line: 243
+    service_method: TallymanTasksInitPage
+    service_line: 316
+    params: []
+    calls: ["device_service.Tallyman.TallymanTasksInitPage"]
+    notes: "理货tasks初始页面, 路由指向TallymanCommon, handler定义在line:1161"
+
+  - method: POST
+    path: /tallyman/tasksDeviceMcuSignaling
+    handler: TallymanCommon
+    line: 244
+    service_method: TallymanTasksDeviceMcuSignaling
+    service_line: 321
+    params: []
+    calls: ["device_service.Tallyman.TallymanTasksDeviceMcuSignaling"]
+    notes: "理货tasks-循环查询mcu状态, 路由指向TallymanCommon, handler定义在line:1179"
+
+  - method: POST
+    path: /tallyman/tasksFinish
+    handler: TallymanCommon
+    line: 245
+    service_method: TallymanTasksFinish
+    service_line: 326
+    params: []
+    calls: ["device_service.Tallyman.TallymanTasksFinish"]
+    notes: "理货tasks-理货完成, 路由指向TallymanCommon, handler定义在line:1197"
+
+  - method: POST
+    path: /tallyman/tasksFinishCheck
+    handler: TallymanCommon
+    line: 246
+    service_method: TallymanTasksFinishCheck
+    service_line: 331
+    params: []
+    calls: ["device_service.Tallyman.TallymanTasksFinishCheck"]
+    notes: "理货tasks-checkList确定, 路由指向TallymanCommon, handler定义在line:1215"
+
+  # ==================== 丰巢柜 ====================
+  - method: POST
+    path: /tallyman/deviceStorageBoxDetail
+    handler: TallymanCommon
+    line: 247
+    service_method: TallymanDeviceStorageBoxDetail
+    service_line: 336
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceStorageBoxDetail"]
+    notes: "丰巢柜数据查询, 路由指向TallymanCommon, handler定义在line:1251"
+
+  - method: POST
+    path: /tallyman/deviceStorageBoxAction
+    handler: TallymanCommon
+    line: 248
+    service_method: TallymanDeviceStorageBoxAction
+    service_line: 341
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceStorageBoxAction"]
+    notes: "丰巢柜清仓/履约, 路由指向TallymanCommon, handler定义在line:1269"
+
+  - method: POST
+    path: /tallyman/deviceStorageBoxNoAgreement
+    handler: TallymanCommon
+    line: 249
+    service_method: TallymanDeviceStorageBoxNoAgreement
+    service_line: 346
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceStorageBoxNoAgreement"]
+    notes: "丰巢柜-未履约已出餐列表, 路由指向TallymanCommon, handler定义在line:1287"
+
+  - method: POST
+    path: /tallyman/deviceStorageBoxRepeat
+    handler: TallymanCommon
+    line: 250
+    service_method: TallymanDeviceStorageBoxRepeat
+    service_line: 351
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceStorageBoxRepeat"]
+    notes: "丰巢柜未履约的-履约/补单, 路由指向TallymanCommon, handler定义在line:1305"
+
+  # ==================== 货道管理 ====================
+  - method: POST
+    path: /tallyman/containerShelfList
+    handler: TallymanCommon
+    line: 251
+    service_method: TallymanContainerShelfList
+    service_line: 356
+    params: []
+    calls: ["device_service.Inventory.AdminContainerShelfList"]
+    notes: "理货工具-货道管理-货柜货道详情, 路由指向TallymanCommon, service层调用Inventory服务, handler定义在line:1323"
+
+  # ==================== 设备运行信息/批量查询 ====================
+  - method: POST
+    path: /tallyman/deviceXWorkInfo
+    handler: TallymanCommon
+    line: 252
+    service_method: TallymanDeviceXWorkInfo
+    service_line: 361
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceXWorkInfo"]
+    notes: "获取设备运行信息, 路由指向TallymanCommon, handler定义在line:1341"
+
+  - method: POST
+    path: /tallyman/deviceSignalingStatusBatchQuery
+    handler: TallymanCommon
+    line: 253
+    service_method: TallymanDeviceSignalingStatusBatchQuery
+    service_line: 367
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceSignalingStatusBatchQuery"]
+    notes: "运维设备信令发送后批量状态查询, 路由指向TallymanCommon, handler定义在line:1359"
+
+  # ==================== 客户协助 ====================
+  - method: POST
+    path: /tallyman/latestCustomerAssistRecord
+    handler: TallymanCommon
+    line: 254
+    service_method: TallymanLatestCustomerAssistRecord
+    service_line: 372
+    params: []
+    calls: ["device_service.Tallyman.TallymanLatestCustomerAssistRecord"]
+    notes: "获取最新的客户协助记录, 路由指向TallymanCommon, handler定义在line:1377"
+
+  - method: POST
+    path: /tallyman/customerAssistRecordSave
+    handler: TallymanCommon
+    line: 255
+    service_method: TallymanCustomerAssistRecordSave
+    service_line: 377
+    params: []
+    calls: ["device_service.Tallyman.TallymanCustomerAssistRecordSave"]
+    notes: "保存客户协助记录, 路由指向TallymanCommon, handler定义在line:1395"
+
+  - method: POST
+    path: /devicex/customerAssistRecordSave
+    handler: TallymanCommon
+    line: 256
+    service_method: TallymanCustomerAssistRecordSave
+    service_line: 377
+    params: []
+    calls: ["device_service.Tallyman.TallymanCustomerAssistRecordSave"]
+    notes: "保存客户协助记录(devicex路径别名), 路由指向TallymanCommon"
+
+  - method: POST
+    path: /tallyman/customerAssistRecordList
+    handler: TallymanCommon
+    line: 257
+    service_method: TallymanCustomerAssistRecordList
+    service_line: 382
+    params: []
+    calls: ["device_service.Tallyman.TallymanCustomerAssistRecordList"]
+    notes: "获取客户协助记录, 路由指向TallymanCommon, handler定义在line:1413"
+
+  # ==================== 菜单/库存调整 ====================
+  - method: POST
+    path: /tallyman/menuCommodityList
+    handler: TallymanCommon
+    line: 258
+    service_method: TallymanMenuCommodityList
+    service_line: 387
+    params: []
+    calls: ["device_service.Tallyman.TallymanMenuCommodityList"]
+    notes: "补发换菜-获取点位菜单列表, 路由指向TallymanCommon, handler定义在line:1431"
+
+  - method: POST
+    path: /tallyman/InventorycommodityChannel/adjustment/update
+    handler: TallymanCommon
+    line: 259
+    service_method: TallymanInventoryCommodityChannelAdjustment
+    service_line: 392
+    params: []
+    calls: ["device_service.Tallyman.TallymanInventoryCommodityChannelAdjustment"]
+    notes: "一键冷柜商品货道调整(从小往大商品重排货道), 路由指向TallymanCommon, handler定义在line:1449"
+
+  - method: POST
+    path: /tallyman/InventorycommodityExpiredClear/save
+    handler: TallymanCommon
+    line: 260
+    service_method: TallymanInventoryCommodityExpiredClear
+    service_line: 399
+    params: []
+    calls: ["device_service.Tallyman.TallymanInventoryCommodityExpiredClear"]
+    notes: "一键过期商品清理, 路由指向TallymanCommon, handler定义在line:1485"
+
+  - method: POST
+    path: /tallyman/InventorycommodityExpiredMod/save
+    handler: TallymanCommon
+    line: 261
+    service_method: TallymanInventoryCommodityExpiredMode
+    service_line: 405
+    params: []
+    calls: ["device_service.Tallyman.TallymanInventoryCommodityExpiredMode"]
+    notes: "修改商品有效期, 路由指向TallymanCommon, handler定义在line:1523"
+
+  # ==================== 理货任务 ====================
+  - method: POST
+    path: /tallyman/tasksList
+    handler: TallymanCommon
+    line: 262
+    service_method: TallymanTasksList
+    service_line: 411
+    params: []
+    calls: ["device_service.Tallyman.TallymanTasksList"]
+    notes: "理货-获取任务列表, 路由指向TallymanCommon, handler定义在line:1467"
+
+  - method: POST
+    path: /tallyman/pushDiscardBox
+    handler: TallymanCommon
+    line: 263
+    service_method: TallymanPushDiscardBox
+    service_line: 416
+    params: []
+    calls: ["device_service.Tallyman.TallymanPushDiscardBox"]
+    notes: "理货-任务-推出废弃餐盒, 路由指向TallymanCommon, handler定义在line:1504"
+
+  - method: POST
+    path: /tallyman/dealAlertLog
+    handler: TallymanCommon
+    line: 264
+    service_method: TallymanDealALertLog
+    service_line: 421
+    params: []
+    calls: ["device_service.Maintenance.TallymanDealALertLog"]
+    notes: "运维处理异常告警, 路由指向TallymanCommon, service层调用Maintenance服务, handler定义在line:1541"
+
+  - method: POST
+    path: /tallyman/handlePointLog
+    handler: TallymanCommon
+    line: 265
+    service_method: TallymanHandlePointLog
+    service_line: 426
+    params: []
+    calls: ["device_service.Tallyman.TallymanHandlePointLog"]
+    notes: "点位上门处理, 路由指向TallymanCommon, handler定义在line:1559"
+
+  - method: POST
+    path: /tallyman/uploadPointLocation
+    handler: TallymanCommon
+    line: 266
+    service_method: TallymanUploadPointLocation
+    service_line: 431
+    params: []
+    calls: ["device_service.Tallyman.TallymanUploadPointLocation"]
+    notes: "远程运维-上报点位经纬度, 路由指向TallymanCommon, handler定义在line:1577"
+
+  # ==================== 设备问题反馈 ====================
+  - method: POST
+    path: /tallyman/deviceIssueSubmit
+    handler: TallymanCommon
+    line: 267
+    service_method: TallymanDeviceIssueSubmit
+    service_line: 436
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceIssueSubmit"]
+    notes: "理货任务-提交设备问题反馈, 路由指向TallymanCommon, handler定义在line:1595"
+
+  - method: POST
+    path: /tallyman/deviceIssueList
+    handler: TallymanCommon
+    line: 268
+    service_method: TallymanDeviceIssueList
+    service_line: 441
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceIssueList"]
+    notes: "理货任务-设备问题反馈列表, 路由指向TallymanCommon, handler定义在line:1613"
+
+  - method: POST
+    path: /tallyman/deviceIssueDetail
+    handler: TallymanCommon
+    line: 269
+    service_method: TallymanDeviceIssueDetail
+    service_line: 446
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceIssueDetail"]
+    notes: "理货任务-设备问题反馈详情, 路由指向TallymanCommon, handler定义在line:1631"
+
+  - method: POST
+    path: /tallyman/deviceIssueComplete
+    handler: TallymanCommon
+    line: 270
+    service_method: TallymanDeviceIssueComplete
+    service_line: 451
+    params: []
+    calls: ["device_service.Tallyman.TallymanDeviceIssueComplete"]
+    notes: "理货任务-设备问题反馈处理, 路由指向TallymanCommon, handler定义在line:1649"
+
+  - method: POST
+    path: /tallyman/pointOptionList
+    handler: TallymanCommon
+    line: 271
+    service_method: TallymanPointOptionList
+    service_line: 456
+    params: []
+    calls: ["device_service.Tallyman.TallymanPointOptionList"]
+    notes: "理货任务-获取点位列表, 路由指向TallymanCommon, handler定义在line:1667"
+
+  - method: POST
+    path: /tallyman/toolsFaultSubmitAll
+    handler: TallymanCommon
+    line: 272
+    service_method: TallymanToolsFaultSubmitAll
+    service_line: 461
+    params: []
+    calls: ["device_service.Tallyman.TallymanToolsFaultSubmitAll"]
+    notes: "运维人员-一键处理故障, 路由指向TallymanCommon, handler定义在line:1685"
+
+  - method: POST
+    path: /tallyman/errorOptionSelect
+    handler: TallymanCommon
+    line: 273
+    service_method: TallymanErrorOptionSelect
+    service_line: 466
+    params: []
+    calls: ["device_service.Tallyman.TallymanErrorOptionSelect"]
+    notes: "理货-异常排查, 路由指向TallymanCommon, handler定义在line:1703"
+
+  # ==================== 独立handler路由(非TallymanCommon) ====================
+  - method: POST
+    path: /tallyman/condimentCabinetTempChange
+    handler: TallymanCondimentCabinetTempChange
+    line: 1721
+    service_method: TallymanCondimentCabinetTempChange
+    service_line: 471
+    params: []
+    calls: ["device_service.Tallyman.TallymanCondimentCabinetTempChange"]
+    notes: "远程运维-更换调料柜模板, 独立handler(route.go:274注释'这个不能动'), ShouldBindJSON"
+
+  - method: POST
+    path: /tallyman/condimentCabinetTempList
+    handler: TallymanCondimentCabinetTempList
+    line: 1739
+    service_method: TallymanCondimentCabinetTempList
+    service_line: 476
+    params: []
+    calls: ["device_service.Tallyman.TallymanCondimentCabinetTempList"]
+    notes: "远程运维-获取调料柜模板, 独立handler(route.go:275注释'这个不能动'), ShouldBindJSON"
+
+  - method: POST
+    path: /tallyman/updatePointInfo
+    handler: TallymanCommon
+    line: 276
+    service_method: TallymanUpdatePointInfo
+    service_line: 481
+    params: []
+    calls: ["device_service.Tallyman.TallymanUpdatePointInfo"]
+    notes: "远程运维-更新点位信息, 路由指向TallymanCommon, handler定义在line:1757"
+
+  - method: POST
+    path: /tallyman/tallymanCommon
+    handler: TallymanCommon
+    line: 277
+    service_method: TallymanCommon
+    service_line: 486
+    params: []
+    calls: ["device_service.Tallyman.TallymanCommon"]
+    notes: "tallyman通用请求转发入口, 直接读取body透传, 用util.FixJSON渲染响应, handler定义在line:1775"
+
+  - method: POST
+    path: /tallyman/container/shelfStatus/update
+    handler: TallymanContainerShelfStatus
+    line: 1793
+    service_method: TallymanContainerShelfStatus
+    service_line: 491
+    params:
+      - {name: point_id, type: int32, source: body}
+      - {name: device_id, type: int32, source: body}
+      - {name: container_id, type: int32, source: body}
+      - {name: shelf_id, type: int32, source: body}
+      - {name: op_type, type: int32, source: body}
+      - {name: reason_type, type: int32, source: body}
+      - {name: reason_details, type: string, source: body}
+    calls: ["device_service.Inventory.AdminContainerShelfStatus"]
+    notes: "理货-货柜货道状态修改(op_type 1:禁用 2:启用), 独立handler, service层转换为AdminContainerShelfStatusReq复用Admin逻辑, 错误时返回HTTP状态码"

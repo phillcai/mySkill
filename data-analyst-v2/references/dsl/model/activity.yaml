@@ -1,0 +1,1676 @@
+source_file: model/activity.go
+line_count: 475
+structs:
+  - name: GiftCardConfig
+    table: gift_card_config
+    comment: "礼品卡基础配置"
+    line: 6
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "标题"
+      - name: CardPrice
+        type: int32
+        column: card_price
+        json: card_price
+        comment: "礼品卡金额-分"
+      - name: IssueType
+        type: int32
+        column: issue_type
+        json: issue_type
+        comment: "发行场景：1:免费送、2:用户购买"
+      - name: BuyPrice
+        type: int32
+        column: buy_price
+        json: buy_price
+        comment: "购买金额-分"
+      - name: ValidBeginTime
+        type: time.Time
+        column: valid_begin_time
+        json: valid_begin_time
+        comment: "开始有效时间"
+      - name: ValidEndTime
+        type: time.Time
+        column: valid_end_time
+        json: valid_end_time
+        comment: "最晚有效时间"
+      - name: SendMaxNum
+        type: int32
+        column: send_max_num
+        json: send_max_num
+        comment: "最多发送数量"
+      - name: OneLimitNum
+        type: int32
+        column: one_limit_num
+        json: one_limit_num
+        comment: "一个用户限领次数"
+      - name: DayLimitNum
+        type: int32
+        column: day_limit_num
+        json: day_limit_num
+        comment: "一个用户一天限领次数"
+      - name: Desc
+        type: string
+        column: desc
+        json: desc
+        comment: "使用说明"
+      - name: CardCode
+        type: string
+        column: card_code
+        json: card_code
+        comment: "礼品卡编号"
+      - name: CreateUser
+        type: int32
+        column: create_user
+        json: create_user
+        comment: "创建人"
+      - name: UpdateUser
+        type: int32
+        column: update_user
+        json: update_user
+        comment: "最后修改人"
+      - name: TotalGetNum
+        type: int32
+        column: total_get_num
+        json: total_get_num
+        comment: "已经领取数量"
+      - name: TotalUseNum
+        type: int32
+        column: total_use_num
+        json: total_use_num
+        comment: "已经使用数量"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: ""
+      - name: InvestorPercent
+        type: int32
+        column: investor_percent
+        json: investor_percent
+        comment: "投资商分摊比例0-100"
+      - name: Icon
+        type: string
+        column: icon
+        json: icon
+        comment: "icon"
+    methods:
+      - name: TableName
+        returns: string
+        value: "gift_card_config"
+        line: 31
+
+  - name: GiftCardUseOrder
+    table: gift_card_use_order
+    comment: "礼品卡使用记录"
+    line: 36
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号"
+      - name: CardId
+        type: int64
+        column: card_id
+        json: card_id
+        comment: "gift_card_user表id"
+      - name: UsePrice
+        type: int32
+        column: use_price
+        json: use_price
+        comment: "使用金额分 负数为消耗(下单)，正为新增(退款)"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "gift_card_use_order"
+        line: 48
+
+  - name: GiftCardUser
+    table: gift_card_user
+    comment: "用户礼品卡表"
+    line: 53
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，2:已使用，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "标题"
+      - name: CardPrice
+        type: int32
+        column: card_price
+        json: card_price
+        comment: "礼品卡原始金额-分"
+      - name: RemainPrice
+        type: int32
+        column: remain_price
+        json: remain_price
+        comment: "礼品卡剩余金额-分"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: CardCode
+        type: string
+        column: card_code
+        json: card_code
+        comment: "礼品卡编号-对应config中"
+      - name: CardKey
+        type: string
+        column: card_key
+        json: card_key
+        comment: "卡密"
+      - name: ValidBeginTime
+        type: time.Time
+        column: valid_begin_time
+        json: valid_begin_time
+        comment: "开始有效时间"
+      - name: ValidEndTime
+        type: time.Time
+        column: valid_end_time
+        json: valid_end_time
+        comment: "最晚有效时间"
+      - name: ComeFrom
+        type: string
+        column: come_from
+        json: come_from
+        comment: "来源"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: ""
+      - name: OpName
+        type: string
+        column: op_name
+        json: op_name
+        comment: "操作人"
+      - name: CardType
+        type: int32
+        column: card_type
+        json: card_type
+        comment: "卡类型：1其他渠道领取 2购买"
+    methods:
+      - name: TableName
+        returns: string
+        value: "gift_card_user"
+        line: 72
+
+  - name: GiftCardOrder
+    table: gift_card_order
+    comment: "礼品卡购买订单表（订单号以 GF 开头）"
+    line: 78
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号 GF 开头"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: ConfId
+        type: int32
+        column: conf_id
+        json: conf_id
+        comment: "礼品卡配置id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: Amount
+        type: int32
+        column: amount
+        json: amount
+        comment: "购买金额/实付-分（用户支付的钱）"
+      - name: CardPrice
+        type: int32
+        column: card_price
+        json: card_price
+        comment: "礼品卡面额-分（用户到账金额，可与购买金额不同，如买100给102）"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:待支付 1:已支付 -1:支付失败 2:已退款 3:退款中"
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        comment: "支付方式id"
+      - name: IsGiftToOther
+        type: int32
+        column: is_gift_to_other
+        json: is_gift_to_other
+        comment: "是否赠送给他人 0:自己购买 1:赠送给他人"
+      - name: GiftToPhone
+        type: string
+        column: gift_to_phone
+        json: gift_to_phone
+        comment: "赠送时的接收人手机号（区号-号码）"
+      - name: GiftToUserId
+        type: int64
+        column: gift_to_user_id
+        json: gift_to_user_id
+        comment: "被赠送人 user_id，赠送时必填，支付成功后发卡给该用户"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "gift_card_order"
+        line: 95
+
+  - name: GiftCardActivity
+    table: gift_card_activity
+    comment: "礼品卡活动"
+    line: 100
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，2:已使用，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "标题"
+      - name: CardCode
+        type: string
+        column: card_code
+        json: card_code
+        comment: "礼品卡编号-对应config中"
+      - name: ValidBeginTime
+        type: time.Time
+        column: valid_begin_time
+        json: valid_begin_time
+        comment: "开始有效时间"
+      - name: ValidEndTime
+        type: time.Time
+        column: valid_end_time
+        json: valid_end_time
+        comment: "最晚有效时间"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: ""
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: ""
+      - name: ActivityCode
+        type: string
+        column: activity_code
+        json: activity_code
+        comment: "活动编码"
+      - name: ActivityType
+        type: int32
+        column: activity_type
+        json: activity_type
+        comment: "1礼品卡2优惠券"
+    methods:
+      - name: TableName
+        returns: string
+        value: "gift_card_activity"
+        line: 115
+
+  - name: AppConfig
+    table: app_config
+    comment: "App首页素材"
+    line: 120
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: LogoImage
+        type: string
+        column: logo_image
+        json: logo_image
+        comment: ""
+      - name: BannerUrl
+        type: string
+        column: banner_url
+        json: banner_url
+        comment: "资源url ,分割"
+      - name: Description
+        type: string
+        column: description
+        json: description
+        comment: ""
+      - name: MemberStatus
+        type: int32
+        column: member_status
+        json: member_status
+        comment: "全体会员功能状态 1:开放 -1:关闭"
+      - name: MemberWhitelist
+        type: string
+        column: member_whitelist
+        json: member_whitelist
+        comment: "会员功能白名单"
+    methods:
+      - name: TableName
+        returns: string
+        value: "app_config"
+        line: 132
+
+  - name: ActivityConfig
+    table: activity_config
+    comment: "活动配置"
+    line: 137
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "标题"
+      - name: ValidBeginTime
+        type: time.Time
+        column: valid_begin_time
+        json: valid_begin_time
+        comment: "开始有效时间"
+      - name: ValidEndTime
+        type: time.Time
+        column: valid_end_time
+        json: valid_end_time
+        comment: "最晚有效时间"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: ""
+      - name: OrderBeginTime
+        type: string
+        column: order_begin_time
+        json: order_begin_time
+        comment: "下单开始时间00:00"
+      - name: OrderEndTime
+        type: string
+        column: order_end_time
+        json: order_end_time
+        comment: "下单结束时间23:59"
+      - name: Discount
+        type: float32
+        column: discount
+        json: discount
+        comment: "折扣0-1"
+      - name: MaxPrice
+        type: int32
+        column: max_price
+        json: max_price
+        comment: "一单最大优惠-分-废弃"
+      - name: JoinUser
+        type: int32
+        column: join_user
+        json: join_user
+        comment: "1:所有用户,2:指定,3:新客 4:付费会员 5:注册完成后未下过单"
+      - name: MaxOrderNum
+        type: int32
+        column: max_order_num
+        json: max_order_num
+        comment: "单个用户最大下单数-废弃"
+      - name: Banner
+        type: string
+        column: banner
+        json: banner
+        comment: "banner"
+      - name: PopImage
+        type: string
+        column: pop_image
+        json: pop_image
+        comment: "弹窗"
+      - name: InvestorPercent
+        type: int32
+        column: investor_percent
+        json: investor_percent
+        comment: "投资商分摊百分比0-100"
+      - name: ProductType
+        type: int32
+        column: product_type
+        json: product_type
+        comment: "1全部 2新品 3品类,4特定商品"
+      - name: PointType
+        type: int32
+        column: point_type
+        json: point_type
+        comment: "0:全部点位 1:部分点位 2:排除点位"
+      - name: OfferType
+        type: int32
+        column: offer_type
+        json: offer_type
+        comment: "优惠类型：0:金额优惠 1:折扣优惠, 2免费 3固定价格"
+      - name: ActivityPrice
+        type: int32
+        column: activity_price
+        json: activity_price
+        comment: "优惠金额-分"
+      - name: ProductList
+        type: string
+        column: product_list
+        json: product_list
+        comment: "品类列表或商品列表 根据product_type判断"
+      - name: WhichOne
+        type: int32
+        column: which_one
+        json: which_one
+        comment: "哪个商品优惠：0:所有 2:第2个商品"
+      - name: PreCommodityType
+        type: int32
+        column: pre_commodity_type
+        json: pre_commodity_type
+        comment: "必搭菜品:0:不限 1盒菜 2:米饭 5饮料 6甜品"
+      - name: ActivityFrequency
+        type: int32
+        column: activity_frequency
+        json: activity_frequency
+        comment: "活动频率 1:每天 2每周 3每月 4活动期间 5:工作日 6:公休日"
+      - name: SendDay
+        type: int32
+        column: send_day
+        json: send_day
+        comment: "发放特定日期 0:不限 1按周 8首次开通 9续费日 10注册日"
+      - name: CommodityNum
+        type: int32
+        column: commodity_num
+        json: commodity_num
+        comment: "活动享受次数（商品级别）0不限"
+      - name: SpecialActivity
+        type: int32
+        column: special_activity
+        json: special_activity
+        comment: "特殊活动 1:flashDeal 2:一主一甜品 3:新注册用户 4临期买一送一"
+      - name: UiType
+        type: int32
+        column: ui_type
+        json: ui_type
+        comment: "活动ui类型 0:普通活动 5:圣诞活动"
+      - name: Channel
+        type: int32
+        column: channel
+        json: channel
+        comment: "渠道 0:所有渠道，1:线上 2线下"
+      - name: OrderLimit
+        type: int32
+        column: order_limit
+        json: order_limit
+        comment: "订单使用限制 1:仅1次 -1:重复使用"
+      - name: IsOverlay
+        type: int32
+        column: is_overlay
+        json: is_overlay
+        comment: "是否叠加 0不叠加 1:可叠加"
+      - name: ActivityDesc
+        type: string
+        column: activity_desc
+        json: activity_desc
+        comment: ""
+      - name: ActivityMaxPrice
+        type: int32
+        column: activity_max_price
+        json: activity_max_price
+        comment: "活动最大额度-用完活动下架"
+      - name: ActivityUsePrice
+        type: int32
+        column: activity_use_price
+        json: activity_use_price
+        comment: "活动已使用额度-用完下架"
+      - name: MinVersionCode
+        type: string
+        column: min_version_code
+        json: min_version_code
+        comment: "活动支持的最小版本号"
+      - name: Platform
+        type: string
+        column: platform
+        json: platform
+        comment: "活动支持的系统，多选逗号分割如1,2,3 1:安卓 2:ios 3:点餐屏"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_config"
+        line: 177
+
+  - name: ActivityOrderLog
+    table: activity_order_log
+    comment: "活动日志"
+    line: 182
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:预创建订单,1:已支付，-1:取消"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: ActivityId
+        type: int32
+        column: activity_id
+        json: activity_id
+        comment: "活动id"
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号"
+      - name: ActivityPrice
+        type: int32
+        column: activity_price
+        json: activity_price
+        comment: "活动金额-分"
+      - name: CommodityNum
+        type: int32
+        column: commodity_num
+        json: commodity_num
+        comment: "命中商品数"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_order_log"
+        line: 194
+
+  - name: ActivityUser
+    table: activity_user
+    comment: "活动用户"
+    line: 199
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用 2:已使用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: UserId
+        type: int32
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: ActivityId
+        type: int32
+        column: activity_id
+        json: activity_id
+        comment: "活动id"
+      - name: ExpireTimeBegin
+        type: time.Time
+        column: expire_time_begin
+        json: expire_time_begin
+        comment: "过期时间"
+      - name: ExpireTimeEnd
+        type: time.Time
+        column: expire_time_end
+        json: expire_time_end
+        comment: "过期时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_user"
+        line: 210
+
+  - name: ActivityWeek
+    table: activity_week
+    comment: "活动周期"
+    line: 215
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: WeekDay
+        type: string
+        column: week_day
+        json: week_day
+        comment: "周几"
+      - name: ActivityId
+        type: int32
+        column: activity_id
+        json: activity_id
+        comment: "活动id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_week"
+        line: 224
+
+  - name: ActivityPoint
+    table: activity_point
+    comment: "活动点位"
+    line: 229
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: ActivityId
+        type: int32
+        column: activity_id
+        json: activity_id
+        comment: "活动id"
+      - name: ActivityProduct
+        type: string
+        column: activity_product
+        json: activity_product
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_point"
+        line: 239
+
+  - name: ActivityPriceTier
+    table: activity_price_tier
+    comment: "活动价格档位"
+    line: 244
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: ActivityId
+        type: int32
+        column: activity_id
+        json: activity_id
+        comment: "活动ID（关联activity_config表）"
+      - name: MinPrice
+        type: int32
+        column: min_price
+        json: min_price
+        comment: "价格区间最小值（分，包含）"
+      - name: MaxPrice
+        type: int32
+        column: max_price
+        json: max_price
+        comment: "价格区间最大值（分，不包含，0表示无上限）"
+      - name: OfferValueInt
+        type: int32
+        column: offer_value_int
+        json: offer_value_int
+        comment: "优惠值（整数，用于存储金额、固定价格等，单位：分）"
+      - name: OfferValueFloat
+        type: float32
+        column: offer_value_float
+        json: offer_value_float
+        comment: "优惠值（浮点数，用于存储折扣等，范围0-1，如0.9表示9折）"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_price_tier"
+        line: 256
+
+  - name: ActivityBuyNumber
+    table: ~
+    comment: "用户活动购买次数(非DB表)"
+    line: 261
+    fields:
+      - name: Num
+        type: int32
+        column: ~
+        json: num
+        comment: ""
+      - name: ActivityId
+        type: int32
+        column: ~
+        json: activity_id
+        comment: ""
+
+  - name: ActivityReparationPoint
+    table: activity_reparation_point
+    comment: "赔付点位"
+    line: 267
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: TicketConfId
+        type: int32
+        column: ticket_conf_id
+        json: ticket_conf_id
+        comment: "优惠券id"
+      - name: Seconds
+        type: int32
+        column: seconds
+        json: seconds
+        comment: "超时-秒"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_reparation_point"
+        line: 278
+
+  - name: ActivityReparationOrder
+    table: activity_reparation_order
+    comment: ""
+    line: 282
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单号"
+      - name: TicketConfId
+        type: int32
+        column: ticket_conf_id
+        json: ticket_conf_id
+        comment: "优惠券id"
+      - name: Seconds
+        type: int32
+        column: seconds
+        json: seconds
+        comment: "超时-秒"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_reparation_order"
+        line: 292
+
+  - name: ActivityFeedbackConfig
+    table: activity_feedback_config
+    comment: "feedback首页配置"
+    line: 297
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: SmallImg
+        type: string
+        column: small_img
+        json: small_img
+        comment: "小图"
+      - name: BigImg
+        type: string
+        column: big_img
+        json: big_img
+        comment: "大图-gif图"
+      - name: NoJoinPoint
+        type: string
+        column: no_join_point
+        json: no_join_point
+        comment: "不参加点位"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_feedback_config"
+        line: 308
+
+  - name: ActivityFeedbackQuestion
+    table: activity_feedback_question
+    comment: "feedback问题配置"
+    line: 313
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "内容"
+      - name: IndexId
+        type: int32
+        column: index_id
+        json: index_id
+        comment: "序号id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_feedback_question"
+        line: 323
+
+  - name: ActivityFeedbackReply
+    table: activity_feedback_reply
+    comment: "feedback回复"
+    line: 328
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "用户电话号码"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: IsRegister
+        type: int32
+        column: is_register
+        json: is_register
+        comment: "是否之前注册过 1:注册 -1未注册"
+      - name: OrderNum
+        type: int32
+        column: order_num
+        json: order_num
+        comment: "提交时的订单数"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_feedback_reply"
+        line: 341
+
+  - name: ActivityFeedbackReplyContent
+    table: activity_feedback_reply_content
+    comment: "feedback回复内容"
+    line: 346
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: ReplyId
+        type: int32
+        column: reply_id
+        json: reply_id
+        comment: "回复id"
+      - name: QuestionId
+        type: int32
+        column: question_id
+        json: question_id
+        comment: "问题id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_feedback_reply_content"
+        line: 355
+
+  - name: ActivityInviteConfig
+    table: activity_invite_config
+    comment: "邀请活动配置"
+    line: 360
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: ValidBeginTime
+        type: time.Time
+        column: valid_begin_time
+        json: valid_begin_time
+        comment: "回复id"
+      - name: ValidEndTime
+        type: time.Time
+        column: valid_end_time
+        json: valid_end_time
+        comment: "问题id"
+      - name: FriendTicketConfId
+        type: int32
+        column: friend_ticket_conf_id
+        json: friend_ticket_conf_id
+        comment: "赠送给朋友优惠券id"
+      - name: Scores
+        type: int32
+        column: scores
+        json: scores
+        comment: "赠送积分"
+      - name: InvestorPercent
+        type: int32
+        column: investor_percent
+        json: investor_percent
+        comment: "投资商分摊比例0-100"
+      - name: FriendMinPaid
+        type: int32
+        column: friend_min_paid
+        json: friend_min_paid
+        comment: "被邀请人最低支付"
+      - name: InviteTitle
+        type: string
+        column: invite_title
+        json: invite_title
+        comment: "邀请标题"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_invite_config"
+        line: 374
+
+  - name: ActivityInviteRecord
+    table: activity_invite_record
+    comment: "邀请活动记录"
+    line: 379
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: Scores
+        type: int32
+        column: scores
+        json: scores
+        comment: "邀请人积分"
+      - name: FriendId
+        type: int64
+        column: friend_id
+        json: friend_id
+        comment: "被邀请人id"
+      - name: FriendTicketId
+        type: int32
+        column: friend_ticket_id
+        json: friend_ticket_id
+        comment: "被邀请人优惠券id"
+      - name: FriendOrderTime
+        type: time.Time
+        column: friend_order_time
+        json: friend_order_time
+        comment: ""
+      - name: FriendOrderNo
+        type: string
+        column: friend_order_no
+        json: friend_order_no
+        comment: ""
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_invite_record"
+        line: 392
+
+  - name: MemberUsersTask
+    table: member_users_task
+    comment: "会员任务表"
+    line: 397
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: ""
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: ""
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: ""
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: TaskKey
+        type: string
+        column: task_key
+        json: task_key
+        comment: "任务key"
+      - name: TaskPeriod
+        type: int32
+        column: task_period
+        json: task_period
+        comment: "任务周期 1周 2月"
+      - name: TaskType
+        type: int32
+        column: task_type
+        json: task_type
+        comment: "任务类型 1下单"
+      - name: TaskNum
+        type: int32
+        column: task_num
+        json: task_num
+        comment: "任务数量"
+      - name: FinishNum
+        type: int32
+        column: finish_num
+        json: finish_num
+        comment: "完成数量"
+      - name: TaskScores
+        type: int32
+        column: task_scores
+        json: task_scores
+        comment: "任务赠送积分"
+      - name: FinishTime
+        type: time.Time
+        column: finish_time
+        json: finish_time
+        comment: "完成时间"
+      - name: SubmitTime
+        type: time.Time
+        column: submit_time
+        json: submit_time
+        comment: "领取时间"
+    methods:
+      - name: TableName
+        returns: string
+        value: "member_users_task"
+        line: 414
+
+  - name: ActivityCharity
+    table: activity_charity
+    comment: "慈善活动设置表"
+    line: 419
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: ContactName
+        type: string
+        column: contact_name
+        json: contact_name
+        comment: "联系人姓名"
+      - name: PhoneRegion
+        type: string
+        column: phone_region
+        json: phone_region
+        comment: "联系人电话区号"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "联系人电话"
+      - name: Address
+        type: string
+        column: address
+        json: address
+        comment: "送货地址"
+      - name: Latitude
+        type: float64
+        column: latitude
+        json: latitude
+        comment: "纬度"
+      - name: Longitude
+        type: float64
+        column: longitude
+        json: longitude
+        comment: "经度"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: CreateUser
+        type: int32
+        column: create_user
+        json: create_user
+        comment: "创建人"
+      - name: UpdateUser
+        type: int32
+        column: update_user
+        json: update_user
+        comment: "最后修改人"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_charity"
+        line: 436
+
+  - name: ActivityCharityDelivery
+    table: activity_charity_delivery
+    comment: "慈善活动配送日期配置表"
+    line: 441
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: CharityActivityId
+        type: int32
+        column: charity_activity_id
+        json: charity_activity_id
+        comment: "慈善活动id"
+      - name: WeekDay
+        type: int32
+        column: week_day
+        json: week_day
+        comment: "星期几 1:星期一 2:星期二 3:星期三 4:星期四 5:星期五 6:星期六 7:星期日"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "配送车辆id"
+      - name: DeliveryQty
+        type: int32
+        column: delivery_qty
+        json: delivery_qty
+        comment: "配送数量（盒）"
+      - name: DeliveryStartTime
+        type: string
+        column: delivery_start_time
+        json: delivery_start_time
+        comment: "配送开始时间 格式: HH:mm 如 15:00"
+      - name: DeliveryEndTime
+        type: string
+        column: delivery_end_time
+        json: delivery_end_time
+        comment: "配送结束时间 格式: HH:mm 如 16:00"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_charity_delivery"
+        line: 455
+
+  - name: ActivityCharityDeliveryCommodity
+    table: activity_charity_delivery_commodity
+    comment: "慈善活动配送商品表"
+    line: 460
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+        comment: "id"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "1:有效，-1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+      - name: TaskId
+        type: int32
+        column: task_id
+        json: task_id
+        comment: "任务id（关联central_kitchen_car_task）"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: "数量"
+      - name: BatchNo
+        type: string
+        column: batch_no
+        json: batch_no
+        comment: "批次号"
+      - name: CarId
+        type: int32
+        column: car_id
+        json: car_id
+        comment: "车辆id"
+      - name: CharityActivityId
+        type: int32
+        column: charity_activity_id
+        json: charity_activity_id
+        comment: "慈善活动id"
+    methods:
+      - name: TableName
+        returns: string
+        value: "activity_charity_delivery_commodity"
+        line: 473

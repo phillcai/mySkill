@@ -1,0 +1,222 @@
+service_file: seminar.go
+package: device_service
+description: 研讨会(Seminar)预订管理服务，包含公开预订API、后台管理(时间表/时间槽/预订)、Lark日历集成
+
+structs:
+  - name: SeminarService
+    fields: []
+
+variables:
+  - name: Seminar
+    type: "*SeminarService"
+
+methods:
+
+  # ========== Public API (for Hostinger website) ==========
+
+  - name: GetAvailableSlots
+    line: 27
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.GetAvailableSlotsReq]
+    returns: ["*proto.GetAvailableSlotsResp", error]
+    logic: >
+      获取可预订的时间槽(公开API)。
+      加载研讨会配置(LoadSeminarConfig)获取 BookingDeadlineHours、MaxBookingWindowDays。
+      默认时间范围: start=now+DeadlineHours, end=now+MaxBookingWindowDays天。
+      查询时间槽(GetSlotsWithScheduleInfo)，过滤条件:
+        1) 当前时间在预约截止时间(slotDatetime-DeadlineHours)之前;
+        2) 可用名额(Capacity-BookedCount-LockedCount)>0;
+        3) 未取消(IsCancelled!=1)。
+      返回可用槽列表和配置信息(DeadlineHours/MaxBookingWindowDays/Timezone)。
+      支持 slot_date 的 RFC3339 和 "2006-01-02" 两种解析格式。
+    deps:
+      - seminar.LoadSeminarConfig
+      - dao.SeminarSlotDaoInstance.GetSlotsWithScheduleInfo
+
+  - name: BookSeminar
+    line: 121
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.BookSeminarReq]
+    returns: ["*proto.BookSeminarResp", error]
+    logic: >
+      预订研讨会(公开API)。
+      将 proto 请求转换为 seminar.BookingRequest，
+      调 BookingHandler.BookSeminarSlot 执行预订逻辑。
+      返回 LeadsId、ProspectId、SlotId、SlotDate、SlotTime、
+      AttendeeName、AttendeeEmail、AttendeePhone、ConfirmationMessage。
+      BookingError 类型错误映射为 AppError。
+    deps:
+      - seminar.BookingHandler.BookSeminarSlot
+
+  # ========== Admin API ==========
+
+  - name: CreateSchedule
+    line: 161
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.CreateScheduleReq]
+    returns: ["*proto.CreateScheduleResp", error]
+    logic: >
+      创建研讨会时间表。构建 SeminarSchedule model
+      (Name/Weekday/StartTime/EndTime/Capacity/DurationMinutes/IsActive)，
+      调 CreateSchedule 保存，返回 ScheduleId。
+    deps:
+      - dao.SeminarScheduleDaoInstance.CreateSchedule
+
+  - name: GetScheduleList
+    line: 180
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context]
+    returns: ["*proto.GetScheduleListResp", error]
+    logic: >
+      获取所有时间表列表。查询所有 schedule，映射为 proto.SeminarSchedule 返回。
+    deps:
+      - dao.SeminarScheduleDaoInstance.GetAllSchedules
+
+  - name: UpdateSchedule
+    line: 206
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.UpdateScheduleReq]
+    returns: ["*proto.SeminarCommonResp", error]
+    logic: >
+      更新时间表。构建 SeminarSchedule model 并更新。
+    deps:
+      - dao.SeminarScheduleDaoInstance.UpdateSchedule
+
+  - name: DeleteSchedule
+    line: 226
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.DeleteScheduleReq]
+    returns: ["*proto.SeminarCommonResp", error]
+    logic: >
+      删除时间表(软删除)。校验 ScheduleId!=0。
+    validation: "ScheduleId!=0"
+    deps:
+      - dao.SeminarScheduleDaoInstance.DeleteSchedule
+
+  - name: GenerateSlots
+    line: 239
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.GenerateSlotsReq]
+    returns: ["*proto.GenerateSlotsResp", error]
+    logic: >
+      手动触发时间槽生成。解析 StartDate/EndDate(默认 now~now+30天)，
+      调 SlotGenerator.GenerateSeminarSlots 生成，返回 GeneratedCount、日期范围。
+    deps:
+      - seminar.GetSlotGenerator().GenerateSeminarSlots
+
+  - name: GetSlots
+    line: 278
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.GetSlotsReq]
+    returns: ["*proto.GetSlotsResp", error]
+    logic: >
+      获取时间槽列表(带日期过滤)。查询并返回所有字段
+      (Id/ScheduleId/SlotDate/SlotTime/Capacity/BookedCount/LockedCount/
+      IsCancelled/ScheduleName/DurationMinutes/CreatedAt)和 Total。
+    deps:
+      - dao.SeminarSlotDaoInstance.GetSlotsWithScheduleInfo
+
+  - name: GetBookings
+    line: 311
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.GetBookingsReq]
+    returns: ["*proto.GetBookingsResp", error]
+    logic: >
+      获取指定 SlotId 的活跃预订列表(leads_status=1)。
+      校验 SlotId!=0。查询 franchise_leads + franchise_prospect JOIN 数据，
+      返回 LeadsId、ProspectId、SlotId、Name、Email、Phone、Status、CreatedAt。
+    validation: "SlotId!=0"
+    deps:
+      - dao.FranchiseLeadsDao.GetActiveSeminarBookingsWithProspectBySlotId
+
+  - name: CancelBooking
+    line: 351
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.CancelBookingReq]
+    returns: ["*proto.SeminarCommonResp", error]
+    logic: >
+      通过 LeadsId 取消预订。校验 LeadsId!=0。
+      调 BookingHandler.CancelBooking。
+    validation: "LeadsId!=0"
+    deps:
+      - seminar.BookingHandler.CancelBooking
+
+  - name: CancelBookingByEmail
+    line: 365
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.CancelBookingByEmailReq]
+    returns: ["*proto.SeminarCommonResp", error]
+    logic: >
+      通过邮箱取消预订。校验 Email 非空。
+      调 BookingHandler.CancelBookingByEmail。
+    validation: "Email非空"
+    deps:
+      - seminar.BookingHandler.CancelBookingByEmail
+
+  - name: CancelBookingsBySlotDateTime
+    line: 379
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.CancelBookingsBySlotDateTimeReq]
+    returns: ["*proto.CancelBookingsBySlotDateTimeResp", error]
+    logic: >
+      通过 slot 日期和时间取消该时间段所有预订。
+      校验 SlotDate 和 SlotTime 非空。返回取消数量。
+    validation: "SlotDate非空, SlotTime非空"
+    deps:
+      - seminar.BookingHandler.CancelBookingsBySlotDateTime
+
+  - name: CancelSlot
+    line: 397
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context, req *proto.CancelSlotReq]
+    returns: ["*proto.CancelSlotResp", error]
+    logic: >
+      取消时间槽(同时取消该slot所有预订和日历事件)。
+      校验 SlotId!=0。返回被取消的预订数量。
+    validation: "SlotId!=0"
+    deps:
+      - seminar.BookingHandler.CancelSlot
+
+  - name: GetSeminarStats
+    line: 415
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context]
+    returns: ["*proto.GetSeminarStatsResp", error]
+    logic: >
+      获取研讨会统计数据。当前为 TODO 空实现，
+      返回 TotalSlotsUpcoming=0、TotalBookingsConfirmed=0、UtilizationRate=0。
+    note: "TODO: 待实现统计逻辑"
+
+  # ========== Calendar Management API ==========
+
+  - name: SetupCalendar
+    line: 429
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context]
+    returns: ["*proto.SetupCalendarResp", error]
+    logic: >
+      设置 Lark 日历共享权限。
+      1) 加载配置，检查 LarkCalendarEnabled=true 和 LarkCalendarId 非空。
+      2) 检查 SalesEmails 配置。
+      3) 获取 Lark 客户端(GetSeminarCalendarClient)。
+      4) 列出现有日历权限(ListCalendarACL)。
+      5) 遍历 SalesEmails，调 ShareCalendarWithUser 共享(role=reader)。
+      6) 验证结果，返回 SuccessCount。
+    deps:
+      - seminar.LoadSeminarConfig
+      - lark.GetSeminarCalendarClient
+      - client.ListCalendarACL
+      - client.ShareCalendarWithUser
+
+  - name: VerifyCalendarSharing
+    line: 526
+    receiver: "*SeminarService"
+    params: [ctx *qms.Context]
+    returns: ["*proto.VerifyCalendarSharingResp", error]
+    logic: >
+      验证 Lark 日历共享状态。加载配置，检查 LarkCalendarEnabled 和 LarkCalendarId。
+      获取 Lark 客户端，列出所有 ACL 条目，返回 IsConfigured 和 SharedWith 列表。
+    deps:
+      - seminar.LoadSeminarConfig
+      - lark.GetSeminarCalendarClient
+      - client.ListCalendarACL

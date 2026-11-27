@@ -1,0 +1,946 @@
+source_file: service/device_service/devicex.go
+line_count: 7522
+methods:
+  - name: DeviceXAdyenTerminalWebSocket
+    line: 47
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXAdyenTerminalDiagnosisReq"}]
+    returns: [{type: "*proto.DeviceXAdyenTerminalDiagnosisResp"}, {type: error}]
+    logic: "通过WebSocket检查Adyen POS终端是否在线。查询屏幕→设备→点位→支付方式，调用Adyen API获取已连接终端列表，匹配设备PayDevice返回PosStatus(0不可用/1可用)"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.PayDao.GetPayWaysByScreen]
+    service_calls: []
+    post_process: "遍历UniqueTerminalIds匹配设备PayDevice"
+    notes: "PosStatus: 0=不可用, 1=可用, 2=busy"
+
+  - name: DeviceXAdyenTerminalDiagnosis
+    line: 117
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXAdyenTerminalDiagnosisReq"}]
+    returns: [{type: "*proto.DeviceXAdyenTerminalDiagnosisResp"}, {type: error}]
+    logic: "Adyen支付查询POS机是否在线。当前硬编码返回PosStatus=1(可用)，后续代码被return截断不执行(含旧版Diagnosis逻辑)"
+    dao_calls: []
+    service_calls: [self.DeviceXAdyenTerminalWebSocket]
+    post_process: ""
+    notes: "第118行直接return PosStatus=1，第121行调用WebSocket版本但不可达"
+
+  - name: DeviceXAdyenCheckOnline
+    line: 175
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderInfo, type: "*model.Order"}]
+    returns: [{type: error}]
+    logic: "检查Adyen POS机在线状态（WebSocket方式），用于订单支付前验证终端可达性"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.PayDao.GetPayWayById]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXAdyenCheckOnlineAndTryAgain
+    line: 219
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderInfo, type: "*model.Order"}, {name: tryAdyenPay, type: "*model.OrderPayAdyen"}]
+    returns: [{type: error}]
+    logic: "检查Adyen POS在线状态，若在线则重新发起支付请求(CreateTerminalCloudAPIClient)"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.PayDao.GetPayWayById]
+    service_calls: []
+    post_process: "在线时重新创建支付终端请求"
+    notes: ""
+
+  - name: DeviceXAdyenTransactionStatusNew
+    line: 262
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXAdyenTransactionStatusReq"}]
+    returns: [{type: "*proto.DeviceXAdyenTransactionStatusResp"}, {type: error}]
+    logic: "查询Adyen POS交易状态。检查缓存→订单状态→Adyen支付记录(NotAllowed/Busy异常)→调用GetTransactionStatus获取实时状态→超时重试机制(20s提示重试/40s未找到/IsTry=1时重新发起支付并取消超时订单)"
+    dao_calls: [dao.OrderDao.GetOrderByOrderNo, dao.PayDao.GetLastOrderPayAdyenByOrderNo, dao.CompanyDao.GetCompanyInfo, dao.AdminDao.SearchPointInfoById, dao.PayDao.GetPayWayById, dao.OrderDao.UpdateOneOrder]
+    service_calls: [self.DeviceXAdyenCheckOnlineAndTryAgain, App.OrderCancel]
+    post_process: "复杂状态机：缓存判断→adyen记录状态→实时查询→超时兜底逻辑"
+    notes: "PosStatus: -1=未找到, 0=等待中, 1=交易中, 3=重试"
+
+  - name: DeviceXAdyenTransactionStatus
+    line: 459
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXAdyenTransactionStatusReq"}]
+    returns: [{type: "*proto.DeviceXAdyenTransactionStatusResp"}, {type: error}]
+    logic: "代理方法，直接调用DeviceXAdyenTransactionStatusNew"
+    dao_calls: []
+    service_calls: [self.DeviceXAdyenTransactionStatusNew]
+    post_process: ""
+    notes: ""
+
+  - name: CheckDeviceCanCook
+    line: 464
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}]
+    returns: [{type: bool}]
+    logic: "检查设备是否可炒制：工作状态非Working且有心跳"
+    dao_calls: []
+    service_calls: []
+    post_process: "读缓存判断DeviceWorkStatus和HeartbeatTime"
+    notes: ""
+
+  - name: CheckDeviceCanOrder
+    line: 477
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: point, type: "*model.Point"}]
+    returns: [{type: int32}]
+    logic: "检查设备是否可下单。获取设备信息→调用CheckDeviceCanOrderByDevice→若打包袋不足(-4)且非XMini/Smoothie则自动关闭点位"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo]
+    service_calls: [self.CheckDeviceCanOrderByDevice, Point.UpdatePointStatus]
+    post_process: "打包袋不足时自动停业"
+    notes: "返回值: 1=可下单, -1=设备异常, -2=无心跳, -3=设备不存在, -4=打包袋不足"
+
+  - name: CheckDeviceCanOrderByDevice
+    line: 498
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceInfo, type: "*model.AiDevice"}]
+    returns: [{type: int32}]
+    logic: "检查设备可下单状态：存在性→status→心跳时间→打包袋数量(非饮料/XMini/Smoothie设备)"
+    dao_calls: [dao.Inventory.GetDevicePackageInfo]
+    service_calls: []
+    post_process: ""
+    notes: "返回值同CheckDeviceCanOrder"
+
+  - name: DoPrometheusPushOne
+    line: 517
+    receiver: DevicexService
+    params: [{name: deviceId, type: string}, {name: name, type: string}, {name: value, type: float64}]
+    returns: [{type: error}]
+    logic: "单个指标推送Prometheus(包装DoPrometheusPush)"
+    dao_calls: []
+    service_calls: [self.DoPrometheusPush]
+    post_process: ""
+    notes: ""
+
+  - name: DoPrometheusPush
+    line: 527
+    receiver: DevicexService
+    params: [{name: deviceId, type: string}, {name: pushItems, type: "[]PushKeyValue"}]
+    returns: [{type: error}]
+    logic: "推送指标到Prometheus(当前已禁用，直接return nil)"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "功能已注释禁用"
+
+  - name: PushMetrics
+    line: 559
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceMetricsRequest"}]
+    returns: [{type: error}]
+    logic: "设备指标上报(当前已禁用，直接return nil)"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "功能已注释禁用"
+
+  - name: DeviceXClearBinding
+    line: 601
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXClearBindingReq"}]
+    returns: [{type: "*proto.DeviceXClearBindingResp"}, {type: error}]
+    logic: "解绑设备。校验IMEI→不允许XMini解绑→将设备status置为UnBind、Imei清空"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.DeviceBinding]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: SaveReportLog
+    line: 628
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "proto.DeviceXEventReportReq"}, {name: resp, type: "*proto.DeviceXEventReportResp"}, {name: err, type: interface{}}]
+    returns: [{type: error}]
+    logic: "保存事件上报日志到数据库，序列化req/resp/err为JSON存储"
+    dao_calls: [dao.DeviceDao.SaveReportLog]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXGetEventReport
+    line: 652
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetEventReportReq"}]
+    returns: [{type: "*proto.DeviceXGetEventReportResp"}, {type: error}]
+    logic: "查询事件上报日志列表（分页）"
+    dao_calls: [dao.DeviceDao.SearchReportLog]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXGetScreenByImei
+    line: 672
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetScreenByImeiReq"}]
+    returns: [{type: "*proto.DeviceXGetScreenByImeiResp"}, {type: error}]
+    logic: "通过IMEI获取点餐屏ID。若已绑定直接返回；若IsBind=1且未绑定则创建新的屏幕绑定记录"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenByImei, dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.GetNewScreenId, dao.DeviceDao.BindDeviceScreenByImei]
+    service_calls: []
+    post_process: "未绑定时自动创建绑定"
+    notes: ""
+
+  - name: DeviceXScreenPing
+    line: 717
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXScreenPingReq"}]
+    returns: [{type: "*proto.DeviceXScreenPingResp"}, {type: error}]
+    logic: "点餐屏心跳。Token校验→更新心跳时间→断线1小时后恢复时下发音频→心跳恢复时清错误日志→检查点位/设备状态→返回PointStatus和Reset指令"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.DeviceDao.UpdateDeviceScreenById, dao.AdminDao.SearchPointInfoById, dao.LogDao.RecoverDeviceErrorLogByCode]
+    service_calls: [NewService().SendTokenToDevice, NewService().SendDeviceScreenAudioList, self.CheckDeviceCanOrder, self.DoPrometheusPushOne, alert_notice.AlertNotice.RecoverAlertNoticeLark]
+    post_process: "心跳恢复/断线检测/点位状态判断"
+    notes: ""
+
+  - name: DeviceXPointCloseOpType
+    line: 783
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: errNum, type: int32}, {name: createTime, type: "time.Time"}]
+    returns: [{type: "*proto.PointCloseItem"}]
+    logic: "根据错误码和创建时间判断点位关闭类型。errNum=2且超30分钟→设备异常停业，否则→补货中"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "OpType: 1=后台手动暂停, 2=设备异常, 3=超温, 4=点餐屏暂停, 5=打包袋不足, 6=运维工具, 7=心跳, 8=滞留餐盒, 9=补货"
+
+  - name: DeviceXScreenOrderModeSendCode
+    line: 809
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXScreenOrderModeSendCodeReq"}]
+    returns: [{type: "*proto.DeviceXScreenOrderModeSendCodeResp"}, {type: error}]
+    logic: "点餐屏切换测试下单-发送验证码。校验用户测试下单权限→点位非测试模式→频率限制→发送短信验证码→缓存验证码"
+    dao_calls: [dao.AdminDao.SearchAdminUserByPhone, dao.DeviceDao.SearchDeviceScreenById, dao.AdminDao.SearchPointInfoById]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXScreenOrderModeSendVerify
+    line: 859
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXScreenOrderModeSendVerifyReq"}]
+    returns: [{type: "*proto.DeviceXScreenOrderModeSendVerifyResp"}, {type: error}]
+    logic: "点餐屏切换测试下单-校验验证码。支持手机验证码(type=0)和统一验证码(type=1)两种方式→验证通过后将点位order_mode改为Test"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchAdminUserByPhone, dao.PointDao.UpdatePointOrderMode]
+    service_calls: [Company.AdminGetCompanyVerifyCode]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXGlobalCodeSendVerify
+    line: 925
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGlobalCodeSendVerifyReq"}]
+    returns: [{type: "*proto.DeviceXScreenOrderModeSendVerifyResp"}, {type: error}]
+    logic: "统一验证码校验。通过ScreenId或DeviceId获取公司ID→校验验证码→按VerifyType执行操作(type=3设置测试下单)→删除验证码→记录操作日志"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.DeviceDao.GetDeviceInfo, dao.PointDao.UpdatePointOrderMode, dao.LogDao.InsertLogAdminOperation]
+    service_calls: [Company.AdminGetCompanyVerifyCode]
+    post_process: ""
+    notes: "VerifyType: 1=点餐屏设置页, 2=取餐屏设置页, 3=设置测试下单模式"
+
+  - name: DeviceXScreenOrderModeSendNormal
+    line: 996
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXScreenOrderModeSendNormalReq"}]
+    returns: [{type: "*proto.DeviceXScreenOrderModeSendNormalResp"}, {type: error}]
+    logic: "点餐屏切回正常下单模式。将点位order_mode改为Default"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.PointDao.UpdatePointOrderMode]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXCookEventReport
+    line: 1026
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXCookEventReportReq"}]
+    returns: [{type: "*proto.DeviceXCookEventReportResp"}, {type: error}]
+    logic: "炒制事件上报(批量)。新版调料柜数量>16时自动补数据→批量写CookReportLog→按CookState排序处理每个item→更新DeviceWorkInfo缓存→取餐完成后处理待取订单"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.OrderDao.GetOrderProductById, dao.OrderDao.GetOrderProductSeasoningAndTableware, dao.GormDB().Create]
+    service_calls: [self.DeviceXCookEventReportData, self.doSendCookEventReport, NewService().SendDeviceReferErrorOrder]
+    post_process: "新版调料柜补数据逻辑/WorkInfo缓存同步/取餐完成后触发其他待取商品处理"
+    notes: "CookState枚举: 0=空闲...16=已取走"
+
+  - name: doSendCookEventReport
+    line: 1225
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceInfo, type: "*model.AiDevice"}, {name: orderProductIds, type: "[]int32"}]
+    returns: [{type: error}]
+    logic: "取餐完成后对其他待取餐状态的订单做处理，逐个调用DeviceXCookEventReportData设为已取走"
+    dao_calls: [dao.OrderDao.GetOrderProductStatusPutInTake]
+    service_calls: [self.DeviceXCookEventReportData]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXCookEventReportData
+    line: 1242
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXCookEventReportReqData"}, {name: deviceInfo, type: "*model.AiDevice"}]
+    returns: [{type: error}]
+    logic: "处理单个炒制事件上报。核心状态机：根据CookState(2-16)更新订单和商品状态→库存出库→空取处理→错误报警→消息通知→丰巢柜/XMini特殊逻辑→更新订单状态→检查赔付"
+    dao_calls: [dao.OrderDao.GetOrderProductById, dao.OrderDao.GetOrderByOrderNo, dao.AdminDao.SearchPointInfoById, dao.BookedDao.GetBookedByOrderNo, dao.OrderDao.UpdateOrderAndProduct, dao.OrderDao.CheckXminiFinishCook, dao.OrderDao.CheckFinishOrder, dao.OrderDao.UpdateTakeTime, dao.CompanyDao.GetCompanyInfo, dao.DeviceDao.GetDeviceContainerById, dao.DeviceDao.GetAllDevicexCookReportLogList, dao.UserDao.CreateUserFeedbackRecord]
+    service_calls: [Inventory.ApiOutByOrder, Inventory.AppShelfStockSubNew, Inventory.XminiEmptyShelfDeal, Inventory.XiaoliaoBackupShelfDeal, Inventory.EmptyShelfDeal, Book.UpdateRealShelfAndTime, self.DeviceNewCookRecordBegin, self.DeviceNewCookRecordFinish, self.OneProductError, self.PackageUpdateSendMqtt, self.updateFengChaoStorage, Activity.CheckNeedReparation, TakeawayGrab.GrabOrderMarkReady, TakeawayGrab.GrabLarkAlert, TakeawayGrab.handleGrabOrderCompleteRisk, TakeawayGrab.handleGrabMultiPickup, TakeawayGrab.CheckOrderProductPickedup, notification.Notification.CreateOrderStartCookNotification, notification.Notification.CreateOrderReadyForPickupNotification, notification.Notification.CreateOrderIssueNotification, NewService().DeviceSyncShelfStock, wechat.WechatClient.SendByOrderNo, send_message.SendMessage, send_message.SendOrderPickCodeMessage, alert_notice.AlertNotice.CommonNoticeLarkUser]
+    post_process: "极其复杂的状态机逻辑，每个CookState分支不同的订单/商品更新、出库、通知、报警处理"
+    notes: "最核心方法，约900行。CookState分支: 1=待取盒, 2-4=取盒, 5=送盒, 7=炒制中, 8=炒制完成, 9-10=存盒, 11-12=打包, 13=出餐, 14-15=放入取餐口, 16=已取走"
+
+  - name: updateFengChaoStorage
+    line: 2175
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderInfo, type: "*model.Order"}, {name: orderProduct, type: "*model.OrderProduct"}, {name: shelfId, type: int32}, {name: reportTime, type: "time.Time"}]
+    returns: []
+    logic: "更新丰巢柜存储记录，清理过期数据并发送MQTT清除指令"
+    dao_calls: [dao.DeviceDao.CreateDeviceStorageBox]
+    service_calls: [NewService().SendDeviceOrScreenDataMsg]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXOrderInfoPrint
+    line: 2217
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXOrderInfoPrintReq"}]
+    returns: [{type: "*proto.DeviceXOrderInfoPrintResp"}, {type: error}]
+    logic: "打印小票信息。查询订单→Adyen支付状态检查→组装小票数据(商品列表/价格/包裹数/取餐码/调料餐具数/预计完成时间/NETS支付信息/设备图片/H5码)"
+    dao_calls: [dao.OrderDao.GetOrderByOrderNo, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.OrderDao.GetOrderProductList, dao.AdminDao.GetCompanyInfo, dao.PayDao.GetLastOrderPayAdyenByOrderNo, dao.PointDao.GetPointImageMap, dao.PayDao.GetOrderNetInfoByOrderNo, dao.MemberDao.GetMaybeScoresByOrderNo, dao.DeviceDao.GetContainerByDeviceId]
+    service_calls: [self.DeviceXSearchOrderProductForDevice, self.GetDeviceOrderImage, Order.GetTaxPrice]
+    post_process: "按TakeCode分包裹→计算包裹数→商品价格/数量聚合→NETS支付打印信息组装"
+    notes: "约400行，返回完整小票数据结构"
+
+  - name: GetDeviceOrderVideo
+    line: 2609
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceInfo, type: "*model.AiDevice"}]
+    returns: [{type: string}]
+    logic: "获取设备取餐视频URL，根据环境(qa/prd-usa/sg)和设备类型(XMini/丰巢/滑道)返回对应视频"
+    dao_calls: [dao.DeviceDao.GetDeviceContainerByDeviceId]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: GetDeviceScreenTakeOrderImage
+    line: 2632
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceInfo, type: "*model.AiDevice"}, {name: point, type: "*model.Point"}]
+    returns: [{type: "[]*proto.DeviceXHomePageDataTakeImage"}]
+    logic: "获取点餐屏取餐图片配置。根据设备类型+调料柜类型组合key，从admin_config读取JSON配置"
+    dao_calls: [dao.AdminDao.GetAdminConfigValue]
+    service_calls: []
+    post_process: "key组合: 设备类型(fengchao/x1.3/xmini/xmini_weibo/x1.5/self) + 调料柜(tiaoliao/notiaoliao)"
+    notes: ""
+
+  - name: GetDeviceTakeOrderImage
+    line: 2687
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceInfo, type: "*model.AiDevice"}, {name: point, type: "*model.Point"}]
+    returns: [{type: string}]
+    logic: "获取新版取餐图片URL。优先查点位自定义图→根据设备类型+调料柜类型+位置(左右)拼接图片文件名"
+    dao_calls: [dao.PointDao.GetPointImageByImageType]
+    service_calls: [self.GetDeviceOrderVideo]
+    post_process: "根据环境返回sg或usa的OSS地址"
+    notes: ""
+
+  - name: GetDeviceOrderImage
+    line: 2761
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: pointInfo, type: "*model.Point"}, {name: deviceInfo, type: "*model.AiDevice"}, {name: isAllTableware, type: bool}, {name: instantlyPush, type: int32}, {name: inMakeDevice, type: int32}, {name: seasoningNum, type: int32}, {name: tablewareNum, type: int32}, {name: drinksNum, type: int32}]
+    returns: [{type: string}]
+    logic: "获取下单后设备打印图片。根据设备类型(XMini/丰巢/旧版)×商品组合(盒菜+调料/纯盒菜/纯调料/直出)选择图片编号，从admin_config读取URL"
+    dao_calls: [dao.DeviceDao.GetDeviceContainerByDeviceId, dao.AdminDao.GetAdminConfigValue]
+    service_calls: []
+    post_process: "图片编号映射: 240001-240020"
+    notes: ""
+
+  - name: doAddTime
+    line: 2828
+    receiver: DevicexService
+    params: [{name: index, type: int}, {name: add, type: int64}, {name: trainBusyTimes, type: "[]*TrainBusyUseTime"}]
+    returns: [{type: error}]
+    logic: "天车调度-时间后移。将index之后的天车占用时间段整体后移add秒"
+    dao_calls: []
+    service_calls: []
+    post_process: "递归后移时间段，维护进出仓时间关联"
+    notes: "GenExpectOrderFinishTime的辅助方法"
+
+  - name: getTrainStartTime
+    line: 2858
+    receiver: DevicexService
+    params: [{name: startTime, type: int64}, {name: useTime, type: int64}, {name: isOut, type: int32}, {name: orderProductId, type: int32}, {name: craftTime, type: int32}, {name: cookerType, type: int32}, {name: trainBusyTimes, type: "[]*TrainBusyUseTime"}]
+    returns: [{type: int64}, {type: "[]*TrainBusyUseTime"}]
+    logic: "天车调度-计算可用开始时间。在已有占用时间段中寻找可插入的空闲窗口，处理冲突时考虑5s消化时间"
+    dao_calls: []
+    service_calls: [self.doAddTime]
+    post_process: "复杂的时间段冲突检测和调度算法"
+    notes: "GenExpectOrderFinishTime的辅助方法"
+
+  - name: GenExpectOrderFinishTime
+    line: 2979
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderNo, type: string}, {name: companyId, type: int32}, {name: deviceId, type: int32}]
+    returns: [{type: "map[int32]int64"}]
+    logic: "计算订单预计完成时间。查询2小时内待制作商品→区分炒菜/微波/冷菜→天车调度模拟→计算每个商品的预计完成时间→写入数据库"
+    dao_calls: [dao.OrderDao.FindWaitCookProductList, dao.Commodity.GetCraftDishesDetailByIds, dao.DeviceDao.GetAllDevicexCookReportLogListById, dao.GormDB().Transaction]
+    service_calls: [self.getTrainStartTime]
+    post_process: "天车调度算法模拟完整制作流程，考虑发热仓/微波/打包/出餐等环节"
+    notes: "约330行的复杂调度算法"
+
+  - name: DeviceXGetAdMaterial
+    line: 3314
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetAdMaterialReq"}]
+    returns: [{type: "*proto.DeviceXGetAdMaterialResp"}, {type: error}]
+    logic: "获取广告素材V1。查询屏幕/设备→获取广告列表→按点位/版本/设备型号过滤→返回广告URL列表"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.GetAllAdPointListByPointId, dao.AdminDao.GetAdPointListByAdIdList]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXGetAdMaterialV2
+    line: 3376
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetAdMaterialReq"}]
+    returns: [{type: "*proto.DeviceXGetAdMaterialV2Resp"}, {type: error}]
+    logic: "获取广告素材V2。支持上下分屏广告(AdStyle)，up/down分别返回广告URL列表"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.AdminDao.GetAllAdPointListByPointId, dao.AdminDao.GetAdPointListByAdIdList]
+    service_calls: []
+    post_process: "AdStyleUpDown时拆分上下屏广告"
+    notes: ""
+
+  - name: DeviceXNewAppUpgrade
+    line: 3494
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXNewAppUpgradeReq"}]
+    returns: [{type: "*proto.DeviceXNewAppUpgradeResp"}, {type: error}]
+    logic: "一体机/点餐屏软件升级检查。记录当前版本→查升级任务(按设备/全部)→比较版本号→返回升级信息(URL/MD5/强制标志)"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.UpdateDeviceScreenById, dao.DeviceDao.UpdateDeviceInfo, dao.DeviceDao.AddUpgradeLog, dao.DeviceDao.GetUpgradeByDeviceId, dao.DeviceDao.GetUpgradeByDeviceIdNew, dao.DeviceDao.GetUpgradeVersionById]
+    service_calls: []
+    post_process: "支持DeviceType: 2-11多种设备类型，AppType: 1=APK, 2=发热仓固件, 3=主控"
+    notes: ""
+
+  - name: DeviceXCheckSystemPassword
+    line: 3602
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXCheckSystemPasswordReq"}]
+    returns: [{type: "*proto.DeviceXCheckSystemPasswordResp"}, {type: error}]
+    logic: "设置页面密码管理。OpType: 1=校验密码, 2=新增密码, 3=清空密码, 4=查询是否有密码"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.UpdateDeviceInfo]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXGetPreheatPlan
+    line: 3663
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetPreheatPlanReq"}]
+    returns: [{type: "*proto.DeviceXGetPreheatPlanResp"}, {type: error}]
+    logic: "查询当天设备预热计划。按星期几匹配→返回当前时间段内的预热配置(CookNum/BeginTime/EndTime)"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.SearchDevicePreheatPlan]
+    service_calls: []
+    post_process: "无计划时返回全天范围CookNum=0"
+    notes: ""
+
+  - name: DeviceXGetTemperatureList
+    line: 3707
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetTemperatureListReq"}]
+    returns: [{type: "*proto.DeviceXGetTemperatureListResp"}, {type: error}]
+    logic: "查询设备温度曲线。获取当天温度记录→应用温度修正值→过滤已关闭监控的仓位"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.GetDeviceContainerTemperature, dao.PointDao.GetPointTemperatureAlarm]
+    service_calls: []
+    post_process: "温度修正: tempOneRepair/tempTwoRepair"
+    notes: ""
+
+  - name: DeviceXPointAlarm
+    line: 3769
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceMetricsRequest"}]
+    returns: [{type: error}]
+    logic: "处理告警上报(超大方法)。根据EventType分17种类型: 1=炒制温度, 2=冷柜温度, 3=物料报警, 4=MCU告警, 5=版本上报, 6=暂停冷柜, 7=取餐状态, 8=故障上报, 9=电表, 11=冷柜开关门, 12=输入取餐码, 13=音量, 14=调料柜温度, 16=微波功率, 17=路由器信息"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.PointDao.GetPointTemperatureAlarm, dao.DeviceDao.CreateDeviceContainerTemperature, dao.CookDao.CreateDeviceCookRecordLogList, dao.PointDao.SavePointAlarmInfoNew, dao.DeviceDao.CreateDeviceMcuLog, dao.DeviceDao.UpdateDeviceInfo, dao.DeviceDao.UpdateDeviceExt, dao.DeviceDao.InsertDeviceTotalPower, dao.DeviceDao.InsertDeviceOperateLog, dao.VersionDao.UpdateDeviceUpgradeByDeviceIdNew, dao.DeviceDao.GetAddDeviceExtInfo, dao.OrderDao.GetDayOrderProductListByStatus, dao.OrderDao.UpdateCookingProductErr, dao.OrderDao.UpdateOrderErrorByOrderNos, dao.PointDao.ResetAgainGetPackageNum]
+    service_calls: [self.TempAlertV2, self.handleContainerTempAlarm, self.SendDeviceMessage, self.SendDeviceMessageByMcuStop, self.DeviceXPointFaultAlarm, self.PackageUpdateSendMqtt, Report.DoPhoneWarning, alert_notice.AlertNotice.RecoverAlertNoticeLark, NewService().SendReferHomePageToDeviceNew, NewService().ResetSendReferOrderToDevice, NewService().SendDeviceReferErrorOrder, Inventory.ResetUnlockPointOrder, Doordash.ChangeStoreStatus]
+    post_process: "极其复杂的多分支告警处理，含温度/物料/MCU/版本/电表等多种上报类型"
+    notes: "约870行，最大的方法之一。含设备复位(IsDeviceReset)处理逻辑"
+
+  - name: DeviceXPointFaultAlarm
+    line: 4642
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceIdStr, type: string}, {name: items, type: "[]*proto.DeviceMetricsRequest_MetricsItem"}]
+    returns: []
+    logic: "设备故障上报告警。解析十六进制故障码→二进制位扫描→匹配故障配置→故障发生时写入日志并发送预警→故障恢复时更新日志并发送通知"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.GetAdminConfigValue, dao.FaultDao.GetFaultWikiByCode, dao.FaultDao.InsertFaultLog, dao.FaultDao.RepairFaultLog, dao.PointDao.GetPointInfoById]
+    service_calls: [Report.DoPhoneWarning, alert_notice.AlertNotice.CommonNoticeAlert, lark.AlertNoticeDevelop]
+    post_process: "十六进制→二进制位扫描→故障码映射→缓存去重→分级告警"
+    notes: "支持发热仓/自研冷食柜/通用故障码"
+
+  - name: SendDeviceMessageByMcuStop
+    line: 4836
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: paramStr, type: string}]
+    returns: []
+    logic: "MCU暂停状态变化告警。比较新旧状态→状态变化时发送通知(冷柜/副柜/自研冷食柜暂停/恢复)→X1.3暂停超10分钟发送告警(-101)"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.CompanyDao.GetCompanyInfo]
+    service_calls: [robotmessage.GlobalNotifyService.SendCommonMessage, alert_notice.AlertNotice.SendAlertCardNoticeFirst]
+    post_process: ""
+    notes: "type: 1=维护模式, 2=冷柜暂停, 3=副柜暂停, 4=自研冷食柜"
+
+  - name: SendDeviceMessage
+    line: 4916
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: id, type: int32}, {name: point, type: "*model.Point"}, {name: second, type: int64}, {name: alarmEmail, type: string}, {name: containerName, type: string}, {name: curTemp, type: float32}, {name: extKey, type: string}, {name: message, type: "[]string"}, {name: deviceId, type: int32}]
+    returns: []
+    logic: "发送设备温度相关告警消息。根据id(1-4)生成中英文告警标题和内容→发送企业微信/飞书通知"
+    dao_calls: [dao.CompanyDao.GetCompanyInfo]
+    service_calls: [robotmessage.GlobalNotifyService.SendCommonMessage]
+    post_process: "id: 1=首次启动超温停业, 2=温度超标预警, 3=超温停业, 4=温度恢复通知"
+    notes: ""
+
+  - name: DeviceXPreheatPlanCallBack
+    line: 4981
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXPreheatPlanCallBackReq"}]
+    returns: [{type: "*proto.DeviceXPreheatPlanCallBackResp"}, {type: error}]
+    logic: "预热回调-更新预热计划日志状态为已完成(status=2)"
+    dao_calls: [dao.DeviceDao.GetDevicePreheatPlanLogById, dao.DeviceDao.UpdateDevicePreheatPlanLog]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceNewCookRecordBegin
+    line: 5002
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderProductId, type: int32}, {name: deviceId, type: int32}, {name: productId, type: int32}, {name: productName, type: string}, {name: cookNumber, type: int32}, {name: orderNo, type: string}, {name: companyId, type: int32}, {name: reportTime, type: "time.Time"}]
+    returns: [{type: error}]
+    logic: "记录菜品开始炒制。防重复→查询商品和工艺信息→创建DeviceCookRecord记录(含开始时间/工艺时长)"
+    dao_calls: [dao.Commodity.GetById, dao.OrderDao.GetOrderProductById, dao.Commodity.GetCraftDishesDetailById, dao.CookDao.CreateDeviceCookRecord]
+    service_calls: []
+    post_process: "微波商品用commodity.WaveTime作为CraftDishesSecond"
+    notes: ""
+
+  - name: DeviceNewCookRecordFinish
+    line: 5051
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderProductId, type: int32}, {name: status, type: int32}, {name: reportTime, type: "time.Time"}]
+    returns: [{type: error}]
+    logic: "记录菜品炒制完成/出餐。status=8更新finish_time和cook_second，status=14/15更新take_out_time"
+    dao_calls: [dao.CookDao.GetDeviceCookRecord, dao.CookDao.UpdateDeviceCookRecord]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXErrorOrderList
+    line: 5090
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXErrorOrderListReq"}]
+    returns: [{type: "*proto.DeviceXErrorOrderListResp"}, {type: error}]
+    logic: "查询半小时内异常未处理的订单。过滤运维处理中的(10分钟内)→返回取餐码列表"
+    dao_calls: [dao.OrderDao.GetOrderListByError, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.GetCompanyInfo]
+    service_calls: []
+    post_process: "ErrorTime+OrderErrorWorking<Now的不显示"
+    notes: ""
+
+  - name: OneProductError
+    line: 5142
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: orderProduct, type: "*model.OrderProduct"}]
+    returns: [{type: error}]
+    logic: "单个菜炒制异常处理。检查TakeCodeNum尾号=2→检查对应仓位是否还有可用→同包裹其他商品独立打包"
+    dao_calls: [dao.OrderDao.GetOrderProductListByTakeCode]
+    service_calls: [NewService().SendAlonePackToDevice]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXInitConfig
+    line: 5180
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXInitConfigReq"}]
+    returns: [{type: "*proto.DeviceXInitConfigResp"}, {type: error}]
+    logic: "获取设备初始化配置。返回仓位数量/货道数/温度修正/包装类型/MQTT备用地址/丰巢柜存储数/电池配置等"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.PointDao.GetPointInfoById, dao.DeviceDao.GetColdContainerByDeviceId, dao.DeviceDao.GetContainerShelfByContainerId, dao.DeviceDao.GetDeviceContainerByDeviceId, dao.PointDao.GetPointTemperatureAlarm, dao.DeviceDao.GetDeviceStorageBoxOrderByDeviceId, dao.TmpDao.GetTmpById, dao.PointDao.GetPointIsFengchao]
+    service_calls: [self.GetDeviceXSelfDrinkFloorList, self.DeviceXBatteryInit]
+    post_process: ""
+    notes: ""
+
+  - name: GetDeviceXSelfDrinkFloorList
+    line: 5252
+    receiver: DevicexService
+    params: [{name: shelfList, type: "[]*model.AiDeviceContainerShelf"}]
+    returns: [{type: "[]*proto.DeviceXSelfDrinkLaneType"}]
+    logic: "根据货道列表计算自研饮料柜的楼层配置(floorId=channel_num十位，个位是数量)"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXBatteryInit
+    line: 5293
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: device, type: "*model.AiDevice"}]
+    returns: [{type: "*DeviceXBatteryInitResult"}, {type: int32}]
+    logic: "获取电池配置。X1.3设备从device_ext.battery_limit读取JSON配置"
+    dao_calls: [dao.DeviceDao.GetAddDeviceExt]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXUpdatePointStatus
+    line: 5309
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXUpdatePointStatusReq"}]
+    returns: [{type: "*proto.DeviceXUpdatePointStatusResp"}, {type: error}]
+    logic: "修改点位状态(营业/停业)。写入关闭日志→同步DoorDash门店状态→营业恢复时发送消息"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById]
+    service_calls: [Point.UpdatePointStatus, NewService().SendReferHomePageToDeviceNew, NewService().RepairPointSendMessage, Doordash.ChangeStoreStatus]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXOrderCookListReport
+    line: 5364
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXOrderCookListReportReq"}]
+    returns: [{type: "*proto.DeviceXCookEventReportResp"}, {type: error}]
+    logic: "取餐屏制作列表数据上报，写入缓存"
+    dao_calls: []
+    service_calls: []
+    post_process: "cache.SetDeviceOrderCookList"
+    notes: ""
+
+  - name: DeviceXCheckTableware
+    line: 5373
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXCheckTablewareReq"}]
+    returns: [{type: "*proto.DeviceXCheckTablewareResp"}, {type: error}]
+    logic: "检查餐具是否充足。查询菜单中的餐具商品→计算需要数量(max(盒菜数,米饭数))→查库存→返回状态(1=充足/2=不足/3=无餐具)"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.AdminDao.SearchPointInfoById, dao.Commodity.QueryMenuCommodityByMenuId, dao.Commodity.GetByIds]
+    service_calls: [Inventory.GetCommodityStocks]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXGetRecommendCommodity
+    line: 5440
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetRecommendCommodityReq"}]
+    returns: [{type: "*proto.DeviceXGetRecommendCommodityResp"}, {type: error}]
+    logic: "查询推荐商品。获取推荐关系→查菜单库存→过滤已购买/无库存/FlashDeal→排除调料柜暂停时的调料类商品→虚拟商品穿插逻辑"
+    dao_calls: [dao.DeviceDao.SearchDeviceScreenById, dao.AdminDao.SearchPointInfoById, dao.DeviceDao.GetDeviceInfo, dao.Commodity.GetCommodityRecommendNewList, dao.Commodity.GetById, dao.ActivityDao.GetFlashDealActivity]
+    service_calls: [Inventory.ApiGetPointMenuStocksNew, Inventory.ApiGetPointMenuStocks, Order.GetTaxPrice]
+    post_process: "盒菜推荐饮料甜品/虚拟商品在饮料/甜品各3个后穿插"
+    notes: ""
+
+  - name: DeviceXGetCommodityExtend
+    line: 5622
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetCommodityExtendReq"}]
+    returns: [{type: "*proto.DeviceXGetCommodityExtendResp"}, {type: error}]
+    logic: "查询商品扩展信息(成分/营养/过敏原)。查CommodityExtend→查可参加活动(金额/折扣优惠)→套餐商品扩展信息"
+    dao_calls: [dao.Commodity.GetCommodityExtendByCommodityId, dao.Commodity.GetById, dao.ActivityDao.GetUserCanJoinActivityNew, dao.ActivityDao.BatchGetActivityPriceTiersByActivityIds, dao.Commodity.GetCommodityMealInfo, dao.Commodity.BatchGetCommodityExtendByCommodityId]
+    service_calls: []
+    post_process: "活动筛选: 全量商品+全用户+无前提条件"
+    notes: ""
+
+  - name: SendSeasoningTablewareToDevice
+    line: 5715
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: order, type: "*model.Order"}, {name: productList, type: "[]*model.OrderProduct"}]
+    returns: [{type: error}]
+    logic: "下发调料和餐具到设备。过滤已出库/已接收/未分配的商品→组装MQTT消息→写MqttLog→发送SendSeasoningTableware指令"
+    dao_calls: [dao.OrderDao.GetOrderProductList, dao.DeviceDao.GetContainerShelfMap, dao.OrderDao.CreateOrderMqttLog]
+    service_calls: [NewService().SendSeasoningTableware]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXMQttCallBack
+    line: 5784
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXMQttCallBackReq"}]
+    returns: [{type: "*proto.DeviceXMQttCallBackResp"}, {type: error}]
+    logic: "设备接收MQTT后的回调确认。更新MqttLog状态为成功→库存同步类型时删除Redis集合"
+    dao_calls: [dao.OrderDao.GetOrderMqttLogByOneId, dao.OrderDao.UpdateOrderMqttLogById]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXReportAllProduct
+    line: 5837
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXReportAllProductReq"}]
+    returns: [{type: "*proto.DeviceXReportAllProductResp"}, {type: error}]
+    logic: "上报设备当前所有商品信息。防并发→超时检测(XMini/丰巢柜：CookState8-15超1h发超时指令/超30min查炒制记录)→废弃餐盒任务→写WorkInfo→写DeviceWorkinfo日志→异步预警检查→异步存餐超时检查"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.OrderDao.GetOrderMapByOrderNos, dao.CookDao.BatchGetDeviceCookRecordTimeOut, dao.LogDao.InsertDeviceWorkinfo, dao.DeviceDao.GetDeviceStorageBoxOrderByDeviceId, dao.TallymanDao.InsertTallymanTasksOnlyOne, dao.TicketDao.GetTicketConfByKeys]
+    service_calls: [self.doAlarmReportALlItems, self.checkStoredMealTimeoutAlert, NewService().SendDeviceOrScreenDataMsg, notification.Notification.CreateOrderAlmostExpiringNotification]
+    post_process: "复杂的超时检测逻辑+MappingCode集合维护+丰巢柜存储同步"
+    notes: ""
+
+  - name: doAlarmReportALlItems
+    line: 6007
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: device, type: "*model.AiDevice"}, {name: itemList, type: "[]*proto.DeviceXReportAllProductItem"}]
+    returns: [{type: error}]
+    logic: "ReportAll预警处理。超时→发送告警(-901)，恢复→取消告警"
+    dao_calls: [dao.LogDao.DoAlarmReportALlItems, dao.PointDao.GetPointInfoById]
+    service_calls: [Report.DoPhoneWarning, alert_notice.AlertNotice.RecoverAlertNoticeLark]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXReportClearanceStatus
+    line: 6084
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXReportClearanceStatusReq"}]
+    returns: [{type: "*proto.CommonResp"}, {type: error}]
+    logic: "上报一键清仓结果。2=已清-已履约(更新cook_state为TakeAway)，3=已清-废弃(出库+标记废弃)，-1=执行失败"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.OrderDao.GetOrderProductMapByIds, dao.OrderDao.UpdateOneOrderProduct]
+    service_calls: [Inventory.ApiOutByOrder]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXPointStatusSwitch
+    line: 6149
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXPointStatusSwitchReq"}]
+    returns: [{type: "*proto.DeviceXPointStatusSwitchResp"}, {type: error}]
+    logic: "设置页面-暂停/恢复营业。更新点位状态→恢复营业时发送通知+重发异常订单+运维重发→刷新首页"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.LogDao.GetLastPointCloseLog, dao.CompanyDao.GetCompanyInfo]
+    service_calls: [Point.UpdatePointStatus, NewService().SendReferHomePageToDeviceNew, NewService().RepairPointSendMessage, Tallyman.TallymanToolsSendRepeatOrder, robotmessage.GlobalNotifyService.SendCommonReportMessage]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceSignalingAck
+    line: 6222
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceSignalingAckReq"}]
+    returns: [{type: "*proto.DeviceSignalingAckResp"}, {type: error}]
+    logic: "运维信令ACK。查信令日志→若是滞留餐盒查询则处理AckCode→更新信令日志状态"
+    dao_calls: [dao.DeviceDao.GetDeviceSignalLogInfo, dao.DeviceDao.UpdateDeviceSignalLogInfo]
+    service_calls: [self.DeviceXAckResidualBox]
+    post_process: ""
+    notes: ""
+
+  - name: PackageUpdateSendMqtt
+    line: 6248
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: pointInfo, type: "*model.Point"}, {name: device, type: "*model.AiDevice"}, {name: isEnough, type: bool}, {name: num, type: int32}]
+    returns: [{type: error}]
+    logic: "打包袋数量变化处理。充足→发送MQTT恢复；不足→发送告警(-204)→停业→MQTT暂停→刷新首页"
+    dao_calls: []
+    service_calls: [Point.UpdatePointStatus, NewService().SendDeviceOrScreenMsg, NewService().SendReferHomePageToDeviceNew, Report.DoPhoneWarning]
+    post_process: "XMini不需要停业"
+    notes: ""
+
+  - name: DeviceXOrderCompletePhone
+    line: 6306
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXOrderCompletePhoneReq"}]
+    returns: [{type: "*proto.DeviceXOrderCompletePhoneResp"}, {type: error}]
+    logic: "订单补充手机号。解析手机号→查/创建用户→手机号后4位替换取餐码→更新订单信息→发送MQTT更新取餐码→积分/活动处理→会员返现检查→Kiosk抽奖处理"
+    dao_calls: [dao.OrderDao.GetOrderByOrderNo, dao.UserDao.GetUserByPhone, dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.OrderDao.UpdateOneOrderByOrderNo, dao.OrderDao.GetOrderByUserPhone, dao.OrderDao.AddPickUpCodeLock, dao.OrderDao.DeletePickUpCodeLock, dao.OrderDao.CreateOrderMqttLog, dao.UserDao.CreateUsersOrderPoint, dao.MemberDao.PaySuccessSendScores, dao.MemberDao.GetUserMemberCard, dao.MemberDao.CheckMemberCanCashback, dao.UserDao.UpdateUserDetail, dao.OrderDao.GetOrderProductList, dao.AdminDao.GetAdminConfigValue, dao.LuckyDrawDao.GetUserDrawCountByDateMap]
+    service_calls: [self.CompletePhoneSendMessage, NewService().SendDeviceOrScreenMsg, LuckyDraw.CreateDrawRecordForKioskPhoneSet, LuckyDraw.ScheduleDrawNotification]
+    post_process: "手机号后4位做取餐码/冲突处理/积分发放/活动队列"
+    notes: "约180行，Kiosk匿名订单核心流程"
+
+  - name: CompletePhoneSendMessage
+    line: 6487
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceInfo, type: "*model.AiDevice"}, {name: orderProduct, type: "[]*model.OrderProduct"}, {name: takeCode, type: string}, {name: pickupCode, type: string}, {name: phoneSlice, type: "[]string"}]
+    returns: [{type: error}]
+    logic: "补充手机号后发送取餐码短信。根据设备类型判断消息内容(含/不含取餐码)→发送SMS(国际/国内分模板)"
+    dao_calls: [dao.DeviceDao.GetDeviceContainerByDeviceId]
+    service_calls: [send_message.Sms.SendCommonMessage, send_message.Sms.SendCommonSms]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXStorageBoxReport
+    line: 6531
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXStorageBoxReportReq"}]
+    returns: [{type: "*proto.CommonResp"}, {type: error}]
+    logic: "丰巢柜数据上报。查询订单商品映射→获取放入时间→批量更新存储箱记录"
+    dao_calls: [dao.OrderDao.GetOrderProductMapByStorage, dao.DeviceDao.GetDevicexCookReportLogPutinBox, dao.DeviceDao.BatchUpdateDeviceStorageBox]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXContainerNew
+    line: 6577
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXContainerReq"}]
+    returns: [{type: "*proto.DeviceXContainerNewResp"}, {type: error}]
+    logic: "获取货道配置(新版)。返回所有容器及货道列表+设备仓位配置参数"
+    dao_calls: [dao.DeviceDao.GetContainerByDeviceId, dao.DeviceDao.GetDeviceInfo, dao.DeviceDao.GetContainerShelfByContainerId]
+    service_calls: [self.GetDeviceXSelfDrinkFloorList]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXGetResidualBox
+    line: 6653
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}]
+    returns: [{type: error}]
+    logic: "查询滞留餐盒-发送MCU信令(0x37)。30分钟锁→创建信令日志→发送MQTT信令"
+    dao_calls: [dao.DeviceDao.CreateDeviceSignalLog]
+    service_calls: [NewService().SendSignaling]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXAckResidualBox
+    line: 6686
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: ackCode, type: string}, {name: deviceOpertion, type: "*model.DeviceOperationSignalingLog"}]
+    returns: [{type: error}]
+    logic: "解析滞留餐盒ACK响应。解析二进制位→确定滞留位置(冷柜天车/缓存位/副柜夹手/打包夹手等)→缓存结果→系统自动检测时发送通知"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.PointDao.GetPointInfoById, dao.CompanyDao.GetCompanyInfo]
+    service_calls: [robotmessage.GlobalNotifyService.SendCommonMessage]
+    post_process: "bit0-6对应不同滞留位置"
+    notes: ""
+
+  - name: DeviceXGetOrderNoByPickUpCode
+    line: 6735
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXGetOrderNoByPickUpCodeReq"}]
+    returns: [{type: "*proto.DeviceXGetOrderNoByPickUpCodeResp"}, {type: error}]
+    logic: "通过取餐码查询订单号(24小时内)。GF前缀走Grab外卖查询，否则走普通取餐码查询"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.TakeawayDao.GetTakeawayOrderByPointIdTake, dao.OrderDao.GetOrderByPickUpCode]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXPushDiscardBox
+    line: 6760
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXPushDiscardBoxReq"}]
+    returns: [{type: "*proto.DeviceXPushDiscardBoxResp"}, {type: error}]
+    logic: "推出废弃餐盒。获取废弃任务→无订单号=运维完成→有订单号=给用户发券+短信通知+完成任务"
+    dao_calls: [dao.TallymanDao.GetTaskByTaskValue, dao.TallymanDao.UpdateTask, dao.OrderDao.GetOrderByOrderNo, dao.TicketDao.GetTicketConfById]
+    service_calls: [Ticket.AdminTicketSendUser, send_message.Sms.SendCommonMessage, alert_notice.AlertNotice.CommonNoticeLarkDevelop]
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXSyncShelfStock
+    line: 6828
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXSyncShelfStockReq"}]
+    returns: [{type: "*proto.DeviceXSyncShelfStockResp"}, {type: error}]
+    logic: "获取货道库存同步数据。查容器列表→查库存→附带有效期时间戳→返回完整货道库存结构"
+    dao_calls: [dao.DeviceDao.GetContainerByDeviceId, dao.DeviceDao.GetContainerShelfMap, dao.Inventory.FindInventoryShelfList, dao.Commodity.GetByIds]
+    service_calls: []
+    post_process: "饮料/餐具不返回TallyTimes，默认30天有效期"
+    notes: ""
+
+  - name: DeviceXOrderProductStockReport
+    line: 6906
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXOrderProductStockReportReq"}]
+    returns: [{type: "*proto.DeviceXOrderProductStockReportResp"}, {type: error}]
+    logic: "订单商品库存取走上报(当前空实现，直接返回)"
+    dao_calls: []
+    service_calls: []
+    post_process: ""
+    notes: "空实现"
+
+  - name: DeviceXUpgradeResultReport
+    line: 6911
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXUpgradeResultReportReq"}]
+    returns: [{type: "*proto.DeviceXUpgradeResultReportResp"}, {type: error}]
+    logic: "上报设备升级结果(当前临时禁用)。查找未完成升级任务→更新状态为成功/失败"
+    dao_calls: [dao.VersionDao.GetDeviceUpgradeInfo, dao.VersionDao.UpdateDeviceUpgrade]
+    service_calls: []
+    post_process: ""
+    notes: "临时禁用，提前return"
+
+  - name: DeviceXMenuFlashDeal
+    line: 6945
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXMenuReq"}, {name: versionCode, type: int32}]
+    returns: [{type: "*proto.DeviceXMenuResp"}, {type: error}]
+    logic: "新版FlashDeal菜单。获取菜单库存→排序取前6+饮料2+甜品1提高排序→应用活动价格(金额/折扣优惠)→查Banner广告→返回菜单+Banner+清真标识"
+    dao_calls: [dao.PointDao.GetPointInfoById, dao.DeviceDao.GetDeviceInfoByPointId, dao.AdminDao.GetAllAdPointListByPointId, dao.AdminDao.GetAdPointListByAdIdList, dao.AdminDao.GetMenuByMenuId]
+    service_calls: [Inventory.ApiGetPointMenuStocksNew, Order.GetTaxPrice]
+    post_process: "排序前6提权/活动价格覆盖/第二件不显示价格/Banner广告"
+    notes: ""
+
+  - name: GetPackagingBags
+    line: 7066
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: list, type: "[]*proto.MenuCategory"}]
+    returns: [{type: "*proto.MenuPackagingBags"}]
+    logic: "获取打包袋信息(仅XMini双微波)。查打包袋商品→查设备打包袋库存→返回库存和价格"
+    dao_calls: [dao.Commodity.GetCommodityByCommodityType, dao.DeviceDao.GetDeviceInfo, dao.Inventory.GetDevicePackageInfo]
+    service_calls: []
+    post_process: ""
+    notes: ""
+
+  - name: DeviceXCheckPointStock
+    line: 7115
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: pointInfo, type: "*model.Point"}]
+    returns: [{type: "*proto.PointCloseItem"}]
+    logic: "检查点位是否还有库存。获取所有商品库存→总可用=0则返回补货提示"
+    dao_calls: [dao.Inventory.GetAllPointStockTotal]
+    service_calls: [Inventory.GetCommodityStocks]
+    post_process: ""
+    notes: ""
+
+  - name: checkStoredMealTimeoutAlert
+    line: 7137
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: device, type: "*model.AiDevice"}, {name: itemList, type: "[]*proto.DeviceXReportAllProductItem"}]
+    returns: []
+    logic: "检查存餐超时预警(15-60分钟)。仅XMini(cook_state=10)/丰巢柜(cook_state=15)→盒菜米饭→按订单去重→30分钟锁→发送Lark业务通知(含用户/骑手信息)"
+    dao_calls: [dao.PointDao.GetPointInfoById, dao.OrderDao.GetOrderByOrderNo, dao.UserDao.GetUserInfo, dao.TakeawayDao.GetTakeawayOrderByOrderNo]
+    service_calls: [alert_notice.AlertNotice.CommonNoticeLarkBusiness]
+    post_process: "Grab订单显示骑手信息"
+    notes: ""
+
+  - name: DeviceXBoxCheck
+    line: 7305
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXBoxCheckReq"}]
+    returns: [{type: "*proto.DeviceXBoxCheckResp"}, {type: error}]
+    logic: "设备商品有效期识别。获取设备和订单商品信息→OCR识别餐盒标签→检查商品ID匹配→检查有效期。State: 1=正常, 2=过期, 3=拿错商品"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.OrderDao.GetOrderProductById]
+    service_calls: [aliyun.DownloadImageAndRecognize]
+    post_process: "OCR失败默认返回正常(State=1)"
+    notes: ""
+
+  - name: DeviceXSearchOrderProductForDevice
+    line: 7388
+    receiver: DevicexService
+    params: [{name: ctx, type: "*qms.Context"}, {name: req, type: "*proto.DeviceXSearchOrderProductForDeviceReq"}]
+    returns: [{type: "*proto.DeviceXSearchOrderProductForDeviceResp"}, {type: error}]
+    logic: "聚合点位查询订单商品列表。支持取餐码查询→按设备分组→每个设备返回商品列表(含炒制状态/异常/超时/退款/出餐时间)→赔付超时判断"
+    dao_calls: [dao.DeviceDao.GetDeviceInfo, dao.AdminDao.SearchPointInfoById, dao.OrderDao.GetOrderProductList, dao.OrderDao.GetOrderByOrderNo, dao.OrderDao.BatchGetOrderProductRefundStatus, dao.CookDao.BatchGetDeviceCookRecord, dao.OrderDao.SearchOrderExt, dao.ActivityDao.GetActivityReparationOrder, dao.PointDao.GetPointInfoById, dao.PointDao.GetPointExtInfo, dao.PointDao.GetPointImageByImageType, dao.OrderDao.GetOrderNoByPickupCode, dao.OrderDao.GetOrderNoByPickupCodeAndPointId]
+    service_calls: [Point.GetPointFatherId]
+    post_process: "按设备分组→商品按价格降序→设备按首个取餐时间升序"
+    notes: ""
+
+# 非方法的辅助函数（包级别）
+standalone_functions:
+  - name: instantlyPushCollectMqttToDevice
+    line: 2593
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: orderNo, type: string}, {name: reqData, type: "map[string]string"}]
+    returns: [{type: error}]
+    logic: "循环等待预约状态为已发送后，发送MQTT收集指令(最多8次，每次1秒)"
+    dao_calls: [dao.BookedDao.GetBookedByOrderNo]
+    service_calls: [NewService().SendDeviceOrScreenMsg]
+
+  - name: doEmptyShelfDeal
+    line: 2193
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: orderInfo, type: "*model.Order"}, {name: orderProduct, type: "*model.OrderProduct"}, {name: emptyGetShelfId, type: int32}, {name: bakShelfId, type: int32}]
+    returns: [{type: error}]
+    logic: "空取货道处理-调用Inventory.EmptyShelfDeal"
+    dao_calls: []
+    service_calls: [Inventory.EmptyShelfDeal]
+
+  - name: doDrinkEmptyShelfDeal
+    line: 2204
+    params: [{name: ctx, type: "*qms.Context"}, {name: deviceId, type: int32}, {name: orderInfo, type: "*model.Order"}, {name: orderProduct, type: "*model.OrderProduct"}, {name: emptyGetShelfId, type: int32}, {name: bakShelfId, type: int32}]
+    returns: [{type: error}]
+    logic: "自研冷食柜空取处理。已出库→清空货道可用库存；未出库→走原空取逻辑"
+    dao_calls: []
+    service_calls: [Inventory.DrinkEmptyShelfClear, doEmptyShelfDeal]
+
+  - name: doClearDeviceProductList
+    line: 5807
+    params: [{name: ctx, type: "*qms.Context"}, {name: device, type: "*model.AiDevice"}, {name: req, type: "*proto.DeviceXReportAllProductReq"}]
+    returns: [{type: error}]
+    logic: "清理XMini设备滞留超30分钟的商品(已解锁或异常的)，发送MQTT清除指令"
+    dao_calls: [dao.OrderDao.GetOrderProductByIds]
+    service_calls: [NewService().SendDeviceOrScreenDataMsg]
+
+  - name: doDealReportALlItems
+    line: 6023
+    params: [{name: ctx, type: "*qms.Context"}, {name: device, type: "*model.AiDevice"}, {name: req, type: "*proto.DeviceXReportAllProductReq"}, {name: oldWorkInfo, type: string}]
+    returns: []
+    logic: "ReportAll后处理。更新is_helped状态→校验pickupCode一致性(不一致发MQTT更新)→无信号商品处理"
+    dao_calls: [dao.OrderDao.GetOrderByOrderNo, dao.OrderDao.CreateOrderMqttLog]
+    service_calls: [NewService().SendDeviceOrScreenMsg]

@@ -1,0 +1,49 @@
+dao_file: temperature.go
+receiver: TemperatureDao
+struct_var: Temperature
+notes_global: 门面/代理层，所有方法委托给 CarTemperature 或 CentralKitchenTemperature DAO
+methods:
+
+  - name: CountCarTemperature
+    line: 15
+    receiver: "*TemperatureDao"
+    params: [ctx context.Context, carNo string, imei string, startTime int64, endTime int64]
+    returns: [int32, error]
+    sql_type: ~
+    table: car_temperature
+    sql: ~
+    conditions: []
+    notes: 委托给 CarTemperature.CountCarTemperature
+
+  - name: QueryCarTemperature
+    line: 20
+    receiver: "*TemperatureDao"
+    params: [ctx context.Context, carNo string, imei string, startTime int64, endTime int64, page int32, pageSize int32]
+    returns: ["[]*model.CarTemperature", error]
+    sql_type: ~
+    table: car_temperature
+    sql: ~
+    conditions: []
+    notes: 委托给 CarTemperature.QueryCarTemperature
+
+  - name: CountCentralKitchenTemperature
+    line: 25
+    receiver: "*TemperatureDao"
+    params: [ctx context.Context, deviceAddr int32, nodeId int32, registerId int32, startTime time.Time, endTime time.Time]
+    returns: [int32, error]
+    sql_type: ~
+    table: central_kitchen_temperature
+    sql: ~
+    conditions: []
+    notes: 委托给 CentralKitchenTemperature.CountCentralKitchenTemperature
+
+  - name: QueryCentralKitchenTemperature
+    line: 30
+    receiver: "*TemperatureDao"
+    params: [ctx context.Context, deviceAddr int32, nodeId int32, registerId int32, startTime time.Time, endTime time.Time, page int32, pageSize int32]
+    returns: ["[]*model.CentralKitchenTemperature", error]
+    sql_type: ~
+    table: central_kitchen_temperature
+    sql: ~
+    conditions: []
+    notes: 委托给 CentralKitchenTemperature.QueryCentralKitchenTemperature

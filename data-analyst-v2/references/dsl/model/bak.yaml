@@ -1,0 +1,144 @@
+source_file: app/internal/model/bak.go
+line_count: 79
+imports:
+  - strings
+  - time
+
+structs:
+  - name: InventoryShelfBak
+    comment: "货道库存表"
+    table_name: inventory_device_shelf_bak
+    methods:
+      - "GetNewTallyTime() []string"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: "点位id"
+      - name: CabinetId
+        type: int32
+        column: cabinet_id
+        json: cabinet_id
+      - name: ShelfId
+        type: int32
+        column: shelf_id
+        json: shelf_id
+      - name: ShelfType
+        type: int32
+        column: shelf_type
+        json: shelf_type
+        comment: "货道类型 1:大盒 2:小盒 4餐具 3大料 5 中料 6小料"
+      - name: ShelfTypes
+        type: string
+        column: shelf_types
+        json: shelf_types
+        comment: "上架货道规格 1:大盒(Z) 4:餐具(A) 8:花生，辣椒(B) 9:黑汁(C) 10:萝卜(D) 11:鸡胸肉(E) 12:莎莎酱(N) 13:水(F) 14:高瘦饮料(G) 15:高瘦碳酸饮料(H) 16:正常高饮料(I) 17:正常高碳酸饮料(J) 18:红牛(K) 19:甜品(L) 20:大福(M) 21:盒装高廋饮料(O)"
+      - name: ShelfMax
+        type: int32
+        column: shelf_max
+        json: shelf_max
+        comment: "货道最大库存 0 不限制"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        comment: "商品id"
+      - name: Amount
+        type: int32
+        column: amount
+        json: amount
+      - name: LockAmount
+        type: int32
+        column: lock_amount
+        json: lock_amount
+      - name: ShelfStatus
+        type: int32
+        column: shelf_status
+        json: shelf_status
+        comment: "货道状态 0可用 1不可用"
+      - name: TallyTimes
+        type: string
+        column: tally_times
+        json: tally_times
+        comment: "货道上架时间（盒菜有效）12,22,333"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: "备份日期"
+
+  - name: InventoryPointBak
+    table_name: inventory_point_bak
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: "id,ommitempty"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: "company_id,ommitempty"
+        comment: "商户id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: "point_id,ommitempty"
+        comment: "点位id"
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: "commodity_id,ommitempty"
+        comment: "商品id"
+      - name: Amount
+        type: int32
+        column: amount
+        json: "amount,ommitempty"
+      - name: LockedAmount
+        type: int32
+        column: locked_amount
+        json: "locked_amount,ommitempty"
+      - name: UnshelfAmount
+        type: int32
+        column: unshelf_amount
+        json: "unshelf_amount,ommitempty"
+      - name: AddAmountTime
+        type: time.Time
+        column: add_amount_time
+        json: "add_amount_time,ommitempty"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: "update_time,ommitempty"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: "create_time,ommitempty"
+      - name: Day
+        type: string
+        column: day
+        json: day
+        comment: "备份日期"

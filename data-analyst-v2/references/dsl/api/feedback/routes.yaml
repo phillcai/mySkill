@@ -1,0 +1,64 @@
+# Auto-generated from smart-cooker/app/api/feedback/route.go + service.go
+# Source proto: (none - raw context handlers)
+# Package: feedback
+# Total active routes: 5
+# Total interface methods: 5
+
+service:
+  struct: Service
+  fields:
+    webhookHandler: "*feedbackHandler.ZendeskWebhookHandler"
+    incidentRepurchaseHandler: "*feedbackHandler.IncidentRepurchaseHandler"
+  imports:
+    - feedbackHandler: "git.geebento.com/go/smart-cooker/app/api/handler/feedback"
+
+routes:
+
+  # ===== Zendesk Webhook =====
+
+  - path: /api/v1/feedback/zendesk/webhook
+    method: POST
+    handler: HandleZendeskWebhook
+    summary: "Zendesk webhook事件接收"
+    tags: [Feedback]
+    bind: RAW_CONTEXT
+    service_delegate: webhookHandler.HandleTicketWebhook
+    notes: "handler 直接透传 *qms.Context，无 proto 请求/响应结构"
+
+  - path: /api/v1/feedback/zendesk/webhook
+    method: GET
+    handler: VerifyZendeskWebhook
+    summary: "Zendesk webhook可用性验证"
+    tags: [Feedback]
+    bind: RAW_CONTEXT
+    service_delegate: webhookHandler.VerifyWebhook
+    notes: "handler 直接透传 *qms.Context，无 proto 请求/响应结构"
+
+  - path: /api/v1/feedback/zendesk/webhook/reply
+    method: POST
+    handler: HandleZendeskReplyWebhook
+    summary: "Zendesk工单回复webhook事件接收"
+    tags: [Feedback]
+    bind: RAW_CONTEXT
+    service_delegate: webhookHandler.HandleTicketReplyWebhook
+    notes: "handler 直接透传 *qms.Context，无 proto 请求/响应结构"
+
+  - path: /api/v1/feedback/zendesk/webhook/refundReview
+    method: POST
+    handler: HandleZendeskRefundReviewWebhook
+    summary: "Zendesk退款审核webhook事件接收"
+    tags: [Feedback]
+    bind: RAW_CONTEXT
+    service_delegate: webhookHandler.HandleRefundReviewWebhook
+    notes: "handler 直接透传 *qms.Context，无 proto 请求/响应结构"
+
+  # ===== 事件复购分析 =====
+
+  - path: /api/v1/feedback/incident-repurchase/stats
+    method: GET
+    handler: GetIncidentRepurchaseStats
+    summary: "事件订单复购统计"
+    tags: [Feedback]
+    bind: RAW_CONTEXT
+    service_delegate: incidentRepurchaseHandler.GetIncidentRepurchaseStats
+    notes: "handler 直接透传 *qms.Context，无 proto 请求/响应结构"

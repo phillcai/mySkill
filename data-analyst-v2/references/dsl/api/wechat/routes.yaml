@@ -1,0 +1,710 @@
+source_files:
+  - app/api/wechat/route.go   # 1065 lines
+  - app/api/wechat/service.go  # 420 lines
+module: wechat
+routes:
+  # ======================== 订单流程 ========================
+  - method: POST
+    path: /wechat/orderTimes
+    handler: OrderTimes
+    line: 184
+    summary: 可选取货时间段
+    service_method: OrderTimes
+    service_line: 31
+    params:
+      req: proto.OrderTimesReq (JSON body)
+    resp: proto.OrderTimesResp
+    calls:
+      - dao.BookedDao.GetOneTimeCookerNum
+      - dao.BookedDao.GetAllList
+      - dao.BookedDao.GetBookedListAfterNow
+    notes: service层有本地业务逻辑, 计算booked可用余量, 未委托device_service
+
+  - method: POST
+    path: /wechat/orderCreate
+    handler: OrderCreate
+    line: 202
+    summary: 创建订单
+    service_method: OrderCreate
+    service_line: 67
+    params:
+      req: proto.OrderCreateReq (JSON body)
+    resp: proto.OrderCreateResp
+    calls:
+      - device_service.Wechat.WechatOrderCreate
+    notes: null
+
+  - method: POST
+    path: /wechat/orderCancel
+    handler: OrderCancel
+    line: 256
+    summary: 取消订单
+    service_method: OrderCancel
+    service_line: 87
+    params:
+      req: proto.OrderCancelReq (JSON body)
+    resp: proto.OrderCancelResp
+    calls:
+      - device_service.Wechat.OrderCancel
+    notes: null
+
+  - method: POST
+    path: /wechat/orderList
+    handler: WechatOrderList
+    line: 364
+    summary: 订单查询列表
+    service_method: WechatOrderList
+    service_line: 199
+    params:
+      req: proto.WechatOrderListReq (JSON body)
+      defaults: { page: 1, page_size: 10 }
+    resp: proto.WechatOrderListResp
+    calls:
+      - device_service.Wechat.WechatOrderList
+    notes: null
+
+  - method: POST
+    path: /wechat/orderListV2
+    handler: WechatOrderListV2
+    line: 388
+    summary: 订单查询列表V2版本
+    service_method: WechatOrderListV2
+    service_line: 204
+    params:
+      req: proto.WechatOrderListV2Req (JSON body)
+      defaults: { page: 1, page_size: 10 }
+    resp: proto.WechatOrderListV2Resp
+    calls:
+      - device_service.Wechat.WechatOrderListV2
+    notes: null
+
+  - method: POST
+    path: /wechat/orderDetail
+    handler: WechatOrderDetail
+    line: 412
+    summary: 订单查询详情
+    service_method: WechatOrderDetail
+    service_line: 209
+    params:
+      req: proto.WechatOrderDetailReq (JSON body)
+    resp: proto.WechatOrderDetailResp
+    calls:
+      - device_service.Wechat.WechatOrderDetail
+    notes: null
+
+  # ======================== 取餐 ========================
+  - method: POST
+    path: /wechat/takeFoodList
+    handler: TakeFoodList
+    line: 220
+    summary: 获取待取餐列表
+    service_method: TakeFoodList
+    service_line: 72
+    params:
+      req: proto.TakeFoodListReq (JSON body)
+    resp: proto.TakeFoodListResp
+    calls:
+      - device_service.Wechat.TakeFoodList
+    notes: null
+
+  - method: POST
+    path: /wechat/takeClick
+    handler: TakeClick
+    line: 238
+    summary: 点击取餐
+    service_method: TakeClick
+    service_line: 82
+    params:
+      req: proto.TakeClickReq (JSON body)
+    resp: proto.TakeClickResp
+    calls: []
+    notes: service层直接返回 {Message:"ok"}, 无实际业务调用
+
+  - method: POST
+    path: /wechat/takeInfo
+    handler: WechatTakeInfo
+    line: 577
+    summary: 取餐信息
+    service_method: WechatTakeInfo
+    service_line: 264
+    params:
+      req: proto.WechatTakeInfoReq (JSON body)
+    resp: proto.WechatTakeInfoResp
+    calls:
+      - device_service.Wechat.WechatTakeInfo
+    notes: null
+
+  - method: POST
+    path: /wechat/takeRefresh
+    handler: TakeRefresh
+    line: 595
+    summary: 刷新待取餐列表状态-废弃
+    service_method: TakeRefresh
+    service_line: 77
+    params:
+      req: proto.TakeFoodListReq (JSON body)
+    resp: proto.TakeFoodListResp
+    calls:
+      - device_service.Wechat.TakeFoodList
+    notes: 已废弃; service层复用TakeFoodList的逻辑
+
+  # ======================== 设备与菜单 ========================
+  - method: POST
+    path: /wechat/getDeviceInfo
+    handler: GetDeviceInfo
+    line: 274
+    summary: 查询设备信息
+    service_method: GetDeviceInfo
+    service_line: 102
+    params:
+      req: proto.GetDeviceInfoReq (JSON body)
+    resp: proto.GetDeviceInfoResp
+    calls:
+      - device_service.Wechat.GetDeviceInfo
+    notes: null
+
+  - method: POST
+    path: /wechat/menu
+    handler: WechatMenu
+    line: 613
+    summary: 获取菜单
+    service_method: WechatMenu
+    service_line: 269
+    params:
+      req: proto.DeviceXMenuReq (JSON body)
+    resp: proto.DeviceXMenuResp
+    calls:
+      - device_service.Wechat.WechatMenu
+    notes: null
+
+  - method: POST
+    path: /wechat/getRecommendCommodity
+    handler: WechatGetRecommendCommodity
+    line: 631
+    summary: 查询推荐商品
+    service_method: WechatGetRecommendCommodity
+    service_line: 274
+    params:
+      req: proto.WechatGetRecommendCommodityReq (JSON body)
+    resp: proto.DeviceXGetRecommendCommodityResp
+    calls:
+      - dao.DeviceDao.GetOneScreenByPointId
+      - device_service.Devicex.DeviceXGetRecommendCommodity
+    notes: service层有业务逻辑, 先查screen信息再调devicex; 若PointId=0返回ErrBadRequest
+
+  - method: POST
+    path: /wechat/getCommodityExtend
+    handler: WechatGetCommodityExtend
+    line: 649
+    summary: 查询商品扩展信息
+    service_method: WechatGetCommodityExtend
+    service_line: 291
+    params:
+      req: proto.DeviceXGetCommodityExtendReq (JSON body)
+    resp: proto.DeviceXGetCommodityExtendResp
+    calls:
+      - device_service.Devicex.DeviceXGetCommodityExtend
+    notes: null
+
+  # ======================== 支付与回调 ========================
+  - method: POST
+    path: /wechat/notifyCallBack
+    handler: NotifyCallBack
+    line: 292
+    summary: 支付完成回调
+    service_method: NotifyCallBack
+    service_line: 173
+    params:
+      req: proto.NotifyCallBackReq (JSON body)
+    resp: proto.NotifyCallBackResp
+    calls:
+      - device_service.Order.OrderPayCallBack
+      - device_service.Admin.NoStockApplyRefund
+    notes: service层有复杂逻辑; 当ResultCode=SUCCESS时处理支付回调; 若库存锁定失败(ErrImsBlockError)自动发起退款
+
+  - method: POST
+    path: /wechat/refundNotifyCallBack
+    handler: RefundNotifyCallBack
+    line: 310
+    summary: 退款回调
+    service_method: RefundNotifyCallBack
+    service_line: 214
+    params:
+      req: proto.RefundNotifyCallBackReq (JSON body)
+    resp: proto.RefundNotifyCallBackResp
+    calls:
+      - device_service.Wechat.RefundNotifyCallBack
+    notes: null
+
+  - method: POST
+    path: /wechat/getPayInfo
+    handler: WechatGetPayInfo
+    line: 448
+    summary: 未支付的订单获取支付码
+    service_method: WechatGetPayInfo
+    service_line: 224
+    params:
+      req: proto.WechatGetPayInfoReq (JSON body)
+    resp: proto.WechatGetPayInfoResp
+    calls:
+      - device_service.Wechat.WechatGetPayInfo
+    notes: null
+
+  # ======================== 试算 ========================
+  - method: POST
+    path: /wechat/wechatTrial
+    handler: WechatTrial
+    line: 346
+    summary: 试算
+    service_method: WechatTrial
+    service_line: 107
+    params:
+      req: proto.WechatTrialReq (JSON body)
+    resp: proto.WechatTrialResp
+    calls:
+      - dao.UserDao.GetUserInfo
+      - dao.PointDao.GetPointInfoById
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.CheckUserMemberProductFree
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.AppDao.CheckMemberStatus
+      - device_service.Wechat.WechatOrderTrial
+    notes: >
+      service层有大量本地业务逻辑: 校验用户登录状态、获取会员信息、
+      判断首单权益/会员权益/合并订单/临时用户限制、
+      版本号>=25040801时FlashDealRefuse=0、
+      SavingPrice<0置0
+
+  # ======================== 用户信息与登录 ========================
+  - method: POST
+    path: /wechat/userInfo
+    handler: WechatUserInfo
+    line: 430
+    summary: 查询用户信息
+    service_method: WechatUserInfo
+    service_line: 219
+    params:
+      req: proto.WechatUserInfoReq (JSON body)
+    resp: proto.WechatUserInfoResp
+    calls:
+      - device_service.Wechat.WechatUserInfo
+    notes: null
+
+  - method: POST
+    path: /wechat/loginByCode
+    handler: WechatLoginByCode
+    line: 328
+    summary: 微信code登录
+    service_method: WechatLoginByCode
+    service_line: 244
+    params:
+      req: proto.WechatLoginByCodeReq (JSON body)
+    resp: proto.WechatLoginByCodeResp
+    calls:
+      - device_service.Wechat.WechatLoginByCode
+    notes: null
+
+  - method: POST
+    path: /wechat/getPhoneByCode
+    handler: WechatGetPhoneByCode
+    line: 520
+    summary: 微信获取用户手机号
+    service_method: WechatGetPhoneByCode
+    service_line: 249
+    params:
+      req: proto.WechatGetPhoneByCodeReq (JSON body)
+    resp: proto.WechatGetPhoneByCodeResp
+    calls:
+      - device_service.Wechat.WechatGetPhoneByCode
+    notes: null
+
+  - method: POST
+    path: /wechat/getAccessToken
+    handler: WechatGetAccessToken
+    line: 691
+    summary: 微信获取AccessToken
+    service_method: WechatGetAccessToken
+    service_line: 301
+    params:
+      req: proto.WechatGetAccessTokenReq (JSON body)
+    resp: proto.WechatGetAccessTokenResp
+    calls:
+      - wechat.WechatClient.GetAccessToken
+    notes: >
+      service层有业务逻辑: dev/qa环境直接返回测试token;
+      生产环境校验MD5签名(WechatAccessTokenKey+AppId+Timestamp)
+
+  # ======================== 优惠券 ========================
+  - method: POST
+    path: /wechat/getUserTicket
+    handler: WechatGetUserTicket
+    line: 466
+    summary: 查询用户优惠券列表
+    service_method: WechatGetUserTicket
+    service_line: 229
+    params:
+      req: proto.WechatGetUserTicketReq (JSON body)
+    resp: proto.WechatGetUserTicketResp
+    calls:
+      - device_service.Wechat.WechatGetUserTicket
+    notes: null
+
+  - method: POST
+    path: /wechat/getUserTicketBest
+    handler: WechatGetUserTicketBest
+    line: 484
+    summary: 获取用户最优优惠券
+    service_method: WechatGetUserTicketBest
+    service_line: 234
+    params:
+      req: proto.WechatGetUserTicketBestReq (JSON body)
+    resp: proto.WechatGetUserTicketBestResp
+    calls:
+      - device_service.Wechat.WechatGetUserTicketBest
+    notes: null
+
+  - method: POST
+    path: /wechat/getUserTicketPopup
+    handler: WechatGetUserTicketPopup
+    line: 502
+    summary: 用户优惠券弹窗提醒
+    service_method: WechatGetUserTicketPopup
+    service_line: 239
+    params:
+      req: proto.WechatGetUserTicketPopupReq (JSON body)
+    resp: proto.WechatGetUserTicketPopupResp
+    calls:
+      - device_service.Wechat.WechatGetUserTicketPopup
+    notes: null
+
+  - method: POST
+    path: /wechat/getUserTicketNew
+    handler: WechatGetUserTicketNew
+    line: 667
+    summary: 查询用户优惠券列表-新版
+    service_method: WechatGetUserTicketNew
+    service_line: 296
+    params:
+      req: proto.WechatGetUserTicketReq (JSON body)
+      defaults: { current_page: 1, page_size: 20 }
+    resp: proto.WechatGetUserTicketNewResp
+    calls:
+      - device_service.Wechat.WechatGetUserTicketNew
+    notes: 分页字段用 CurrentPage 而非 Page
+
+  # ======================== 点位 ========================
+  - method: POST
+    path: /wechat/searchPointList
+    handler: WechatSearchPointList
+    line: 538
+    summary: 搜索点位列表
+    service_method: WechatSearchPointList
+    service_line: 254
+    params:
+      req: proto.WechatSearchPointListReq (JSON body)
+      defaults: { page_size: 200 }
+    resp: proto.WechatSearchPointListResp
+    calls:
+      - device_service.Wechat.WechatSearchPointList
+    notes: page_size上限200, 超出或<=0均重置为200
+
+  - method: POST
+    path: /wechat/pointDetail
+    handler: WechatPointDetail
+    line: 559
+    summary: 点位详情
+    service_method: WechatPointDetail
+    service_line: 259
+    params:
+      req: proto.WechatPointDetailReq (JSON body)
+    resp: proto.WechatPointDetailResp
+    calls:
+      - device_service.Wechat.WechatPointDetail
+    notes: null
+
+  # ======================== 到货/开业提醒 ========================
+  - method: POST
+    path: /wechat/menuArrivalAlert
+    handler: WechatMenuArrivalAlert
+    line: 709
+    summary: 菜单-到货、开业提醒
+    service_method: WechatMenuArrivalAlert
+    service_line: 323
+    params:
+      req: proto.WechatMenuArrivalAlertReq (JSON body)
+    resp: proto.WechatMenuArrivalAlertResp
+    calls:
+      - device_service.Wechat.WechatMenuArrivalAlert
+    notes: null
+
+  - method: POST
+    path: /wechat/menuArrivalAlertCancel
+    handler: WechatMenuArrivalAlertCancel
+    line: 727
+    summary: 菜单-到货、开业提醒--取消
+    service_method: WechatMenuArrivalAlertCancel
+    service_line: 328
+    params:
+      req: proto.WechatMenuArrivalAlertReq (JSON body)
+    resp: proto.WechatMenuArrivalAlertResp
+    calls:
+      - device_service.Wechat.WechatMenuArrivalAlertCancel
+    notes: null
+
+  # ======================== H5 功能 ========================
+  - method: POST
+    path: /wechat/searchOrderByPhone
+    handler: WechatSearchOrderByPhone
+    line: 745
+    summary: H5通过手机号查找订单
+    service_method: WechatSearchOrderByPhone
+    service_line: 333
+    params:
+      req: proto.WechatSearchOrderByPhoneReq (JSON body)
+    resp: proto.WechatSearchOrderByPhoneResp
+    calls:
+      - device_service.Wechat.WechatSearchOrderByPhone
+    notes: null
+
+  - method: POST
+    path: /wechat/getMenuByWeb
+    handler: WechatGetMenuByWeb
+    line: 763
+    summary: H5获取菜单
+    service_method: WechatGetMenuByWeb
+    service_line: 338
+    params:
+      req: proto.WechatGetMenuByWebReq (JSON body)
+    resp: proto.DeviceXMenuResp
+    calls:
+      - device_service.Wechat.WechatGetMenuByWeb
+    notes: null
+
+  - method: POST
+    path: /wechat/searchOrderByCommodityId
+    handler: WechatSearchOrderByCommodityId
+    line: 781
+    summary: h5通过菜品id查询订单
+    service_method: WechatSearchOrderByCommodityId
+    service_line: 343
+    params:
+      req: proto.WechatSearchOrderByCommodityIdReq (JSON body)
+    resp: proto.WechatSearchOrderByPhoneResp
+    calls:
+      - device_service.Wechat.WechatSearchOrderByCommodityId
+    notes: null
+
+  - method: POST
+    path: /wechat/putOutFoodByWeb
+    handler: WechatPutOutFoodByWeb
+    line: 799
+    summary: H5发送取餐指令
+    service_method: WechatPutOutFoodByWeb
+    service_line: 348
+    params:
+      req: proto.WechatPutOutFoodByWebReq (JSON body)
+    resp: proto.WechatPutOutFoodByWebResp
+    calls:
+      - device_service.Wechat.WechatPutOutFoodByWeb
+    notes: null
+
+  - method: POST
+    path: /wechat/orderDetailNoLogin
+    handler: WechatOrderDetailNoLogin
+    line: 817
+    summary: H5订单详情-无需登录
+    service_method: WechatOrderDetailNoLogin
+    service_line: 353
+    params:
+      req: proto.WechatOrderDetailNoLoginReq (JSON body)
+    resp: proto.WechatOrderDetailNoLoginResp
+    calls:
+      - device_service.Wechat.WechatOrderDetailNoLogin
+    notes: null
+
+  - method: POST
+    path: /wechat/orderDetailOrderStatus
+    handler: WechatOrderDetailOrderStatus
+    line: 835
+    summary: H5订单状态-循环查询2秒/次
+    service_method: WechatOrderDetailOrderStatus
+    service_line: 358
+    params:
+      req: proto.WechatOrderDetailNoLoginReq (JSON body)
+    resp: proto.WechatOrderDetailOrderStatusResp
+    calls:
+      - device_service.Wechat.WechatOrderDetailOrderStatus
+    notes: null
+
+  - method: POST
+    path: /wechat/orderPickupByH5NoLogin
+    handler: WechatOrderPickupByH5NoLogin
+    line: 853
+    summary: H5取餐
+    service_method: WechatOrderPickupByH5NoLogin
+    service_line: 363
+    params:
+      req: proto.WechatOrderPickupByH5NoLoginReq (JSON body)
+    resp: proto.WechatOrderPickupByH5NoLoginResp
+    calls:
+      - device_service.Wechat.WechatOrderPickupByH5NoLogin
+    notes: null
+
+  - method: POST
+    path: /wechat/orderDetailNoLoginV2
+    handler: WechatOrderDetailNoLoginV2
+    line: 1057
+    summary: H5订单详情V2（返回与WechatOrderDetail一致的数据结构）
+    service_method: WechatOrderDetailNoLoginV2
+    service_line: 418
+    params:
+      req: proto.WechatOrderDetailNoLoginV2Req (JSON body)
+    resp: proto.WechatOrderDetailResp
+    calls:
+      - device_service.Wechat.WechatOrderDetailNoLoginV2
+    notes: null
+
+  - method: POST
+    path: /wechat/orderBindPhone
+    handler: WechatOrderBindPhone
+    line: 1021
+    summary: H5订单绑定手机号
+    service_method: WechatOrderBindPhone
+    service_line: 408
+    params:
+      req: proto.WechatOrderBindPhoneReq (JSON body)
+    resp: proto.WechatOrderBindPhoneResp
+    calls:
+      - device_service.Wechat.WechatOrderBindPhone
+    notes: null
+
+  # ======================== 退款 ========================
+  - method: POST
+    path: /wechat/applyRefund
+    handler: WechatApplyRefund
+    line: 871
+    summary: 申请退款
+    service_method: WechatApplyRefund
+    service_line: 368
+    params:
+      req: proto.WechatApplyRefundReq (JSON body)
+    resp: proto.WechatApplyRefundResp
+    calls:
+      - device_service.Wechat.WechatApplyRefund
+    notes: null
+
+  - method: POST
+    path: /wechat/getRefundApply
+    handler: WechatGetRefundApply
+    line: 889
+    summary: 查看退款申请单
+    service_method: WechatGetRefundApply
+    service_line: 373
+    params:
+      req: proto.WechatGetRefundApplyReq (JSON body)
+    resp: proto.WechatGetRefundApplyResp
+    calls:
+      - device_service.Wechat.WechatGetRefundApply
+    notes: null
+
+  - method: POST
+    path: /wechat/h5ApplyRefund
+    handler: H5ApplyRefund
+    line: 1039
+    summary: H5订单申请退款
+    service_method: H5ApplyRefund
+    service_line: 413
+    params:
+      req: proto.H5ApplyRefundReq (JSON body)
+    resp: proto.WechatApplyRefundResp
+    calls:
+      - device_service.Wechat.H5ApplyRefund
+    notes: null
+
+  # ======================== 反馈 ========================
+  - method: POST
+    path: /wechat/submitFeedback
+    handler: WechatSubmitFeedback
+    line: 907
+    summary: 统一反馈提交
+    service_method: WechatSubmitFeedback
+    service_line: 378
+    params:
+      req: proto.WechatSubmitFeedbackReq (JSON body)
+    resp: proto.WechatSubmitFeedbackResp
+    calls:
+      - self_cs.WechatSubmitFeedback
+    notes: 注意调用的是 self_cs 而非 device_service.Wechat
+
+  - method: POST
+    path: /wechat/submitFeedbackH5
+    handler: WechatSubmitFeedbackH5
+    line: 1003
+    summary: H5无登录反馈提交
+    service_method: WechatSubmitFeedbackH5
+    service_line: 403
+    params:
+      req: proto.WechatSubmitFeedbackH5Req (JSON body)
+    resp: proto.WechatSubmitFeedbackResp
+    calls:
+      - self_cs.WechatSubmitFeedbackH5
+    notes: 注意调用的是 self_cs 而非 device_service.Wechat
+
+  # ======================== 消息中心 ========================
+  - method: POST
+    path: /wechat/getNotifications
+    handler: WechatGetNotifications
+    line: 925
+    summary: 获取消息中心通知列表
+    service_method: WechatGetNotifications
+    service_line: 383
+    params:
+      req: proto.WechatGetNotificationsReq (JSON body)
+      defaults: { page: 1, page_size: 20 }
+    resp: proto.WechatGetNotificationsResp
+    calls:
+      - self_cs.WechatGetNotifications
+      - device_service.Wechat.WechatGetRefundApply
+    notes: page_size上限100, 超出重置为20; self_cs调用时传入WechatGetRefundApply作为回调
+
+  - method: POST
+    path: /wechat/markNotificationRead
+    handler: WechatMarkNotificationRead
+    line: 949
+    summary: 标记通知为已读
+    service_method: WechatMarkNotificationRead
+    service_line: 388
+    params:
+      req: proto.WechatMarkNotificationReadReq (JSON body)
+    resp: proto.WechatMarkNotificationReadResp
+    calls:
+      - self_cs.WechatMarkNotificationRead
+    notes: null
+
+  - method: POST
+    path: /wechat/markAllNotificationsRead
+    handler: WechatMarkAllNotificationsRead
+    line: 967
+    summary: 标记所有通知为已读
+    service_method: WechatMarkAllNotificationsRead
+    service_line: 393
+    params:
+      req: proto.WechatMarkAllNotificationsReadReq (JSON body)
+    resp: proto.WechatMarkAllNotificationsReadResp
+    calls:
+      - self_cs.WechatMarkAllNotificationsRead
+    notes: null
+
+  - method: POST
+    path: /wechat/getUnreadCount
+    handler: WechatGetUnreadCount
+    line: 985
+    summary: 获取未读通知数量
+    service_method: WechatGetUnreadCount
+    service_line: 398
+    params:
+      req: proto.WechatGetUnreadCountReq (JSON body)
+    resp: proto.WechatGetUnreadCountResp
+    calls:
+      - self_cs.WechatGetUnreadCount
+    notes: null

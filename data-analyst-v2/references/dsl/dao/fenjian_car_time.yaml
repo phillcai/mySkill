@@ -1,0 +1,119 @@
+dao_file: fenjian_car_time.go
+package: dao
+receiver_type: FenJianCar
+singleton: ~
+tables:
+  - t_delivery_point_restrictions_detail (model.TDeliveryPointRestrictionsDetail)
+
+structs:
+  - name: TimeWindowInfo
+    line: 16
+    fields:
+      - { name: PointId,          type: int32 }
+      - { name: CurrentTime,      type: string }
+      - { name: TodayEndTime,     type: string }
+      - { name: NextStartTime,    type: string }
+      - { name: HoursUntilEnd,    type: float64, notes: "距离当天结束时间(小时)" }
+      - { name: HoursUntilNext,   type: float64, notes: "当天结束到下次可进入时间(小时)" }
+      - { name: IsCurrentlyOpen,  type: bool, notes: "当前是否在可配送时间内" }
+      - { name: AvailableWindows, type: "[]TimeWindow" }
+
+  - name: TimeWindow
+    line: 27
+    fields:
+      - { name: StartTime, type: string }
+      - { name: EndTime,   type: string }
+      - { name: WeekDays,  type: "[]int" }
+
+methods:
+  - name: CalculateTimeWindow
+    line: 34
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, pointId int32, pointRestrictions []*model.TDeliveryPointRestrictionsDetail]
+    returns: [info *TimeWindowInfo, err error]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: |
+      纯 Go 计算: 根据点位配送时间限制计算时间窗口信息。
+      若 pointRestrictions 为空则调用 GetDeliveryPointRestrictionsDetail 获取。
+      无限制时返回默认值(全天开放)。
+      解析 restriction.DataType(JSON weekday数组) 和 StartTime/EndTime。
+      计算: IsCurrentlyOpen, TodayEndTime(当天最晚结束), HoursUntilEnd, NextStartTime, HoursUntilNext。
+
+  - name: findNextAvailableStartTime
+    line: 152
+    receiver: "*FenJianCar"
+    params: [currentTime time.Time, timeWindows []TimeWindow]
+    returns: [time.Time]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "纯 Go 计算: 在未来7天内查找下一个可用开始时间; 按 StartTime 排序后遍历; 今天的窗口需在当前时间之后"
+
+  - name: GetDeliveryPointRestrictionsDetail
+    line: 207
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, pointIds []int32]
+    returns: [result map[int32][]*model.TDeliveryPointRestrictionsDetail, err error]
+    sql_type: SELECT
+    table: t_delivery_point_restrictions_detail
+    sql: |
+      SELECT * FROM t_delivery_point_restrictions_detail WHERE point_id IN (?);
+    conditions:
+      - { field: point_id, op: IN, param: pointIds }
+    notes: |
+      使用 GormDB("master_Data") 指定数据源;
+      Go 后处理: 跳过无限制记录(DataType=[1,2,3,4,5,6,7] AND StartTime=00:00:00 AND EndTime=23:59:59);
+      按 point_id 分组返回 map
+
+  - name: BatchCalculateTimeWindow
+    line: 233
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, pointIds []int32]
+    returns: [result map[int32]*TimeWindowInfo, err error]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "循环调用 CalculateTimeWindow, 错误时跳过该点位"
+
+  - name: CheckPointRestockTimeWindowInPeriod
+    line: 250
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, pointId int32, start time.Time, end time.Time, pointRestrictions []*model.TDeliveryPointRestrictionsDetail]
+    returns: [bool, err error]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: |
+      纯 Go 计算: 检查点位在指定时间段内是否有补货时间窗口。
+      若 pointRestrictions 为空则调用 GetDeliveryPointRestrictionsDetail 获取。
+      无限制时默认可补货(return true)。
+      遍历 start-1天 到 end+1天, 检查每天的每个 restriction 窗口是否与 [start, end] 有重叠。
+      支持跨天窗口(endTime < startTime 时 windowEnd +24h)。
+
+  - name: CheckPointRestockTimeWindow
+    line: 341
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, pointId int32]
+    returns: [bool, err error]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "兼容老接口: 检查今天 9:00-21:00 是否有补货窗口; 调用 CheckPointRestockTimeWindowInPeriod"
+
+  - name: BatchCheckPointRestockTimeWindow
+    line: 350
+    receiver: "*FenJianCar"
+    params: [ctx context.Context, pointIds []int32]
+    returns: [result map[int32]bool, err error]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "批量检查: 循环调用 CheckPointRestockTimeWindow, 错误时该点位设为 false"

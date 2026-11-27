@@ -1,0 +1,362 @@
+service_file: location_intent.go
+package: locationintent
+receiver: LocationIntentService
+struct_var: LocationIntentServiceInstance
+description: 点位意向管理服务，处理点位意向的创建/查询/更新/删除、状态流转、BD转化漏斗报表、唯一性校验
+
+constants:
+  StatusNew: "New"
+  StatusDeployed: "Deployed"
+  StatusRemoved: "Removed"
+  StatusKIV: "KIV"
+  StatusPendingAppt: "Pending Appt"
+  StatusNegotiation: "Negotiation"
+  StatusPendingConfirmation: "Pending Confirmation"
+  StatusSignedAgreement: "Signed Agreement"
+  StatusPendingDeployment: "Pending Deployment"
+  StatusRejected: "Rejected"
+  StatusUnderReview: "Under Review"
+  StatusSubmitted: "Submitted"
+  StatusSubmitting: "Submitting"
+  StatusNegoFailed: "Nego Failed"
+
+methods:
+
+  - name: InitLocationIntentService
+    line: 28
+    receiver: (package-level)
+    params: []
+    returns: []
+    logic: >
+      初始化 LocationIntentServiceInstance 单例。
+      调用 RefeshManagerMap 加载组织架构，失败则 panic。
+    deps:
+      - LocationIntentServiceInstance.RefeshManagerMap
+
+  - name: CreateLocationIntent
+    line: 56
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, req *proto.CreateLocationIntentReq]
+    returns: ["*model.LocationIntent", error]
+    logic: >
+      创建点位意向。
+      1. 校验 req 非空。
+      2. ensureUniqueLocationName 校验点位名称唯一（排除自身 ID=0）。
+      3. ensureUniquePostalAndHpAreaNumberAndHp 校验邮编+区号+电话唯一。
+      4. MapUint32ToLocationCategory 将数字类型转为字符串类型。
+      5. buildModelFromNewLocationIntent 构建 model 实体。
+      6. 设置 creator=当前用户UID, create_time/update_time=now。
+      7. dao.LocationIntentDao.Create 插入数据库。
+      8. dao.LocationIntentDao.GetByLocationName 查询刚创建的记录并返回。
+    deps:
+      - middleware.GetUid
+      - ensureUniqueLocationName
+      - ensureUniquePostalAndHpAreaNumberAndHp
+      - MapUint32ToLocationCategory
+      - buildModelFromNewLocationIntent
+      - dao.LocationIntentDao.Create
+      - dao.LocationIntentDao.GetByLocationName
+
+  - name: GetLocationIntentByID
+    line: 103
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, req *proto.GetLocationIntentByIdReq]
+    returns: ["*model.LocationIntent", error]
+    logic: >
+      根据ID获取单条点位意向。校验 req 和 id 非空。
+    deps:
+      - dao.LocationIntentDao.GetByID
+
+  - name: ListLocationIntents
+    line: 117
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, req *proto.ListLocationIntentReq]
+    returns: ["[]*proto.LocationIntentOverview", int64, error]
+    logic: >
+      分页查询点位意向列表。
+      1. 获取当前用户UID，通过 GetManagerIDListByUid 获取管辖的 creator ID 列表（权限过滤）。
+      2. normalizePagination 标准化分页参数。
+      3. 组装 ListCondOfLocationIntent 查询条件（locationName 优先取 req.LocationName，其次 req.Name）。
+      4. LocationType 通过 constconfig.GetPointTypeEn 转换。
+      5. dao.LocationIntentDao.ListByPage 分页查询。
+      6. 遍历结果：MapLocationCategoryToUint32 转换类型，toProtoLocationIntentOverview 转为 proto，
+         通过 dao.AdminDao.FindAdminUserByUserId 查创建人姓名。
+    deps:
+      - middleware.GetUid
+      - GetManagerIDListByUid
+      - normalizePagination
+      - constconfig.GetPointTypeEn
+      - dao.LocationIntentDao.ListByPage
+      - MapLocationCategoryToUint32
+      - toProtoLocationIntentOverview
+      - dao.AdminDao.FindAdminUserByUserId
+
+  - name: MapLocationCategoryToUint32
+    line: 177
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, locationCategory string]
+    returns: [uint32, error]
+    logic: >
+      字符串类型 → 数字类型。
+      查 sys_dict_codes（group=point, key=point_type），取 code 值转 uint32。
+      空字符串返回 0。
+    deps:
+      - dao.GetSysDictCodesByValue
+
+  - name: MapUint32ToLocationCategory
+    line: 191
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, locationCategory uint32]
+    returns: [string, error]
+    logic: >
+      数字类型 → 字符串类型。
+      查 sys_dict（group=point, key=point_type），取 value 字符串。
+      0 返回空字符串。
+    deps:
+      - dao.GetSysDictByCode
+
+  - name: toProtoLocationIntentOverview
+    line: 202
+    receiver: (package-level)
+    params: [entity *model.LocationIntent, pointType uint32]
+    returns: ["*proto.LocationIntentOverview"]
+    logic: >
+      model → proto 转换。映射 ID/LocationName/LocationCategory/Address/Postal/
+      ForecastMonth/ForecastSales/Status/UpdateTime(RFC3339)。
+      ForecastSales 通过 toInt32ValueWrapper 转为 wrapperspb.Int32Value（nil 安全）。
+
+  - name: toInt32ValueWrapper
+    line: 223
+    receiver: (package-level)
+    params: ["p *int32"]
+    returns: ["*wrapperspb.Int32Value"]
+    logic: >
+      *int32 → *wrapperspb.Int32Value。nil 返回 nil，非 nil 返回 wrapper（可为 0）。
+
+  - name: UpdateLocationIntent
+    line: 231
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, req *proto.UpdateLocationIntentReq]
+    returns: [error]
+    logic: >
+      更新点位意向。
+      1. 校验 req/id/LocationIntent 非空。
+      2. ensureUniqueLocationName 校验名称唯一（排除自身 ID）。
+      3. ensureUniquePostalAndHpAreaNumberAndHp 校验邮编+区号+电话唯一。
+      4. GetManagerIDListByUid 获取权限列表。
+      5. MapUint32ToLocationCategory 转换类型。
+      6. buildUpdatesFromNewLocationIntent 构建更新 map。
+      7. dao.LocationIntentDao.UpdateByIDAndUids 带权限更新。
+    deps:
+      - middleware.GetUid
+      - ensureUniqueLocationName
+      - ensureUniquePostalAndHpAreaNumberAndHp
+      - GetManagerIDListByUid
+      - MapUint32ToLocationCategory
+      - buildUpdatesFromNewLocationIntent
+      - dao.LocationIntentDao.UpdateByIDAndUids
+
+  - name: DeleteLocationIntent
+    line: 274
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, req *proto.DeleteLocationIntentReq]
+    returns: [error]
+    logic: >
+      删除点位意向。校验 req/id 非空。
+      GetManagerIDListByUid 获取权限列表，dao.LocationIntentDao.DeleteByID 带权限删除。
+    deps:
+      - middleware.GetUid
+      - GetManagerIDListByUid
+      - dao.LocationIntentDao.DeleteByID
+
+  - name: ValidateStatusTransition
+    line: 293
+    receiver: LocationIntentService
+    params: [currentStatus string, targetStatus string]
+    returns: [error]
+    logic: >
+      校验状态流转是否合法。
+      允许的流转规则：
+        New → Negotiation
+        Negotiation → KIV, Submitting, Nego Failed
+        Nego Failed → Negotiation
+        KIV → Negotiation
+        Submitting/Submitted/Under Review/Pending Deployment/Deployed → （仅系统自动流转）
+        遗留状态（Pending Confirmation/Pending Appt/Rejected/Signed Agreement）→ Negotiation, KIV
+      不在允许列表中的流转返回错误。
+
+  - name: TransitionLocationIntentStatus
+    line: 331
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, req *proto.TransitionLocationIntentStatusReq]
+    returns: [error]
+    logic: >
+      手动状态流转。
+      1. 获取当前记录。
+      2. ValidateStatusTransition 校验流转合法性。
+      3. GetManagerIDListByUid 获取权限列表，校验当前用户是否为创建人的上级。
+      4. dao.LocationIntentDao.UpdateStatusByID 更新状态。
+    deps:
+      - dao.LocationIntentDao.GetByID
+      - ValidateStatusTransition
+      - middleware.GetUid
+      - GetManagerIDListByUid
+      - dao.LocationIntentDao.UpdateStatusByID
+
+  - name: GetLocationIntentCreatorByCond
+    line: 369
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, hpAreaNumber string, hp string, postal string]
+    returns: [string, bool, error]
+    logic: >
+      根据电话和邮编查询点位意向的创建人。
+      1. dao.LocationIntentDao.GetLocationIntentCreatorByCond 查询 creator。
+      2. creator=0 → 不存在，返回 ("", false, nil)。
+      3. 创建人是当前请求人 → 返回 ("", false, nil)。
+      4. 否则查创建人姓名返回 (name, true, nil)。
+    deps:
+      - dao.LocationIntentDao.GetLocationIntentCreatorByCond
+      - middleware.GetUid
+      - dao.AdminDao.FindAdminUserByUserId
+
+  - name: ensureUniqueLocationName
+    line: 393
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, name string, excludeID uint32]
+    returns: [bool, error]
+    logic: >
+      校验点位名称唯一性。
+      1. 名称为空 → 错误。
+      2. 查 location_intent 表是否存在同名记录。
+      3. 查 point 表是否存在同名点位。
+      4. 两表都不存在 → true。
+      5. 编辑场景（excludeID>0）：intent 的 ID 等于 excludeID 且 point 不冲突 → true。
+      6. 其他情况 → false（名称已存在）。
+    deps:
+      - dao.LocationIntentDao.GetByLocationName
+      - dao.PointDao.SearchPointByName
+
+  - name: ensureUniquePostalAndHpAreaNumberAndHp
+    line: 432
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, postal string, hpAreaNumber string, hp string, excludeID uint32]
+    returns: [bool, error]
+    logic: >
+      校验同一 BD（creator）下邮编+区号+电话的唯一性。
+      三者全为空 → false。
+      调用 dao.LocationIntentDao.CheckPostalAndHpAreaNumberAndHpIsUnique。
+    deps:
+      - middleware.GetUid
+      - dao.LocationIntentDao.CheckPostalAndHpAreaNumberAndHpIsUnique
+
+  - name: buildModelFromNewLocationIntent
+    line: 444
+    receiver: (package-level)
+    params: [input *proto.NewLocationIntent, pointType string]
+    returns: ["*model.LocationIntent"]
+    logic: >
+      proto → model 转换（新建场景）。
+      1. OperationHour/FoodReplenishmentTiming → utils.AvailableHoursInAWeek 数组。
+      2. LocationVideo/LocationImage → string 切片。
+      3. ForecastSales/Rental/Utility/PriceOfACanOfCola → *int32（wrapper 解包，nil 安全）。
+      4. 所有其他字段直接映射。
+
+  - name: buildUpdatesFromNewLocationIntent
+    line: 555
+    receiver: (package-level)
+    params: [input *proto.NewLocationIntent, pointType string]
+    returns: ["map[string]any"]
+    logic: >
+      proto → update map 转换（更新场景）。
+      注意：status 字段已移除，状态变更必须走 TransitionLocationIntentStatus。
+      1. 与 buildModelFromNewLocationIntent 类似的字段转换。
+      2. 可选字段（ForecastSales/Rental/Utility/PriceOfACanOfCola）：
+         wrapper 非 nil → 取值设指针；wrapper 为 nil → 设 nil（数据库 NULL）。
+
+  - name: normalizePagination
+    line: 674
+    receiver: (package-level)
+    params: [page int32, size int32]
+    returns: [int32, int32]
+    logic: >
+      标准化分页参数。page < 1 → 1，size <= 0 → 10，size > 100 → 100。
+
+  - name: SetInentToSubmitting
+    line: 687
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, id int32]
+    returns: [error]
+    logic: >
+      将点位意向设为 Submitting 状态（准备提交审批）。
+      1. 获取记录，校验当前状态在允许列表中：
+         [KIV, Pending Appt, Negotiation, Pending Confirmation, Signed Agreement, Rejected]。
+      2. FormBuilderV1.validateLocationIntentContentToSubmit 校验必填字段。
+      3. 校验当前用户是创建人。
+      4. 更新 status=Submitting, file_upload_failed=0。
+    deps:
+      - dao.LocationIntentDao.GetByID
+      - NewFormBuilderV1().validateLocationIntentContentToSubmit
+      - middleware.GetUid
+      - dao.LocationIntentDao.UpdateByID
+
+  - name: SetStatus
+    line: 726
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, id int32, status string]
+    returns: [error]
+    logic: >
+      直接设置状态（系统内部调用，无流转校验）。
+    deps:
+      - dao.LocationIntentDao.UpdateStatusByID
+
+  - name: isManualStatus
+    line: 733
+    receiver: LocationIntentService
+    params: [status string]
+    returns: [bool]
+    logic: >
+      判断是否为手动状态（不被自动同步覆盖）。
+      手动状态列表：[New, KIV, Pending Appt, Negotiation, Pending Confirmation, Signed Agreement, Nego Failed]。
+
+  - name: StatisticLocationIntentByManager
+    line: 737
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, req *proto.StatisticLocationIntentByManagerReq]
+    returns: ["[]*proto.StatisticLocationIntentByManagerItem", error]
+    logic: >
+      按 BD 统计点位意向数据（提交率/审批率/安装率/开业率/关闭率等）。
+      1. dao.LocationIntentDao.StatisticLocationIntentByManager 查询聚合数据。
+      2. 遍历结果，查创建人姓名。
+    deps:
+      - dao.LocationIntentDao.StatisticLocationIntentByManager
+      - dao.AdminDao.FindAdminUserByUserId
+
+  - name: GetBDConversionFunnelReport
+    line: 766
+    receiver: LocationIntentService
+    params: [ctx *qms.Context, req *proto.BDConversionFunnelReq]
+    returns: ["*proto.BDConversionFunnelData", error]
+    logic: >
+      BD 转化漏斗报表。
+      1. 解析 startTime/endTime（RFC3339 格式）。
+      2. GetManagerIDListByUid 获取管辖的 BD 列表。
+      3. 如指定 creator，校验权限后过滤为单人。
+      4. dao.LocationIntentDao.GetBDConversionFunnelData 查询漏斗数据。
+      5. 计算各阶段转化率（全部除以 total_leads）：
+         negotiation_rate, nego_failed_rate, submitting_rate, opening_rate。
+      6. 计算加权平均 avg_nego_to_submit_days。
+      7. 汇总 summary 行。
+    deps:
+      - middleware.GetUid
+      - GetManagerIDListByUid
+      - dao.LocationIntentDao.GetBDConversionFunnelData
+      - dao.AdminDao.FindAdminUserByUserId
+      - calculateRate
+
+  - name: calculateRate
+    line: 881
+    receiver: (package-level)
+    params: [numerator int32, denominator int32]
+    returns: [float32]
+    logic: >
+      计算百分比。denominator=0 → 0，否则 numerator/denominator*100。

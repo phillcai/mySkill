@@ -1,0 +1,117 @@
+source_file: app/service/fenjian/charitable.go
+line_count: 1151
+package: fenjian
+
+methods:
+  - name: validateCharityTask
+    line: 24
+    receiver: "*CarService"
+    params: "ctx *qms.Context, taskId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    logic: "验证任务存在且类型为慈善(CarTaskTypeCharity)"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarTaskById]
+
+  - name: ActivityCharitySave
+    line: 39
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.ActivityCharitySaveReq"
+    returns: "*proto.ActivitySuccessResp, error"
+    logic: "验证参数 → charityId>0更新(验证公司) → charityId=0新增 → 构建配送配置列表 → SaveActivityCharity"
+    dao_calls: [dao.FenJianCharitableDao.GetActivityCharityById, dao.FenJianCharitableDao.SaveActivityCharity]
+
+  - name: ActivityCharityGet
+    line: 127
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.ActivityCharityGetReq"
+    returns: "*proto.ActivityCharityGetResp, error"
+    logic: "按ID查询或获取首条 → 验证公司 → 获取配送配置列表 → 组装响应"
+    dao_calls: [dao.FenJianCharitableDao.GetActivityCharityById, dao.FenJianCharitableDao.GetFirstActivityCharity, dao.FenJianCharitableDao.GetActivityCharityDeliveryList]
+
+  - name: FenJianCarCharityCommodityList
+    line: 213
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarCharityCommodityListReq"
+    returns: "*proto.FenJianCarCharityCommodityListResp, error"
+    logic: "验证慈善任务 → 解析delivery_qty → 获取菜品列表 → 获取商品详情 → 统计 → 按commodity_id排序"
+    dao_calls: [dao.FenJianCharitableDao.ParseCharityTaskExt, dao.FenJianCharitableDao.GetCharityDeliveryCommodityList, dao.Commodity.GetByIds]
+
+  - name: FenJianCarCharityCommoditySave
+    line: 286
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarCharityCommoditySaveReq"
+    returns: "*proto.FenJianCarCharityCommoditySaveResp, error"
+    logic: |
+      验证慈善任务 → 解析charity_activity_id/delivery_qty → source=1验证正数 →
+      构建增量映射 → 验证总量不超过delivery_qty → source=1扣减车上货架库存 →
+      SaveCharityDeliveryCommodity
+    dao_calls: [dao.FenJianCharitableDao.ParseCharityTaskExt, dao.FenJianCharitableDao.GetCharityDeliveryCommodityList, dao.FenJianCarDao.DecreaseCarFrameInventoryByCommodity, dao.FenJianCharitableDao.SaveCharityDeliveryCommodity]
+    notes: "source=1从车上库存扣减;增量/减量更新"
+
+  - name: FenJianCarCharityCarStockList
+    line: 403
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarCharityCarStockListReq"
+    returns: "*proto.FenJianCarCharityCarStockListResp, error"
+    logic: "验证 → 获取车上货架 → 过滤commodity_type=1 → 排除有调料商品 → 按commodity+frame聚合 → shelf_name范围格式 → 按frame_id+shelf_id排序"
+    dao_calls: [dao.FenJianCarDao.GetCentralKitchenCarFrameByCarId, dao.FenJianCarDao.GetCentralKitchenFrameInventoryHasStock, dao.Commodity.GetByIds, dao.Commodity.GetCommoditySpicesListBycommodityIds, dao.CentralKitchenDao.GetCentralKitchenFrameListByFrameIds]
+
+  - name: shelfIdToName
+    line: 625
+    receiver: "*CarService"
+    params: "shelfId int32"
+    returns: "string"
+    logic: "shelf_id转名称:1=1A,2=1B,3=1C,4=2A..."
+
+  - name: processCharityInfoAndSave
+    line: 637
+    receiver: "*CarService"
+    params: "ctx *qms.Context, taskInfo *model.CentralKitchenCarTask"
+    returns: "string"
+    logic: "已有charity_ext直接返回 → 13:30后不处理 → 锁 → getCharityInfo → 保存到DB → 有活动且有商品则扣减库存"
+    dao_calls: [dao.FenJianCarDao.UpdateCentralKitchenCarTaskById]
+    service_calls: [s.getCharityInfo, s.deductCharityInventory]
+
+  - name: deductCharityInventory
+    line: 696
+    receiver: "*CarService"
+    params: "ctx *qms.Context, charityInfo *proto.FenJianPointCharityInfo, deviceInfo *model.AiDevice"
+    returns: ""
+    logic: "按container_id分组 → 查shelf_type → 构建TallymanCommodityBalance负数出库请求 → 调用扣减库存"
+    dao_calls: [dao.DeviceDao.GetDeviceContainerById, dao.Inventory.FindInventoryShelfListBYShelfIds]
+    service_calls: [device_service.Tallyman.TallymanCommodityBalance]
+
+  - name: FenJianCarCharityDeliveryComplete
+    line: 773
+    receiver: "*CarService"
+    params: "ctx *qms.Context, req *proto.FenJianCarCharityDeliveryCompleteReq"
+    returns: "*proto.FenJianCarCharityDeliveryCompleteResp, error"
+    logic: "验证图片 → 验证任务 → 验证回收数量>=delivery_qty → 更新state=完成/保存图片"
+    dao_calls: [dao.FenJianCharitableDao.ParseCharityTaskExt, dao.FenJianCharitableDao.GetCharityDeliveryCompletedQty, dao.FenJianCarDao.UpdateCentralKitchenCarTaskById]
+
+  - name: getCharityInfo
+    line: 838
+    receiver: "*CarService"
+    params: "ctx *qms.Context, carId int32, pointId int32, deviceId int32"
+    returns: "*proto.FenJianPointCharityInfo"
+    logic: "查今日慈善任务 → 计算剩余回收量 → 为0则无活动 → 获取符合条件商品列表 → 无商品则无活动"
+    dao_calls: [dao.FenJianCharitableDao.GetTodayCharityTaskByCarId, dao.FenJianCharitableDao.ParseCharityTaskExt, dao.FenJianCharitableDao.GetCharityDeliveryCompletedQty]
+    service_calls: [s.getCharityCommodityList]
+
+  - name: getCharityCommodityList
+    line: 893
+    receiver: "*CarService"
+    params: "ctx *qms.Context, pointId int32, deviceId int32, deliveryDateList []string, charityRemainingQty int32"
+    returns: "[]*proto.FenJianPointCharityCommodityItem"
+    logic: |
+      获取冷柜容器 → 查询货道(排除lock_amount>0) → 筛选盒菜+无调料 →
+      tally_times首个日期在deliveryDateList内(排除今天) → 统计匹配日期数 →
+      递减inventory_point可用量 → 确保总和<=charityRemainingQty
+    dao_calls: [dao.DeviceDao.GetContainerByDeviceId, dao.FenJianCharitableDao.GetCharityCommodityShelfList, dao.Commodity.GetByIds, dao.Commodity.GetCommoditySpicesListBycommodityIds, dao.Inventory.GetInventoryCommodityIdStocks]
+    notes: "慈善商品筛选;按tally_times日期匹配;递减库存"
+
+  - name: contains
+    line: 1144
+    receiver: ""
+    params: "slice []int32, val int32"
+    returns: "bool"
+    logic: "检查切片是否包含值"

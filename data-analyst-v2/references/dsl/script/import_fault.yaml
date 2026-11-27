@@ -1,0 +1,71 @@
+file: app/subcmd/scripts/import_fault.go
+package: scripts
+description: 导入故障文件（CSV 和远程 API 同步）
+receiver_struct: ImportFault
+
+structs:
+  - name: ImportFault
+    fields: []
+
+  - name: SyncFaultWikiFromCosResp
+    fields:
+      - { name: Code, type: int }
+      - { name: Message, type: string }
+      - name: Data
+        type: struct
+        fields:
+          - name: Pager
+            type: struct
+            fields:
+              - { name: CurrentPage, type: int }
+              - { name: PageSize, type: int }
+              - { name: Total, type: int }
+          - name: List
+            type: "[]struct"
+            fields:
+              - { name: WikiId, type: int }
+              - { name: Name, type: string }
+              - { name: FaultCode, type: string }
+              - { name: FaultType, type: int }
+              - { name: CheckMethod, type: string }
+              - { name: RepairMethod, type: string }
+
+functions:
+  - name: NewImportFault
+    returns: "*ImportFault"
+
+  - name: Command
+    receiver: "*ImportFault"
+    returns: cli.Command
+    cli:
+      name: ImportFault
+      aliases: [if]
+      usage: 导入故障文件
+
+  - name: Flags
+    receiver: "*ImportFault"
+    returns: "[]cli.Flag"
+
+  - name: Action
+    receiver: "*ImportFault"
+    returns: cli.ActionFunc
+    logic: 调用 cmd.Complete()
+
+  - name: Complete
+    receiver: "*ImportFault"
+    returns: error
+    comment: "当前 return nil（CSV 导入代码在 return 后不可达）"
+    logic:
+      - SyncFaultWikiFromCos 从远程同步
+      - 读取 CSV 文件解析故障数据
+      - 判断 FaultType（含 "xx" → NoPosition，否则 → NeedPosition）
+      - dao.FaultDao.InsertFaultWiki
+
+  - name: SyncFaultWikiFromCos
+    receiver: "*ImportFault"
+    returns: error
+    comment: 从 cos-ai-device 同步 fault wiki
+    logic:
+      - POST https://cookapi.geebento.com/aps_order/aiDeviceAdmin/faultWikiList
+      - 获取本地已有 wiki 列表
+      - 去重后批量插入新记录

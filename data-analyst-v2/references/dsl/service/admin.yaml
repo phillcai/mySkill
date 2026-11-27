@@ -1,0 +1,3541 @@
+source_file: app/service/device_service/admin.go
+line_count: 14562
+struct: AdminService
+package: device_service
+method_count: 208
+methods:
+  - name: formatTimeOrEmpty
+    line: 73
+    line_count: 8
+    receiver: "*AdminService"
+    params:
+      - t time.Time
+    returns: string
+    notes: formatTimeOrEmpty 将 time.Time 格式化为字符串，零值或无效时间返回空字符串
+    logic:
+      - time_format
+  - name: AdminUserList
+    line: 81
+    line_count: 62
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserListReq"
+    returns: "*proto.AdminUserListResp, error"
+    notes: AdminUserList 后台-用户列表
+    logic:
+      - paginated_list
+      - company_scope
+      - time_format
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.MemberDao.BatchGetMemberUser
+      - dao.MemberDao.BatchUserMemberCard
+      - dao.ReportDao.GetReportUserOrders
+      - dao.UserDao.BatchGetUserListByPhone
+  - name: AdminUserListExport
+    line: 143
+    line_count: 119
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserListReq"
+    returns: "*proto.AdminUserListResp, error"
+    notes: AdminUserListExport 后台-用户列表-导出
+    logic:
+      - company_scope
+      - time_format
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardNumByUserIds
+      - dao.ActivityDao.GetJoinActivityByUserIds
+      - dao.AdminDao.GetAllPointMapByStatus
+      - dao.OrderDao.GetOrderByOrderIds
+      - dao.ReportDao.GetReportUserOrders
+      - dao.TicketDao.GetTicketNumByUserIds
+      - dao.UserDao.BatchGetUserListByPhone
+      - dao.UserDao.GetUsersDeviceInfoByUserIds
+    post_process:
+      - defer_cleanup
+      - file_download
+  - name: AdminUserDetail
+    line: 262
+    line_count: 108
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserDetailReq"
+    returns: "*proto.AdminUserDetailResp, error"
+    notes: AdminUserDetail 后台-用户详情
+    logic:
+      - company_scope
+      - time_format
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardNumByUserIds
+      - dao.ActivityDao.GetJoinActivityByUserIds
+      - dao.AdminDao.GetAllPointMapByStatus
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.GetUserMemberUsersScores
+      - dao.OrderDao.GetOrderByOrderId
+      - dao.ReportDao.GetReportUserBuyProductNum
+      - dao.ReportDao.GetReportUserBuyProductNumList
+      - dao.ReportDao.GetReportUserOrders
+      - dao.TicketDao.GetTicketNumByUserIds
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.GetUsersDeviceInfoByUserId
+  - name: GetOrderSourceStr
+    line: 370
+    line_count: 9
+    receiver: "*AdminService"
+    params:
+      - source int32
+    returns: string
+    notes: "订单来源99:全部 0：小程序，1：美团外卖 2:饿了么外卖，3:异常订单，4员工餐"
+  - name: toUserListCsv
+    line: 379
+    line_count: 24
+    receiver: "*AdminService"
+    params:
+      - name string
+      - "dataList [][]string"
+    returns: "string, string, error"
+    notes: 实现csv文件写入的过程
+    post_process:
+      - defer_cleanup
+      - export_file
+    env_branches:
+      - dev/qa
+  - name: AdminUserTestFirebase
+    line: 403
+    line_count: 9
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserTestFirebaseReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminUserTestFirebase 管理员测试firebase
+    logic:
+      - push_notification
+    service_calls:
+      - send_message.OnlySendMessageFirebase
+  - name: AdminApplyRefundTicket
+    line: 412
+    line_count: 48
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminApplyRefundReq"
+      - "order *model.Order"
+      - refundPrice int32
+    returns: "*proto.AdminApplyRefundResp, error"
+    notes: 管理员申请退款，用优惠券替代钱退款
+    logic:
+      - refund_logic
+      - push_notification
+      - gorm_expr
+    dao_calls:
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.TicketDao.RefundUserTicketByOrderNo
+    service_calls:
+      - Activity.OrderRefundTicketSendMessage
+      - Activity.RefundGiftCard
+      - Ticket.UserRefundTicket
+  - name: AdminApplyRefund
+    line: 460
+    line_count: 424
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminApplyRefundReq"
+    returns: "*proto.AdminApplyRefundResp, error"
+    notes: AdminApplyRefund 14 申请退款
+    logic:
+      - auth_uid
+      - refund_logic
+      - payment_integration
+      - push_notification
+      - mqtt_device
+      - cache_op
+      - gorm_expr
+    dao_calls:
+      - dao.ActivityDao.SumGiftCardUseRefundPriceByOrder
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.MemberDao.CancelOrderReturnFree
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+      - dao.OrderDao.BatchGetOrderProductRefundStatusWithoutApply
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductByIds
+      - dao.OrderDao.GetOrderProductList
+      - dao.PayDao.FindOrderPayAdyenOnlineByOrder
+      - dao.PayDao.GenerateAscanIdentifier
+      - dao.PayDao.GetOrderPayAdyenByOrderNo
+      - dao.PayDao.GetOrderPayAscanByOrderNo
+      - dao.PayDao.GetOrderPaySchoolByOrderNo
+      - dao.PayDao.GetOrderPaynowByOrderNo
+      - dao.PayDao.GetOrderPaypalSuccessByOrderNo
+      - dao.PayDao.GetPayWayById
+      - dao.TallymanDao.SearchTallymanById
+      - dao.TicketDao.RefundUserTicketByOrderNo
+    service_calls:
+      - Activity.OrderRefundSendMessage
+      - Activity.RefundGiftCard
+      - NewService().SendDeviceOrScreenDataMsg
+      - adyen_pay.AdyenPayClient.PaymentRefund
+      - adyen_pay.AdyenPayClient.PaymentRefundOnline
+      - ccpp.Pay.CreateFullRefund
+      - ccpp.Pay.CreateRefund
+      - omisepay.OrderRefund
+      - paynow.HitPay.Refund
+      - paypal.PaypalClient.PaypalRefund
+      - school_one_card.OneCardVendmoneyProcess
+      - school_one_card.SchoolPayReq
+      - school_one_card.TranTypeRefund
+      - wechat_pay.Pay.CreateRefundOrder
+    cache_calls:
+      - cache.DelOrderRefund
+      - cache.SetNxOrderRefund
+      - cache.SetOrderRefundReason
+    post_process:
+      - defer_cleanup
+      - json_serde
+    env_branches:
+      - dev/qa
+  - name: AdminRefundApplyList
+    line: 884
+    line_count: 172
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminRefundApplyListReq"
+    returns: "*proto.AdminRefundApplyListResp, error"
+    notes: AdminRefundApplyList 15 退款申请单列表
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderByOrderNos
+      - dao.OrderDao.GetOrderProductListByOrderNos
+      - dao.OrderDao.SearchOrderRefundApplyList
+      - dao.UserDao.BatchGetUserByPhone
+      - dao.UserDao.BatchGetUserInfo
+    service_calls:
+      - Order.GetApplyReasonMsgMap
+      - Wechat.GetTakeInfoProductList
+  - name: AdminRefundApplyListExport
+    line: 1056
+    line_count: 114
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminRefundApplyListReq"
+    returns: "*proto.AdminRefundApplyListResp, error"
+    notes: AdminRefundApplyListExport 退款申请单列表导出（GET，数据与 refundApplyList 一致，但不查订单/商品/设备，不构建 take_list）
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.OrderDao.SearchOrderRefundApplyList
+      - dao.UserDao.BatchGetUserByPhone
+      - dao.UserDao.BatchGetUserInfo
+    service_calls:
+      - Order.GetApplyReasonMsgMap
+    post_process:
+      - export_file
+  - name: AdminReviewRefundApply
+    line: 1170
+    line_count: 117
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminReviewRefundApplyReq"
+    returns: "*proto.AdminReviewRefundApplyResp, error"
+    notes: AdminReviewRefundApply 审核退款申请（通过或拒绝）
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderRefundApplyByApplyNo
+      - dao.OrderDao.UpdateOrderRefundApply
+      - dao.TallymanDao.SearchTallymanById
+    service_calls:
+      - Order.processAutoRefund
+      - notification.Notification.CreateRefundApprovedNotification
+      - notification.Notification.CreateRefundRejectedNotification
+  - name: ApiEmailOrderRefund
+    line: 1287
+    line_count: 23
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.ApiEmailOrderRefundReq"
+    returns: "*proto.ApiEmailOrderRefundResp, error"
+    notes: ApiEmailOrderRefund email 邮箱回调
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.UpdateOrderRefundHistory
+  - name: DoRefundOrderWithProduct
+    line: 1310
+    line_count: 321
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - orderNo
+      - orderProductIdStr
+      - reasonMsg
+      - userName string
+      - needSendTicket int32
+    returns: error
+    logic:
+      - refund_logic
+      - payment_integration
+      - push_notification
+      - mqtt_device
+      - cache_op
+      - gorm_expr
+    dao_calls:
+      - dao.ActivityDao.SumGiftCardUseRefundPriceByOrder
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.MemberDao.CancelOrderReturnFreeAndScores
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.PayDao.FindOrderPayAdyenOnlineByOrder
+      - dao.PayDao.GenerateAscanIdentifier
+      - dao.PayDao.GetOrderPayAdyenByOrderNo
+      - dao.PayDao.GetOrderPayAscanByOrderNo
+      - dao.PayDao.GetOrderPaySchoolByOrderNo
+      - dao.PayDao.GetOrderPaynowByOrderNo
+      - dao.PayDao.GetOrderPaypalSuccessByOrderNo
+      - dao.PayDao.GetPayWayById
+      - dao.TicketDao.CheckOrderHasSendTicket
+    service_calls:
+      - Activity.OrderRefundSendMessage
+      - Activity.RefundGiftCard
+      - NewService().SendDeviceOrScreenDataMsg
+      - Ticket.AdminTicketSendUser
+      - adyen_pay.AdyenPayClient.PaymentRefund
+      - adyen_pay.AdyenPayClient.PaymentRefundOnline
+      - ccpp.Pay.CreateFullRefund
+      - ccpp.Pay.CreateRefund
+      - paynow.HitPay.Refund
+      - paypal.PaypalClient.PaypalRefund
+      - school_one_card.OneCardVendmoneyProcess
+      - school_one_card.SchoolPayReq
+      - school_one_card.TranTypeRefund
+      - wechat_pay.Pay.CreateRefundOrder
+    cache_calls:
+      - cache.SetNxLockWithExpire
+      - cache.SetOrderRefundReason
+    post_process:
+      - json_serde
+  - name: AdminSearchOrder
+    line: 1631
+    line_count: 149
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSearchOrderReq"
+    returns: "*proto.AdminSearchOrderResp, error"
+    logic:
+      - paginated_list
+      - company_scope
+      - refund_logic
+      - time_format
+    dao_calls:
+      - dao.AdminDao.SearchPointIdByName
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderProductMapByOrderNos
+      - dao.OrderDao.SearchOrder
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.TakeawayDao.GetTakeawayOrderMapByOrderNo
+      - dao.UserDao.BatchGetUserInfo
+      - dao.UserDao.OnlySearchUserByPhone
+  - name: NoStockApplyRefund
+    line: 1780
+    line_count: 40
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminApplyRefundReq"
+    returns: "*proto.AdminApplyRefundResp, error"
+    notes: 库存不足自动退款
+    logic:
+      - refund_logic
+      - payment_integration
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.UpdateOneOrder
+    service_calls:
+      - wechat_pay.Pay.CreateRefundOrder
+  - name: AdminSearchOrderProduct
+    line: 1820
+    line_count: 142
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSearchOrderReq"
+    returns: "[]*proto.AdminSearchOrderProductItem, error"
+    logic:
+      - company_scope
+      - refund_logic
+      - time_format
+    dao_calls:
+      - dao.AdminDao.SearchPointIdByName
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.DeviceDao.GetAllDevicexCookReportLogList
+      - dao.DeviceDao.GetDevicexCookReportLogList
+      - dao.OrderDao.GetOrderProductByOrderNoList
+      - dao.OrderDao.SearchOrder
+  - name: AdminSearchDeviceInfo
+    line: 1962
+    line_count: 21
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSearchDeviceInfoReq"
+    returns: "*proto.AdminSearchDeviceInfoResp, error"
+    notes: AdminSearchDeviceInfo 获取智能柜详情
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+  - name: AdminUpdateDeviceInfo
+    line: 1983
+    line_count: 67
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDeviceCreateReq"
+    returns: "*proto.AdminDeviceCreateResp, error"
+    notes: 修改设备名称
+    dao_calls:
+      - dao.DeviceDao.CheckDeviceDrinkBoxStock
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.UpdateDeviceDrinkBox
+      - dao.DeviceDao.UpdateDeviceInfo
+      - dao.DeviceDao.UpdateDeviceSelfTmpId
+      - dao.PointDao.GetPointInfoById
+      - dao.TmpDao.GetTmpById
+    post_process:
+      - goroutine_async
+  - name: AdminUserLogin
+    line: 2050
+    line_count: 35
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserLoginReq"
+    returns: "*proto.AdminUserLoginResp, error"
+    notes: AdminUserLogin 用户登录
+    dao_calls:
+      - dao.AdminDao.SearchAdminUser
+      - dao.LogDao.InsertLogAdminOperation
+    post_process:
+      - goroutine_async
+  - name: handleLogin
+    line: 2085
+    line_count: 74
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "adminUser *model.AdminUser"
+    returns: "*proto.AdminUserLoginData, error"
+    logic:
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.GetAllCompany
+      - dao.AdminDao.GetAllInvestorList
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.GetInvestorByAdminUserId
+    cache_calls:
+      - cache.SetAdminUserInfo
+      - cache.SetAdminUserToken
+    post_process:
+      - json_serde
+  - name: investorReportV5
+    line: 2159
+    line_count: 19
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - uid int64
+    returns: bool
+    notes: 投资商V5报表白名单
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+  - name: AdminUserPageMenu
+    line: 2178
+    line_count: 77
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserPageMenuReq"
+    returns: "*proto.AdminUserPageMenuResp, error"
+    notes: AdminUserPageMenu 获取后台菜单
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.GetAllMenu
+      - dao.AdminDao.SearchAdminUserByUserId
+  - name: GetUserMenu
+    line: 2255
+    line_count: 38
+    receiver: "*AdminService"
+    params:
+      - "userInfo *model.AdminUser"
+    returns: "map[string]int32"
+    notes: GetUserMenu 获取用户菜单
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+    post_process:
+      - json_serde
+  - name: UserRuleToString
+    line: 2293
+    line_count: 38
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "param []*proto.AdminRoleRuleItem"
+    returns: string
+    notes: 组装用户权限
+    dao_calls:
+      - dao.AdminDao.GetAllMenuMap
+    post_process:
+      - json_serde
+  - name: AdminUserSave
+    line: 2331
+    line_count: 62
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserSaveReq"
+    returns: "*proto.AdminUserSaveResp, error"
+    notes: AdminUserSave 新增、修改用户
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.CreateAdminUser
+      - dao.AdminDao.FormatRoleRuleString
+      - dao.AdminDao.SearchAdminRoleByIds
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.UpdateAdminUser
+  - name: AdminUserSearch
+    line: 2393
+    line_count: 30
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserSearchReq"
+    returns: "*proto.AdminUserSearchResp, error"
+    notes: AdminUserSearch 搜索用户
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserList
+  - name: AdminUserDelete
+    line: 2423
+    line_count: 16
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserDeleteReq"
+    returns: "*proto.AdminUserDeleteResp, error"
+    notes: AdminUserDelete 删除用户
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.DeleteAdminUser
+      - dao.AdminDao.SearchAdminUserByUserId
+  - name: AdminUserTallyManSave
+    line: 2439
+    line_count: 31
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserTallyManSaveReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminUserTallyManSave 新增、编辑理货员
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.CreateAdminUserTallyman
+      - dao.AdminDao.UpdateAdminUserTallyman
+  - name: AdminUserTallyManDelete
+    line: 2470
+    line_count: 16
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserTallyManDeleteReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminUserTallyManDelete 删除理货员
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.DeleteAdminUserTallyman
+      - dao.AdminDao.SearchAdminUserTallymanById
+  - name: AdminUserTallyManReset
+    line: 2486
+    line_count: 16
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserTallyManResetReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminUserTallyManReset 重置理货员密码
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.ResetAdminUserTallyman
+      - dao.AdminDao.SearchAdminUserTallymanById
+  - name: AdminUserTallyManSearch
+    line: 2502
+    line_count: 46
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserTallyManSearchReq"
+    returns: "*proto.AdminUserTallyManSearchResp, error"
+    notes: AdminUserTallyManSearch 查询理货员
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserTallymanList
+      - dao.PointDao.SearchPointListAll
+  - name: AdminUserInvestorSave
+    line: 2548
+    line_count: 98
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserInvestorSaveReq"
+    returns: "resp *proto.AdminUserInvestorSaveResp, err error"
+    notes: AdminUserInvestorSave 投资商新增、修改
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.CreateAdminUserInvestor
+      - dao.AdminDao.GetAdminUserInvestorById
+      - dao.AdminDao.GetAdminUserInvestorByName
+      - dao.AdminDao.GetAdminUserInvestorByPhone
+      - dao.AdminDao.GetInvestorApprovalByName
+      - dao.AdminDao.GetInvestorApprovalByPhone
+      - dao.AdminDao.SearchAdminUser
+      - dao.AdminDao.UpdateAdminUserById
+      - dao.AdminDao.UpdateAdminUserInvestor
+  - name: AdminUserInvestorSearch
+    line: 2646
+    line_count: 45
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserInvestorSearchReq"
+    returns: "*proto.AdminUserInvestorSearchResp, error"
+    notes: AdminUserInvestorSearch 投资商查询
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.GetPointListByInvestor
+      - dao.AdminDao.SearchAdminUserInvestorList
+  - name: CheckDeviceMatchCommodity
+    line: 2691
+    line_count: 25
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - deviceId int32
+      - menuId int32
+    returns: "bool, string"
+    notes: "校验菜单和设备是否匹配,目前只校验 非固定功率微波"
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.DeviceDao.GetDeviceInfo
+  - name: CheckDeviceMatchCommodityCook
+    line: 2716
+    line_count: 65
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - deviceId int32
+      - menuId int32
+    returns: "[]*proto.AdminMenuBindPointCheckItem"
+    notes: 校验菜单和设备是否匹配
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.DeviceDao.GetDeviceInfo
+  - name: AdminPointInfoSave
+    line: 2781
+    line_count: 371
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointInfoSaveReq"
+    returns: "resp *proto.AdminPointInfoSaveResp, err error"
+    notes: AdminPointInfoSave 点位新增、修改
+    logic:
+      - auth_uid
+      - company_scope
+      - cache_op
+    dao_calls:
+      - dao.ActivityDao.AddReparationOnePoint
+      - dao.AdminDao.CreatePointInfo
+      - dao.AdminDao.SavePointBusinessTimeByPointId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.AdminDao.UpdatePointInfo
+      - dao.AdminDao.UpdatePointInfoByMap
+      - dao.DeviceDao.ClearDevicePoint
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.DeviceDao.GetDeviceListByPointId
+      - dao.DeviceDao.UpdateDeviceInfo
+      - dao.DeviceDao.UpdateDevicePointId
+      - dao.Inventory.GetInventoryShelfByDeviceIds
+      - dao.PointDao.DeletePointAlarmByDeviceIds
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.SavePointExtInfo
+      - dao.PointDao.SavePointImage
+      - dao.PointDao.SavePointTemperatureAlarm
+      - dao.PointDao.UpdatePointFatherId
+    service_calls:
+      - NewService().SendReferHomePageToDeviceNew
+    cache_calls:
+      - cache.DelStringByCacheKey
+      - cache.GetMenuCookMap
+      - cache.PointGeo
+    post_process:
+      - goroutine_async
+      - db_transaction
+      - sort
+      - json_serde
+    env_branches:
+      - prd-usa
+      - service_env_check
+  - name: handleChangeDeviceMenu
+    line: 3152
+    line_count: 16
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "pointInfo *model.Point"
+      - oldDeviceId int32
+      - "newDeviceInfo *model.AiDevice"
+    returns: err error
+    notes: 换绑设备后，需要刷下菜单，重新激活盒菜
+  - name: AppendBoxMealSpices
+    line: 3168
+    line_count: 120
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - menuId int32
+    returns: error
+    notes: 确保已激活的盒菜的搭配调料都能自动激活到菜单中
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommoditySpicesListBycommodityIds
+      - dao.Commodity.QueryMenuCommodityMapByMenuId
+      - dao.Commodity.SaveMenuCommodity
+  - name: getOperationInfo
+    line: 3288
+    line_count: 24
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+    returns: "funcName, operator string"
+    notes: getOperationInfo 获取操作信息
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+  - name: RefreshMenuCommodity
+    line: 3312
+    line_count: 181
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "pointInfo *model.Point"
+      - "deviceInfo *model.AiDevice"
+    returns: err error
+    notes: 刷新点位菜单商品
+    logic:
+      - lark_integration
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestorById
+      - dao.AdminDao.GetMenuPriceStrategyByMenuIds
+      - dao.AdminDao.GetMenuRestrictionList
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.Commodity.GetAllCommodityMapByCompanyId
+      - dao.Commodity.QueryMenuCommodityMapByMenuId
+      - dao.DeviceDao.GetDeviceShelfTypes
+      - dao.Inventory.IsCommodityBindShelfWithAmount
+    service_calls:
+      - lark.AlertNoticeDevelop
+    post_process:
+      - concurrent
+      - sort
+    env_branches:
+      - service_env_check
+  - name: GetCompanyId
+    line: 3493
+    line_count: 12
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+    returns: int32
+    logic:
+      - auth_uid
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+  - name: GetAppId
+    line: 3505
+    line_count: 13
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+    returns: int32
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+  - name: AdminPointListSearch
+    line: 3518
+    line_count: 234
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointListSearchReq"
+    returns: "*proto.AdminPointListSearchResp, error"
+    notes: AdminPointListSearch 点位批量查找
+    logic:
+      - paginated_list
+      - auth_uid
+      - company_scope
+      - time_format
+    dao_calls:
+      - dao.AdminDao.GetAllAdminUserInvestorMap
+      - dao.AdminDao.GetInvestorByAdminUserId
+      - dao.AdminDao.GetInvestorIdByInvestorName
+      - dao.AdminDao.GetPointIdByInvestorId
+      - dao.AdminDao.SearchPointList
+      - dao.BrandDao.GetIsHalalPointIds
+      - dao.Commodity.GetPointTakeawayCommodityCount
+      - dao.DeviceDao.BatchGetDeviceExtInfo
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDeviceListByDeviceModel
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDeviceScreenByPointId
+      - dao.DeviceDao.GetErrorDeviceList
+      - dao.FenJianCarDao.GetCarListByPointIds
+      - dao.Inventory.GetInventoryCommodityTypeStocksMapByPoint
+      - dao.Inventory.GetInventoryPointSkuNumByPointIds
+      - dao.LarkDao.GetSelectablePointMapByPointIds
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.PointDao.GetPointHandleLogList
+      - dao.PointDao.GetPointIdsByPointType
+      - dao.PointDao.GetPointTemperatureAlarmList
+  - name: getChildSpiceCabinetList
+    line: 3752
+    line_count: 61
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - pointId int32
+    returns: "[]*proto.AdminPointListSearchChildItem, int32, int32, int32"
+    notes: 返回子柜列表，是否清真，屏幕数
+    dao_calls:
+      - dao.AdminDao.GetAllAdminUserInvestorMap
+      - dao.Commodity.GetMenuInfoMap
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.SearchDeviceScreenByPointIds
+      - dao.Inventory.GetInventoryPointSkuNumByPointIds
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.PointDao.SearchPointListByFatherId
+  - name: getPointMergeType
+    line: 3813
+    line_count: 14
+    receiver: "*AdminService"
+    params:
+      - "point *model.Point"
+    returns: int32
+    notes: //合并类型  1普通点位 2聚合点位 3子点位
+  - name: AdminPointInfoSearch
+    line: 3827
+    line_count: 165
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointInfoSearchReq"
+    returns: "*proto.AdminPointInfoSearchResp, error"
+    notes: AdminPointInfoSearch 点位根据点位id查找
+    logic:
+      - time_format
+    dao_calls:
+      - dao.ActivityDao.GetActivityReparationById
+      - dao.AdminDao.GetAdminUserInvestorById
+      - dao.AdminDao.GetMenuByMenuId
+      - dao.AdminDao.GetPointBusinessTimeByPointId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetMenuCommodityNumByIds
+      - dao.DeviceDao.GetDeviceListByPointId
+      - dao.LogDao.GetBatchPointCloseLog
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointImageMap
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.SearchPointBookedTime
+    post_process:
+      - json_serde
+  - name: AdminTmpCreateSyncToSg
+    line: 3992
+    line_count: 9
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminTmpCreateReq"
+    returns: "*proto.AdminTmpCreateResp, error"
+    dao_calls:
+      - dao.TmpDao.CreateTmpSync
+  - name: AdminTmpCreate
+    line: 4001
+    line_count: 48
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminTmpCreateReq"
+    returns: "*proto.AdminTmpCreateResp, error"
+    notes: AdminTmpCreate 创建模板
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.TmpDao.CreateTmp
+      - dao.TmpDao.GetTmpById
+  - name: AdminTmpSyncToSg
+    line: 4049
+    line_count: 124
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminTmpSyncToSgReq"
+    returns: "*proto.AdminTmpSyncToSgResp, error"
+    notes: AdminTmpSyncToSg 同步模板到新加坡和美国
+    dao_calls:
+      - dao.TmpDao.GetAllShelfByContainerId
+      - dao.TmpDao.GetContainerByTmpId
+      - dao.TmpDao.GetTmpById
+    env_branches:
+      - dev/qa
+      - prd-sg
+      - prd-usa
+      - service_env_check
+  - name: GetWifiStatus
+    line: 4173
+    line_count: 11
+    receiver: "*AdminService"
+    params:
+      - status int32
+      - heartbeatTime time.Time
+    returns: int32
+    notes: 判断wifi联网状态
+  - name: AdminDevicePreheatPlanUpdate
+    line: 4184
+    line_count: 35
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDevicePreheatPlanUpdateReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminDevicePreheatPlanUpdate 预热计划-新增、修改
+    logic:
+      - mqtt_device
+    dao_calls:
+      - dao.DeviceDao.CreateDevicePreheatPlan
+      - dao.DeviceDao.DeleteDevicePreheatPlan
+      - dao.DeviceDao.GetDeviceInfo
+    service_calls:
+      - NewService().SendDevicePreheatPlan
+    post_process:
+      - goroutine_async
+  - name: AdminPointStatusUpdate
+    line: 4219
+    line_count: 29
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointStatusUpdateReq"
+    returns: "*proto.AdminSuccessResp, error"
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.UpdatePointInfoById
+    service_calls:
+      - Tallyman.TallymanToolsPointStatusSwitch
+  - name: AdminDevicePreheatPlanSearch
+    line: 4248
+    line_count: 40
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDevicePreheatPlanSearchReq"
+    returns: "*proto.AdminDevicePreheatPlanSearchResp, error"
+    notes: AdminDevicePreheatPlanSearch 预热计划查看
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.SearchDevicePreheatPlan
+  - name: AdminSearchOrderDetail
+    line: 4288
+    line_count: 792
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSearchOrderDetailReq"
+    returns: "*proto.AdminSearchOrderDetailResp, error"
+    logic:
+      - refund_logic
+      - time_format
+    dao_calls:
+      - dao.ActivityDao.BatchGetActivityGiftCardByOrderNo
+      - dao.ActivityDao.SumGiftCardUseRefundPriceByOrder
+      - dao.AdminDao.GetAdminUserInvestorById
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.Commodity.BatchGetCommodityExtendMapByIds
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDevicexCookReportLogList
+      - dao.MemberDao.BatchUserMemberCard
+      - dao.MemberDao.GetMemberUsersScoresRecordByOrderNo
+      - dao.OrderDao.BatchGetOrderProductExtById
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.GetOrderProductMap
+      - dao.OrderDao.SearchOrderExt
+      - dao.OrderDao.SearchOrderRefundByOrderNoList
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.TakeawayDao.GetGrabDeliveryLogByOrderNo
+      - dao.TakeawayDao.GetTakeawayByStoreIdPlatform
+      - dao.TakeawayDao.GetTakeawayOrderByOrderNo
+      - dao.TakeawayDao.GetTakeawayOrderExtByOrderNo
+      - dao.TicketDao.BatchGetTicketByFromOrderNo
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - Order.GetOrderStatusByOrderProductList
+      - Point.GetDeviceListByPointInfo
+      - Point.GetDevicePointMapByChildPointIds
+    post_process:
+      - sort
+      - json_serde
+  - name: buildRefundApplyList
+    line: 5080
+    line_count: 92
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - orderNo string
+      - "refundInfoList []*model.OrderRefund"
+    returns: "[]*proto.WechatGetRefundApplyData"
+    notes: 构建退款申请列表，优先用order_refund_apply，无记录时用order_refund映射
+    logic:
+      - refund_logic
+    dao_calls:
+      - dao.OrderDao.GetOrderRefundApplyByOrderNo
+    service_calls:
+      - Order.GetApplyReasonMsgMap
+  - name: getOrderStatusTag
+    line: 5172
+    line_count: 43
+    receiver: "*AdminService"
+    params:
+      - lang string
+      - "productList []*model.OrderProduct"
+    returns: string
+    notes: 获取订单商品状态标记
+  - name: getUserTakeState
+    line: 5215
+    line_count: 67
+    receiver: "*AdminService"
+    params:
+      - "deviceInfo *model.AiDevice"
+      - "product *model.OrderProduct"
+    returns: int32
+    notes: 双微波
+  - name: GetMealListByOrderNo
+    line: 5282
+    line_count: 105
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - orderNo string
+      - "orderProduct []*model.OrderProduct"
+      - "commodityWithCountMap map[int32]int32"
+      - menuId int32
+    returns: "[]*proto.OrderMealItemList, error"
+    dao_calls:
+      - dao.Commodity.BatchGetCommodityMealProductMap
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.OrderDao.GetOrderCreateProductList
+    post_process:
+      - sort
+  - name: UpdateDeviceQr
+    line: 5387
+    line_count: 9
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - deviceId int32
+    returns: error
+    dao_calls:
+      - dao.DeviceDao.UpdateDevice
+  - name: AdminDeviceCreate
+    line: 5396
+    line_count: 126
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDeviceCreateReq"
+    returns: "*proto.AdminDeviceCreateResp, error"
+    notes: AdminDeviceCreate 智能零售柜新增、编辑
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.DeviceDao.BatchUpdateDeviceStorageBox
+      - dao.DeviceDao.CreateDevice
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.InitContainer
+      - dao.PointDao.GetPointInfoById
+      - dao.TmpDao.GetContainerByTmpId
+      - dao.TmpDao.GetOpenShelfByContainerId
+      - dao.TmpDao.GetTmpById
+    post_process:
+      - goroutine_async
+  - name: AdminAllDeviceList
+    line: 5522
+    line_count: 75
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDeviceListReq"
+    returns: "*proto.AdminDeviceListResp, error"
+    notes: AdminAllDeviceList 平台-智能零售柜列表
+    logic:
+      - paginated_list
+      - time_format
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.CountDeviceShelfNum
+      - dao.DeviceDao.GetDeviceSearch
+      - dao.PointDao.SearchPointListByName
+      - dao.TmpDao.GetTmpListByTmpIds
+  - name: AdminDeviceList
+    line: 5597
+    line_count: 106
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDeviceListReq"
+    returns: "*proto.AdminDeviceListResp, error"
+    notes: AdminDeviceList 智能零售柜列表
+    logic:
+      - paginated_list
+      - company_scope
+      - time_format
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.CountDeviceShelfNum
+      - dao.DeviceDao.GetDeviceSearch
+      - dao.PointDao.SearchPointListByName
+      - dao.TagDao.GetTagListByDeviceIds
+      - dao.TmpDao.GetTmpListByTmpIds
+    env_branches:
+      - prd-sg
+      - prd-usa
+      - service_env_check
+  - name: AdminTmpList
+    line: 5703
+    line_count: 78
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminTmpListReq"
+    returns: "*proto.AdminTmpListResp, error"
+    notes: AdminTmpList 模板列表
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.DeviceDao.CountDeviceSelfTmpId
+      - dao.DeviceDao.CountTmpDeviceNum
+      - dao.TmpDao.CountTmpShelfNum
+      - dao.TmpDao.CountTmpShelfTypeNum
+      - dao.TmpDao.GetTmpSearch
+  - name: AdminUserInvestorCommodity
+    line: 5781
+    line_count: 31
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserInvestorCommodityReq"
+    returns: "*proto.AdminUserInvestorCommodityResp, error"
+    notes: AdminUserInvestorCommodity 投资商商品列表
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.GetCompanyPriceUnit
+      - dao.AdminDao.GetInvestorCommodityList
+  - name: AdminUserInvestorCommodityUpdate
+    line: 5812
+    line_count: 27
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserInvestorCommodityUpdateReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminUserInvestorCommodityUpdate 投资商供应价格修改
+    logic:
+      - company_scope
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestorById
+      - dao.AdminDao.SaveInvestorCommodity
+      - dao.Commodity.GetById
+    cache_calls:
+      - cache.SetCommoditySupplyPrice
+  - name: AdminUserUpdatePassword
+    line: 5839
+    line_count: 26
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserUpdatePasswordReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminUserUpdatePassword 用户修改密码
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.UpdateAdminUserById
+  - name: AdminAdMaterialSave
+    line: 5865
+    line_count: 117
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminAdMaterialSaveReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminAdMaterialSave 广告新增、编辑
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.CreateAdMaterial
+      - dao.AdminDao.GetAdPointListByAdId
+      - dao.AdminDao.SearchAdMaterialById
+      - dao.AdminDao.UpdateAdMaterial
+  - name: AdminAdMaterialRefer
+    line: 5982
+    line_count: 51
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - adType int32
+      - "pointIds []int32"
+      - showScreen int32
+    returns: error
+    notes: 刷新广告通知
+    logic:
+      - mqtt_device
+    dao_calls:
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.SearchDeviceScreenByPointIds
+      - dao.PointDao.SearchPointListAll
+    service_calls:
+      - NewService().ReferAdLed
+      - NewService().SendDeviceRefreshAd
+      - NewService().SendDeviceRefreshMenu
+      - NewService().SendDeviceScreenAudioList
+      - NewService().SendReferHomePageToDeviceNew
+    post_process:
+      - goroutine_async
+  - name: AdminAdMaterialSearch
+    line: 6033
+    line_count: 122
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminAdMaterialSearchReq"
+    returns: "*proto.AdminAdMaterialSearchResp, error"
+    notes: AdminAdMaterialSearch 广告列表查询
+    logic:
+      - paginated_list
+      - company_scope
+      - time_format
+    dao_calls:
+      - dao.AdminDao.GetAdPointListByAdIdList
+      - dao.AdminDao.GetAdminUserInvestorByIdList
+      - dao.AdminDao.SearchAdMaterialList
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.BrandDao.GetIsHalalPointIds
+      - dao.DeviceDao.BatchGetDeviceExtInfo
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.GetPointExtMapInfo
+  - name: AdminAdMaterialStatusUpdate
+    line: 6155
+    line_count: 67
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminAdMaterialStatusUpdateReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminAdMaterialStatusUpdate 广告上下架
+    logic:
+      - mqtt_device
+    dao_calls:
+      - dao.AdminDao.DeleteAdMaterial
+      - dao.AdminDao.GetAdPointListByAdId
+      - dao.AdminDao.SearchAdMaterialById
+      - dao.AdminDao.UpdateAdMaterialStatus
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.SearchDeviceScreenByPointIds
+    service_calls:
+      - NewService().SendDeviceRefreshAd
+      - NewService().SendDeviceScreenAudioList
+    post_process:
+      - goroutine_async
+  - name: AdminContainerShelfByPoint
+    line: 6222
+    line_count: 53
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminContainerShelfByPointReq"
+    returns: "*proto.AdminContainerShelfByPointResp, error"
+    notes: AdminContainerShelfByPoint 获取点位子柜货道数据
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.Inventory.FindInventoryShelfListByPoint
+  - name: AdminDeviceContainerShelfUpdate
+    line: 6275
+    line_count: 88
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDeviceContainerShelfUpdateReq"
+    returns: "*proto.AdminDeviceContainerShelfUpdateResp, error"
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.DeviceDao.UpdateContainerShelfStatusDeviceOnly
+      - dao.Inventory.GetInventoryShelfByShelfId
+      - dao.LogDao.SlsLogParams
+      - dao.TallymanDao.GetTaskByTaskValue
+      - dao.TallymanDao.SearchTallymanById
+      - dao.TallymanDao.UpdateTask
+    service_calls:
+      - aliyun.PutAdminLogs
+    post_process:
+      - goroutine_async
+  - name: ContainerShelfOpLog
+    line: 6363
+    line_count: 41
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - clientId int32
+      - containerId
+      - shelfId
+      - status int32
+      - name string
+    returns: error
+    notes: // 货道状态 0可用 1不可用
+    dao_calls:
+      - dao.DeviceDao.GetDeviceContainerById
+      - dao.DeviceDao.InsertDeviceOperateLog
+  - name: AdminGetTemperatureList
+    line: 6404
+    line_count: 55
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminGetTemperatureListReq"
+    returns: "*proto.AdminGetTemperatureListResp, error"
+    notes: AdminGetTemperatureList 查询设备温度曲线
+    dao_calls:
+      - dao.DeviceDao.GetDeviceContainerTemperature
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.GetPointTemperatureAlarm
+  - name: AdminGetPointTemperatureAlarmList
+    line: 6459
+    line_count: 108
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminGetPointTemperatureAlarmListReq"
+    returns: "*proto.AdminGetPointTemperatureAlarmListResp, error"
+    notes: AdminGetPointTemperatureAlarmList 点位温度预警查询
+    logic:
+      - paginated_list
+      - company_scope
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.SearchPointListLike
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDevicePowerListByDay
+      - dao.PointDao.GetPointTemperatureAlarmList
+    cache_calls:
+      - cache.GetPointCurrentTemperatureTree
+  - name: AdminSavePointTemperatureAlarm
+    line: 6567
+    line_count: 63
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSavePointTemperatureAlarmReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminSavePointTemperatureAlarm 点位温度预警保存
+    logic:
+      - mqtt_device
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.GetPointTemperatureAlarm
+      - dao.PointDao.SavePointTemperatureAlarm
+      - dao.PointDao.UpdatePointTemperatureAlarm
+    service_calls:
+      - NewService().SendDeviceInit
+  - name: AdminPointCommodityInventory
+    line: 6630
+    line_count: 35
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointCommodityInventoryReq"
+    returns: "*proto.AdminPointCommodityInventoryResp, error"
+    notes: AdminPointCommodityInventory 点位商品可售库查询
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.GetDevicePackageInfo
+  - name: AdminQuickRepeatOrder
+    line: 6665
+    line_count: 200
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminQuickRepeatOrderReq"
+    returns: "*proto.AdminQuickRepeatOrderResp, error"
+    notes: 只校验库存，不校验原订单商品数
+    logic:
+      - mqtt_device
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.GetCompanyPriceUnit
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.BookedDao.UpdateBookedDataById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCraftDishesDetailById
+      - dao.Commodity.GetInvestorCommodityByInvestorId
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.UpdateOneOrder
+    service_calls:
+      - NewService().SendDeviceRefreshOrderTakeTime
+      - Order.SendOrderToDevice
+    cache_calls:
+      - cache.SetNxLockWithExpire
+    post_process:
+      - goroutine_async
+  - name: AdminGetPointAlarmList
+    line: 6865
+    line_count: 57
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminGetPointAlarmListReq"
+    returns: "*proto.AdminGetPointAlarmListResp, error"
+    notes: AdminGetPointAlarmList 物料告警列表查询
+    logic:
+      - paginated_list
+      - company_scope
+      - time_format
+    dao_calls:
+      - dao.PointDao.SearchPointAlarmList
+      - dao.PointDao.SearchPointListByIds
+      - dao.PointDao.SearchPointListByName
+  - name: AdminUpdatePointAlarm
+    line: 6922
+    line_count: 35
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUpdatePointAlarmReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminUpdatePointAlarm 物料告警下发
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.PointDao.GetPointAlarmInfo
+      - dao.PointDao.UpdatePointAlarmInfo
+  - name: AdminGetPointAlarmOperationList
+    line: 6957
+    line_count: 21
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminGetPointAlarmOperationListReq"
+    returns: "*proto.AdminGetPointAlarmOperationListResp, error"
+    notes: AdminGetPointAlarmOperationList 物料告警操作记录
+    logic:
+      - time_format
+    dao_calls:
+      - dao.PointDao.SearchPointAlarmOperationList
+  - name: AdminMerchantKeyValueList
+    line: 6978
+    line_count: 26
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminMerchantKeyValueListReq"
+    returns: "*proto.AdminMerchantKeyValueListResp, error"
+    notes: AdminMerchantKeyValueList 商户key-value列表
+    logic:
+      - paginated_list
+      - time_format
+    dao_calls:
+      - dao.AdminDao.SearchMerchantKeyValueList
+  - name: AdminSaveMerchantKeyValue
+    line: 7004
+    line_count: 36
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSaveMerchantKeyValueReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminSaveMerchantKeyValue 新增，修改商户key-value
+    dao_calls:
+      - dao.AdminDao.CreateMerchantKeyValue
+      - dao.AdminDao.GetMerchantKeyValueByKey
+      - dao.AdminDao.UpdateMerchantKeyValue
+  - name: AdminGetCompanyList
+    line: 7040
+    line_count: 42
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminGetCompanyListReq"
+    returns: "*proto.AdminGetCompanyListResp, error"
+    notes: AdminGetCompanyList 商户列表
+    logic:
+      - paginated_list
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchAllCompany
+  - name: AdminSaveCompany
+    line: 7082
+    line_count: 72
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSaveCompanyReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminSaveCompany 商户新增、更改
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.CreateCompanyInit
+      - dao.AdminDao.SearchAdminUser
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.UpdateCompanyInit
+    service_calls:
+      - cookapi.DevicesManagerClient
+  - name: AdminCookRecordList
+    line: 7154
+    line_count: 119
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCookRecordListReq"
+    returns: "*proto.AdminCookRecordListResp, error"
+    notes: AdminCookRecordList 查询炒制记录
+    logic:
+      - paginated_list
+      - company_scope
+      - time_format
+    dao_calls:
+      - dao.BookedDao.GetBookedMapByOrderNos
+      - dao.CookDao.GetChefCookRecordList
+      - dao.DeviceDao.GetAllDevicexCookReportLogListById
+      - dao.DeviceDao.GetDeviceListByCookHot
+      - dao.DeviceDao.GetDeviceListByMagnetic
+      - dao.OrderDao.GetOrderMapByOrderNos
+  - name: AdminCookRecordListExport
+    line: 7273
+    line_count: 179
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCookRecordListExportReq"
+    returns: "*proto.AdminCookRecordListExportResp, error"
+    logic:
+      - time_format
+      - struct_copy
+    dao_calls:
+      - dao.CookDao.GetChefCookRecordList
+      - dao.DeviceDao.GetAllDevicexCookReportLogListById
+      - dao.OrderDao.GetOrderMapByOrderNos
+    post_process:
+      - export_file
+      - json_serde
+  - name: AdminCookRecordLog
+    line: 7452
+    line_count: 89
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCookRecordLogReq"
+    returns: "*proto.AdminCookRecordLogResp, error"
+    notes: AdminCookRecordLog 查询炒制记录监控明细
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.FindAdminUserByUserId
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.CookDao.GetDeviceCookRecord
+      - dao.CookDao.GetDeviceCookRecordLog
+      - dao.DeviceDao.GetDeviceInfo
+    post_process:
+      - sort
+  - name: AdminSearchChefCompanyList
+    line: 7541
+    line_count: 16
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSearchChefCompanyListReq"
+    returns: "*proto.AdminSearchChefCompanyListResp, error"
+    notes: AdminSearchChefCompanyList 查询厨师App商户列表
+    service_calls:
+      - cookapi.DevicesManagerClient
+  - name: AdminSavePointTemperatureRepair
+    line: 7557
+    line_count: 47
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSavePointTemperatureRepairReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminSavePointTemperatureRepair 点位温度超温停业后恢复
+    logic:
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.GetPointTemperatureAlarm
+    service_calls:
+      - NewService().SendReferHomePageToDeviceNew
+      - Point.UpdatePointStatus
+    cache_calls:
+      - cache.DelPointTemperature
+    post_process:
+      - goroutine_async
+      - db_transaction
+  - name: AdminOrderProductMakeList
+    line: 7604
+    line_count: 68
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminOrderProductMakeListReq"
+    returns: "*proto.AdminOrderProductMakeListResp, error"
+    notes: AdminOrderProductMakeList 商品制作详细列表
+    logic:
+      - time_format
+    dao_calls:
+      - dao.DeviceDao.GetAllDevicexCookReportLogList
+      - dao.DeviceDao.GetDeviceContainerById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderProductById
+    post_process:
+      - sort
+  - name: AdminSolveErrorOrder
+    line: 7672
+    line_count: 95
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSolveErrorOrderReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminSolveErrorOrder 异常订单处理
+    logic:
+      - auth_uid
+      - mqtt_device
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Inventory.BuOrderProductFlowAgreement
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductMap
+      - dao.OrderDao.UpdateOneOrder
+      - dao.OrderDao.UpdateOneOrderProduct
+    service_calls:
+      - Activity.CheckNeedReparation
+      - NewService().SendDeviceOrScreenDataMsg
+      - NewService().SendDeviceReferErrorOrder
+    post_process:
+      - goroutine_async
+  - name: AdminOrderSetError
+    line: 7767
+    line_count: 68
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminOrderSetErrorReq"
+    returns: "*proto.AdminSuccessResp, error"
+    logic:
+      - auth_uid
+      - push_notification
+      - mqtt_device
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.MarkOneOrderProductErrorCode
+    service_calls:
+      - NewService().SendDeviceOrScreenDataMsg
+      - NewService().SendDeviceReferErrorOrder
+      - send_message.SendOrderErrMessage
+    post_process:
+      - goroutine_async
+  - name: AdminOrderCookListSearch
+    line: 7835
+    line_count: 31
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminOrderCookListSearchReq"
+    returns: "*proto.AdminOrderCookListSearchResp, error"
+    notes: AdminOrderCookListSearch 取餐屏制作列表数据上报
+    logic:
+      - cache_op
+    dao_calls:
+      - dao.TakeawayDao.GetTakeawayOrderMapByOrderNo
+    cache_calls:
+      - cache.GetDeviceOrderCookList
+    post_process:
+      - json_serde
+  - name: AdminPointCancelOrderModeTest
+    line: 7866
+    line_count: 44
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointCancelOrderModeTestReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminPointCancelOrderModeTest 点位取消测试下单模式
+    logic:
+      - auth_uid
+      - mqtt_device
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.SearchDeviceScreenByPointId
+      - dao.PointDao.UpdatePointOrderMode
+    service_calls:
+      - NewService().SendDeviceOrScreenMsg
+  - name: AdminPointDeviceWorkInfo
+    line: 7910
+    line_count: 174
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointDeviceWorkInfoReq"
+    returns: "*proto.AdminPointDeviceWorkInfoResp, error"
+    notes: AdminPointDeviceWorkInfo 点位设备工作详情
+    logic:
+      - cache_op
+      - time_format
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.SearchDeviceScreenByPointId
+      - dao.FaultDao.GetFaultLogList
+      - dao.FaultDao.GetFaultWikiListByCode
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.PointDao.GetPointTemperatureAlarm
+      - dao.TallymanDao.GetPointsLastShelfTime
+    cache_calls:
+      - cache.GetDeviceMcuList
+      - cache.GetDevicePauseStatus
+      - cache.GetInnerCondimentDoorDisabled
+      - cache.GetInnerCondimentDoorState
+  - name: AdminPointDeviceMcuLog
+    line: 8084
+    line_count: 27
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointDeviceMcuLogReq"
+    returns: "*proto.AdminPointDeviceMcuLogResp, error"
+    notes: AdminPointDeviceMcuLog 点位Mcu日志列表
+    logic:
+      - paginated_list
+      - mqtt_device
+      - time_format
+    dao_calls:
+      - dao.DeviceDao.GetDeviceMcuLog
+  - name: AdminSetMqttMsg
+    line: 8111
+    line_count: 27
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSetMqttMsgReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminSetMqttMsg mqtt消息推送
+    logic:
+      - auth_uid
+      - mqtt_device
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+    service_calls:
+      - NewService().SendDeviceOrScreenMsg
+    cache_calls:
+      - cache.GetLockWithExpire
+  - name: MqttOpLog
+    line: 8138
+    line_count: 92
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - clientId int32
+      - mqttType string
+      - "reqData map[string]string"
+      - name string
+    returns: error
+    logic:
+      - mqtt_device
+    dao_calls:
+      - dao.DeviceDao.InsertDeviceOperateLog
+    post_process:
+      - json_serde
+  - name: AdminSetDeviceMqttReset
+    line: 8230
+    line_count: 33
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSetDeviceMqttResetReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminSetDeviceMqttReset 一体机远程复位
+    logic:
+      - auth_uid
+      - mqtt_device
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+    service_calls:
+      - NewService().SendDeviceOrScreenDataMsg
+    cache_calls:
+      - cache.SetNxDeviceResetTimes
+  - name: AdminDeviceScreenDelete
+    line: 8263
+    line_count: 36
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDeviceScreenDeleteReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminDeviceScreenDelete 智能零售柜-点餐屏解绑失效
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.SearchDeviceScreenById
+      - dao.DeviceDao.SearchDeviceScreenListByDeviceId
+      - dao.DeviceDao.UpdateDeviceScreenById
+  - name: AdminPointImageQrList
+    line: 8299
+    line_count: 28
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointImageQrListReq"
+    returns: "*proto.AdminPointImageQrListResp, error"
+    notes: AdminPointImageQrList 获取点位二维码列表
+    logic:
+      - paginated_list
+      - time_format
+    dao_calls:
+      - dao.PointDao.SearchPointImageQrList
+  - name: AdminSavePointImageQr
+    line: 8327
+    line_count: 33
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSavePointImageQrReq"
+    returns: "*proto.AdminSavePointImageQrResp, error"
+    notes: AdminSavePointImageQr 保存点位二维码
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.DeletePointImageQr
+      - dao.PointDao.SavePointImageQr
+      - dao.PointDao.UpdatePointImageQr
+  - name: AdminDeletePointImageQr
+    line: 8360
+    line_count: 11
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDeletePointImageQrReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminDeletePointImageQr 删除点位二维码
+    dao_calls:
+      - dao.PointDao.UpdatePointImageQr
+  - name: AdminUserInvestorPasswordReset
+    line: 8371
+    line_count: 21
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserInvestorPasswordResetReq"
+    returns: "*proto.AdminUserInvestorPasswordResetResp, error"
+    notes: AdminUserInvestorPasswordReset 投资商重置密码
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestorById
+      - dao.AdminDao.UpdateAdminUserInvestorById
+  - name: AdminIntelligentOrderingSave
+    line: 8392
+    line_count: 5
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminIntelligentOrderingSaveReq"
+    returns: "*proto.AdminIntelligentOrderingSaveResp, error"
+    notes: AdminIntelligentOrderingSave 智能订货config设置
+  - name: AdminUserOtherPasswordReset
+    line: 8397
+    line_count: 24
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserOtherPasswordResetReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminUserOtherPasswordReset 管理员重置其他人密码
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.UpdateAdminUserById
+  - name: AdminPointBookedTimeSave
+    line: 8421
+    line_count: 43
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointBookedTimeSaveReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminPointBookedTimeSave 点位预约时间保存
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PointDao.SavePointBookedTime
+    post_process:
+      - sort
+  - name: AdminPointBookedStatusUpdate
+    line: 8464
+    line_count: 24
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointBookedStatusUpdateReq"
+    returns: "*proto.AdminSuccessResp, error"
+    notes: AdminPointBookedStatusUpdate 点位预约状态修改
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.AdminDao.UpdatePointInfoByMap
+  - name: AdminPointBookedTimeInfo
+    line: 8488
+    line_count: 30
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointBookedTimeInfoReq"
+    returns: "*proto.AdminPointBookedTimeInfoResp, error"
+    notes: AdminPointBookedTimeInfo 点位预约时间信息查询
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PointDao.SearchPointBookedTime
+    post_process:
+      - json_serde
+  - name: GetAppVersionList
+    line: 8518
+    line_count: 33
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.GetAppVersionListReq"
+    returns: "alist []*proto.AppVersionInfo, pager *proto.Pager, err error"
+    notes: GetAppVersionList app版本升级信息查询
+    logic:
+      - paginated_list
+    dao_calls:
+      - dao.AppDao.GetAppVersionList
+  - name: AdminOrderAdyenCheckPay
+    line: 8551
+    line_count: 91
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminOrderAdyenCheckPayReq"
+    returns: "*proto.AdminOrderAdyenCheckPayResp, error"
+    notes: AdminOrderAdyenCheckPay adyen线下pos机校验订单是否支付
+    logic:
+      - payment_integration
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.PayDao.GetLastOrderPayAdyenByOrderNo
+      - dao.PayDao.GetPayWayById
+    service_calls:
+      - adyen_pay.AdyenPayClient.GetTransactionStatus
+    post_process:
+      - db_transaction
+  - name: AppHotUpgradeSearch
+    line: 8642
+    line_count: 56
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AppHotUpgradeSearchReq"
+    returns: "resp *proto.AppHotUpgradeSearchResp, err error"
+    notes: AppHotUpgradeSearch app热更版本列表查询
+    logic:
+      - paginated_list
+      - time_format
+    dao_calls:
+      - dao.AppDao.GetAppHotUpgradeList
+    post_process:
+      - json_serde
+  - name: AppHotUpgradeDelete
+    line: 8698
+    line_count: 11
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AppHotUpgradeDeleteReq"
+    returns: "resp *proto.AppHotUpgradeDeleteResp, err error"
+    notes: AppHotUpgradeDelete app热更版本删除
+    dao_calls:
+      - dao.AppDao.DeleteAppHotUpgrade
+  - name: AppHotUpgradeSave
+    line: 8709
+    line_count: 61
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AppHotUpgradeSaveReq"
+    returns: "resp *proto.AppHotUpgradeSaveResp, err error"
+    notes: AppHotUpgradeSave app热更版本保存
+    dao_calls:
+      - dao.AppDao.CreateAppHotUpgrade
+    post_process:
+      - json_serde
+  - name: AppHotUpgradeLogSearch
+    line: 8770
+    line_count: 41
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AppHotUpgradeLogSearchReq"
+    returns: "resp *proto.AppHotUpgradeLogSearchResp, err error"
+    notes: AppHotUpgradeLogSearch app热更记录列表查询
+    logic:
+      - paginated_list
+      - time_format
+    dao_calls:
+      - dao.AppDao.GetAppHotUpgradeLogList
+  - name: AdminRoleSearch
+    line: 8811
+    line_count: 33
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminRoleSearchReq"
+    returns: "resp *proto.AdminRoleSearchResp, err error"
+    notes: AdminRoleSearch 搜索角色
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchAdminRoleList
+  - name: AdminRoleSave
+    line: 8844
+    line_count: 43
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminRoleSaveReq"
+    returns: "resp *proto.AdminRoleSaveResp, err error"
+    notes: AdminRoleSave 新增、修改角色
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.CreateAdminRole
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.UpdateAdminRole
+  - name: AdminRoleDelete
+    line: 8887
+    line_count: 27
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminRoleDeleteReq"
+    returns: "resp *proto.AdminRoleDeleteResp, err error"
+    notes: AdminRoleDelete 删除角色
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchAdminRoleById
+      - dao.AdminDao.UpdateAdminRole
+  - name: AdminUserRoleSearch
+    line: 8914
+    line_count: 45
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminUserRoleSearchReq"
+    returns: "resp *proto.AdminUserRoleSearchResp, err error"
+    notes: AdminUserRoleSearch 查询用户角色
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchAdminRoleList
+      - dao.AdminDao.SearchAdminUserRoleByUserId
+  - name: SyncTodayPointVideoList
+    line: 8959
+    line_count: 33
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.SyncTodayPointVideoListReq"
+    returns: "resp *proto.SyncTodayPointVideoListResp, err error"
+    notes: Deprecated
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.PointVideoDao.GetPointVideoConfigList
+  - name: SyncPointVideoList
+    line: 8992
+    line_count: 54
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - day string
+      - "pointVideoConfig *model.PointVideoConfig"
+    returns: "ok bool, err error"
+    notes: SyncPointVideoList 同步点位视频监控文件列表
+    dao_calls:
+      - dao.PointVideoDao.CreatPointVideoRecord
+      - dao.PointVideoDao.GetLatestPointVideoRecord
+    service_calls:
+      - yingshi.YingshiClient
+  - name: AdminPointVideoList
+    line: 9046
+    line_count: 63
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointVideoListReq"
+    returns: "resp *proto.AdminPointVideoListResp, err error"
+    notes: AdminPointVideoList 点位监控视频列表
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceVideoDao.GetDeviceVideoList
+      - dao.PointVideoDao.GetPointVideoList
+  - name: AdminPointVideoConfig
+    line: 9109
+    line_count: 43
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointVideoConfigReq"
+    returns: "resp *proto.AdminPointVideoConfigResp, err error"
+    notes: AdminPointVideoConfig 点位视频监控配置
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PointVideoDao.GetPointVideoConfigListByPointId
+    service_calls:
+      - yingshi.GetAccessToken
+      - yingshi.YingshiClient
+  - name: AdminPointVideoSave
+    line: 9152
+    line_count: 48
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointVideoSaveReq"
+    returns: "resp *proto.AdminPointVideoSaveResp, err error"
+    notes: AdminPointVideoSave 新增点位监控视频
+    logic:
+      - auth_uid
+      - company_scope
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointInfoById
+    service_calls:
+      - alert_notice.AlertNotice
+    cache_calls:
+      - cache.SetNx
+  - name: CreateYingshiVideoTask
+    line: 9200
+    line_count: 56
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - companyId
+      - pointId
+      - videoType
+      - adminId
+      - businessType int32
+      - businessId string
+      - startTime
+      - endTime time.Time
+    returns: "info *model.PointVideoFile, err error"
+    notes: "@endTime 结束时间"
+    logic:
+      - cache_op
+    dao_calls:
+      - dao.PointVideoDao.CreatPointVideoFile
+      - dao.PointVideoDao.GetPointVideoConfig
+      - dao.PointVideoDao.UpdatePointVideoFile
+    service_calls:
+      - yingshi.SaveVideo
+      - yingshi.YingshiClient
+    cache_calls:
+      - cache.AddZSet
+      - cache.YingshiVideoTaskZSetKey
+  - name: AdminEmailTemplateList
+    line: 9256
+    line_count: 67
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminEmailTemplateListReq"
+    returns: "resp *proto.AdminEmailTemplateListResp, err error"
+    notes: AdminEmailTemplateList 邮件模板列表
+    logic:
+      - paginated_list
+    dao_calls:
+      - dao.EmailDao.GetEmailSendLogByTemplateId
+      - dao.EmailDao.GetEmailTemplateList
+  - name: AdminEmailSendLogList
+    line: 9323
+    line_count: 44
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminEmailSendLogListReq"
+    returns: "resp *proto.AdminEmailSendLogListResp, err error"
+    notes: AdminEmailSendLogList 邮件发送记录
+    logic:
+      - paginated_list
+    dao_calls:
+      - dao.EmailDao.GetEmailSendLogList
+      - dao.EmailDao.GetEmailTemplateList
+  - name: AdminEmailTemplateSave
+    line: 9367
+    line_count: 25
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminEmailTemplateSaveReq"
+    returns: "resp *proto.AdminEmailTemplateSaveResp, err error"
+    notes: AdminEmailTemplateSave 保存邮件模板
+    dao_calls:
+      - dao.EmailDao.SaveEmailTemplate
+  - name: AdminEmailTemplateByOrderRefund
+    line: 9392
+    line_count: 63
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - mid
+      - tid
+      - date
+      - amount
+      - orderNo
+      - approvalCode
+      - prn
+      - url string
+    returns: err error
+    notes: AdminEmailTemplateTest 测试邮件模板
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.EmailDao.GetEmailTemplateByCode
+      - dao.EmailDao.SaveEmailSendLog
+    service_calls:
+      - infobip.SendEmailAndBcc
+  - name: AdminEmailTemplateTest
+    line: 9455
+    line_count: 60
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminEmailTemplateTestReq"
+    returns: "resp *proto.AdminEmailTemplateTestResp, err error"
+    notes: AdminEmailTemplateTest 测试邮件模板
+    dao_calls:
+      - dao.EmailDao.GetEmailTemplate
+      - dao.EmailDao.SaveEmailSendLog
+    service_calls:
+      - infobip.SendEmail
+  - name: ApiEmailReport
+    line: 9515
+    line_count: 32
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.ApiEmailReportReq"
+    returns: "resp *proto.ApiEmailReportResp, err error"
+    notes: ApiEmailReport 邮件track上报
+    dao_calls:
+      - dao.EmailDao.GetEmailSendLogByMessageId
+      - dao.EmailDao.SaveEmailSendLog
+  - name: AdminPointSpiceCabinetStatusSave
+    line: 9547
+    line_count: 28
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointSpiceCabinetStatusSaveReq"
+    returns: "resp *proto.AdminPointSpiceCabinetStatusSaveResp, err error"
+    notes: AdminPointSpiceCabinetStatusSave 保存点位调料柜状态
+    logic:
+      - auth_uid
+      - mqtt_device
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.SavePointSpiceCabinetStatus
+    service_calls:
+      - NewService().SendDeviceRefreshMenu
+      - NewService().SendHomePageChangeToDevice
+      - alert_notice.AlertNotice
+    post_process:
+      - goroutine_async
+  - name: AdminAppBannerSave
+    line: 9575
+    line_count: 37
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminAppBannerSaveReq"
+    returns: "*proto.AdminAppBannerSaveResp, error"
+    notes: AdminAppBannerSave APP-banner配置-保存
+    logic:
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.CreateMerchantKeyValue
+      - dao.AdminDao.GetMerchantKeyValueByKey
+      - dao.AdminDao.UpdateMerchantKeyValue
+    cache_calls:
+      - cache.CacheCommonKeyFormat
+      - cache.DelStringByCacheKey
+    post_process:
+      - json_serde
+  - name: AdminAppBannerSearch
+    line: 9612
+    line_count: 11
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminAppBannerSearchReq"
+    returns: "*proto.AdminAppBannerSearchResp, error"
+    notes: AdminAppBannerSearch APP-banner配置-查询
+    dao_calls:
+      - dao.AdminDao.GetMerchantKeyValueByKey
+    post_process:
+      - json_serde
+  - name: AdminEmailSendScheduleList
+    line: 9623
+    line_count: 93
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminEmailSendScheduleListReq"
+    returns: "resp *proto.AdminEmailSendScheduleListResp, err error"
+    notes: AdminEmailSendScheduleList 邮件发送计划列表
+    logic:
+      - paginated_list
+    dao_calls:
+      - dao.EmailDao.GetEmailSendLogByTemplateId
+      - dao.EmailDao.GetEmailSendScheduleList
+      - dao.EmailDao.GetEmailTemplateListByIds
+  - name: AdminEmailTemplateNameList
+    line: 9716
+    line_count: 23
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminEmailTemplateNameListReq"
+    returns: "resp *proto.AdminEmailTemplateNameListResp, err error"
+    notes: AdminEmailTemplateNameList 邮件模板名称列表
+    dao_calls:
+      - dao.EmailDao.GetEmailTemplateNameList
+  - name: AdminEmailSendScheduleSave
+    line: 9739
+    line_count: 44
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminEmailSendScheduleSaveReq"
+    returns: "resp *proto.AdminEmailSendScheduleSaveResp, err error"
+    notes: AdminEmailSendScheduleSave 保存邮件定时发送
+    dao_calls:
+      - dao.EmailDao.SaveEmailSendSchedule
+      - dao.EmailDao.SaveEmailTemplate
+  - name: SendOrderEmail
+    line: 9783
+    line_count: 67
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - code
+      - orderNo string
+      - uid int32
+      - "placeholder []interface{}"
+    returns: err error
+    notes: "@placeholder: 邮件模板变量值，例如:模板变量为 {\"name\": \"%s\", \"age\": \"%s\"}, 则 placeholder = []interface{}{\"张三\", \"20\"}"
+    dao_calls:
+      - dao.EmailDao.GetEmailTemplateByCode
+      - dao.EmailDao.GetUserEmailConfig
+      - dao.EmailDao.SaveEmailSendLog
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - infobip.SendEmail
+  - name: SendPromotionScheduleEmail
+    line: 9850
+    line_count: 95
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "emailSchedule *model.EmailSendSchedule"
+    returns: err error
+    notes: SendPromotionScheduleEmail 发送定时促销邮件
+    dao_calls:
+      - dao.EmailDao.GetEmailTemplate
+      - dao.EmailDao.SaveEmailSendLog
+      - dao.EmailDao.UpdateEmailSendSchedule
+    service_calls:
+      - infobip.SendEmail
+    post_process:
+      - defer_cleanup
+      - json_serde
+  - name: AdminNewsList
+    line: 9945
+    line_count: 37
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminNewsListReq"
+    returns: "resp *proto.AdminNewsListResp, err error"
+    notes: AdminNewsList 获取投资商-品牌动态
+    logic:
+      - paginated_list
+    dao_calls:
+      - dao.AdminDao.GetNewsList
+  - name: AdminNewsSave
+    line: 9982
+    line_count: 30
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminNewsSaveReq"
+    returns: "resp *proto.AdminNewsSaveResp, err error"
+    notes: AdminNewsSave 品牌动态-新增｜编辑
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.AddNews
+      - dao.AdminDao.UpdateNews
+  - name: AdminNewsDelete
+    line: 10012
+    line_count: 13
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminNewsDeleteReq"
+    returns: "resp *proto.AdminNewsDeleteResp, err error"
+    notes: AdminNewsDelete 品牌动态-删除
+    dao_calls:
+      - dao.AdminDao.DeleteNews
+  - name: AdminNewsDeploy
+    line: 10025
+    line_count: 13
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminNewsDeployReq"
+    returns: "resp *proto.AdminNewsDeployResp, err error"
+    notes: AdminNewsDeploy 品牌动态-上架｜下架
+    dao_calls:
+      - dao.AdminDao.DeployNews
+  - name: AdminPointExt
+    line: 10038
+    line_count: 51
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointExtReq"
+    returns: "resp *proto.AdminPointExtResp, err error"
+    notes: AdminPointExt 获取点位扩展信息
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointGtoByPointId
+    post_process:
+      - json_serde
+  - name: AdminPointExtSave
+    line: 10089
+    line_count: 59
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointExtSaveReq"
+    returns: "resp *proto.AdminPointExtSaveResp, err error"
+    notes: AdminPointExtSave 保存点位扩展信息
+    dao_calls:
+      - dao.AdminDao.UpdatePointInfoByMap
+      - dao.PointDao.UpdatePointExtAndConfig
+      - dao.PointDao.UpdatePointGto
+    post_process:
+      - json_serde
+  - name: AdminPointDelete
+    line: 10148
+    line_count: 13
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointDeleteReq"
+    returns: "resp *proto.AdminPointDeleteResp, err error"
+    notes: AdminPointDelete 删除点位
+    dao_calls:
+      - dao.PointDao.DeletePoint
+  - name: AdminBrandList
+    line: 10161
+    line_count: 77
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminBrandListReq"
+    returns: "resp *proto.AdminBrandListResp, err error"
+    notes: AdminBrandList 商户信息-品牌管理-获取品牌列表
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.GetAdminUserBrandList
+      - dao.BrandDao.GetBrandCommodityNumList
+      - dao.BrandDao.GetBrandList
+  - name: AdminBrandSave
+    line: 10238
+    line_count: 54
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminBrandSaveReq"
+    returns: "resp *proto.AdminBrandSaveResp, err error"
+    notes: "AdminBrandSave 商户信息-品牌管理-新增|编辑品牌"
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.GetAdminUserBrand
+      - dao.AdminDao.SaveAdminUserBrand
+      - dao.BrandDao.SaveBrand
+  - name: AdminBrandDelete
+    line: 10292
+    line_count: 13
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminBrandDeleteReq"
+    returns: "resp *proto.AdminBrandDeleteResp, err error"
+    notes: AdminBrandDelete 商户信息-品牌管理-删除品牌
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.BrandDao.DeleteBrand
+  - name: AdminPointSaleDataLog
+    line: 10305
+    line_count: 68
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointSaleDataLogReq"
+    returns: "resp *proto.AdminPointSaleDataLogResp, err error"
+    notes: AdminPointSaleDataLog 获取点位销售实时数据
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.PointDataLogDao.GetPointSaleDataLogList
+  - name: AdminPointShutdownDataLog
+    line: 10373
+    line_count: 49
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointShutdownDataLogReq"
+    returns: "resp *proto.AdminPointShutdownDataLogResp, err error"
+    notes: AdminPointShutdownDataLog 获取点位停业明细记录
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.PointDataLogDao.GetPointShutdownDataLogList
+  - name: AdminPointAbnormalOrderDataLog
+    line: 10422
+    line_count: 54
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointAbnormalOrderDataLogReq"
+    returns: "resp *proto.AdminPointAbnormalOrderDataLogResp, err error"
+    notes: AdminPointAbnormalOrderDataLog 获取点位异常订单记录
+    logic:
+      - paginated_list
+      - company_scope
+      - refund_logic
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.PointDataLogDao.GetPointAbnormalOrderDataLogList
+  - name: AdminLarkLogin
+    line: 10476
+    line_count: 40
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminLarkLoginReq"
+    returns: "resp *proto.AdminUserLoginResp, err error"
+    notes: AdminLarkLogin Lark扫码登录
+    logic:
+      - lark_integration
+    dao_calls:
+      - dao.AdminDao.GetAdminUserByOpenId
+      - dao.LogDao.InsertLogAdminOperation
+    service_calls:
+      - lark.Lark
+    post_process:
+      - goroutine_async
+  - name: AdminLarkUserList
+    line: 10516
+    line_count: 27
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminLarkUserListReq"
+    returns: "resp *proto.AdminLarkUserListResp, err error"
+    notes: AdminLarkUserList 获取Lark用户列表
+    dao_calls:
+      - dao.AdminDao.GetAllLarkUserList
+  - name: AdminLarkUserSync
+    line: 10543
+    line_count: 106
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminLarkUserSyncReq"
+    returns: "resp *proto.AdminLarkUserSyncResp, err error"
+    notes: AdminLarkUserSync 同步Lark用户列表
+    logic:
+      - lark_integration
+    dao_calls:
+      - dao.AdminDao.CreateLarkDepartment
+      - dao.AdminDao.CreateLarkUser
+      - dao.AdminDao.GetLarkDepartmentMap
+      - dao.AdminDao.GetLarkUserMap
+      - dao.LarkUser.GetLarkUserMap
+    service_calls:
+      - lark.GetDepartmentList
+      - lark.GetDepartmentUserList
+      - lark.Lark
+    post_process:
+      - defer_cleanup
+      - concurrent
+  - name: transformLarkUser
+    line: 10649
+    line_count: 28
+    params:
+      - departmentId string
+      - "user *larkcontact.User"
+    returns: "larkUser *model.LarkUser"
+    notes: 转换lark用户信息
+  - name: AdminCKInventoryMonitor
+    line: 10677
+    line_count: 113
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCKInventoryMonitorReq"
+    returns: "resp *proto.AdminCKInventoryMonitorResp, err error"
+    notes: AdminCKInventoryMonitor 央厨库存监控
+    logic:
+      - paginated_list
+    dao_calls:
+      - dao.CentralKitchenDao.GetCentralKitchenInventorySnapshot
+      - dao.CentralKitchenDao.GetCentralKitchenProductionList
+      - dao.CentralKitchenDao.GetTodayCentralKitchenInventorySnapshot
+      - dao.Commodity.GetAllCommodity
+    post_process:
+      - sort
+  - name: AdminCarPickingMonitor
+    line: 10790
+    line_count: 108
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCarPickingMonitorReq"
+    returns: "resp *proto.AdminCarPickingMonitorResp, err error"
+    notes: AdminCarPickingMonitor 车辆分拣单监控
+    dao_calls:
+      - dao.CentralKitchenDao.GetCentralKitchenPickingTaskListByCarId
+      - dao.CentralKitchenDao.GetCentralKitchenProductionList
+      - dao.CentralKitchenDao.GetCentralKitchenTaskLogList
+      - dao.Commodity.GetAllCommodity
+      - dao.FenJianCarDao.GetCentralKitchenCarById
+    post_process:
+      - json_serde
+  - name: AdminPointOpenStateUpdate
+    line: 10898
+    line_count: 93
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointOpenStateUpdateReq"
+    returns: "resp *proto.AdminPointOpenStateUpdateResp, err error"
+    notes: AdminPointOpenStateUpdate 更新点位开业状态
+    logic:
+      - auth_uid
+      - lark_integration
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.UpdatePointInfo
+      - dao.AdminDao.UpdatePointInfoByMap
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.CreatePointHandleLog
+      - dao.PointDao.GetPointHandleLogList
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.UpdatePointHandleLog
+    service_calls:
+      - lark.AlertNoticeDevelop
+      - lark.Lark
+    env_branches:
+      - service_env_check
+  - name: HandlePointClose
+    line: 10991
+    line_count: 135
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - pointId int32
+    returns: err error
+    notes: HandlePointClose 关店操作
+    logic:
+      - lark_integration
+    dao_calls:
+      - dao.AdminDao.GetInvestorPointListByPointId
+      - dao.AdminDao.UpdateInvestorPointById
+      - dao.AdminDao.UpdatePointInfo
+      - dao.AdminDao.UpdatePointInfoByMap
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.FindInventoryShelfListByPoint
+      - dao.Inventory.GetDevicePackageInfo
+      - dao.Inventory.GetPointInventoryListByPointId
+      - dao.Inventory.UpdateInventoryDevicePacking
+      - dao.Inventory.UpdateInventoryPointByPointId
+      - dao.Inventory.UpdateInventoryShelfByPointId
+    service_calls:
+      - Tallyman.TallymanCommodityDispose
+      - Tallyman.TallymanPointInfo
+      - lark.AlertNoticeDevelop
+    post_process:
+      - goroutine_async
+      - defer_cleanup
+  - name: AdminCommodityPointBind
+    line: 11126
+    line_count: 40
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCommodityPointBindReq"
+    returns: "resp *proto.AdminCommodityPointBindResp, err error"
+    notes: AdminCommodityPointBind 激活商品-商品绑定到点位(普通菜单)
+    dao_calls:
+      - dao.Commodity.GetById
+      - dao.PointDao.SearchPointListByPointIds
+  - name: AdminCommodityMenuBind
+    line: 11166
+    line_count: 21
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCommodityMenuBindReq"
+    returns: "resp *proto.AdminCommodityMenuBindResp, err error"
+    notes: AdminCommodityMenuBind 激活商品-商品绑定到菜单
+    logic:
+      - lark_integration
+    service_calls:
+      - lark.AlertNoticeDevelop
+  - name: adminMenuCommodityBatchSave
+    line: 11187
+    line_count: 220
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - commodityId
+      - customPrice
+      - enableCustomPrice int32
+      - "menuIds []int32"
+      - showSource string
+      - menuCategoryId int32
+      - description string
+    returns: "failedMenuIds []int32, err error"
+    notes: adminMenuCommodityBatchSave 菜品批量绑定菜单
+    logic:
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.GetMenuPriceStrategyByMenuIds
+      - dao.AdminDao.GetMenuRestrictionListByMenuIds
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.BrandDao.GetBrandListByIds
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommoditySpicesList
+      - dao.Commodity.GetMenuCommodityMap
+      - dao.Commodity.GetMenuInfoMap
+      - dao.Commodity.SaveMenuCommodity
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.DeviceDao.GetDeviceShelfTypes
+    cache_calls:
+      - cache.SetNxLockWithExpire
+  - name: AdminCommodityMenuUnbind
+    line: 11407
+    line_count: 76
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCommodityMenuUnbindReq"
+    returns: "resp *proto.AdminCommodityMenuUnbindResp, err error"
+    notes: 盒菜（包括搭配的调料），调料，甜品，饮料，套餐
+    logic:
+      - lark_integration
+    dao_calls:
+      - dao.Commodity.GetById
+      - dao.Commodity.GetCommoditySpicesList
+      - dao.Commodity.GetCommoditySpicesListBySpicesIds
+      - dao.Commodity.GetMenuInfoMap
+      - dao.Commodity.UnbindMenuCommodity
+      - dao.Inventory.IsCommodityBindShelfWithAmount
+    service_calls:
+      - lark.AlertNoticeDevelop
+  - name: AdminPriceStrategySave
+    line: 11483
+    line_count: 22
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPriceStrategySaveReq"
+    returns: "resp *proto.AdminPriceStrategySaveResp, err error"
+    notes: AdminPriceStrategySave 添加菜单价格策略
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SavePriceStrategy
+  - name: AdminPriceStrategyDelete
+    line: 11505
+    line_count: 14
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPriceStrategyDeleteReq"
+    returns: "resp *proto.AdminPriceStrategyDeleteResp, err error"
+    notes: AdminPriceStrategyDelete 删除菜单价格策略
+    dao_calls:
+      - dao.AdminDao.DeletePriceStrategy
+  - name: AdminPriceStrategyList
+    line: 11519
+    line_count: 93
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPriceStrategyListReq"
+    returns: "resp *proto.AdminPriceStrategyListResp, err error"
+    notes: AdminPriceStrategyList 获取菜单价格策略列表
+    logic:
+      - paginated_list
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.GetMenuIdsByPriceStrategyIds
+      - dao.AdminDao.GetPriceStrategyList
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.Commodity.GetMenuInfoMap
+  - name: AdminMenuCommodityList
+    line: 11612
+    line_count: 402
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminMenuCommodityListReq"
+    returns: "resp *proto.AdminMenuCommodityListResp, err error"
+    notes: AdminMenuCommodityList 获取菜单商品列表
+    logic:
+      - company_scope
+      - time_format
+      - struct_copy
+    dao_calls:
+      - dao.AdminDao.GetMenuPriceStrategyList
+      - dao.AdminDao.GetMenuRestrictionList
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.Commodity.BatchGetCommodityMealInfoMap
+      - dao.Commodity.GetAllCommodityMapByCompanyId
+      - dao.Commodity.GetAllMenuCategoryMap
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetCommoditySpicesListBycommodityIds
+      - dao.Commodity.GetMenuCommodityList
+      - dao.Commodity.GetMenuInfo
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.DeviceDao.GetDeviceShelfTypes
+      - dao.Inventory.GetPointShelfStockListByPointId
+      - dao.TakeawayDao.GetTakeawayByPointId
+    post_process:
+      - sort
+  - name: CanActiveMenuCommodity
+    line: 12014
+    line_count: 183
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "commodity *model.Commodity"
+      - "deviceInfo *model.AiDevice"
+      - "brandInfo *model.Brand"
+      - "pointInfo *model.Point"
+      - "menuRestriction *proto.AdminMenuRestrictionListData"
+      - "menuCommodity *model.MenuCommodity"
+      - "deviceShelfTypes []int32"
+      - commodityPrice int32
+    returns: canActive int32
+    notes: CanActiveMenuCommodity 判断商品是否可激活
+    dao_calls:
+      - dao.Commodity.GetCommodityExtendByCommodityId
+  - name: AdminMenuSave
+    line: 12197
+    line_count: 25
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminMenuSaveReq"
+    returns: "resp *proto.AdminMenuSaveResp, err error"
+    notes: AdminMenuSave 保存菜单
+    dao_calls:
+      - dao.Commodity.UpdateMenuInfo
+  - name: AdminMenuPriceStrategyBind
+    line: 12222
+    line_count: 25
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminMenuPriceStrategyBindReq"
+    returns: "resp *proto.AdminMenuPriceStrategyBindResp, err error"
+    notes: AdminMenuPriceStrategyBind 菜单绑定价格策略
+    logic:
+      - lark_integration
+    dao_calls:
+      - dao.AdminDao.BindMenuPriceStrategy
+      - dao.AdminDao.DeleteMenuPriceStrategy
+    service_calls:
+      - lark.AlertNoticeDevelop
+  - name: AdminCommodityMenuList
+    line: 12247
+    line_count: 215
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCommodityMenuListReq"
+    returns: "*proto.AdminCommodityMenuListResp, error"
+    notes: AdminCommodityMenuList 获取商品的菜单列表
+    logic:
+      - time_format
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestorByIdList
+      - dao.AdminDao.GetMenuPriceStrategyListByMenuIds
+      - dao.AdminDao.GetMenuRestrictionListByMenuIds
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.BrandDao.GetBrandById
+      - dao.Commodity.GetAdminMenuListByCommodityId
+      - dao.Commodity.GetById
+      - dao.Commodity.GetMenuCommodityByMenuIds
+      - dao.Commodity.GetMenuCommodityNumByMenuIds
+      - dao.DeviceDao.GetDeviceAllHasPoint
+      - dao.DeviceDao.GetDeviceShelfTypes
+      - dao.PointDao.GetPointExtMapInfo
+    post_process:
+      - sort
+  - name: AdminMenuCommodityActiveList
+    line: 12462
+    line_count: 35
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminMenuCommodityActiveListReq"
+    returns: "*proto.AdminMenuCommodityActiveListResp, error"
+    notes: AdminMenuCommodityActiveList 获取菜单激活的商品列表
+    logic:
+      - paginated_list
+    dao_calls:
+      - dao.Commodity.GetMenuCommodityActiveList
+  - name: AdminCommodityShelfTypeList
+    line: 12497
+    line_count: 44
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCommodityShelfTypeListReq"
+    returns: "*proto.AdminCommodityShelfTypeListResp, error"
+    notes: AdminCommodityShelfTypeList 获取商品规格列表
+    dao_calls:
+      - dao.Commodity.GetCommodityShelfTypeConf
+  - name: AdminCommodityShelfTypeConfig
+    line: 12541
+    line_count: 15
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminCommodityShelfTypeConfigReq"
+    returns: "*proto.AdminCommodityShelfTypeConfigResp, error"
+    notes: AdminCommodityShelfTypeConfig 获取商品上架类型配置（原始 JSON 字符串，含 commodity_type/name/name_en/shelf_type_list 等）
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+  - name: LarkMenuPriceStrategyList
+    line: 12556
+    line_count: 31
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.LarkMenuPriceStrategyListReq"
+    returns: "resp *proto.LarkMenuPriceStrategyListResp, err error"
+    notes: LarkMenuPriceStrategyList 获取菜单价格策略
+    dao_calls:
+      - dao.AdminDao.GetPriceStrategyListByCommodityType
+  - name: AdminBrandUserList
+    line: 12587
+    line_count: 37
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminBrandUserListReq"
+    returns: "*proto.AdminBrandUserListResp, error"
+    notes: AdminBrandUserList 获取品牌商列表
+    logic:
+      - paginated_list
+      - time_format
+    dao_calls:
+      - dao.AdminDao.GetBrandUserList
+  - name: AdminPointShowInvestor
+    line: 12624
+    line_count: 35
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointShowInvestorReq"
+    returns: "*proto.AdminPointShowInvestorResp, error"
+    notes: "AdminPointShowInvestor 点位加入|移除推荐"
+    logic:
+      - auth_uid
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.UpdatePointInfoByMap
+      - dao.LarkDao.GetSelectablePointDetail
+  - name: AdminPointBaseInfo
+    line: 12659
+    line_count: 136
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointBaseInfoReq"
+    returns: "*proto.AdminPointBaseInfoResp, error"
+    notes: AdminPointBaseInfo 运营后台-点位详情-基础信息
+    dao_calls:
+      - dao.ActivityDao.GetActivityReparationById
+      - dao.AdminDao.GetMenuByMenuId
+      - dao.AdminDao.GetPointBusinessTimeByPointId
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.PointDao.GetLastPointHandleLog
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointImageMap
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.SearchPointBookedTime
+    post_process:
+      - json_serde
+  - name: AdminPointDeviceInfo
+    line: 12795
+    line_count: 105
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointDeviceInfoReq"
+    returns: "*proto.AdminPointDeviceInfoResp, error"
+    notes: AdminPointDeviceInfo 运营后台-点位详情-设备信息
+    logic:
+      - cache_op
+      - time_format
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetAddDeviceExtInfo
+      - dao.DeviceDao.GetDeviceContainerByDeviceId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.TagDao.GetTagListByDeviceId
+      - dao.TmpDao.GetTmpById
+    cache_calls:
+      - cache.GetDevicePayLastActiveTime
+      - cache.RedisCli
+  - name: AdminPointRestockInfo
+    line: 12900
+    line_count: 165
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointRestockInfoReq"
+    returns: "*proto.AdminPointRestockInfoResp, error"
+    notes: AdminPointRestockInfo 运营后台-点位详情-补货信息
+    logic:
+      - time_format
+    dao_calls:
+      - dao.BIDao.GetDeliveryPointRestrictionsByPointId
+      - dao.BIDao.GetPointFullRestockOrderList
+      - dao.BIDao.GetPointHolidayList
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointHandleLogList
+      - dao.PointDao.GetPointPassportTallymanList
+      - dao.PointDao.GetPointRestockRoadmap
+      - dao.TallymanDao.GetPointsLastShelfTime
+    service_calls:
+      - delivery.GetPointRestockTime
+    post_process:
+      - sort
+      - json_serde
+    env_branches:
+      - prd-usa
+      - service_env_check
+  - name: AdminPointRestockInfoSave
+    line: 13065
+    line_count: 106
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointRestockInfoSaveReq"
+    returns: "*proto.AdminPointRestockInfoSaveResp, error"
+    notes: AdminPointRestockInfoSave 运营后台-点位详情-补货信息编辑
+    dao_calls:
+      - dao.BIDao.UpdateDeliveryPointRestrictionsDetail
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.SavePointExtInfo
+      - dao.PointDao.SavePointRestockRoadmap
+      - dao.PointDao.UpdatePointPassportTallyman
+  - name: AdminPointFinanceInfo
+    line: 13171
+    line_count: 44
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointFinanceInfoReq"
+    returns: "*proto.AdminPointFinanceInfoResp, error"
+    notes: AdminPointFinanceInfo 运营后台-点位详情-财务信息
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointGtoByPointId
+    post_process:
+      - json_serde
+  - name: AdminPointLarkApprovalInfo
+    line: 13215
+    line_count: 30
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointLarkApprovalInfoReq"
+    returns: "*proto.AdminPointLarkApprovalInfoResp, error"
+    notes: AdminPointLarkApprovalInfo 运营后台-点位详情-Lark审批信息
+    logic:
+      - time_format
+      - struct_copy
+    dao_calls:
+      - dao.LarkDao.GetSelectablePointDetail
+    post_process:
+      - json_serde
+  - name: AdminDriverList
+    line: 13245
+    line_count: 26
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDriverListReq"
+    returns: "*proto.AdminDriverListResp, error"
+    notes: AdminDriverList 运营后台-获取司机列表
+    dao_calls:
+      - dao.CentralKitchenDao.GetTallymanByDriverSchedule
+  - name: AdminPointDeviceInfoSave
+    line: 13271
+    line_count: 193
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointDeviceInfoSaveReq"
+    returns: "*proto.AdminPointDeviceInfoSaveResp, error"
+    notes: AdminPointDeviceInfoSave 运营后台-点位详情-设备信息编辑
+    logic:
+      - company_scope
+      - cache_op
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.AdminDao.UpdatePointInfo
+      - dao.AdminDao.UpdatePointInfoByMap
+      - dao.DeviceDao.ClearDevicePoint
+      - dao.DeviceDao.GetAddDeviceExtInfo
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDeviceListByPointId
+      - dao.DeviceDao.UpdateDevice
+      - dao.DeviceDao.UpdateDeviceExt
+      - dao.DeviceDao.UpdateDevicePointId
+      - dao.Inventory.GetInventoryShelfByDeviceIds
+      - dao.PointDao.DeletePointAlarmByDeviceIds
+      - dao.TagDao.UpdateDeviceTag
+    service_calls:
+      - NewService().SendReferHomePageToDeviceNew
+    cache_calls:
+      - cache.DelStringByCacheKey
+      - cache.GetMenuCookMap
+    post_process:
+      - goroutine_async
+  - name: createPointMenu
+    line: 13464
+    line_count: 102
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "pointInfo *model.Point"
+      - "deviceInfo *model.AiDevice"
+      - "pointSalesRestrictions []int32"
+    returns: "menuId int32, err error"
+    notes: "pointSalesRestrictions 点位销售限制 0:不限制 1:限制饮料销售 2:限制甜品销售 3:其他"
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestorById
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.Commodity.CreateMenu
+      - dao.Commodity.GetAllCommodityMapByCompanyId
+      - dao.DeviceDao.GetDeviceShelfTypes
+  - name: AdminPointMergeChildDelete
+    line: 13566
+    line_count: 25
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointMergeChildDeleteReq"
+    returns: "*proto.AdminPointMergeChildDeleteResp, error"
+    notes: AdminPointMergeChildDelete 运营后台-点位详情-解除子点位 pointMergeChildDelete
+    dao_calls:
+      - dao.PointDao.GetPointInfoById
+      - dao.PointDao.UpdatePointInfoById
+  - name: AdminPointListByTmpId
+    line: 13591
+    line_count: 64
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminPointListByTmpIdReq"
+    returns: "resp *proto.AdminPointListByTmpIdResp, err error"
+    notes: AdminPointListByTmpId 运营后台-获取使用模板的点位列表
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.GetDeviceListByDrinkTmpId
+      - dao.DeviceDao.GetDeviceListByTmpId
+      - dao.TmpDao.GetTmpById
+  - name: AdminSyncTmpToDevice
+    line: 13655
+    line_count: 197
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminSyncTmpToDeviceReq"
+    returns: "resp *proto.AdminSyncTmpToDeviceResp, err error"
+    notes: 只能修改货道容量和货道规格
+    logic:
+      - auth_uid
+      - company_scope
+      - lark_integration
+    dao_calls:
+      - dao.AdminDao.SearchAdminUserByUserId
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.GetAllDeviceContainerMap
+      - dao.DeviceDao.GetContainerShelfByContainerIds
+      - dao.DeviceDao.GetDeviceListByDrinkTmpId
+      - dao.Inventory.GetCabinetInventoryShelfListMap
+      - dao.TmpDao.GetAllShelfByContainerId
+      - dao.TmpDao.GetTmpById
+      - dao.TmpDao.SyncTmpToDevice
+    service_calls:
+      - lark.AlertNoticeDevelop
+    post_process:
+      - goroutine_async
+  - name: AdminTagList
+    line: 13852
+    line_count: 33
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminTagListReq"
+    returns: "resp *proto.AdminTagListResp, err error"
+    notes: AdminTagList 获取标签列表
+    logic:
+      - paginated_list
+      - time_format
+    dao_calls:
+      - dao.TagDao.GetTagList
+  - name: AdminTagSave
+    line: 13885
+    line_count: 19
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminTagSaveReq"
+    returns: "resp *proto.AdminTagSaveResp, err error"
+    notes: AdminTagSave 新增标签
+    dao_calls:
+      - dao.TagDao.CreateTag
+  - name: AdminDeviceTagSave
+    line: 13904
+    line_count: 13
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminDeviceTagSaveReq"
+    returns: "resp *proto.AdminDeviceTagSaveResp, err error"
+    notes: AdminDeviceTagSave 新增｜编辑设备标签
+    dao_calls:
+      - dao.TagDao.UpdateDeviceTag
+  - name: SyncCustomerServiceVideoWithDate
+    line: 13917
+    line_count: 37
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - startDate
+      - endDate string
+    returns: "totalTickets int32, processedOrders int32, queuedVideos int32, err error"
+    notes: SyncCustomerServiceVideoWithDate 同步客服工单需要录制的视频至队列（支持日期范围）
+    service_calls:
+      - alert_notice.AlertNotice
+      - zendesk.InitClient
+      - zendesk.ZendeskClient
+    env_branches:
+      - prd-usa
+      - service_env_check
+  - name: YingshiVideoTaskCustomerServiceAPI
+    line: 13954
+    line_count: 10
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+    returns: "processedCount int32, failedCount int32, err error"
+    notes: YingshiVideoTaskCustomerServiceAPI 自动录制客服工单视频（API版本）
+    env_branches:
+      - prd-usa
+      - service_env_check
+  - name: BackfillCustomerServiceVideoAPI
+    line: 13964
+    line_count: 10
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - startDate
+      - endDate string
+    returns: "totalTickets int32, videosFound int32, larkInserted int32, larkFailed int32, err error"
+    notes: BackfillCustomerServiceVideoAPI 补录客服工单视频到Lark表格（API版本）
+    env_branches:
+      - prd-usa
+      - service_env_check
+  - name: UpdateCustomerServiceVideoUrlsAPI
+    line: 13974
+    line_count: 10
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+    returns: "completedCount int32, retryCount int32, expiredCount int32, err error"
+    notes: UpdateCustomerServiceVideoUrlsAPI 定期检查视频处理状态并更新Lark表格（API版本）
+    env_branches:
+      - prd-usa
+      - service_env_check
+  - name: LarkPointTypeList
+    line: 13984
+    line_count: 40
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.LarkPointTypeListReq"
+    returns: "resp *proto.LarkPointTypeListResp, err error"
+    notes: LarkPointTypeList 获取点位类型列表
+    dao_calls:
+      - dao.SysDictDao.GetSysDictList
+    post_process:
+      - sort
+  - name: AdminMenuRestrictionList
+    line: 14024
+    line_count: 59
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminMenuRestrictionListReq"
+    returns: "resp *proto.AdminMenuRestrictionListResp, err error"
+    notes: AdminMenuRestrictionList 获取菜单销售限制列表
+    dao_calls:
+      - dao.AdminDao.GetMenuRestrictionList
+      - dao.Commodity.GetByIds
+    post_process:
+      - json_serde
+  - name: GetMenuRestriction
+    line: 14083
+    line_count: 42
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "restrictionList []*model.MenuRestriction"
+    returns: "*proto.AdminMenuRestrictionListData"
+    notes: getMenuRestriction 获取菜单销售限制
+    post_process:
+      - json_serde
+  - name: getActiveFailCommodityList
+    line: 14125
+    line_count: 77
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - menuId int32
+    returns: "[]*proto.AdminMenuRestrictionCommodityItem"
+    notes: "getFailCommodityList 获取取消|重新激活失败的商品列表"
+    logic:
+      - company_scope
+    dao_calls:
+      - dao.AdminDao.GetMenuRestrictionList
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BrandDao.GetAllBrandListMap
+      - dao.Commodity.GetAllCommodityMapByCompanyId
+      - dao.Commodity.GetMenuCommodityList
+      - dao.Commodity.GetMenuInfo
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.DeviceDao.GetDeviceShelfTypes
+      - dao.Inventory.GetDeviceShelfCommodityStock
+    post_process:
+      - sort
+  - name: AdminMenuRestrictionSave
+    line: 14202
+    line_count: 88
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminMenuRestrictionSaveReq"
+    returns: "resp *proto.AdminMenuRestrictionSaveResp, err error"
+    notes: AdminMenuRestrictionSave 新增｜编辑菜单销售限制
+    dao_calls:
+      - dao.AdminDao.SaveMenuRestriction
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetMenuInfo
+      - dao.DeviceDao.GetDeviceInfoByPointId
+  - name: AdminInvestorCompensationList
+    line: 14290
+    line_count: 119
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminInvestorCompensationListReq"
+    returns: "resp *proto.AdminInvestorCompensationListResp, err error"
+    notes: AdminInvestorCompensationList 加盟商赔付看板-点位汇总列表
+    logic:
+      - paginated_list
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestorByIdList
+      - dao.AdminDao.GetInvestorsByKey
+      - dao.PointDao.GetPointsByKey
+      - dao.PointDao.SearchPointListByIds
+      - dao.ReportPointDao.GetCompensationListWithPagination
+      - dao.ReportPointDao.GetMonthConfigBatch
+  - name: AdminInvestorCompensationHourlyDetails
+    line: 14409
+    line_count: 97
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminInvestorCompensationHourlyDetailsReq"
+    returns: "resp *proto.AdminInvestorCompensationHourlyDetailsResp, err error"
+    notes: AdminInvestorCompensationHourlyDetails 加盟商赔付看板-24小时详情
+    dao_calls:
+      - dao.AdminDao.GetAdminUserInvestor
+      - dao.PointDao.GetPointInfoById
+      - dao.ReportPointDao.GetMonthDayReports
+      - dao.ReportPointDao.GetMonthHourReports
+  - name: AdminInvestorCompensationExport
+    line: 14506
+    line_count: 44
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminInvestorCompensationListReq"
+    returns: "*proto.AdminInvestorCompensationExportResp, error"
+    notes: AdminInvestorCompensationExport 加盟商赔付看板-导出
+  - name: AdminGetWavePowerParameter
+    line: 14550
+    line_count: 13
+    receiver: "*AdminService"
+    params:
+      - "ctx *qms.Context"
+      - "req *proto.AdminGetWavePowerParameterReq"
+    returns: "*proto.AdminGetWavePowerParameterResp, error"
+    notes: AdminGetWavePowerParameter 查询设备微波功率参数
+    logic:
+      - cache_op
+    cache_calls:
+      - cache.GetDeviceWavePowerParameter

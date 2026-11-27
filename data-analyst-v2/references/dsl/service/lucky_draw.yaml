@@ -1,0 +1,344 @@
+source_file: lucky_draw.go
+line_count: 1741
+method_count: 15
+methods:
+  - name: getUserLuckyDrawSegment
+    line: 36
+    end_line: 111
+    line_count: 76
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, uid int64"
+    returns: "luckydraw.Segment"
+    logic:
+      - user_segmentation_rules
+      - time_window_calculation
+    dao_calls:
+      - dao.OrderDao.GetUserAppOrderCount
+      - dao.OrderDao.GetUserAppOrderWithBoxRecent
+      - dao.UserDao.GetUserPayNum
+    service_calls: []
+    post_process: []
+    notes: "用户分群：Kiosk→App新用户(totalHistory>0,appTotal=0)、首单(appTotal≤1)、流失风险(14天无订单)、高频(7天≥2单)、低频(7-14天有单)"
+
+  - name: AppMemberLuckyDraw
+    line: 114
+    end_line: 335
+    line_count: 222
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AppMemberLuckyDrawReq"
+    returns: "(*proto.AppMemberLuckyDrawResp, error)"
+    logic:
+      - concurrency_lock_3s
+      - optimistic_lock_claim
+      - daily_limit_check
+      - max_cost_check
+      - prize_dispatch_points_or_ticket
+    dao_calls:
+      - cache.GetLockWithExpire
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.ClaimLuckyDrawRecord
+      - dao.LuckyDrawDao.GetDrawnPrizeCountMap
+      - dao.LuckyDrawDao.GetTodayDrawnUserCount
+      - dao.LuckyDrawDao.GetUserTodayDrawCount
+      - dao.LuckyDrawDao.GetUserUndrawCount
+      - dao.LuckyDrawDao.GetUserUndrawRecord
+      - dao.LuckyDrawDao.UpdateLuckyDrawPrizeInfo
+      - dao.MemberDao.UserAddScore
+      - dao.TicketDao.CreateTicketUserFromConfig
+      - dao.TicketDao.GetTicketConfById
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - LuckyDraw.getUserLuckyDrawSegment
+      - luckydraw.Draw
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "用户主动抽奖。Redis并发锁3s→乐观锁占位→引擎抽奖→奖品发放（积分/优惠券）。超当日总人数限或成本限则降级为1积分"
+
+  - name: AppMemberLuckyDrawLeftTimes
+    line: 338
+    end_line: 393
+    line_count: 56
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AppMemberLuckyDrawLeftTimesReq"
+    returns: "(*proto.AppMemberLuckyDrawLeftTimesResp, error)"
+    logic: []
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.GetUserDrawCountByDateMap
+      - dao.LuckyDrawDao.GetUserDrawnCount
+      - dao.LuckyDrawDao.GetUserUndrawCount
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: "获取用户抽奖剩余次数、已抽次数、每日上限、今日可获得次数"
+
+  - name: RefreshUserDrawRecords
+    line: 397
+    end_line: 435
+    line_count: 39
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, uid int64"
+    returns: ""
+    logic:
+      - recover_panic
+      - process_yesterday_and_today
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - LuckyDraw.checkAndCreateOrderDrawRecords
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "支付成功后异步刷新用户抽奖次数，处理昨日和今日订单"
+
+  - name: checkAndCreateOrderDrawRecords
+    line: 439
+    end_line: 607
+    line_count: 169
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, uid int64, phone string, date string, lkCfg *luckydraw.AdminDrawConfig"
+    returns: "error"
+    logic:
+      - daily_limit_check
+      - point_filter
+      - app_version_filter
+      - multi_loop_5
+    dao_calls:
+      - dao.LuckyDrawDao.CreateLuckyDrawRecord
+      - dao.LuckyDrawDao.GetUserDrawCountByDateMap
+      - dao.LuckyDrawDao.GetUserOrderDrawRecordMap
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetUserAppNonMemberOrders
+      - dao.OrderDao.GetUserKioskBoxOrders
+    service_calls:
+      - LuckyDraw.getUserLuckyDrawSegment
+    post_process: []
+    notes: "检查指定日期订单并创建可抽奖记录。App订单排除购买会员，Kiosk订单需含盒菜。支持limit_point/limit_app_version过滤"
+
+  - name: CreateDrawRecordForKioskPhoneSet
+    line: 611
+    end_line: 736
+    line_count: 126
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, uid int64, phone string, orderNo string"
+    returns: ""
+    logic:
+      - recover_panic
+      - multi_validation
+      - daily_limit_check
+      - point_filter
+      - version_filter
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.CreateLuckyDrawRecord
+      - dao.LuckyDrawDao.GetUserDrawCountByDateMap
+      - dao.LuckyDrawDao.GetUserOrderDrawRecordMap
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.SearchOrderExt
+    service_calls:
+      - LuckyDraw.getUserLuckyDrawSegment
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "Kiosk订单设置手机号后创建抽奖记录。仅匿名Kiosk盒菜订单，支付后24h内有效"
+
+  - name: AppMemberLuckyDrawHistory
+    line: 739
+    end_line: 826
+    line_count: 88
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AppMemberLuckyDrawHistoryReq"
+    returns: "(*proto.AppMemberLuckyDrawHistoryResp, error)"
+    logic:
+      - pagination
+    dao_calls:
+      - dao.LuckyDrawDao.GetUserLuckyDrawHistory
+      - dao.TicketDao.GetTicketConfMapByIds
+    service_calls: []
+    post_process: []
+    notes: "用户抽奖历史记录（含券有效期、最低消费）"
+
+  - name: buildLuckyDrawPrizeList
+    line: 829
+    end_line: 877
+    line_count: 49
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, lkCfg *luckydraw.AdminDrawConfig"
+    returns: "([]*proto.AppMemberLuckyDrawPrizeItem, error)"
+    logic: []
+    dao_calls:
+      - dao.TicketDao.GetTicketConfMapByIds
+    service_calls: []
+    post_process: []
+    notes: "根据抽奖配置构建奖项列表"
+
+  - name: AppMemberLuckyDrawPrizeList
+    line: 880
+    end_line: 889
+    line_count: 10
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AppMemberLuckyDrawPrizeListReq"
+    returns: "(*proto.AppMemberLuckyDrawPrizeListResp, error)"
+    logic: []
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+    service_calls:
+      - LuckyDraw.buildLuckyDrawPrizeList
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "奖项列表接口"
+
+  - name: AdminLuckyDrawOverview
+    line: 893
+    end_line: 962
+    line_count: 70
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AdminLuckyDrawOverviewReq"
+    returns: "(*proto.AdminLuckyDrawOverviewResp, error)"
+    logic:
+      - date_range_handling
+      - budget_calculation
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.GetDrawnPrizeCountMap
+      - dao.LuckyDrawDao.GetOverviewStats
+    service_calls:
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "抽奖活动运营Overview：订单数/抽奖人数/Kiosk转化率/人均次数/当日预算消耗"
+
+  - name: AdminLuckyDrawCostStats
+    line: 966
+    end_line: 1044
+    line_count: 79
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AdminLuckyDrawCostStatsReq"
+    returns: "(*proto.AdminLuckyDrawCostStatsResp, error)"
+    logic:
+      - period_type_handling
+      - date_range_validation
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.GetLuckyDrawScoreRedemptionByPeriod
+      - dao.LuckyDrawDao.GetLuckyDrawTicketUsedAmountByPeriodExcludeOverLimit
+    service_calls:
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "抽奖已核销成本折线图（日/周/月），券核销+积分核销成本"
+
+  - name: AdminLuckyDrawPrizeDispatchMonitoring
+    line: 1047
+    end_line: 1117
+    line_count: 71
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AdminLuckyDrawPrizeDispatchMonitoringReq"
+    returns: "(*proto.AdminLuckyDrawPrizeDispatchMonitoringResp, error)"
+    logic:
+      - date_range_validation
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.GetDrawnPrizeCountByDateInRange
+    service_calls:
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "奖品发放执行监控（按天×奖品：计划vs实际）"
+
+  - name: AdminLuckyDrawPrizeRedemptionAnalysisByWeek
+    line: 1151
+    end_line: 1277
+    line_count: 127
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AdminLuckyDrawPrizeRedemptionAnalysisByWeekReq"
+    returns: "(*proto.AdminLuckyDrawPrizeRedemptionAnalysisByWeekResp, error)"
+    logic:
+      - date_range_validation
+      - multi_map_aggregation
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.GetDrawPrizeCountByPeriodExcludeOverLimit
+      - dao.LuckyDrawDao.GetLuckyDrawScoreRedemptionByPeriod
+      - dao.LuckyDrawDao.GetLuckyDrawTicketRedemptionByWeekInRange
+    service_calls:
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "奖品核销分析（按周×奖品：发放数vs核销数），排除over_limit和no_prize"
+
+  - name: AdminLuckyDrawRecords
+    line: 1313
+    end_line: 1518
+    line_count: 206
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AdminLuckyDrawRecordsReq"
+    returns: "(*proto.AdminLuckyDrawRecordsResp, error)"
+    logic:
+      - date_range_validation
+      - pagination
+      - redemption_status_filter_in_memory
+      - multi_map_aggregation
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.GetLuckyDrawRecordsWithFilters
+      - dao.LuckyDrawDao.GetLuckyDrawRecordsTotalCount
+      - dao.LuckyDrawDao.GetLuckyDrawScoreRedemptionStatusByIds
+      - dao.LuckyDrawDao.GetLuckyDrawTicketRedemptionStatusByIds
+      - dao.TicketDao.GetTicketConfMapByIds
+    service_calls:
+      - luckydraw.ParseAdminConfig
+    post_process: []
+    notes: "中奖记录查询（多条件筛选+分页），核销状态来自关联表需内存过滤"
+
+  - name: AdminLuckyDrawRecordsExport
+    line: 1521
+    end_line: 1682
+    line_count: 162
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AdminLuckyDrawRecordsReq"
+    returns: "(*proto.AdminLuckyDrawRecordsResp, error)"
+    logic:
+      - date_range_validation
+      - excel_export
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LuckyDrawDao.GetLuckyDrawRecordsWithFilters
+      - dao.LuckyDrawDao.GetLuckyDrawScoreRedemptionStatusByIds
+      - dao.LuckyDrawDao.GetLuckyDrawTicketRedemptionStatusByIds
+      - dao.TicketDao.GetTicketConfMapByIds
+    service_calls:
+      - luckydraw.ParseAdminConfig
+      - util.ExportExcelSheets
+    post_process: []
+    notes: "中奖记录导出Excel"
+
+  - name: AdminLuckyDrawUserSummary
+    line: 1685
+    end_line: 1740
+    line_count: 56
+    receiver: "*LuckyDrawService"
+    params: "ctx *qms.Context, req *proto.AdminLuckyDrawUserSummaryReq"
+    returns: "(*proto.AdminLuckyDrawUserSummaryResp, error)"
+    logic:
+      - date_range_validation
+      - pagination
+    dao_calls:
+      - dao.LuckyDrawDao.GetLuckyDrawUserSummary
+    service_calls: []
+    post_process: []
+    notes: "用户中奖汇总（手机号/总抽次/总中次/总积分/总券数）"
+
+# 辅助函数（非方法）
+helpers:
+  - name: weekStartMonday
+    line: 1119
+    params: "t time.Time"
+    returns: "time.Time"
+    notes: "获取周一日期"
+  - name: allDateKeysInRange
+    line: 1129
+    params: "begin, end time.Time, periodType int32"
+    returns: "[]string"
+    notes: "生成[begin,end]内按周期类型划分的全部dateKey"
+  - name: collectSortedKeys
+    line: 1280
+    params: "maps ...interface{}"
+    returns: "[]string"
+    notes: "从多个map收集所有dateKey并排序去重"

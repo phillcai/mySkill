@@ -1,0 +1,1493 @@
+source_file: activity.go
+line_count: 4577
+method_count: 86
+methods:
+  - name: ActivityGiftCardConfSave
+    line: 40
+    end_line: 103
+    line_count: 64
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityGiftCardConfSaveReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.CreateGiftCardConf
+      - dao.ActivityDao.UpdateGiftCardConf
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: GetNewCardCode
+    line: 104
+    end_line: 119
+    line_count: 16
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, index int32"
+    returns: string
+    logic: []
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardConfByCode
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityGiftCardConfUpdate
+    line: 120
+    end_line: 133
+    line_count: 14
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityGiftCardConfUpdateReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.UpdateGiftCardConf
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityGiftCardConfList
+    line: 134
+    end_line: 174
+    line_count: 41
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityGiftCardConfListReq"
+    returns: "(*proto.ActivityGiftCardConfListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+    dao_calls:
+      - dao.ActivityDao.SearchGiftCardConfList
+      - dao.ActivityDao.UpdateGiftCardConfStatus
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: ActivityGiftCardUserList
+    line: 175
+    end_line: 231
+    line_count: 57
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityGiftCardUserListReq"
+    returns: "(*proto.ActivityGiftCardUserListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+    dao_calls:
+      - dao.ActivityDao.SearchGiftCardUserList
+      - dao.UserDao.BatchGetUserByPhone
+      - dao.UserDao.BatchGetUserInfo
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: ActivityGiftCardUseOrder
+    line: 232
+    end_line: 251
+    line_count: 20
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityGiftCardUseOrderReq"
+    returns: "(*proto.ActivityGiftCardUseOrderResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.SearchGiftCardUseHistory
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityInfoSave
+    line: 252
+    end_line: 295
+    line_count: 44
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityInfoSaveReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.CreateGiftCardActivity
+      - dao.ActivityDao.UpdateGiftCardActivity
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: ActivityInfoList
+    line: 296
+    end_line: 355
+    line_count: 60
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityInfoListReq"
+    returns: "(*proto.ActivityInfoListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+    dao_calls:
+      - dao.ActivityDao.SearchGiftCardActivityList
+      - dao.ActivityDao.SearchGiftCardConfMapByCode
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.TicketDao.GetTicketConfMapByCodes
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: ActivityInfoUpdate
+    line: 356
+    end_line: 381
+    line_count: 26
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityInfoUpdateReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardActivityById
+      - dao.ActivityDao.UpdateGiftCardActivity
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetActivityStatus
+    line: 382
+    end_line: 396
+    line_count: 15
+    receiver: "*ActivityService"
+    params: "validBeginTime time.Time, validEndTime time.Time, status int32"
+    returns: int32
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: H5SendTicket
+    line: 397
+    end_line: 443
+    line_count: 47
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, activityInfo *model.GiftCardActivity, user *model.Users, code string, isNew bool"
+    returns: "(*proto.AppPhoneActivityVerifyCodeResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+    dao_calls:
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+      - dao.AdminDao.SearchPointInfoById
+      - dao.TicketDao.CheckUserHasByTicketConfId
+      - dao.TicketDao.GetTicketConfByCode
+    service_calls:
+      - Ticket.OffLineTicketSendUser
+    post_process: []
+    notes: ""
+  - name: AppPhoneActivityVerifyCode
+    line: 444
+    end_line: 573
+    line_count: 130
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppPhoneActivityVerifyCodeReq"
+    returns: "(*proto.AppPhoneActivityVerifyCodeResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+    dao_calls:
+      - cache.CheckUserTodayGetGiftCardNum
+      - cache.DelVerifyCodeCache
+      - cache.GetLockWithExpire
+      - cache.GetVerifyCodeCache
+      - cache.SetUserTodayGetGiftCardNum
+      - dao.ActivityDao.AddGiftCardUser
+      - dao.ActivityDao.GetGiftCardActivityByCode
+      - dao.ActivityDao.GetGiftCardConfByCode
+      - dao.ActivityDao.GetGiftCardUseHasTotal
+      - dao.AdminDao.SearchPointInfoById
+      - dao.UserDao.GetAndCreateUserByEmail
+      - dao.UserDao.GetUserByPhone
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetNewCardKey
+    line: 574
+    end_line: 589
+    line_count: 16
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, index int32"
+    returns: string
+    logic: []
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardUserByKey
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppPhoneActivitySendCode
+    line: 590
+    end_line: 630
+    line_count: 41
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppPhoneActivitySendCodeReq"
+    returns: "(*proto.AppPhoneActivitySendCodeResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+    dao_calls:
+      - cache.CheckFrequency
+      - cache.GetVerifyCodeCache
+      - cache.SetVerifyCodeCache
+      - dao.ActivityDao.GetGiftCardActivityByCode
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppLoginPhoneSendCode
+    line: 631
+    end_line: 726
+    line_count: 96
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppLoginPhoneSendCodeReq"
+    returns: "(*proto.AppLoginPhoneSendCodeResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.CheckFrequency
+      - cache.GetVerifyCodeCache
+      - cache.SetVerifyCodeCache
+      - dao.UserDao.OnlyGetUserByPhone
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppLoginPhoneVerifyCode
+    line: 727
+    end_line: 884
+    line_count: 158
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppLoginPhoneVerifyCodeReq"
+    returns: "(*proto.AppLoginPhoneVerifyCodeResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - async_goroutine
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.DelVerifyCodeCache
+      - cache.GetVerifyCodeCache
+      - cache.SetPhoneLoginVerifyUid
+      - dao.ActivityDao.GetActivityInviteConfig
+      - dao.ActivityDao.GetGiftCardUserByUserId
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.SearchDeviceScreenById
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.MemberSendActivityNewUser
+      - dao.TicketDao.CheckUserHasByTicketConfId
+      - dao.UserDao.GetUserByPhone
+      - dao.UserDao.OnlyGetUserByPhone
+      - dao.UserDao.SaveUsersDeviceInfoByDid
+      - dao.UserDao.UpdateUserDetail
+      - dao.UserDao.UserDidBindingPhone
+    service_calls:
+      - App.AppRegisterSendTicket
+    post_process: []
+    notes: ""
+  - name: DeviceXSearchActivityInfo
+    line: 885
+    end_line: 909
+    line_count: 25
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.DeviceXSearchActivityInfoReq"
+    returns: "(*proto.DeviceXSearchActivityInfoResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardActivityByCompanyId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.SearchDeviceScreenById
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: OrderGiftCardUse
+    line: 910
+    end_line: 973
+    line_count: 64
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, order *model.Order, cardList []*model.GiftCardUser, phase int, taxRate float64"
+    returns: "([]*model.GiftCardUser, []*model.GiftCardUseOrder)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppPhoneActivityGiftCardList
+    line: 974
+    end_line: 1025
+    line_count: 52
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppPhoneActivityGiftCardListReq"
+    returns: "(*proto.AppPhoneActivityGiftCardListResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardActivityByCode
+      - dao.ActivityDao.GetGiftCardUserByCode
+      - dao.ActivityDao.GetNoUsedGiftCardUserByUserId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetActivityPriceToProduct
+    line: 1026
+    end_line: 1073
+    line_count: 48
+    receiver: "*ActivityService"
+    params: "order *model.Order, orderProduct []*model.OrderProduct, activity *model.ActivityConfig, commodityMap map[int32]*model.Commodity"
+    returns: ""
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: SendActivityPriceToProduct
+    line: 1074
+    end_line: 1097
+    line_count: 24
+    receiver: "*ActivityService"
+    params: "orderProduct []*model.OrderProduct, list []*CreateOrderProductNew"
+    returns: ""
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: OneDollarToCreateProduct
+    line: 1098
+    end_line: 1115
+    line_count: 18
+    receiver: "*ActivityService"
+    params: "newCommodityList []*CreateOrderProductNew, oneDollar *proto.OneDollarMember"
+    returns: int32
+    logic:
+      - result_sorting
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: SendActivityIdToProductExt
+    line: 1116
+    end_line: 1164
+    line_count: 49
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, order *model.Order, orderProduct []*model.OrderProduct, list []*CreateOrderProductNew"
+    returns: ""
+    logic:
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.AddActivityOrderLog
+      - dao.OrderDao.AddOrderProductExt
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetCardAndTicketPrice
+    line: 1165
+    end_line: 1256
+    line_count: 92
+    receiver: "*ActivityService"
+    params: "order *model.Order, orderProduct []*model.OrderProduct, freeProductCommodityId int32, ticketFreeCommodityId int32, userTicket *model.TicketUser"
+    returns: ""
+    logic:
+      - result_sorting
+      - multi_loop_3
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: RefundGiftCard
+    line: 1257
+    end_line: 1289
+    line_count: 33
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, orderNo string, refundGiftCardPrice int32, isDeleteLog bool"
+    returns: error
+    logic: []
+    dao_calls:
+      - dao.ActivityDao.RefundGiftCard
+      - dao.ActivityDao.SearchGiftCardUseByOrder
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppPhoneActivityInfo
+    line: 1290
+    end_line: 1356
+    line_count: 67
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppPhoneActivityInfoReq"
+    returns: "(*proto.AppPhoneActivityInfoResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardActivityByCode
+      - dao.ActivityDao.GetGiftCardConfByCode
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.TicketDao.GetTicketConfByCode
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppActivityGiftCardUserListNew
+    line: 1357
+    end_line: 1432
+    line_count: 76
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppActivityGiftCardUserListNewReq"
+    returns: "(*proto.AppActivityGiftCardUserListNewResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardConfMapByCode
+      - dao.ActivityDao.GetNoUsedGiftCardUserListByUserId
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoById
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppGiftCardBuyList
+    line: 1433
+    end_line: 1480
+    line_count: 48
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppGiftCardBuyListReq"
+    returns: "(*proto.AppGiftCardBuyListResp, error)"
+    logic:
+      - json_marshal_unmarshal
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.PayDao.GetPayWaysByCompanyPlatformInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppGiftCardCreateOrder
+    line: 1481
+    end_line: 1571
+    line_count: 91
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppGiftCardCreateOrderReq"
+    returns: "(*proto.AppGiftCardCreateOrderResp, error)"
+    logic:
+      - param_validation
+      - json_marshal_unmarshal
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.CreateGiftCardOrder
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.OrderDao.CreateGiftCardOrderNo
+      - dao.PayDao.GetPayWayById
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.OnlyGetUserByPhone
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: getGiftCardBuyItemFromAdminConfig
+    line: 1572
+    end_line: 1589
+    line_count: 18
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, confId int32"
+    returns: "*giftCardBuyListItemConf"
+    logic:
+      - json_marshal_unmarshal
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: HandleGiftCardBuyPaySuccess
+    line: 1590
+    end_line: 1644
+    line_count: 55
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, orderNo string"
+    returns: ""
+    logic:
+      - concurrency_lock
+      - cache_read_write
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.ActivityDao.AddGiftCardUser
+      - dao.ActivityDao.GetGiftCardOrderByOrderNo
+      - dao.ActivityDao.UpdateGiftCardOrderStatus
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: HandleGiftCardBuyPayFailed
+    line: 1645
+    end_line: 1655
+    line_count: 11
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, orderNo string"
+    returns: ""
+    logic: []
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardOrderByOrderNo
+      - dao.ActivityDao.UpdateGiftCardOrderStatus
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppGiftCardOrderList
+    line: 1656
+    end_line: 1721
+    line_count: 66
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppGiftCardOrderListReq"
+    returns: "(*proto.AppGiftCardOrderListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - json_marshal_unmarshal
+      - db_transaction
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.GetGiftCardOrderListByUserId
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.PayDao.BatchGetPayWayByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityGiftCardUserListExport
+    line: 1722
+    end_line: 1757
+    line_count: 36
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityGiftCardUserListExportReq"
+    returns: "(*proto.ActivityGiftCardUserListResp, error)"
+    logic:
+      - param_validation
+      - json_marshal_unmarshal
+    dao_calls:
+      - dao.ActivityDao.ActivityGiftCardUserList
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: AppGiftCardUseFlow
+    line: 1758
+    end_line: 1815
+    line_count: 58
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppGiftCardUseFlowReq"
+    returns: "(*proto.AppGiftCardUseFlowResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.BatchGetGiftCardUser
+      - dao.ActivityDao.GetUserGiftCardFlow
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountConfSave
+    line: 1816
+    end_line: 1987
+    line_count: 172
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountConfInfo"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.GetActivityInfoById
+      - dao.ActivityDao.InsertActivityInfo
+      - dao.ActivityDao.UpdateActivityInfo
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: saveActivityPriceTiers
+    line: 1988
+    end_line: 2026
+    line_count: 39
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, activityId int32, offerType int32, tierList []*proto.ActivityPriceTierItem"
+    returns: error
+    logic: []
+    dao_calls:
+      - dao.ActivityDao.BatchCreateActivityPriceTier
+      - dao.ActivityDao.DeleteActivityPriceTiersByActivityId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: validatePriceTiers
+    line: 2027
+    end_line: 2077
+    line_count: 51
+    receiver: "*ActivityService"
+    params: "offerType int32, tierList []*proto.ActivityPriceTierItem"
+    returns: error
+    logic:
+      - multi_loop_3
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: calculateTierActivityPrice
+    line: 2078
+    end_line: 2096
+    line_count: 19
+    receiver: "*ActivityService"
+    params: "tiers []*model.ActivityPriceTier, offerType int32, originalPrice int32"
+    returns: "(int32, int32, bool)"
+    logic: []
+    dao_calls:
+      - dao.ActivityDao.GetTierPriceByTiers
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: calculateFixedPriceActivity
+    line: 2097
+    end_line: 2102
+    line_count: 6
+    receiver: "*ActivityService"
+    params: "tiers []*model.ActivityPriceTier, originalPrice int32"
+    returns: "(int32, int32, bool)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: batchGetActivityTierMap
+    line: 2103
+    end_line: 2123
+    line_count: 21
+    receiver: "*ActivityService"
+    params: "ctx context.Context, activityList []*model.ActivityConfig"
+    returns: "map[int32][]*model.ActivityPriceTier"
+    logic: []
+    dao_calls:
+      - dao.ActivityDao.BatchGetActivityPriceTiersByActivityIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountConfList
+    line: 2124
+    end_line: 2223
+    line_count: 100
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountConfListReq"
+    returns: "(*proto.ActivityDiscountConfListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - multi_loop_4
+    dao_calls:
+      - dao.ActivityDao.BatchGetActivityPriceTiersByActivityIds
+      - dao.ActivityDao.SearchActivityInfoList
+      - dao.ActivityDao.SearchActivityPointList
+      - dao.ActivityDao.SearchActivityWeekday
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoByIds
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountUserList
+    line: 2224
+    end_line: 2268
+    line_count: 45
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountUserListReq"
+    returns: "(*proto.ActivityDiscountUserListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+    dao_calls:
+      - dao.ActivityDao.BatchSearchActivityUser
+      - dao.ActivityDao.GetActivityInfoById
+      - dao.UserDao.BatchGetUserInfo
+      - dao.UserDao.BatchSearchUserSearch
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountUserSave
+    line: 2269
+    end_line: 2315
+    line_count: 47
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountUserSaveReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.AddActivityUser
+      - dao.ActivityDao.BatchSearchActivityUserIdMap
+      - dao.ActivityDao.BatchUpdateActivityUser
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountConfFinish
+    line: 2316
+    end_line: 2341
+    line_count: 26
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountConfFinishReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.GetActivityInfoById
+      - dao.ActivityDao.UpdateActivityStatus
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountImportUser
+    line: 2342
+    end_line: 2411
+    line_count: 70
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountImportUserReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+      - excel_csv_export
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.BatchAddActivityUser
+      - dao.ActivityDao.SearchActivityUserByUids
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountUserCanJoin
+    line: 2412
+    end_line: 2506
+    line_count: 95
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountUserCanJoinReq, useCache bool"
+    returns: "(*proto.ActivityDiscountUserCanJoinResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - json_marshal_unmarshal
+      - db_transaction
+      - multi_loop_3
+    dao_calls:
+      - cache.GetUserActivityList
+      - cache.SetUserActivityList
+      - dao.ActivityDao.GetUserCanJoinActivityNew
+      - dao.ActivityDao.SearchActivityPointList
+      - dao.ActivityDao.SearchActivityWeekday
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDeviceXDiscountUserCanJoin
+    line: 2507
+    end_line: 2575
+    line_count: 69
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountUserCanJoinReq"
+    returns: "(*proto.ActivityDiscountUserCanJoinResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.GetUserCanJoinActivityNew
+      - dao.ActivityDao.SearchActivityPointList
+      - dao.ActivityDao.SearchActivityWeekday
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountNewUserList
+    line: 2576
+    end_line: 2694
+    line_count: 119
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountNewUserListReq"
+    returns: "(*proto.ActivityDiscountUserCanJoinResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - db_transaction
+      - multi_loop_6
+    dao_calls:
+      - cache.GetUserActivity30Day
+      - cache.SetUserActivity30Day
+      - dao.ActivityDao.CheckUser30DayActivity
+      - dao.ActivityDao.GetActivityIdsByPointId
+      - dao.ActivityDao.GetActivityInfoById
+      - dao.ActivityDao.SearchActivityInfoList
+      - dao.ActivityDao.SearchActivityPointList
+      - dao.ActivityDao.SearchActivityWeekday
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityDiscountNewUserSubmit
+    line: 2695
+    end_line: 2730
+    line_count: 36
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityDiscountNewUserSubmitReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.GetUserActivity30Day
+      - cache.SetUserActivity30Day
+      - dao.ActivityDao.AddActivityUser
+      - dao.ActivityDao.CheckUser30DayActivity
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: NewUserRegionJoinActivity
+    line: 2731
+    end_line: 2765
+    line_count: 35
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, uid int64, activity *model.ActivityConfig"
+    returns: error
+    logic:
+      - cache_read_write
+    dao_calls:
+      - cache.GetUserActivity30Day
+      - cache.SetUserActivity30Day
+      - dao.ActivityDao.AddActivityUser
+      - dao.ActivityDao.SearchActivityInfoList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: NewUserRegionFirstPushActivity
+    line: 2766
+    end_line: 2797
+    line_count: 32
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, uid int64"
+    returns: error
+    logic:
+      - concurrency_lock
+      - cache_read_write
+    dao_calls:
+      - cache.GetUserActivity30Day
+      - cache.SetNxLockWithExpire
+      - dao.ActivityDao.GetActivityInfoById
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityGiftCardSendByAdmin
+    line: 2798
+    end_line: 2875
+    line_count: 78
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityGiftCardSendByAdminReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.CheckUserTodayGetGiftCardNum
+      - cache.SetUserTodayGetGiftCardNum
+      - dao.ActivityDao.AddGiftCardUser
+      - dao.ActivityDao.GetGiftCardConfById
+      - dao.ActivityDao.GetGiftCardUseHasTotal
+      - dao.AdminDao.FindAdminUserByUserId
+      - dao.AdminDao.FindAdminUserTallymanById
+      - dao.AppDao.UsersAddGiftCardAddPop
+      - dao.OrderDao.GetOrderByOrderNo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityReparationPointSave
+    line: 2876
+    end_line: 2901
+    line_count: 26
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityReparationPointSaveReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.AddActivityReparationPoint
+      - dao.ActivityDao.DelActivityReparationPoint
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: ActivityReparationPointSearch
+    line: 2902
+    end_line: 2944
+    line_count: 43
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityReparationPointSearchReq"
+    returns: "(*proto.ActivityReparationPointSearchResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.GetActivityReparationPoint
+      - dao.PointDao.SearchPointListByIds
+      - dao.TicketDao.GetTicketConfById
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: GetActivityReparationInfoByPointIds
+    line: 2945
+    end_line: 2983
+    line_count: 39
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, pointIds []int32"
+    returns: "map[int32]*proto.TimeOutReparation"
+    logic:
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.GetActivityReparationByPointIds
+      - dao.TicketDao.GetTicketConfMapByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetActivityReparationInfoByOrderNos
+    line: 2984
+    end_line: 3038
+    line_count: 55
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, orderNos []string"
+    returns: "map[string]*proto.TimeOutReparation"
+    logic:
+      - multi_loop_4
+    dao_calls:
+      - dao.ActivityDao.GetActivityReparationOrderMap
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.TicketDao.GetTicketConfMapByIds
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ErrorOrderNeedReparation
+    line: 3039
+    end_line: 3077
+    line_count: 39
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, order *model.Order"
+    returns: error
+    logic:
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+      - dao.ActivityDao.GetActivityReparationByPointId
+      - dao.TicketDao.CheckOrderHasSendTicket
+      - dao.TicketDao.GetTicketConfById
+    service_calls:
+      - Ticket.AdminTicketSendUser
+    post_process: []
+    notes: ""
+  - name: TicketSendMessage
+    line: 3078
+    end_line: 3098
+    line_count: 21
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, order *model.Order, name string"
+    returns: error
+    logic:
+      - async_goroutine
+    dao_calls:
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: OrderRefundTicketSendMessage
+    line: 3099
+    end_line: 3116
+    line_count: 18
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, order *model.Order, refundPrice int32"
+    returns: error
+    logic: []
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: OrderRefundSendMessage
+    line: 3117
+    end_line: 3162
+    line_count: 46
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, order *model.Order, refundPrice int32, needSendTicket int32"
+    returns: error
+    logic: []
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.TicketDao.GetTicketByFromOrderNo
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: CheckNeedReparation
+    line: 3163
+    end_line: 3233
+    line_count: 71
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, order *model.Order, reportTime time.Time"
+    returns: error
+    logic:
+      - concurrency_lock
+      - cache_read_write
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.ActivityDao.GetActivityReparationOrder
+      - dao.OrderDao.SearchOrderExt
+      - dao.OrderDao.UpdateOrderExt
+      - dao.TicketDao.CheckOrderHasSendTicket
+      - dao.TicketDao.GetTicketConfById
+      - dao.UserDao.GetUserByPhone
+    service_calls:
+      - Ticket.AdminTicketSendUser
+    post_process: []
+    notes: ""
+  - name: ActivityFeedbackQuestion
+    line: 3234
+    end_line: 3272
+    line_count: 39
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityFeedbackQuestionReq"
+    returns: "(*proto.ActivityFeedbackQuestionResp, error)"
+    logic: []
+    dao_calls:
+      - dao.ActivityDao.GetActivityFeedbackConfig
+      - dao.ActivityDao.GetActivityFeedbackQuestionList
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.SearchDeviceScreenById
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityFeedbackSubmitReply
+    line: 3273
+    end_line: 3305
+    line_count: 33
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityFeedbackSubmitReplyReq"
+    returns: "(*proto.ActivityFeedbackSubmitReplyResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.ActivityDao.AddActivityFeedbackReply
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.SearchDeviceScreenById
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityFeedbackSubmitPhone
+    line: 3306
+    end_line: 3336
+    line_count: 31
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityFeedbackSubmitPhoneReq"
+    returns: "(*proto.ActivitySuccessResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.GetActivityFeedbackReply
+      - dao.ActivityDao.UpdateActivityFeedbackReply
+      - dao.OrderDao.GetOrderNumByUserId
+      - dao.UserDao.GetUserByPhone
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: ActivityFeedbackSearchList
+    line: 3337
+    end_line: 3392
+    line_count: 56
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityFeedbackSearchListReq"
+    returns: "(*proto.ActivityFeedbackSearchListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.GetActivityFeedbackQuestionMap
+      - dao.ActivityDao.GetActivityFeedbackReplyContent
+      - dao.ActivityDao.SearchActivityFeedbackReply
+      - dao.AdminDao.SearchPointInfoByIds
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: ActivityFeedbackSearchListExport
+    line: 3393
+    end_line: 3465
+    line_count: 73
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.ActivityFeedbackSearchListReq"
+    returns: "(*proto.ActivityFeedbackSearchListResp, error)"
+    logic:
+      - param_validation
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.GetActivityFeedbackQuestionMap
+      - dao.ActivityDao.GetActivityFeedbackReplyContent
+      - dao.ActivityDao.SearchActivityFeedbackReply
+      - dao.AdminDao.SearchPointInfoByIds
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: ActivityIsRegisterMsg
+    line: 3466
+    end_line: 3473
+    line_count: 8
+    receiver: "*ActivityService"
+    params: isRegister int32
+    returns: string
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppActivityInviteRecord
+    line: 3474
+    end_line: 3511
+    line_count: 38
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppActivityInviteRecordReq"
+    returns: "(*proto.AppActivityInviteRecordResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.SearchActivityInviteRecord
+      - dao.UserDao.BatchGetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppActivityInviteConfig
+    line: 3512
+    end_line: 3573
+    line_count: 62
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppActivityInviteConfigReq"
+    returns: "(*proto.AppActivityInviteConfigResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.ActivityDao.GetActivityInviteConfig
+      - dao.AdminDao.GetPointBusinessTimeByPointIdAndWeekDay
+      - dao.AdminDao.SearchPointInfoById
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.PointDao.GetPointImageMap
+      - dao.TicketDao.GetTicketConfById
+      - dao.UserDao.GetUserDetailByInviteCode
+      - dao.UserDao.GetUserPointId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppActivityInviteSendCode
+    line: 3574
+    end_line: 3613
+    line_count: 40
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppActivityInviteSendCodeReq"
+    returns: "(*proto.AppActivityInviteSendCodeResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+    dao_calls:
+      - cache.CheckFrequency
+      - cache.GetVerifyCodeCache
+      - cache.SetVerifyCodeCache
+      - dao.ActivityDao.GetActivityInviteConfig
+      - dao.UserDao.GetUserDetailByInviteCode
+      - dao.UserDao.OnlyGetUserByPhone
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppActivityInviteVerifyCode
+    line: 3614
+    end_line: 3717
+    line_count: 104
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppActivityInviteVerifyCodeReq"
+    returns: "(*proto.AppActivityInviteVerifyCodeResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+    dao_calls:
+      - cache.GetVerifyCodeCache
+      - dao.ActivityDao.CreateActivityInviteRecord
+      - dao.ActivityDao.GetActivityInviteConfig
+      - dao.UserDao.CreateUser
+      - dao.UserDao.GetUserDetailByInviteCode
+      - dao.UserDao.GetUserPointId
+      - dao.UserDao.OnlyGetUserByPhone
+      - dao.UserDao.UpdateUserDetail
+    service_calls:
+      - Ticket.AdminTicketSendUser
+    post_process: []
+    notes: ""
+  - name: AdminActivityInviteHistory
+    line: 3718
+    end_line: 3785
+    line_count: 68
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AdminActivityInviteHistoryReq"
+    returns: "(*proto.AdminActivityInviteHistoryResp, error)"
+    logic:
+      - pagination
+    dao_calls:
+      - dao.ActivityDao.SearchActivityInviteRecordAdmin
+      - dao.UserDao.BatchGetUserByPhone
+      - dao.UserDao.BatchGetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminActivityInviteHistoryExport
+    line: 3786
+    end_line: 3821
+    line_count: 36
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AdminActivityInviteHistoryReq"
+    returns: "(*proto.AdminActivityInviteHistoryResp, error)"
+    logic:
+      - db_transaction
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppActivityMemberTask
+    line: 3822
+    end_line: 3869
+    line_count: 48
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppActivityMemberTaskReq"
+    returns: "(*proto.AppActivityMemberTaskResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.GetUserTaskList
+      - dao.AdminDao.SearchPointInfoById
+      - dao.CompanyDao.GetCompanyInfo
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.GetUserPointId
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppGetUserDefaultPoint
+    line: 3870
+    end_line: 3925
+    line_count: 56
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppGetUserDefaultPointReq"
+    returns: "(*proto.AppGetUserDefaultPointResp, error)"
+    logic: []
+    dao_calls: []
+    service_calls:
+      - Wechat.WechatPointDetail
+    post_process: []
+    notes: ""
+  - name: GetUserDefaultPoint
+    line: 3926
+    end_line: 3973
+    line_count: 48
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppGetUserDefaultPointReq"
+    returns: "(int32, int32)"
+    logic:
+      - db_transaction
+    dao_calls:
+      - dao.OrderDao.GetOrderListByUid
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppGetUserDefaultPointNew
+    line: 3974
+    end_line: 4029
+    line_count: 56
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppGetUserDefaultPointReq"
+    returns: "(*proto.AppGetUserDefaultPointNewResp, error)"
+    logic:
+      - db_transaction
+    dao_calls:
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - Wechat.WechatPointDetail
+      - Wechat.WechatSearchPointList
+    post_process: []
+    notes: ""
+  - name: AppPointJoinActivity
+    line: 4030
+    end_line: 4102
+    line_count: 73
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppPointJoinActivityReq"
+    returns: "(*proto.AppPointJoinActivityResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.GetUserCanJoinActivityNew
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.CheckUserMemberProductFree
+      - dao.MemberDao.GetOneDollarMemberConf
+      - dao.MemberDao.GetUserMemberCard
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminUserPopConfList
+    line: 4103
+    end_line: 4157
+    line_count: 55
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AdminUserPopConfListReq"
+    returns: "(*proto.AdminUserPopConfListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - multi_loop_3
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.AppDao.SearchUserPopConfList
+      - dao.AppDao.SearchUserPopPointList
+    service_calls:
+      - Admin.GetCompanyId
+    post_process: []
+    notes: ""
+  - name: AdminUserPopConfSave
+    line: 4158
+    end_line: 4200
+    line_count: 43
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AdminUserPopConfListItem"
+    returns: "(*proto.AdminUserPopConfSaveResp, error)"
+    logic:
+      - db_transaction
+    dao_calls:
+      - dao.AppDao.CreateUserPopConf
+      - dao.AppDao.UpdateUserPopConf
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AdminUserPopConfStatueUpdate
+    line: 4201
+    end_line: 4213
+    line_count: 13
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AdminUserPopConfStatueUpdateReq"
+    returns: "(*proto.AdminUserPopConfStatueUpdateResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.AppDao.UpdateUserPopConfById
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppUserFeedbackRecordUpload
+    line: 4214
+    end_line: 4228
+    line_count: 15
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppUserFeedbackRecordUploadReq"
+    returns: "(*proto.AppUserFeedbackRecordUploadResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.UserDao.CreateUserFeedbackRecord
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppUserFeedbackRecordSubmit
+    line: 4229
+    end_line: 4256
+    line_count: 28
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppUserFeedbackRecordSubmitReq"
+    returns: "(*proto.AppUserFeedbackRecordSubmitResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+      - json_marshal_unmarshal
+      - db_transaction
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.MemberDao.UserAddScore
+      - dao.UserDao.FindUserFeedbackDetail
+      - dao.UserDao.UserFeedbackRecordCallback
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppPointJoinActivityV2
+    line: 4257
+    end_line: 4321
+    line_count: 65
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppPointJoinActivityReq"
+    returns: "(*proto.AppPointJoinActivityResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - db_transaction
+    dao_calls:
+      - dao.ActivityDao.GetUserTrialActivityMap
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.GetUserMemberCard
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: AppBuyOneGetOneGiftList
+    line: 4322
+    end_line: 4577
+    line_count: 256
+    receiver: "*ActivityService"
+    params: "ctx *qms.Context, req *proto.AppBuyOneGetOneGiftListReq"
+    returns: "(*proto.AppBuyOneGetOneGiftListResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - cache_read_write
+      - multi_loop_4
+    dao_calls:
+      - cache.GetDeviceCellState
+      - dao.ActivityDao.CanActivityPointByIds
+      - dao.ActivityDao.GetActivityInfoById
+      - dao.AdminDao.GetCompanyPriceUnit
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+      - dao.Commodity.GetMenuCommodityList
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.GetPointNearExpireStock
+    service_calls:
+      - Order.GetTaxPrice
+      - Point.GetPointStatus
+    post_process: []
+    notes: ""

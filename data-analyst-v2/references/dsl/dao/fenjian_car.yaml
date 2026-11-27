@@ -1,0 +1,1964 @@
+source_file: app/internal/dao/fenjian_car.go
+line_count: 4730
+methods:
+  # ============ 车辆查询 ============
+  - name: GetCentralKitchenVirtualCarList
+    line: 35
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "[]int32"
+    sql: |
+      SELECT * FROM central_kitchen_car WHERE route_type = 3 ORDER BY id desc;
+      SELECT * FROM central_kitchen_car_point WHERE car_id IN (?) ORDER BY id desc
+    sql_type: SELECT
+    table: "central_kitchen_car, central_kitchen_car_point"
+    conditions: "route_type=3"
+    notes: "两次查询; 先查虚拟车,再查其绑定点位中的car_id"
+
+  - name: GetCentralKitchenVirtualCarPointList
+    line: 59
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carIds []int32"
+    returns: "[]*model.CentralKitchenCarPoint"
+    sql: "SELECT * FROM central_kitchen_car_point WHERE car_id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_point"
+    conditions: "car_id IN (?)"
+    notes: ""
+
+  - name: GetCentralKitchenCarList
+    line: 71
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "[]*model.CentralKitchenCar, error"
+    sql: "SELECT * FROM central_kitchen_car ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car"
+    conditions: "无"
+    notes: "全表查询"
+
+  - name: GetCentralKitchenCarListWithFilter
+    line: 80
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carNo, name string, page, pageSize int32"
+    returns: "[]*model.CentralKitchenCar, int64, error"
+    sql: |
+      SELECT COUNT(*) FROM central_kitchen_car WHERE [car_no LIKE ?] [AND car_no LIKE ?];
+      SELECT * FROM central_kitchen_car WHERE ... ORDER BY id desc LIMIT ? OFFSET ?
+    sql_type: SELECT+COUNT
+    table: "central_kitchen_car"
+    conditions: "动态: car_no LIKE %carNo%, car_no LIKE %name%"
+    notes: "分页查询; name也是对car_no做LIKE"
+
+  - name: GetCentralKitchenCarListByCardIds
+    line: 101
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, cardIds []int32"
+    returns: "[]*model.CentralKitchenCar, error"
+    sql: "SELECT * FROM central_kitchen_car WHERE id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car"
+    conditions: "id IN (?)"
+    notes: ""
+
+  - name: GetCentralKitchenCarListMap
+    line: 110
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carIds []int32"
+    returns: "map[int32]*model.CentralKitchenCar, error"
+    sql: "SELECT * FROM central_kitchen_car WHERE id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car"
+    conditions: "id IN (?)"
+    notes: "返回map[id]->car"
+
+  - name: GetCentralKitchenCarByNo
+    line: 123
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carNo string"
+    returns: "*model.CentralKitchenCar, error"
+    sql: "SELECT * FROM central_kitchen_car WHERE car_no = ?"
+    sql_type: SELECT
+    table: "central_kitchen_car"
+    conditions: "car_no=?"
+    notes: ""
+
+  - name: GetCentralKitchenCarById
+    line: 132
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCar, error"
+    sql: "SELECT * FROM central_kitchen_car WHERE id = ?"
+    sql_type: SELECT
+    table: "central_kitchen_car"
+    conditions: "id=?"
+    notes: ""
+
+  - name: GetCentralKitchenVirtualFatherCar
+    line: 139
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCar, error"
+    sql: "SELECT * FROM central_kitchen_car WHERE id = ?"
+    sql_type: SELECT
+    table: "central_kitchen_car"
+    conditions: "id=?"
+    notes: "与GetCentralKitchenCarById相同"
+
+  - name: GetCentralKitchenVirtualCarById
+    line: 148
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, fatherId int32"
+    returns: "map[int32]*model.CentralKitchenCar, []int32, error"
+    sql: "SELECT * FROM central_kitchen_car WHERE route_type = 3 AND father_id = ?"
+    sql_type: SELECT
+    table: "central_kitchen_car"
+    conditions: "route_type=3, father_id=?"
+    notes: "查询虚拟子车"
+
+  - name: GetCentralKitchenVirtualCarPointById
+    line: 163
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, fatherId int32"
+    returns: "[]int32"
+    sql: |
+      SELECT * FROM central_kitchen_car WHERE route_type = 3 AND father_id = ?;
+      SELECT * FROM central_kitchen_car_point WHERE car_id IN (?)
+    sql_type: SELECT
+    table: "central_kitchen_car, central_kitchen_car_point"
+    conditions: "route_type=3, father_id=?"
+    notes: "两次查询; 虚拟车的点位"
+
+  - name: UpdateCentralKitchenCarById
+    line: 187
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car SET ... WHERE id = ?"
+    sql_type: UPDATE
+    table: "central_kitchen_car"
+    conditions: "id=?"
+    notes: ""
+
+  - name: CreateThreeCar
+    line: 196
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "error"
+    sql: "INSERT INTO central_kitchen_car ...; INSERT INTO central_kitchen_frame ...(多次)"
+    sql_type: INSERT
+    table: "central_kitchen_car, central_kitchen_frame"
+    conditions: "无"
+    notes: "初始化3辆车20货架10蓝箱"
+
+  - name: CreateCentralKitchenCar
+    line: 251
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, car *model.CentralKitchenCar, tallymanIds []int32, pointIds []int32"
+    returns: "error"
+    sql: "事务: INSERT central_kitchen_frame(车厢+小推车) -> INSERT central_kitchen_car -> INSERT central_kitchen_car_tallyman -> INSERT central_kitchen_car_point"
+    sql_type: INSERT(事务)
+    table: "central_kitchen_frame, central_kitchen_car, central_kitchen_car_tallyman, central_kitchen_car_point"
+    conditions: "无"
+    notes: "创建车辆完整流程"
+
+  # ============ 车辆人员 ============
+  - name: GetCentralKitchenCarTallymanList
+    line: 343
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carIds []int32"
+    returns: "map[int32][]int32, []int32, error"
+    sql: "SELECT * FROM central_kitchen_car_tallyman WHERE car_id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_tallyman"
+    conditions: "car_id IN (?)"
+    notes: "返回 carId->tallymanIds映射"
+
+  - name: GetCentralKitchenCarByTallyman
+    line: 364
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, tallymanId int32"
+    returns: "int32, error"
+    sql: "SELECT * FROM central_kitchen_car_tallyman WHERE tallyman_id = ? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_tallyman"
+    conditions: "tallyman_id=?"
+    notes: ""
+
+  - name: GetCarListByTallyman
+    line: 373
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, tallymanId int64"
+    returns: "[]*model.CentralKitchenCar, error"
+    sql: |
+      SELECT * FROM central_kitchen_car_tallyman WHERE tallyman_id = ? ORDER BY id desc;
+      SELECT * FROM central_kitchen_car WHERE id IN (?) ORDER BY id desc
+    sql_type: SELECT
+    table: "central_kitchen_car_tallyman, central_kitchen_car"
+    conditions: "tallyman_id=?"
+    notes: "两次查询"
+
+  - name: UpdateCentralKitchenCarTallyman
+    line: 392
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, tallymanIds []int32"
+    returns: "error"
+    sql: "DELETE FROM central_kitchen_car_tallyman WHERE car_id=?; INSERT INTO central_kitchen_car_tallyman ..."
+    sql_type: DELETE+INSERT
+    table: "central_kitchen_car_tallyman"
+    conditions: "car_id=?"
+    notes: "先删后插"
+
+  # ============ 车辆点位绑定 ============
+  - name: GetCentralKitchenCarPointList
+    line: 417
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carIds []int32"
+    returns: "map[int32][]int32, []int32, error"
+    sql: "SELECT * FROM central_kitchen_car_point WHERE car_id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_point"
+    conditions: "car_id IN (?)"
+    notes: "返回carId->pointIds映射"
+
+  - name: GetTestCentralKitchenCarPoint
+    line: 439
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_point WHERE car_id > 0 AND point_id > 0 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_point"
+    conditions: "car_id>0, point_id>0"
+    notes: "返回pointId->1映射"
+
+  - name: GetCentralKitchenCarPointListByCar
+    line: 453
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_point WHERE car_id = ?"
+    sql_type: SELECT
+    table: "central_kitchen_car_point"
+    conditions: "car_id=?"
+    notes: ""
+
+  - name: IsEsgPointByCarId
+    line: 466
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carIds []int32"
+    returns: "map[int32]int32, error"
+    sql: "无直接SQL; 调用GetCentralKitchenCarPointList + PointDao.GetPointExtMapInfo"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "组合查询; 判断车辆绑定的点位是否为ESG点位"
+
+  - name: GetPointListByCentralKitchenCarPoint
+    line: 501
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32]*model.Point, error"
+    sql: "SELECT * FROM central_kitchen_car_point WHERE car_id > 0 AND point_id > 0"
+    sql_type: SELECT
+    table: "central_kitchen_car_point"
+    conditions: "car_id>0, point_id>0"
+    notes: "再调用PointDao.SearchPointListByIds获取点位详情"
+
+  - name: GetCarListByCentralKitchenCarPoint
+    line: 516
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32][]*model.CentralKitchenCar, error"
+    sql: |
+      SELECT * FROM central_kitchen_car_point WHERE car_id > 0 AND point_id > 0;
+      SELECT * FROM central_kitchen_car ORDER BY id desc
+    sql_type: SELECT
+    table: "central_kitchen_car_point, central_kitchen_car"
+    conditions: "car_id>0, point_id>0"
+    notes: "两次查询; 返回pointId->cars映射"
+
+  - name: DeleteCentralKitchenCarPoint
+    line: 544
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32, carId int32"
+    returns: "error"
+    sql: "DELETE FROM central_kitchen_car_point WHERE car_id=? AND point_id=?"
+    sql_type: DELETE
+    table: "central_kitchen_car_point"
+    conditions: "car_id=?, point_id=?"
+    notes: ""
+
+  - name: DeleteAllCentralKitchenCarPoint
+    line: 552
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "error"
+    sql: "DELETE FROM central_kitchen_car_point WHERE car_id=?"
+    sql_type: DELETE
+    table: "central_kitchen_car_point"
+    conditions: "car_id=?"
+    notes: ""
+
+  - name: AddCentralKitchenCarPoint
+    line: 560
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32, carIds []int32"
+    returns: "error"
+    sql: "INSERT INTO central_kitchen_car_point ..."
+    sql_type: INSERT
+    table: "central_kitchen_car_point"
+    conditions: "无"
+    notes: "批量创建"
+
+  - name: UpdateCentralKitchenCarPoint
+    line: 577
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointIds []int32"
+    returns: "error"
+    sql: "DELETE FROM central_kitchen_car_point WHERE car_id=?; INSERT INTO central_kitchen_car_point ..."
+    sql_type: DELETE+INSERT
+    table: "central_kitchen_car_point"
+    conditions: "car_id=?"
+    notes: "先删后插"
+
+  # ============ 货架 ============
+  - name: GetCentralKitchenCarFrameByCarIdPre
+    line: 602
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, state int32, shiftNumber int32, pickingNo string"
+    returns: "[]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_frame WHERE car_id=? AND state=? AND shift_number=? AND picking_no=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_frame"
+    conditions: "car_id=?, state=?, shift_number=?, picking_no=?"
+    notes: ""
+
+  - name: GetCentralKitchenCarFrameByCarId
+    line: 615
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, state int32"
+    returns: "[]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_frame WHERE car_id=? AND state=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_frame"
+    conditions: "car_id=?, state=?"
+    notes: ""
+
+  - name: GetCentralKitchenCarFrameByCarIds
+    line: 627
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carIds []int32, state int32"
+    returns: "[]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_frame WHERE car_id IN (?) AND state=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_frame"
+    conditions: "car_id IN (?), state=?"
+    notes: ""
+
+  - name: GetCentralKitchenCarFrameListByCarId
+    line: 640
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, state int32"
+    returns: "[]*model.CentralKitchenCarFrame, error"
+    sql: "SELECT * FROM central_kitchen_car_frame WHERE car_id=? AND state=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_frame"
+    conditions: "car_id=?, state=?"
+    notes: ""
+
+  - name: GetCentralKitchenCarFrameByCarIdAndBatchNo
+    line: 648
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, state int32, pickingNo string"
+    returns: "[]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_frame WHERE car_id=? AND state=? AND picking_no=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_frame"
+    conditions: "car_id=?, state=?, picking_no=?"
+    notes: ""
+
+  # ============ 货架库存 ============
+  - name: GetOneCentralKitchenFrameItem
+    line: 661
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameId int32, commodityId int32, productionDate string"
+    returns: "*model.CentralKitchenFrameInventory, error"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id=? AND commodity_id=? [AND production_date=?] ORDER BY id asc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id=?, commodity_id=?, 可选production_date"
+    notes: ""
+
+  - name: GetCentralKitchenFrameStock
+    line: 674
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?)"
+    notes: "Go聚合: commodityId->SUM(qty), 过滤qty<=0"
+
+  - name: GetCentralKitchenFrameBoxSkuStock
+    line: 692
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "map[int32]int32"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?)"
+    notes: "Go过滤: qty>0, commodityType<=CommodityTypeRice"
+
+  - name: GetCentralKitchenFrameBoxStock
+    line: 710
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "int32"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?)"
+    notes: "Go聚合: SUM(qty), 过滤commodityType<=Rice"
+
+  - name: GetCentralKitchenFrameInventoryList
+    line: 729
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "[]*model.CentralKitchenFrameInventory, error"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id IN (?) ORDER BY frame_id asc, shelf_id asc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?)"
+    notes: ""
+
+  - name: GetCentralKitchenFrameInventoryToPoint
+    line: 741
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "[]*model.CentralKitchenFrameInventoryToPoint, error"
+    sql: "SELECT commodity_type, COUNT(DISTINCT commodity_id) AS sku_num, SUM(qty) AS qty FROM central_kitchen_frame_inventory WHERE frame_id IN (?) AND qty>0 GROUP BY commodity_type"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?), qty>0"
+    notes: "聚合查询"
+
+  - name: GetCentralKitchenFrameInventoryHasStock
+    line: 750
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "[]*model.CentralKitchenFrameInventory, error"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id IN (?) AND qty>0 ORDER BY frame_id asc, shelf_id asc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?), qty>0"
+    notes: ""
+
+  - name: DecreaseCarFrameInventoryByCommodity
+    line: 759
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, commodityQtyMap map[int32]int32, taskId int32, adminId int32, adminName string"
+    returns: "error"
+    sql: "事务: SELECT ... WHERE frame_id IN (?) AND commodity_id IN (?) AND qty>0 ORDER BY frame_id ASC, shelf_id ASC; UPDATE ... SET qty=newQty; INSERT central_kitchen_frame_flow"
+    sql_type: SELECT+UPDATE+INSERT(事务)
+    table: "central_kitchen_frame_inventory, central_kitchen_frame_flow"
+    conditions: "frame_id IN(车上货架), commodity_id IN(?), qty>0"
+    notes: "慈善回收扣减库存; 按frame_id+shelf_id顺序扣减"
+
+  - name: GetCentralKitchenFrameStockList
+    line: 874
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "map[int32][]*model.CentralKitchenFrameInventory, error"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?)"
+    notes: "过滤qty==0; 返回frameId->list映射"
+
+  - name: GetCentralKitchenFrameStockListNew
+    line: 895
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "map[int32][]*model.CentralKitchenFrameInventory, error"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id IN (?) ORDER BY shelf_id asc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?)"
+    notes: "不过滤qty=0; 返回frameId->list映射"
+
+  # ============ 任务查询(central_kitchen_car_task) ============
+  - name: GetCentralKitchenCarSubtaskByBatchNo
+    line: 914
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32, batchNo string"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE point_id=? AND batch_no=? AND task_type IN (5,6,7) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "point_id=?, batch_no=?, task_type IN (5,6,7)"
+    notes: ""
+
+  - name: GetLastCarAddBoxTasks
+    line: 923
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypeAddBox AND state=CarTaskStateComplete ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=装车, state=完成"
+    notes: ""
+
+  - name: GetLastCarAddBoxTasksDefault
+    line: 932
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypeAddBox AND state=CarTaskStateDefault AND create_time > ? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=装车, state=待处理, create_time>2天前"
+    notes: ""
+
+  - name: GetLastBatchCarPointTasks
+    line: 944
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND state=1 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=点位补货, state=1"
+    notes: ""
+
+  - name: GetCanSeeCarPointTasks
+    line: 953
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type IN (4,8,9) AND sort_value>=0 AND state=1 AND create_time>? AND batch_no=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type IN(4,8,9), sort_value>=0, state=1, create_time>2天前, batch_no=?"
+    notes: ""
+
+  - name: GetCanSeeAndNoStartCarPointTasks
+    line: 963
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND sort_value>=0 AND state=1 AND op_state=0 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=点位补货, sort_value>=0, state=1, op_state=0"
+    notes: ""
+
+  - name: HideTaskByTaskIds
+    line: 972
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskIds []int32"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET update_time=NOW(), sort_value=-1, outset_time='0000-00-00', arrive_time='0000-00-00' WHERE id IN (?)"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "id IN (?)"
+    notes: ""
+
+  - name: GetCentralKitchenCarPointFinishTasks
+    line: 989
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carIds []int32, page int, pageSize int"
+    returns: "[]*model.CentralKitchenCarTask, int64, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id IN (?) AND ((task_type=4 AND state=2) OR (task_type=8 AND state>=2 AND car_ext!='')) ORDER BY finish_pick desc LIMIT ? OFFSET ?"
+    sql_type: SELECT+COUNT
+    table: "central_kitchen_car_task"
+    conditions: "car_id IN(?), task_type=4完成 OR task_type=8完成且有car_ext"
+    notes: "分页查询"
+
+  - name: GetCentralKitchenCarTasks
+    line: 1004
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND state=CarTaskStateDefault AND create_time>? AND sort_value>=0 AND task_type NOT IN (5,6,7) ORDER BY id asc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, state=待处理, create_time>2天前, sort_value>=0, task_type NOT IN(5,6,7)"
+    notes: ""
+
+  - name: GetCentralKitchenCarTasksIndex
+    line: 1014
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND create_time>? AND sort_value>=0 AND task_type NOT IN (5,6,7,11) AND (state=? OR (task_type=4 AND op_state=3 AND complete_tally=0)) ORDER BY id asc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "复杂条件见SQL"
+    notes: "司机首页任务"
+
+  - name: GetCentralKitchenCarTasksIndexList
+    line: 1024
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carIds []int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id IN (?) AND create_time>? AND sort_value>=0 AND task_type NOT IN (5,6,7) AND (state=? OR (task_type=4 AND op_state=3 AND complete_tally=0)) ORDER BY id asc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id IN(?), 复杂条件"
+    notes: "批量版司机首页任务"
+
+  - name: GetCentralKitchenCarBatchTasks
+    line: 1034
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "map[int32]*model.CentralKitchenCarTask, error"
+    sql: |
+      SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish ORDER BY id desc LIMIT 1;
+      SELECT * FROM central_kitchen_car_task WHERE car_id=? AND batch_no=? ORDER BY id asc
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=点位补货"
+    notes: "两次查询; 先查最近批次,再查该批次所有任务"
+
+  - name: GetCentralKitchenCarTasksAll
+    line: 1054
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND state=CarTaskStateDefault AND create_time>? AND task_type NOT IN (5,6,7) ORDER BY id asc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, state=待处理, create_time>2天前"
+    notes: ""
+
+  - name: GetCentralKitchenCarTasksSixHour
+    line: 1064
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND state=CarTaskStateDefault AND create_time>? AND task_type IN(2,4) AND sort_value!=-1 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, 6小时内, task_type IN(2,4)"
+    notes: ""
+
+  - name: GetCentralKitchenPointShelfTaskList
+    line: 1073
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId, taskId int32, taskTypes []int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE point_id=? AND create_time>? AND task_type IN (?) AND batch_no=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "point_id=?, create_time>7天前, task_type IN(?), batch_no=taskId"
+    notes: ""
+
+  - name: UpdateCentralKitchenCarTaskById
+    line: 1288
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskId int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET ... WHERE id=?"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "id=?"
+    notes: ""
+
+  - name: UpdateCentralKitchenCarTaskByPoint
+    line: 1299
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskType int32, pointId int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET ... WHERE task_type=? AND point_id=? AND state=CarTaskStateDefault"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "task_type=?, point_id=?, state=待处理"
+    notes: ""
+
+  - name: DiscardCentralKitchenCarTaskByCar
+    line: 1310
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, ids []int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET ... WHERE id IN(?)"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "id IN(?)"
+    notes: ""
+
+  - name: DiscardCentralKitchenCarOldPointTask
+    line: 1321
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, oldId int32, carId int32, batchNo string, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET ... WHERE task_type IN (CarTaskTypeAddDrink,CarTaskTypePointReplenish) AND state=CarTaskStateDefault AND car_id=? AND batch_no=?"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "task_type IN(饮料,点位补货), state=待处理, car_id=?, batch_no=?"
+    notes: ""
+
+  - name: DiscardVirtualCarOldPointTask
+    line: 1332
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET ... WHERE task_type IN (?) AND state=? AND car_id IN (SELECT id FROM central_kitchen_car WHERE father_id=? AND route_type=3)"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "子查询获取虚拟子车ID"
+    notes: "含子查询"
+
+  - name: DiscardCentralKitchenCarOldPointByPointId
+    line: 1343
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointIds []int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET ... WHERE task_type=CarTaskTypePointReplenish AND state=CarTaskStateDefault AND car_id=? AND point_id IN(?) AND op_state=0"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "task_type=点位补货, state=待处理, car_id=?, point_id IN(?), op_state=0"
+    notes: ""
+
+  - name: UpdateCentralKitchenCarNightTask
+    line: 1355
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, updateMap map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET ... WHERE task_type=CarTaskTypeAddBox AND state=CarTaskStateDefault AND sort_value=-1 AND car_id=?"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "task_type=装车, state=待处理, sort_value=-1, car_id=?"
+    notes: ""
+
+  - name: DiscardCarLoadingTasks
+    line: 1366
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task SET state=CarTaskStateDiscard, update_time=NOW() WHERE car_id=? AND task_type IN (CarTaskTypeAddBox,CarTaskTypeAddDrink) AND state=CarTaskStateDefault"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type IN(装车,饮料), state=待处理"
+    notes: ""
+
+  - name: GetCentralKitchenCarPointTaskByCar
+    line: 1383
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND state=CarTaskStateDefault AND op_state=CarOpStatePickDefault AND create_time>? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=点位补货, state/op_state=待处理, create_time>2天前"
+    notes: ""
+
+  - name: GetCentralKitchenCarTaskById
+    line: 1393
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE id=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "id=?"
+    notes: ""
+
+  - name: GetCentralKitchenCarTaskMapByIds
+    line: 1402
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskIds []int32"
+    returns: "map[int32]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE id IN (?)"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "id IN (?)"
+    notes: ""
+
+  - name: GetCentralKitchenCarTaskByPointId
+    line: 1415
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE point_id=? AND task_type=4 AND ((state=1 AND op_state IN(1,2) AND start_pick>? AND finish_pick>?) OR (state=2 AND finish_shelve>=?)) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "point_id=?, task_type=4, 6小时内进行中或10分钟内完成"
+    notes: ""
+
+  - name: GetVirtualCarTaskByPointId
+    line: 1427
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE point_id=? AND task_type=4 AND state=1 AND sort_value>-1 AND (create_time>? OR create_time>?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "point_id=?, task_type=4, state=1, 今天或12小时内"
+    notes: ""
+
+  - name: GetCentralKitchenCarTaskByPoint
+    line: 1438
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND point_id=? AND state=CarTaskStateComplete ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, point_id=?, state=完成"
+    notes: ""
+
+  # ============ 任务创建 ============
+  - name: CreateCentralKitchenCarTasks
+    line: 1447
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "INSERT INTO central_kitchen_car_task ..."
+    sql_type: INSERT
+    table: "central_kitchen_car_task"
+    conditions: "无"
+    notes: "创建装车任务"
+
+  - name: CreateCentralKitchenVirtualCarTasks
+    line: 1473
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointIds []int32, pickingNo string, shiftNumber int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: |
+      SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypeAddBox AND batch_no=? ORDER BY id desc;
+      INSERT INTO central_kitchen_car_task ...
+    sql_type: SELECT+INSERT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=装车, batch_no=pickingNo"
+    notes: "先检查是否已有任务; 查询预检单货架库存"
+
+  # ============ 过期库存 ============
+  - name: CreateCentralKitchenCarPointExpiredStock
+    line: 1777
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, list []*model.CentralKitchenCarPointExpiredStock"
+    returns: "error"
+    sql: "INSERT INTO central_kitchen_car_point_expired_stock ..."
+    sql_type: INSERT
+    table: "central_kitchen_car_point_expired_stock"
+    conditions: "无"
+    notes: ""
+
+  - name: GetCentralKitchenCarPointExpiredStockByType
+    line: 1784
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, state int32"
+    returns: "map[int32]map[int32]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_point_expired_stock WHERE car_id=? AND state=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_point_expired_stock"
+    conditions: "car_id=?, state=?"
+    notes: "返回expiredType->commodityId->qty"
+
+  - name: GetCentralKitchenCarPointExpiredStock
+    line: 1806
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, state int32"
+    returns: "map[int32]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_point_expired_stock WHERE car_id=? AND state=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_point_expired_stock"
+    conditions: "car_id=?, state=?"
+    notes: "返回commodityId->qty"
+
+  - name: GetCentralKitchenCarPointExpiredStockList
+    line: 1824
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, state int32"
+    returns: "[]*model.CentralKitchenCarPointExpiredStock, error"
+    sql: "SELECT * FROM central_kitchen_car_point_expired_stock WHERE car_id=? AND state=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_point_expired_stock"
+    conditions: "car_id=?, state=?"
+    notes: ""
+
+  # ============ 仓库 ============
+  - name: GetCentralKitchenWarehouseMap
+    line: 1833
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32]*model.CentralKitchenWarehouse, error"
+    sql: "SELECT * FROM central_kitchen_warehouse ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_warehouse"
+    conditions: "无"
+    notes: "返回warehouseType->warehouse"
+
+  - name: GetCentralKitchenWarehouseYang
+    line: 3448
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "*model.CentralKitchenWarehouse, error"
+    sql: "SELECT * FROM central_kitchen_warehouse WHERE warehouse_type=1 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_warehouse"
+    conditions: "warehouse_type=1"
+    notes: ""
+
+  # ============ 货架 ============
+  - name: GetCentralKitchenFrameMap
+    line: 1893
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "map[int32]*model.CentralKitchenFrame, error"
+    sql: "SELECT * FROM central_kitchen_frame WHERE id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_frame"
+    conditions: "id IN (?)"
+    notes: ""
+
+  - name: GetCentralKitchenCarFrameMap
+    line: 3407
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, state int32"
+    returns: "map[int32][]int32, error"
+    sql: "SELECT * FROM central_kitchen_car_frame WHERE state=? [AND car_id=?] ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_frame"
+    conditions: "state=?, 可选car_id"
+    notes: "返回carId->frameIds映射"
+
+  # ============ 复杂事务操作 ============
+  - name: CentralKitchenCarExpireDispose
+    line: 1846
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskInfo *model.CentralKitchenCarTask"
+    returns: "error"
+    sql: "事务: SELECT expired_stock -> UPDATE task -> DELETE expired_stock -> INSERT central_kitchen_expired_stock"
+    sql_type: SELECT+UPDATE+DELETE+INSERT(事务)
+    table: "central_kitchen_car_point_expired_stock, central_kitchen_car_task, central_kitchen_expired_stock"
+    conditions: "car_id=taskInfo.CarId"
+    notes: "过期销货"
+
+  - name: CentralKitchenDriverReturnStockOld
+    line: 1909
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar, delFrameIds []int32"
+    returns: "error"
+    sql: "事务: UPDATE car_frame state=3 -> UPDATE frame postion=央厨 -> UPDATE expired_stock state=央厨待分拣"
+    sql_type: UPDATE(事务)
+    table: "central_kitchen_car_frame, central_kitchen_frame, central_kitchen_car_point_expired_stock"
+    conditions: "car_id=carInfo.Id, frame_id IN(?)"
+    notes: "货车回库央厨"
+
+  - name: CentralKitchenDriverReturnStockVirtual
+    line: 1946
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar"
+    returns: "error"
+    sql: "事务: UPDATE car_frame(子查询子车) -> UPDATE frame(子查询) -> UPDATE expired_stock"
+    sql_type: UPDATE(事务)
+    table: "central_kitchen_car_frame, central_kitchen_frame, central_kitchen_car_point_expired_stock"
+    conditions: "father_id=carInfo.Id, route_type=3"
+    notes: "虚拟车回库; 含子查询"
+
+  - name: CentralKitchenClearCarStock
+    line: 1987
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameId int32, commodityIds []int32"
+    returns: "error"
+    sql: "DELETE FROM central_kitchen_frame_inventory WHERE frame_id=? AND commodity_id IN (?)"
+    sql_type: DELETE
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id=?, commodity_id IN (?)"
+    notes: ""
+
+  - name: CentralKitchenDriverReturnStock
+    line: 1998
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar, delFrameIds []int32, list []*proto.FenJianCarDriverReturnStockItem"
+    returns: "error"
+    sql: "事务: DELETE car_frame -> DELETE frame_inventory -> UPDATE frame -> 挪到车厢(SELECT+UPDATE/INSERT)"
+    sql_type: DELETE+UPDATE+INSERT(事务)
+    table: "central_kitchen_car_frame, central_kitchen_frame_inventory, central_kitchen_frame"
+    conditions: "car_id=carInfo.Id, frame_id IN(?)"
+    notes: "货车回库完整流程"
+
+  - name: CentralKitchenDriverAddCarComplete
+    line: 2075
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, taskId int32, frameIds []int32"
+    returns: "error"
+    sql: "事务: UPDATE car_frame state=车上 -> UPDATE task state=完成 -> UPDATE frame postion=车上"
+    sql_type: UPDATE(事务)
+    table: "central_kitchen_car_frame, central_kitchen_car_task, central_kitchen_frame"
+    conditions: "car_id=?, frame_id IN(?), taskId"
+    notes: "装车完成"
+
+  - name: CentralKitchenDriverDrinkLocked
+    line: 2115
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskInfo *model.CentralKitchenCarTask"
+    returns: "error"
+    sql: "UPDATE central_kitchen_inventory SET lock_qty=lock_qty+? WHERE id=?"
+    sql_type: UPDATE
+    table: "central_kitchen_inventory"
+    conditions: "id=?(多次)"
+    notes: "甜品饮料锁定库存"
+
+  - name: CentralKitchenDriverDrinkAddCarComplete
+    line: 2160
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo, taskInfo, tallyman"
+    returns: "error"
+    sql: "事务: SELECT+INSERT/UPDATE frame_inventory -> INSERT frame_flow -> UPDATE task完成"
+    sql_type: SELECT+INSERT+UPDATE(事务)
+    table: "central_kitchen_frame_inventory, central_kitchen_frame_flow, central_kitchen_car_task"
+    conditions: "frame_id=carInfo.CarFrameId"
+    notes: "饮料甜品装车完成; 按批次处理"
+
+  - name: CentralKitchenDriverDrinkAddCarCompleteV2
+    line: 2324
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo, taskInfo, tallyman"
+    returns: "error"
+    sql: "事务: SELECT+INSERT/UPDATE frame_inventory -> INSERT frame_flow -> UPDATE task完成"
+    sql_type: SELECT+INSERT+UPDATE(事务)
+    table: "central_kitchen_frame_inventory, central_kitchen_frame_flow, central_kitchen_car_task"
+    conditions: "frame_id=carInfo.CarFrameId"
+    notes: "V2去掉批次版"
+
+  - name: ClearCarDataAndTask
+    line: 4391
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "error"
+    sql: |
+      事务:
+      DELETE FROM central_kitchen_frame_inventory WHERE frame_id IN (SELECT frame_id FROM central_kitchen_car_frame WHERE car_id=? AND state IN (1,2));
+      UPDATE central_kitchen_frame SET postion=1, state=0 WHERE id IN (子查询);
+      DELETE FROM central_kitchen_car_frame WHERE car_id=? AND state IN (1,2);
+      UPDATE central_kitchen_car_task SET state=-1 WHERE car_id=? AND state=1;
+      UPDATE central_kitchen_picking_task SET state=-1 WHERE car_id=? AND state NOT IN (4,-1)
+    sql_type: DELETE+UPDATE(事务)
+    table: "central_kitchen_frame_inventory, central_kitchen_frame, central_kitchen_car_frame, central_kitchen_car_task, central_kitchen_picking_task"
+    conditions: "car_id=?"
+    notes: "虚拟车初始化清空数据; 含子查询"
+
+  # ============ 路径/查找相关 ============
+  - name: GetTopCentralKitchenDriverPointTask
+    line: 2435
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar, batchNo string"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND state=CarTaskStateDefault AND create_time>? AND batch_no=? AND sort_value>0 AND is_jump=0 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "置顶且未跳过, create_time>2天前"
+    notes: ""
+
+  - name: CentralKitchenDriverAddCarPointTask
+    line: 2445
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo, nextPoint int32, batchNo string, sortValue int64, isLast int32"
+    returns: "error"
+    sql: "SELECT ... WHERE car_id=? AND task_type=? AND state=? AND create_time>? AND point_id=?; UPDATE/INSERT central_kitchen_car_task"
+    sql_type: SELECT+UPDATE/INSERT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, point_id=nextPoint"
+    notes: "生成点位补货任务; 有则更新,无则创建"
+
+  - name: CentralKitchenDriverAddHandoverTask
+    line: 2514
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar, batchNo string"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT ... WHERE car_id=? AND task_type=CarTaskTypeHandover AND state=CarTaskStateDefault AND create_time>? AND batch_no=?; INSERT ..."
+    sql_type: SELECT+INSERT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, 1小时内"
+    notes: "生成交接任务"
+
+  - name: SearchDriverAddCarPointTask
+    line: 2539
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypeCallBack AND state=CarTaskStateDefault AND create_time>? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=回库, state=待处理, 1天内"
+    notes: ""
+
+  - name: CheckReturnDessert
+    line: 2551
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar, batchNo string"
+    returns: "int32"
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE car_id=? AND picking_no!=? AND state IN (1,2,3) AND create_time>?"
+    sql_type: SELECT
+    table: "central_kitchen_picking_task"
+    conditions: "car_id=?, picking_no!=batchNo, state IN(1,2,3), 3天内"
+    notes: "始终返回0(代码短路); 判断周六甜品回库"
+
+  - name: GetCentralKitchenPickingTaskFirst
+    line: 2567
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar"
+    returns: "*model.CentralKitchenPickingTask, error"
+    sql: |
+      SELECT * FROM central_kitchen_car_task WHERE task_type=2 AND car_id=? AND create_time>? AND state!=-1;
+      SELECT * FROM central_kitchen_picking_task WHERE car_id=? AND state=3 AND create_time>? [AND picking_no NOT IN (?)] ORDER BY id asc
+    sql_type: SELECT
+    table: "central_kitchen_car_task, central_kitchen_picking_task"
+    conditions: "car_id=?, state=3, 排除已有装车任务的picking_no"
+    notes: "两次查询"
+
+  - name: DriverAddCarCallBackTask
+    line: 2592
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo, batchNo string, transferState int32, returnDessert int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT ... WHERE car_id=? AND task_type=CarTaskTypeCallBack AND state=CarTaskStateDefault AND create_time>?; INSERT ..."
+    sql_type: SELECT+INSERT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=回库, 1天内"
+    notes: "生成回库任务; 有则返回,无则创建"
+
+  - name: DriverAddCarDrinkTask
+    line: 2625
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar, batchNo string"
+    returns: "error"
+    sql: "SELECT ... WHERE car_id=? AND task_type=CarTaskTypeAddDrink AND batch_no=?; INSERT ..."
+    sql_type: SELECT+INSERT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=饮料, batch_no=?"
+    notes: "生成饮料拣货任务"
+
+  - name: DriverCheckDrinkTask
+    line: 2676
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo *model.CentralKitchenCar, batchNo string"
+    returns: "error"
+    sql: "SELECT ... WHERE car_id=? AND task_type=CarTaskTypeStockCheck AND state=CarTaskStateDefault AND create_time>?; INSERT ..."
+    sql_type: SELECT+INSERT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=盘点, 1天内"
+    notes: "生成盘点任务"
+
+  # ============ 饮料补货查询 ============
+  - name: NeedAddDrinkPoint
+    line: 2703
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32, deviceId int32"
+    returns: "map[int32]int32"
+    sql: "SELECT a.* FROM inventory_device_shelf a INNER JOIN commodity b ON a.commodity_id=b.id WHERE b.commodity_type IN (5,6) AND a.point_id=? AND a.device_id=? AND a.shelf_status & 1 != 1"
+    sql_type: SELECT
+    table: "inventory_device_shelf, commodity"
+    conditions: "commodity_type IN(5,6), point_id=?, device_id=?, shelf_status位运算"
+    notes: "计算shelfMax-amount"
+
+  - name: BatchNeedAddDrinkPoint
+    line: 2731
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32]int32"
+    sql: "SELECT a.* FROM inventory_device_shelf a INNER JOIN commodity b ON a.commodity_id=b.id WHERE b.commodity_type IN (5,6) AND a.point_id IN (?)"
+    sql_type: SELECT
+    table: "inventory_device_shelf, commodity"
+    conditions: "commodity_type IN(5,6), point_id IN(?)"
+    notes: "代码直接返回mock数据(实际SQL被短路)"
+
+  # ============ BI同步 ============
+  - name: SyncCarStockToBi
+    line: 2758
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointIds []int32, carBoxList []*model.FenJianCarTaskExt"
+    returns: "error"
+    sql: |
+      SELECT a.* FROM inventory_device_shelf a INNER JOIN commodity b ON a.commodity_id=b.id WHERE b.commodity_type IN (1,2) AND a.point_id IN(?);
+      DELETE FROM t_point_stock WHERE point_id IN(?);  INSERT INTO t_point_stock ...;
+      DELETE FROM t_car WHERE car_id=?;  INSERT INTO t_car ...
+    sql_type: SELECT+DELETE+INSERT
+    table: "inventory_device_shelf, commodity, t_point_stock(BI), t_car(BI)"
+    conditions: "point_id IN(?), commodity_type IN(1,2)"
+    notes: "使用GormDB('master_Data')写入BI; 同步库存到数仓"
+
+  - name: TestSql
+    line: 2850
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "error"
+    sql: "SELECT * FROM point WHERE id = ?"
+    sql_type: SELECT
+    table: "point"
+    conditions: "id=226"
+    notes: "测试用; 直连QA MySQL"
+
+  # ============ 小推车 ============
+  - name: DeleteCommodityFrameToTuiche
+    line: 2869
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameId int32"
+    returns: "error"
+    sql: "DELETE FROM central_kitchen_frame_inventory WHERE frame_id=?"
+    sql_type: DELETE
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id=?"
+    notes: ""
+
+  - name: MoveCommodityFrameToTuiche
+    line: 2877
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, param, carInfo, commodityMap, tallyman, pointId int32, sortCommodityMap"
+    returns: "error"
+    sql: "事务: SELECT inventory by id -> UPDATE qty -> INSERT outFrame inventory -> INSERT frame_flow"
+    sql_type: SELECT+UPDATE+INSERT(事务)
+    table: "central_kitchen_frame_inventory, central_kitchen_frame_flow"
+    conditions: "按id查询inventory"
+    notes: "将货柜商品转移到小推车; 处理盒菜/饮料甜品不同逻辑"
+
+  - name: CarTuiCheReturnFrame
+    line: 3457
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo, taskInfo, list, tallyman"
+    returns: "error"
+    sql: "事务: SELECT inventory -> UPDATE qty加回 -> DELETE outFrame inventory -> INSERT frame_flow -> UPDATE task"
+    sql_type: SELECT+UPDATE+DELETE+INSERT(事务)
+    table: "central_kitchen_frame_inventory, central_kitchen_frame_flow, central_kitchen_car_task"
+    conditions: "frame_id=outFrameId"
+    notes: "回退: 小推车回货架"
+
+  # ============ 跳过/完成/路径 ============
+  - name: GetCarJumpPointIdsNear
+    line: 3585
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "[]int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND is_jump=1 AND batch_no=? AND update_time>?"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, is_jump=1, batch_no=?, 30分钟内"
+    notes: ""
+
+  - name: GetCarJumpPointIdsNearTime
+    line: 3602
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "[]int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE task_type=CarTaskTypePointReplenish AND is_jump=1 AND create_time>=? AND update_time>?"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "is_jump=1, 时间范围按工作日/夜间动态调整"
+    notes: ""
+
+  - name: GetCarHasShowPointIds
+    line: 3636
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string, currentPointId int32"
+    returns: "[]int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND batch_no=? AND state>=2"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=点位补货, batch_no=?, state>=2"
+    notes: "组合: 可见任务+完成任务+跳过任务"
+
+  - name: GetPowerFailurePointIds
+    line: 3655
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "[]int32"
+    sql: "SELECT * FROM point_handle_log WHERE status=1 AND handle_type=3"
+    sql_type: SELECT
+    table: "point_handle_log"
+    conditions: "status=1, handle_type=3(停电)"
+    notes: "Go过滤时间范围"
+
+  - name: GetFailurePointIds
+    line: 3680
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "[]int32"
+    sql: "SELECT * FROM point_handle_log WHERE status=1"
+    sql_type: SELECT
+    table: "point_handle_log"
+    conditions: "status=1"
+    notes: "包含停电+维修+技改"
+
+  - name: GetCarLastFinishTask
+    line: 3711
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type IN (4,9) AND batch_no=? AND state=2 ORDER BY finish_shelve desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type IN(4,9), batch_no=?, state=2"
+    notes: ""
+
+  - name: GetCarLastFinishDrinkTask
+    line: 3720
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypeAddDrink AND state=2 ORDER BY update_time desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=饮料, state=2"
+    notes: ""
+
+  - name: GetLastLoadingTask
+    line: 3731
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypeAddBox ORDER BY update_time desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=装车"
+    notes: ""
+
+  - name: GetCarLastFinishTaskInfo
+    line: 3742
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type IN (2,4,9) AND batch_no=? AND state=2 ORDER BY update_time desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type IN(2,4,9), batch_no=?, state=2"
+    notes: ""
+
+  - name: GetCarLastFinishPointId
+    line: 3751
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND batch_no=? AND state=2 ORDER BY finish_shelve desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=点位补货, batch_no=?, state=2"
+    notes: ""
+
+  - name: GetCarFinishPointIdsNear
+    line: 3760
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND batch_no=? AND finish_pick>? AND state=2 ORDER BY finish_pick desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "1小时内完成的点位补货"
+    notes: ""
+
+  - name: GetCarFinishPointIdsDesc
+    line: 3770
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND batch_no=? AND state=2 ORDER BY finish_pick desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=点位补货, batch_no=?, state=2"
+    notes: ""
+
+  - name: GetCarJumpPointIds
+    line: 3779
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "[]int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypePointReplenish AND is_jump=1 AND batch_no=?"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, is_jump=1, batch_no=?"
+    notes: ""
+
+  - name: GetCentralKitchenCarPointTasks
+    line: 3797
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string, taskId int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND batch_no=? AND task_type=CarTaskTypePointReplenish AND id!=? AND op_state=CarOpStatePickFinish AND state=CarTaskStateDefault ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, batch_no=?, 分拣完成且待处理"
+    notes: ""
+
+  - name: GetLatestCentralKitchenCarPointTaskByCarId
+    line: 3806
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId, taskType int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=?"
+    notes: ""
+
+  - name: GetTaskShiftNumberByBatchNo
+    line: 3815
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, batchNo string"
+    returns: "int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND task_type=CarTaskTypeAddBox AND batch_no=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, task_type=装车, batch_no=?"
+    notes: "返回shift_number"
+
+  - name: GetPointNeedAddTablewareNum
+    line: 3824
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "int32"
+    sql: "SELECT a.* FROM inventory_device_shelf a INNER JOIN commodity b ON a.commodity_id=b.id WHERE b.commodity_type IN (4) AND a.point_id=?"
+    sql_type: SELECT
+    table: "inventory_device_shelf, commodity"
+    conditions: "commodity_type=4(餐具), point_id=?"
+    notes: ""
+
+  - name: UpdateCarStock
+    line: 3840
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, updateMap, opLog, expireStockLog, recordLogs"
+    returns: "error"
+    sql: "事务: UPDATE frame_inventory(多次) -> INSERT tallyman_operation -> INSERT expired_stock -> INSERT frame_flow"
+    sql_type: UPDATE+INSERT(事务)
+    table: "central_kitchen_frame_inventory, central_kitchen_tallyman_operation, central_kitchen_car_point_expired_stock, central_kitchen_frame_flow"
+    conditions: "id=?(多次)"
+    notes: "调平"
+
+  - name: GetCommodityIsNew
+    line: 3872
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32]int32"
+    sql: "SELECT a.* FROM central_kitchen_production a INNER JOIN (SELECT MAX(id) as id, commodity_id FROM central_kitchen_production GROUP BY commodity_id) b ON a.id=b.id"
+    sql_type: SELECT
+    table: "central_kitchen_production"
+    conditions: "无(自连接取每个commodity最新记录)"
+    notes: ""
+
+  - name: GetLastCentralKitchenPickingTask
+    line: 3886
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenPickingTask, error"
+    sql: "SELECT * FROM central_kitchen_picking_task WHERE car_id=? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_picking_task"
+    conditions: "car_id=?"
+    notes: ""
+
+  - name: GetCarListByPointIds
+    line: 3898
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32][]*proto.AdminPointListCarItem, error"
+    sql: |
+      SELECT * FROM central_kitchen_car ORDER BY id desc;
+      SELECT * FROM central_kitchen_car_point WHERE point_id IN (?) ORDER BY id desc
+    sql_type: SELECT
+    table: "central_kitchen_car, central_kitchen_car_point"
+    conditions: "point_id IN (?)"
+    notes: "两次查询"
+
+  - name: CreateTaskStockLog
+    line: 3930
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32, stockLog *model.CentralKitchenTaskStockLog"
+    returns: "error"
+    sql: "INSERT INTO central_kitchen_task_stock_log ..."
+    sql_type: INSERT
+    table: "central_kitchen_task_stock_log"
+    conditions: "无"
+    notes: ""
+
+  - name: GetTaskStockLogByPointId
+    line: 3938
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.CentralKitchenTaskStockLog, error"
+    sql: "SELECT * FROM central_kitchen_task_stock_log WHERE point_id=? AND event_id=5 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_task_stock_log"
+    conditions: "point_id=?, event_id=5"
+    notes: ""
+
+  - name: FindTaskLogByTask
+    line: 3946
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskId, taskType int32"
+    returns: "*model.CentralKitchenTaskLog, error"
+    sql: "SELECT * FROM central_kitchen_task_log WHERE task_id=? AND task_type=? AND state=2 AND (remark LIKE '司机完成央厨分拣下个点位%' OR remark LIKE '司机完成点位%')"
+    sql_type: SELECT
+    table: "central_kitchen_task_log"
+    conditions: "task_id=?, task_type=?, state=2, remark LIKE"
+    notes: ""
+
+  - name: UpdateTaskLogById
+    line: 3954
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, id int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_task_log SET ... WHERE id=?"
+    sql_type: UPDATE
+    table: "central_kitchen_task_log"
+    conditions: "id=?"
+    notes: ""
+
+  - name: GetCarHelpPointId
+    line: 3962
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, totalNum int32, longitude, latitude float64"
+    returns: "int32, []int32, string, int32"
+    sql: "SELECT * FROM central_kitchen_help_point WHERE id>0"
+    sql_type: SELECT
+    table: "central_kitchen_help_point"
+    conditions: "id>0"
+    notes: "计算救援点位; totalNum<100不参与"
+
+  - name: CreateTallymanCarDriverLocation
+    line: 4028
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, infos []*model.CentralKitchenDriverLocation"
+    returns: "error"
+    sql: "INSERT INTO central_kitchen_driver_location ..."
+    sql_type: INSERT
+    table: "central_kitchen_driver_location"
+    conditions: "无"
+    notes: ""
+
+  - name: GetLastProcessingCarTaskByTallymanId
+    line: 4036
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, tallymanId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE op_id=? AND sort_value>=0 AND task_type IN (2,3,4,8) AND op_state IN (1,2) AND state=1 ORDER BY start_pick desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "op_id=?, task_type IN(2,3,4,8), op_state IN(1,2), state=1"
+    notes: ""
+
+  - name: GetLastCompletedCarTaskByTallymanId
+    line: 4045
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, tallymanId int32"
+    returns: "*model.CentralKitchenCarTask, error"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE op_id=? AND task_type IN (2,3,4,8) AND state=2 ORDER BY finish_pick desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "op_id=?, task_type IN(2,3,4,8), state=2"
+    notes: ""
+
+  - name: GetSortTaskMap
+    line: 4054
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskIds []int32"
+    returns: "map[int32]*model.SortingTask, error"
+    sql: "SELECT * FROM sorting_task WHERE task_id IN (?)"
+    sql_type: SELECT
+    table: "sorting_task"
+    conditions: "task_id IN (?)"
+    notes: ""
+
+  - name: GetCarRestockNavigation
+    line: 4067
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "*model.CentralKitchenCarRestockNavigation, error"
+    sql: "SELECT * FROM central_kitchen_car_restock_navigation WHERE car_id=? AND state=1 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_restock_navigation"
+    conditions: "car_id=?, state=1"
+    notes: ""
+
+  - name: InsertCentralKitchenDriverTime
+    line: 4076
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, param *model.CentralKitchenDriverTime"
+    returns: "error"
+    sql: "INSERT INTO central_kitchen_driver_time ..."
+    sql_type: INSERT
+    table: "central_kitchen_driver_time"
+    conditions: "无"
+    notes: ""
+
+  - name: GetCentralKitchenCarTaskExt
+    line: 4083
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskId int32"
+    returns: "*model.CentralKitchenCarTaskExt, error"
+    sql: "SELECT * FROM central_kitchen_car_task_ext WHERE task_id=?; 若不存在则INSERT"
+    sql_type: SELECT+INSERT
+    table: "central_kitchen_car_task_ext"
+    conditions: "task_id=?"
+    notes: ""
+
+  - name: UpdateCentralKitchenCarTaskExt
+    line: 4096
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, taskId int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_car_task_ext SET ... WHERE task_id=?"
+    sql_type: UPDATE
+    table: "central_kitchen_car_task_ext"
+    conditions: "task_id=?"
+    notes: ""
+
+  - name: GetCentralKitchenCommodityBatchNo
+    line: 4104
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, frameIds []int32"
+    returns: "[]*proto.FenJianCarDriverReturnStockItem"
+    sql: "SELECT * FROM central_kitchen_frame_inventory WHERE frame_id IN (?) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_frame_inventory"
+    conditions: "frame_id IN (?)"
+    notes: "Go后处理: 按批次拆分, 按commodityId+productionDate聚合"
+
+  # ============ 其他任务 ============
+  - name: GetCentralKitchenOtherTasksList
+    line: 4188
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, req *proto.FenJianOtherTaskConfigListReq"
+    returns: "[]*model.CentralKitchenOtherTaskConf, int64, error"
+    sql: "SELECT * FROM central_kitchen_other_task_conf WHERE id>0 [AND task_name LIKE ?] [AND state=?] [AND (point_type=0 OR ...)] ORDER BY id desc LIMIT ? OFFSET ?"
+    sql_type: SELECT+COUNT
+    table: "central_kitchen_other_task_conf"
+    conditions: "动态: task_name, state, point_id"
+    notes: "分页查询"
+
+  - name: InsertCentralKitchenOtherTasks
+    line: 4212
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, add *model.CentralKitchenOtherTaskConf"
+    returns: "error"
+    sql: "INSERT INTO central_kitchen_other_task_conf ..."
+    sql_type: INSERT
+    table: "central_kitchen_other_task_conf"
+    conditions: "无"
+    notes: ""
+
+  - name: UpdateCentralKitchenOtherTasks
+    line: 4221
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, id int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_other_task_conf SET ... WHERE id=?"
+    sql_type: UPDATE
+    table: "central_kitchen_other_task_conf"
+    conditions: "id=?"
+    notes: ""
+
+  - name: GetCentralKitchenOtherTasksConfMap
+    line: 4233
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, ids []int32"
+    returns: "map[int32]*model.CentralKitchenOtherTaskConf"
+    sql: "SELECT * FROM central_kitchen_other_task_conf WHERE id IN(?)"
+    sql_type: SELECT
+    table: "central_kitchen_other_task_conf"
+    conditions: "id IN(?)"
+    notes: ""
+
+  - name: CreateCentralKitchenOtherTasksByPoint
+    line: 4249
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "error"
+    sql: "SELECT+INSERT central_kitchen_other_task_conf + central_kitchen_other_task_point"
+    sql_type: SELECT+INSERT
+    table: "central_kitchen_other_task_conf, central_kitchen_other_task_point"
+    conditions: "point_type=0 OR point_ids LIKE, state=1, 时间范围"
+    notes: "根据任务频率判断是否创建新的点位任务"
+
+  - name: GetCentralKitchenOtherTasksByPoint
+    line: 4316
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32, confId int32"
+    returns: "*model.CentralKitchenOtherTaskPoint, error"
+    sql: "SELECT * FROM central_kitchen_other_task_point WHERE task_conf=? AND point_id=? AND state>0 ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_other_task_point"
+    conditions: "task_conf=?, point_id=?, state>0"
+    notes: ""
+
+  - name: GetCentralKitchenOtherTasksListByPoint
+    line: 4330
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "[]*model.CentralKitchenOtherTaskPoint, error"
+    sql: "SELECT MAX(id) as id, task_conf FROM central_kitchen_other_task_point WHERE point_id=? GROUP BY task_conf; SELECT * FROM ... WHERE id IN(?)"
+    sql_type: SELECT
+    table: "central_kitchen_other_task_point"
+    conditions: "point_id=?"
+    notes: "两次查询; 每个conf取最新记录"
+
+  - name: GetCentralKitchenOtherTasksById
+    line: 4350
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, id int32"
+    returns: "*model.CentralKitchenOtherTaskPoint, error"
+    sql: "SELECT * FROM central_kitchen_other_task_point WHERE id=?"
+    sql_type: SELECT
+    table: "central_kitchen_other_task_point"
+    conditions: "id=?"
+    notes: ""
+
+  - name: UpdateCentralKitchenOtherTasksPointById
+    line: 4359
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, id int32, param map[string]interface{}"
+    returns: "error"
+    sql: "UPDATE central_kitchen_other_task_point SET ... WHERE id=?"
+    sql_type: UPDATE
+    table: "central_kitchen_other_task_point"
+    conditions: "id=?"
+    notes: ""
+
+  - name: GetPointTaskLastOneState
+    line: 4371
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE point_id=? ORDER BY outset_time desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "point_id=?"
+    notes: "有Redis缓存5秒; 返回2=补货在路上, 3=补货中"
+
+  - name: BatchGetPointTaskByPointAndTime
+    line: 4428
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32, beginTime string, endTime string"
+    returns: "[]*model.CentralKitchenCarTask"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE task_type=CarTaskTypePointReplenish AND state=CarTaskStateComplete [AND point_id=?] [AND start_pick>?] [AND start_pick<?]"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "task_type=点位补货, state=完成, 动态条件"
+    notes: ""
+
+  - name: GetAllInCarCommodity
+    line: 4447
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, isEsg bool"
+    returns: "map[int32]int32"
+    sql: "SELECT * FROM central_kitchen_car_frame WHERE state=CarFrameStateInCar AND car_id [NOT] IN (SELECT car_id FROM central_kitchen_car_point WHERE point_id IN (SELECT point_id FROM point_ext WHERE is_esg=1)) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_frame"
+    conditions: "state=车上, 含子查询判断ESG"
+    notes: "再调用GetCentralKitchenFrameBoxSkuStock"
+
+  - name: UpdateInCarDrinkCommodityStock
+    line: 4466
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, item, commodityType int32, tallyman"
+    returns: "error"
+    sql: "事务: SELECT frame_inventory -> UPDATE qty+/-amount -> INSERT frame_flow"
+    sql_type: SELECT+UPDATE+INSERT(事务)
+    table: "central_kitchen_frame_inventory, central_kitchen_frame_flow"
+    conditions: "frame_id=item.FrameId, commodity_id=item.CommodityId"
+    notes: "调平车上甜品饮料库存; 处理盒菜/饮料甜品/调料不同逻辑"
+
+  - name: CreateVirtualAndPoint
+    line: 4678
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointId int32, list2, carNo string"
+    returns: "error"
+    sql: "事务: DELETE car_point WHERE car_id=? OR point_id=?; INSERT car_point; UPDATE central_kitchen_car SET car_no=?, max_shift_number=2, ... WHERE id=?"
+    sql_type: DELETE+INSERT+UPDATE(事务)
+    table: "central_kitchen_car_point, central_kitchen_car"
+    conditions: "car_id=? OR point_id=?"
+    notes: ""
+
+  - name: CheckVirtualCarByPoint
+    line: 4691
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "bool"
+    sql: |
+      SELECT * FROM central_kitchen_car_point WHERE point_id=?;
+      SELECT * FROM central_kitchen_car WHERE id IN (?) AND route_type=3
+    sql_type: SELECT
+    table: "central_kitchen_car_point, central_kitchen_car"
+    conditions: "point_id=?, route_type=3"
+    notes: "两次查询"
+
+  - name: DeleteVirtualCarPointByPointIds
+    line: 4714
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "error"
+    sql: "SELECT * FROM central_kitchen_car_point WHERE point_id IN (?) AND car_id IN (SELECT id FROM central_kitchen_car WHERE route_type=3); DELETE WHERE id IN (?)"
+    sql_type: SELECT+DELETE
+    table: "central_kitchen_car_point, central_kitchen_car"
+    conditions: "point_id IN(?), route_type=3"
+    notes: "含子查询"
+
+  - name: BatchGetCanSeePointTask
+    line: 3141
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32]bool"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE point_id IN(?) AND task_type=CarTaskTypePointReplenish AND sort_value>=0 AND state=1 AND create_time>? ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "point_id IN(?), task_type=点位补货, state=1, 2天内"
+    notes: ""
+
+  # ============ 纯业务逻辑/内存算法函数(无直接SQL) ============
+  # 以下函数为纯内存计算、业务逻辑编排或调用其他DAO方法,不含直接SQL
+  - name: GetCentralKitchenCarDrinkExt
+    line: 1550
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, taskId int32"
+    returns: "string, string, bool"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "计算饮料装车数量; 调用多个DAO方法组合"
+
+  - name: GetDefaultBoxSize
+    line: 1640
+    receiver: "*FenJianCar"
+    params: "commodity *model.Commodity"
+    returns: "int32"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "纯计算; 返回默认箱规(24/30/90/45)"
+
+  - name: GetBestDrinkAndDessert
+    line: 1652
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carInfo, carStockMap, addParam"
+    returns: "[]*model.FenJianCarTaskExt"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "纯计算; 优化饮料甜品装车数量"
+
+  - name: forEachAddParam
+    line: 1739
+    receiver: "*FenJianCar"
+    params: "addParam, drinkBox, dessertBox, boxSizeMap, index"
+    returns: "[]*model.FenJianCarTaskExt"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "递归分配箱数"
+
+  - name: GetCarRoute
+    line: 3104
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId, batchNo, longitude, latitude, currentPointId"
+    returns: "int32, []int32, string, string, int32, int32"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "路径编排; 调用GetCarRouteBi等"
+
+  - name: GetCarRouteBi
+    line: 3158
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId, batchNo, longitude, latitude, subPointIds"
+    returns: "int32, []int32, string, int32"
+    sql: "SELECT * FROM central_kitchen_car_task WHERE car_id=? AND batch_no=? AND task_type=CarTaskTypePointReplenish AND sort_value>=0 ORDER BY id desc (QA/DEV)"
+    sql_type: SELECT
+    table: "central_kitchen_car_task"
+    conditions: "QA: car_id=?, batch_no=?"
+    notes: "QA自算; 正式调用SyncCarStockToBi+GetNextPointByBi"
+
+  - name: GetCarRouteByNear
+    line: 3284
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId, longitude, latitude, subPointIds"
+    returns: "int32, []int32, string, string, int32"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "编排函数; 调用GetCarRouteBiByNear"
+
+  - name: GetCarRouteBiByNear
+    line: 3301
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId, longitude, latitude, subPointIds"
+    returns: "int32, []int32, string, int32"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "编排函数; 调用GetNextPointByBiNear"
+
+  - name: GetBestPoint
+    line: 3362
+    receiver: "*FenJianCar"
+    params: "list []*GetNextPointByBiResp"
+    returns: "[]*GetNextPointByBiResp"
+    sql: "无SQL"
+    sql_type: 无SQL
+    table: ""
+    conditions: ""
+    notes: "纯计算; 取最优3个点位"
+
+  - name: GetCentralKitchenPointAddComplete
+    line: 3428
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointId int32"
+    returns: "error"
+    sql: "SELECT ... WHERE car_id=? AND point_id=? AND state=CarTaskStateDefault AND create_time>? AND op_state=2; UPDATE ... SET op_state=3, state=完成 WHERE id=?"
+    sql_type: SELECT+UPDATE
+    table: "central_kitchen_car_task"
+    conditions: "car_id=?, point_id=?, state=待处理, op_state=2"
+    notes: ""
+
+  - name: FinishShelfTask
+    line: 1120
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId, taskId, taskType, tallymanId int32"
+    returns: "bool, error"
+    sql: "事务: 多次SELECT+UPDATE central_kitchen_car_task; INSERT central_kitchen_task_log+task_stock_log"
+    sql_type: SELECT+UPDATE+INSERT(事务)
+    table: "central_kitchen_car_task, central_kitchen_task_log, central_kitchen_task_stock_log"
+    conditions: "point_id=?, taskId=?"
+    notes: "完成上架任务; 含虚拟车特殊处理; 含Redis防重复"
+
+  - name: CreateCentralKitchenPointShelfTasks
+    line: 1083
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId, deviceId, taskId, carId int32"
+    returns: "error"
+    sql: "INSERT INTO central_kitchen_car_task ..."
+    sql_type: INSERT
+    table: "central_kitchen_car_task"
+    conditions: "无"
+    notes: "根据设备容器类型创建上架子任务(5/6/7)"
+
+  - name: GetCentralKitchenPointShelfTasks
+    line: 1116
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId, taskId int32, taskTypes []int32"
+    returns: "[]*model.CentralKitchenCarTask, error"
+    sql: "无直接SQL"
+    sql_type: 无直接SQL
+    table: ""
+    conditions: ""
+    notes: "委托给GetCentralKitchenPointShelfTaskList"
+
+  - name: GetCentralKitchenLastCarPointLogByPointIds
+    line: 4834
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "*model.CentralKitchenCarPointLog, error"
+    sql: "SELECT * FROM central_kitchen_car_point_log WHERE point_id IN (?) AND car_id IN (2,14,15) ORDER BY id desc"
+    sql_type: SELECT
+    table: "central_kitchen_car_point_log"
+    conditions: "point_id IN(?), car_id IN(2,14,15)"
+    notes: "只查2,14,15号车"

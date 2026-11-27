@@ -1,0 +1,345 @@
+source_file: app/subcmd/scripts/device.go
+line_count: 1210
+package: scripts
+description: 设备定时脚本：Token刷新、心跳检测、预热计划、灯光计划、升级下发、库存备份、订单商品扩展计算等
+imports:
+  - context
+  - encoding/json
+  - fmt
+  - sort
+  - strings
+  - time
+  - cache
+  - constconfig
+  - qlog
+  - robotmessage
+  - constant
+  - dao
+  - model
+  - utils
+  - alert_notice (service)
+  - device_service
+  - cast
+
+structs:
+  - name: DevicePreheatPlanItem
+    line: 27
+    fields:
+      - {name: TimeStr, type: string}
+      - {name: TimeInt, type: int64}
+      - {name: CookNum, type: int32}
+      - {name: DeviceId, type: int32}
+
+  - name: DeviceLightPlanItem
+    line: 885
+    fields:
+      - {name: TimeStr, type: string}
+      - {name: TimeInt, type: int64}
+      - {name: DeviceId, type: int32}
+      - {name: Switch, type: "int32 (1=开 0=关)"}
+
+  - name: XiniDeviceBuHuoNoFinishCount
+    line: 1098
+    fields:
+      - {name: Id, type: int32}
+      - {name: DeviceId, type: int32}
+      - {name: CreateTime, type: time.Time}
+
+functions:
+
+  - name: RefreshDeviceToken
+    line: 34
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    description: >
+      刷新设备Token：遍历所有活跃点餐屏和设备，发送Token更新MQTT消息。
+    logic:
+      - dao: dao.DeviceDao.SearchActiveDeviceScreenList(ctx)
+      - dao: dao.DeviceDao.SearchActiveAiDeviceList(ctx)
+      - call: device_service.NewService().SendTokenToDevice(ctx, id, type, deviceKey)
+
+  - name: DeviceHeartCheck
+    line: 57
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "*/30 * * * * ?" (每30秒)
+    description: >
+      设备心跳检测：检测取餐屏和点餐屏离线状态，发送预警通知，
+      两屏同时离线升级为三级检测，离线超3小时自动停业。
+    logic:
+      - step: 获取取餐屏心跳异常列表
+        dao: dao.DeviceDao.GetDeviceHeartErrorList(ctx)
+      - step: 遍历异常设备
+        details:
+          - 非营业状态且无停业记录则跳过
+          - redis去重 SetNxErrNotifyKey(deviceId, "-100")
+          - 发送离线预警消息 robotmessage.GlobalNotifyService.SendCommonMessage
+          - 插入设备错误日志 dao.LogDao.InsertDeviceErrorLogOnlyOne
+          - "心跳超360秒: 检查点餐屏是否也离线"
+          - "两屏都离线: errorCode=ErrorTwoScreen, 三级电话预警"
+          - "两屏离线超3小时: 自动停业 device_service.Point.UpdatePointStatus"
+      - step: 等待500ms防并发
+      - step: 获取点餐屏心跳异常列表
+        dao: dao.DeviceDao.GetDeviceScreenHeartErrorList(ctx)
+      - step: 遍历异常点餐屏（逻辑类似取餐屏）
+
+  - name: DevicePreheatPlan
+    line: 207
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "16 */1 * * * ?" (每分钟)
+    description: >
+      1分钟一次生成预热计划：按星期获取预热配置，计算当前时间应发送的计划，向设备下发。
+    logic:
+      - dao: dao.DeviceDao.SearchDevicePreheatPlanByWeekday(ctx, weekday)
+      - step: 按设备ID分组，合并同时间段的计划（取最大CookNum）
+      - step: 找到当前时间段应执行的计划
+      - call: cmd.SendOneDevicePreheatPlan(ctx, min)
+
+  - name: SendOneDevicePreheatPlan
+    line: 279
+    receiver: "*SendOrder"
+    params: [ctx "*qms.Context", param "*DevicePreheatPlanItem"]
+    returns: [error]
+    description: >
+      向设备发送单个预热计划：检查MCU状态，判断是否需要发送，记录日志。
+    logic:
+      - dao: dao.DeviceDao.GetDevicePreheatPlanLog(ctx, deviceId, curDay, timeStr)
+      - step: 检查MCU列表状态（空闲/已预热数量）
+        cache: cache.GetDeviceMcuList(ctx, deviceId)
+      - step: 新增预热记录
+        dao: dao.DeviceDao.SaveDevicePreheatPlanLog(ctx, insertParam)
+      - call: device_service.NewService().SendDevicePreheatPlan(...)
+
+  - name: FiveMinuteDevicePreheatPlan
+    line: 350
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    description: >
+      每5分钟循环发送未成功的预热计划。
+    logic:
+      - dao: dao.DeviceDao.GetDevicePreheatPlanLogTwoHour(ctx)
+      - call: device_service.NewService().SendDevicePreheatPlan(...)
+      - dao: dao.DeviceDao.UpdateDevicePreheatPlanLog(ctx, id, {send_num: +1})
+
+  - name: PointTestOrderModeRecover
+    line: 372
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "23 * * * * ?" (每分钟)
+    description: >
+      兜底设备测试订单模式恢复：超过1小时的测试模式自动恢复正常模式。
+    logic:
+      - dao: dao.AdminDao.SearchTestOrderPointList(ctx, now-1h)
+      - dao: dao.PointDao.UpdatePointOrderMode(ctx, pointId, updateMap, param)
+      - call: device_service.NewService().SendDeviceOrScreenMsg(screenId, MQTT_MSG_TYPE_Order_Mode_Normal, nil)
+
+  - name: PointSendAudioList
+    line: 412
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "10 1 2 * * ?" (每天凌晨2:01:10)
+    description: >
+      定时下发今天的音频列表到设备。
+    logic:
+      - dao: dao.AdminDao.GetAllPointListByStatus(ctx, 0, 200, [1,3])
+      - call: device_service.NewService().SendDeviceScreenAudioList(ctx, pointIds)
+
+  - name: ComputeOrderProductExt
+    line: 430
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "40 */5 * * * ?" (每5分钟)
+    description: >
+      计算订单商品扩展数据（优惠分摊）：5分钟执行一次，处理有活动/手续费/优惠券/礼品卡/积分的订单。
+    logic:
+      - dao: dao.OrderDao.GetOrderByCreateTime(ctx, now-302s)
+      - step: redis去重 SetNxLockWithExpire ComputeOrderProductExt:{orderNo}
+      - dao: dao.OrderDao.GetOrderProductList(ctx, orderNo)
+      - dao: dao.OrderDao.SearchOrderExt(ctx, orderNo)
+      - call: cmd.SplitActivityPrice(ctx, order, orderProduct, orderExt)
+
+  - name: PaySuccessComputeOrderMemberScores
+    line: 462
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    description: >
+      支付成功后计算赠送积分（已废弃，转移到队列中）。第一行 return nil。
+
+  - name: SplitActivityPrice
+    line: 489
+    receiver: "*SendOrder"
+    params: [ctx context.Context, order "*model.Order", orderProduct "[]*model.OrderProduct", orderExt "*model.OrderExt"]
+    returns: []
+    description: >
+      活动/手续费/优惠券/礼品卡/积分 按商品比例分摊计算。
+      按 ProductPrice 升序排列，最后一个商品取剩余值（防一分钱除不尽）。
+      计算 ActivityPriceInvestor/Company, FeePriceInvestor/Company,
+      TicketPriceInvestor/Company, GiftCardPriceCompany, BaseScores, MemberScores。
+      判断权益商品（free_type）逻辑。
+    logic:
+      - step: 获取活动投资商占比
+        dao: dao.OrderDao.BatchGetOrderProductExtById / dao.ActivityDao.GetActivityInfoById
+      - step: 获取手续费投资商占比
+        dao: dao.AdminDao.GetAdminUserInvestorById
+      - step: 获取优惠券投资商占比
+        dao: dao.TicketDao.GetUserTicketByOrderNo / dao.TicketDao.GetTicketConfById
+      - step: 获取积分记录
+        dao: dao.MemberDao.GetMemberUsersScoresRecordByOrderNo
+      - step: 按比例分摊并写入 order_product_ext
+        dao: dao.OrderDao.AddOrderProductExt(ctx, extList)
+      - step: 判断并更新权益商品 free_type
+        dao: dao.OrderDao.UpdateOneOrderProduct(ctx, id, map)
+
+  - name: SplitSendMemberScores
+    line: 707
+    receiver: "*SendOrder"
+    params: [ctx context.Context, orderScoresRecord "*model.MemberUsersScoresRecord", orderProduct "[]*model.OrderProduct"]
+    returns: []
+    description: >
+      分摊赠送的积分：按 PayPrice 比例分摊 BaseScores 和 MemberScores。
+    logic:
+      - dao: dao.OrderDao.UpdateOrderProductExtMembers(ctx, extList)
+
+  - name: BakInventory
+    line: 769
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "0 1 0 * * ?" (每天0:01)
+    description: >
+      每天库存备份：备份昨天的点位库存和货道库存。
+    logic:
+      - dao: dao.DeviceDao.GetAllBingingDeviceList(ctx)
+      - dao: dao.Inventory.DeleteInventoryPointBak(ctx, day)
+      - dao: dao.Inventory.GetPointInventoryListByPointId / FindInventoryShelfListByPoint
+      - dao: dao.Inventory.CreateInventoryPointBak(ctx, pointBak, shelfBak)
+
+  - name: DeviceLightPlan
+    line: 824
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "20 */1 * * * ?" (每分钟)
+    description: >
+      1分钟一次生成灯光节能计划：按星期获取灯光配置，计算当前应开/关状态，向设备下发。
+    logic:
+      - dao: dao.DeviceDao.SearchDeviceLightPlanByWeekday(ctx, weekday)
+      - step: 按设备分组，找当前时间段的开关状态
+      - call: cmd.SendOneDeviceLightPlan(ctx, min)
+
+  - name: SendOneDeviceLightPlan
+    line: 893
+    receiver: "*SendOrder"
+    params: [ctx context.Context, param "*DeviceLightPlanItem"]
+    returns: [error]
+    description: >
+      向设备发送单个灯光计划MQTT消息。
+    logic:
+      - dao: dao.OrderDao.GetOrderMqttLogByOrderNo(ctx, orderNo, MQTT_MSG_TYPE_SEND_LightPLAN)
+      - dao: dao.OrderDao.CreateOrderMqttLog(ctx, orderMqttLog)
+      - call: device_service.NewService().SendDeviceLightPlan(paramSend, oneId)
+
+  - name: DeviceBindInvestor
+    line: 926
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "5 */1 * * * ?" (每分钟)
+    description: >
+      投资商绑定点位：根据时间自动切换投资商与点位的合作状态(未开始→合作中→已结束)。
+    logic:
+      - dao: dao.AdminDao.GetUnEndInvestorPointList(ctx)
+      - step: "status=1 未开始: beginTime到了→更新点位investor_id, status→2"
+      - step: "status=2 合作中: endTime到了→重置investor_id=0, status→3"
+
+  - name: DeviceUpgradeSend
+    line: 975
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "41 */1 * * * ?" (每分钟)
+    description: >
+      设备升级下发：查询30分钟内待升级的强制定时升级任务，检查版本号决定是否需要下发。
+    logic:
+      - sql: "SELECT * FROM device_upgrage WHERE state=1 AND is_force=2 AND type=1 AND upgrade_time BETWEEN {now-30min} AND {now}"
+      - step: 按设备ID分组，检查当前版本是否已达目标
+        details:
+          - "deviceType=4 点餐屏: 比较 versionCode"
+          - "deviceType=2/5 设备: 按appType分别比较 versionCode/mainVersion/singleCabinetVersion/firmwareVersion"
+          - "appType=3 X1.3丰巢柜: 额外检查 CheckDeviceCanUpgrade"
+      - step: redis防重锁 15分钟
+      - call: device_service.NewService().SendDeviceUpgrade(ctx, deviceId, mqttParam)
+
+  - name: GetFiveMonthActivity
+    line: 1071
+    receiver: "*SendOrder"
+    params: [ctx context.Context]
+    returns: []
+    description: >
+      一次性脚本：获取2025年6月-7月的活动订单，重新计算活动价格分摊。
+    notes: 遍历每天的订单，调用 SplitActivityPrice 重算。
+
+  - name: XiniDeviceBuHuoNoFinish
+    line: 1104
+    receiver: "*SendReport"
+    params: []
+    returns: [error]
+    description: >
+      Xmini机器检查补充打包袋是否未关闭：24小时内开启补充但未完成的，超20分钟发预警。
+    logic:
+      - sql: >
+          SELECT max(id) as id, device_id, max(create_time) as create_time
+          FROM device_operation_signaling_log
+          WHERE create_time > {now-24h} AND admin_remark='远程运维-开启补充' AND status=2
+          GROUP BY device_id
+      - step: 检查是否有对应的"远程运维-补充完成"记录
+        sql: "SELECT * FROM device_operation_signaling_log WHERE device_id=? AND id>? AND admin_remark='远程运维-补充完成' AND status=2"
+      - step: "未完成: 发预警 alertCode=-902（redis锁1小时）"
+      - step: "已完成: 恢复预警 alertCode=-902（redis锁10分钟）"
+
+  - name: InkjetPrint
+    line: 1144
+    receiver: "*SendOrder"
+    params: []
+    returns: [error]
+    cron: "09 00 * * * ?" (每小时)
+    description: >
+      每1小时喷墨测试一次：向X系列（非丰巢柜）设备发送喷墨打印测试MQTT。
+    logic:
+      - dao: dao.DeviceDao.SearchActiveAiDeviceList(ctx)
+      - filter: deviceType==DeviceTypeX && putoutNum!=4
+      - call: device_service.NewService().SendDeviceOrScreenDataMsg(id, MQTT_MSG_DEVICE_Inkjet_Printing_Test, {test: "A1001"})
+
+  - name: SendDeviceAutoDefrost
+    line: 1162
+    receiver: "*SendOrder"
+    params: [autoDefrost int32]
+    returns: [error]
+    cron: "07 00 */2 * * * (开启) / 13 31,36,41,46,51,56 */2 * * * (关闭)"
+    description: >
+      赤普调料柜/饮料柜自动除霜：向赤普调料柜(type=2)和饮料柜(type=4)发送除霜MQTT。
+    logic:
+      - dao: dao.DeviceDao.SearchActiveAiDeviceList(ctx)
+      - filter: SpiceCabinetType==2(赤普调料柜) 或 4(赤普饮料柜)
+      - notes: "除霜时间：标准15分钟，赤普饮料柜10分钟，deviceId=40089特殊7分钟，跳过40084"
+      - call: SendDeviceOrScreenDataMsg(id, "mqtt_cabinet_defrost_controls", {mode, cycle:3, time:minuteNow})
+
+  - name: SendDeviceAutoDefrostV2
+    line: 1191
+    receiver: "*SendOrder"
+    params: [autoDefrost int32]
+    returns: [error]
+    description: >
+      赤普调料柜/饮料柜自动除霜V2（温度控制模式）：仅对deviceId=40084发送温度控制MQTT。
+    notes: 已在 cron 中注释掉，未启用。
+    logic:
+      - call: SendDeviceOrScreenDataMsg(40084, "mqtt_cabinet_temperature_controls", {mode, max:3, min:1})

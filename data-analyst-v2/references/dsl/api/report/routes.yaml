@@ -1,0 +1,635 @@
+source_files:
+  route: api/report/route.go
+  service: api/report/service.go
+module: report
+routes:
+  # ==================== V3 每日数据 ====================
+  - method: POST
+    path: /admin/dayReportManageV3
+    handler: AdminDayReportManageV3
+    line: 195
+    service_method: AdminDayReportManageV3
+    service_line: 18
+    params:
+      - {name: point_id, type: int32, source: body}
+      - {name: begin_time, type: string, source: body}
+      - {name: end_time, type: string, source: body}
+      - {name: company_id, type: int32, source: body}
+      - {name: only_data, type: int32, source: body}
+    calls: ["device_service.Report.AdminDayReportManageV3"]
+    notes: "每日数据V3, ShouldBindJSON"
+
+  - method: GET
+    path: /admin/dayReportManageV3Export
+    handler: AdminDayReportManageV3Export
+    line: 212
+    service_method: AdminDayReportManageV3Export
+    service_line: 23
+    params:
+      - {name: point_id, type: int32, source: query}
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: company_id, type: int32, source: query}
+      - {name: only_data, type: int32, source: query}
+    calls: ["device_service.Report.AdminDayReportManageV3Export"]
+    notes: "每日数据V3-导出, 手动Query绑定"
+
+  - method: POST
+    path: /adminDay/pointList
+    handler: AdminDayPointList
+    line: 235
+    service_method: AdminDayPointList
+    service_line: 28
+    params: []
+    calls: ["device_service.Report.AdminDayPointList"]
+    notes: "每日数据V3-查询点位列表, ShouldBindJSON(AdminDayPointListReq)"
+
+  # ==================== V4 每日数据 ====================
+  - method: POST
+    path: /admin/dayReportManageV4
+    handler: AdminDayReportManageV4
+    line: 253
+    service_method: AdminDayReportManageV4
+    service_line: 33
+    params:
+      - {name: point_id, type: int32, source: body}
+      - {name: begin_time, type: string, source: body}
+      - {name: end_time, type: string, source: body}
+      - {name: company_id, type: int32, source: body}
+      - {name: order_source, type: int32, source: body}
+      - {name: is_new_user, type: int32, source: body}
+      - {name: commodity_id, type: int32, source: body}
+    calls: ["device_service.Report.AdminDayReportManageV4"]
+    notes: "每日数据V4-查询日数据, ShouldBindJSON(AdminDayReportManageV4Req)"
+
+  - method: POST
+    path: /admin/hourReportManageV4
+    handler: AdminHourReportManageV4
+    line: 271
+    service_method: AdminHourReportManageV4
+    service_line: 38
+    params:
+      - {name: point_id, type: int32, source: body}
+      - {name: begin_time, type: string, source: body}
+      - {name: end_time, type: string, source: body}
+      - {name: company_id, type: int32, source: body}
+      - {name: order_source, type: int32, source: body}
+      - {name: is_new_user, type: int32, source: body}
+      - {name: commodity_id, type: int32, source: body}
+    calls: ["device_service.Report.AdminHourReportManageV4"]
+    notes: "每日数据V4-分小时数据, ShouldBindJSON(AdminDayReportManageV4Req)"
+
+  - method: POST
+    path: /admin/hourReportManageCommodityV4
+    handler: AdminHourReportManageCommodityV4
+    line: 289
+    service_method: AdminHourReportManageCommodityV4
+    service_line: 43
+    params:
+      - {name: point_id, type: int32, source: body}
+      - {name: begin_time, type: string, source: body}
+      - {name: end_time, type: string, source: body}
+      - {name: company_id, type: int32, source: body}
+      - {name: order_source, type: int32, source: body}
+      - {name: is_new_user, type: int32, source: body}
+      - {name: commodity_id, type: int32, source: body}
+    calls: ["device_service.Report.AdminHourReportManageCommodityV4"]
+    notes: "每日数据V4-分小时数据-菜品销售, ShouldBindJSON(AdminDayReportManageV4Req)"
+
+  - method: POST
+    path: /admin/reportCommodityListV4
+    handler: AdminReportCommodityListV4
+    line: 307
+    service_method: AdminReportCommodityListV4
+    service_line: 48
+    params:
+      - {name: point_id, type: int32, source: body}
+      - {name: begin_time, type: string, source: body}
+      - {name: end_time, type: string, source: body}
+      - {name: company_id, type: int32, source: body}
+      - {name: order_source, type: int32, source: body}
+      - {name: is_new_user, type: int32, source: body}
+      - {name: commodity_id, type: int32, source: body}
+    calls: ["device_service.Report.AdminReportCommodityListV4"]
+    notes: "每日数据V4-商品库, ShouldBindJSON(AdminDayReportManageV4Req)"
+
+  - method: GET
+    path: /admin/dayReportManageV4Export
+    handler: AdminDayReportManageV4Export
+    line: 324
+    service_method: AdminDayReportManageV4Export
+    service_line: 53
+    params:
+      - {name: point_id, type: int32, source: query}
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: company_id, type: int32, source: query}
+      - {name: order_source, type: int32, source: query}
+      - {name: is_new_user, type: int32, source: query}
+      - {name: commodity_id, type: int32, source: query}
+    calls: ["device_service.Report.AdminDayReportManageV4Export"]
+    notes: "每日数据V4-导出-销售数据, 手动Query绑定"
+
+  - method: GET
+    path: /admin/dayReportManageUvV4Export
+    handler: AdminDayReportManageUvV4Export
+    line: 348
+    service_method: AdminDayReportManageUvV4Export
+    service_line: 58
+    params:
+      - {name: point_id, type: int32, source: query}
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: company_id, type: int32, source: query}
+      - {name: order_source, type: int32, source: query}
+      - {name: is_new_user, type: int32, source: query}
+      - {name: commodity_id, type: int32, source: query}
+    calls: ["device_service.Report.AdminDayReportManageUvV4Export"]
+    notes: "每日数据V4-导出-转化率数据, 手动Query绑定"
+
+  - method: GET
+    path: /admin/dayReportManageCommodityV4Export
+    handler: AdminDayReportManageCommodityV4Export
+    line: 372
+    service_method: AdminDayReportManageCommodityV4Export
+    service_line: 63
+    params:
+      - {name: point_id, type: int32, source: query}
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: company_id, type: int32, source: query}
+      - {name: order_source, type: int32, source: query}
+      - {name: is_new_user, type: int32, source: query}
+      - {name: commodity_id, type: int32, source: query}
+    calls: ["device_service.Report.AdminDayReportManageCommodityV4Export"]
+    notes: "每日数据V4-导出-菜品出库数据, 手动Query绑定"
+
+  - method: GET
+    path: /admin/dayReportManagePointCloseV4Export
+    handler: AdminDayReportManagePointCloseV4Export
+    line: 396
+    service_method: AdminDayReportManagePointCloseV4Export
+    service_line: 68
+    params:
+      - {name: point_id, type: int32, source: query}
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: company_id, type: int32, source: query}
+      - {name: order_source, type: int32, source: query}
+      - {name: is_new_user, type: int32, source: query}
+      - {name: commodity_id, type: int32, source: query}
+    calls: ["device_service.Report.AdminDayReportManagePointCloseV4Export"]
+    notes: "每日数据V4-导出-停业数据, 手动Query绑定"
+
+  # ==================== V5 加盟商/自营报表 ====================
+  - method: POST
+    path: /admin/reportV5ManagerTotalA
+    handler: AdminReportV5ManagerTotalA
+    line: 421
+    service_method: AdminReportV5ManagerTotalA
+    service_line: 73
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerTotalA"]
+    notes: "加盟商门店商户汇总报告-商户数据口径A, ShouldBindJSON(AdminReportV5ManagerTotalAReq)"
+
+  - method: POST
+    path: /admin/reportPointMonthConfig
+    handler: AdminReportPointMonthConfig
+    line: 439
+    service_method: AdminReportPointMonthConfig
+    service_line: 78
+    params: []
+    calls: ["device_service.Report.AdminReportPointMonthConfig"]
+    notes: "获取点位12个月的财务配置, ShouldBindJSON(AdminReportPointMonthConfigReq)"
+
+  - method: POST
+    path: /admin/reportPointMonthConfigSave
+    handler: AdminReportPointMonthConfigSave
+    line: 457
+    service_method: AdminReportPointMonthConfigSave
+    service_line: 83
+    params: []
+    calls: ["device_service.Report.AdminReportPointMonthConfigSave"]
+    notes: "修改点位财务配置, ShouldBindJSON(AdminReportPointMonthConfigSaveReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerOnePointA
+    handler: AdminReportV5ManagerOnePointA
+    line: 475
+    service_method: AdminReportV5ManagerOnePointA
+    service_line: 88
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerOnePointA"]
+    notes: "加盟商门店商户汇总报告-口径A-单点位多月, ShouldBindJSON(AdminReportV5ManagerOnePointAReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerMorePointA
+    handler: AdminReportV5ManagerMorePointA
+    line: 493
+    service_method: AdminReportV5ManagerMorePointA
+    service_line: 93
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerMorePointA"]
+    notes: "加盟商门店商户汇总报告-口径A-多点位多月合并, ShouldBindJSON(AdminReportV5ManagerMorePointAReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerTotalB
+    handler: AdminReportV5ManagerTotalB
+    line: 511
+    service_method: AdminReportV5ManagerTotalB
+    service_line: 98
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerTotalB"]
+    notes: "加盟商门店汇总报告-加盟商统计口径B, ShouldBindJSON(AdminReportV5ManagerTotalBReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerOnePointB
+    handler: AdminReportV5ManagerOnePointB
+    line: 529
+    service_method: AdminReportV5ManagerOnePointB
+    service_line: 103
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerOnePointB"]
+    notes: "加盟商门店汇总报告-口径B-单点位多月, ShouldBindJSON(AdminReportV5ManagerOnePointAReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerMorePointB
+    handler: AdminReportV5ManagerMorePointB
+    line: 547
+    service_method: AdminReportV5ManagerMorePointB
+    service_line: 108
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerMorePointB"]
+    notes: "加盟商门店汇总报告-口径B-多点位多月合并, ShouldBindJSON(AdminReportV5ManagerMorePointAReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerTotalC
+    handler: AdminReportV5ManagerTotalC
+    line: 565
+    service_method: AdminReportV5ManagerTotalC
+    service_line: 113
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerTotalC"]
+    notes: "自营门店汇总报告-口径C, ShouldBindJSON(AdminReportV5ManagerTotalBReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerOnePointC
+    handler: AdminReportV5ManagerOnePointC
+    line: 583
+    service_method: AdminReportV5ManagerOnePointC
+    service_line: 118
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerOnePointC"]
+    notes: "自营门店汇总报告-口径C-单点位多月, ShouldBindJSON(AdminReportV5ManagerOnePointAReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerMorePointC
+    handler: AdminReportV5ManagerMorePointC
+    line: 601
+    service_method: AdminReportV5ManagerMorePointC
+    service_line: 123
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerMorePointC"]
+    notes: "自营门店汇总报告-口径C-多点位多月合并, ShouldBindJSON(AdminReportV5ManagerMorePointAReq)"
+
+  - method: POST
+    path: /admin/reportPointList
+    handler: AdminReportPointList
+    line: 619
+    service_method: AdminReportPointList
+    service_line: 128
+    params: []
+    calls: ["device_service.Report.AdminReportPointList"]
+    notes: "查询点位列表, ShouldBindJSON(AdminReportPointListReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerTotalD
+    handler: AdminReportV5ManagerTotalD
+    line: 637
+    service_method: AdminReportV5ManagerTotalD
+    service_line: 133
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerTotalD"]
+    notes: "自营点位口径汇总-D, ShouldBindJSON(AdminReportV5ManagerTotalBReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerOnePointD
+    handler: AdminReportV5ManagerOnePointD
+    line: 655
+    service_method: AdminReportV5ManagerOnePointD
+    service_line: 138
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerOnePointD"]
+    notes: "自营点位口径汇总-D-单点位多月, ShouldBindJSON(AdminReportV5ManagerOnePointAReq)"
+
+  - method: POST
+    path: /admin/reportV5ManagerMorePointD
+    handler: AdminReportV5ManagerMorePointD
+    line: 673
+    service_method: AdminReportV5ManagerMorePointD
+    service_line: 143
+    params: []
+    calls: ["device_service.Report.AdminReportV5ManagerMorePointD"]
+    notes: "自营点位口径汇总-D-多点位多月合并, ShouldBindJSON(AdminReportV5ManagerMorePointAReq)"
+
+  - method: GET
+    path: /admin/reportV5ManagerMorePointExport
+    handler: AdminReportV5ManagerMorePointExport
+    line: 690
+    service_method: AdminReportV5ManagerMorePointExport
+    service_line: 148
+    params:
+      - {name: month, type: string, source: query}
+    calls: ["device_service.Report.AdminReportV5ManagerMorePointExport"]
+    notes: "ABCD数据多点位导出-V5, 手动Query绑定"
+
+  - method: GET
+    path: /admin/reportV5ActivitySubsidyExport
+    handler: AdminReportV5ActivitySubsidyExport
+    line: 708
+    service_method: AdminReportV5ActivitySubsidyExport
+    service_line: 153
+    params:
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+    calls: ["device_service.Report.AdminReportV5ActivitySubsidyExport"]
+    notes: "活动补贴-v5, 手动Query绑定"
+
+  # ==================== V5 退款/会员/库存 ====================
+  - method: POST
+    path: /admin/reportV5RefundList
+    handler: AdminReportV5RefundList
+    line: 728
+    service_method: AdminReportV5RefundList
+    service_line: 158
+    params:
+      - {name: begin_time, type: string, source: body}
+      - {name: end_time, type: string, source: body}
+      - {name: order_no, type: string, source: body}
+      - {name: phone, type: string, source: body}
+      - {name: point_id, type: int32, source: body}
+      - {name: page, type: int32, source: body}
+      - {name: page_size, type: int32, source: body}
+    calls: ["device_service.Report.AdminReportV5RefundList"]
+    notes: "退款列表-v5, ShouldBindJSON, 默认page=1/pageSize=20"
+
+  - method: GET
+    path: /admin/reportV5RefundListExport
+    handler: AdminReportV5RefundListExport
+    line: 751
+    service_method: AdminReportV5RefundListExport
+    service_line: 163
+    params:
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: order_no, type: string, source: query}
+      - {name: phone, type: string, source: query}
+      - {name: point_id, type: int32, source: query}
+    calls: ["device_service.Report.AdminReportV5RefundListExport"]
+    notes: "退款列表导出-v5, 手动Query绑定, 硬编码pageSize=60000"
+
+  - method: POST
+    path: /admin/reportV5MemberOrderList
+    handler: AdminReportV5MemberOrderList
+    line: 775
+    service_method: AdminReportV5MemberOrderList
+    service_line: 168
+    params:
+      - {name: order_no, type: string, source: body}
+      - {name: user_id, type: int64, source: body}
+      - {name: phone, type: string, source: body}
+      - {name: is_first, type: int32, source: body}
+      - {name: status, type: int32, source: body}
+      - {name: begin_time, type: string, source: body}
+      - {name: end_time, type: string, source: body}
+      - {name: page, type: int32, source: body}
+      - {name: page_size, type: int32, source: body}
+    calls: ["device_service.Report.AdminReportV5MemberOrderList"]
+    notes: "会员订阅订单-v5, ShouldBindJSON, 默认page=1/pageSize=20"
+
+  - method: GET
+    path: /admin/reportV5MemberOrderListExport
+    handler: AdminReportV5MemberOrderListExport
+    line: 798
+    service_method: AdminReportV5MemberOrderListExport
+    service_line: 173
+    params:
+      - {name: order_no, type: string, source: query}
+      - {name: user_id, type: int64, source: query}
+      - {name: phone, type: string, source: query}
+      - {name: is_first, type: int32, source: query}
+      - {name: status, type: int32, source: query}
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+    calls: ["device_service.Report.AdminReportV5MemberOrderListExport"]
+    notes: "会员订阅订单导出-v5, 手动Query绑定, 硬编码pageSize=60000"
+
+  - method: POST
+    path: /admin/reportV5StockList
+    handler: AdminReportV5StockList
+    line: 824
+    service_method: AdminReportV5StockList
+    service_line: 178
+    params:
+      - {name: begin_time, type: string, source: body}
+      - {name: end_time, type: string, source: body}
+      - {name: point_id, type: int32, source: body}
+    calls: ["device_service.Inventory.AdminReportV5StockList"]
+    notes: "库存报告-v5, ShouldBindJSON, 注意调用的是Inventory服务"
+
+  - method: GET
+    path: /admin/reportV5StockListExport
+    handler: AdminReportV5StockListExport
+    line: 841
+    service_method: AdminReportV5StockListExport
+    service_line: 183
+    params:
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: point_id, type: int32, source: query}
+    calls: ["device_service.Inventory.AdminReportV5StockListExport"]
+    notes: "库存报告导出-v5, 手动Query绑定, 注意调用的是Inventory服务"
+
+  - method: GET
+    path: /admin/reportStockDailySnapshot
+    handler: AdminReportStockDailySnapshot
+    line: 861
+    service_method: AdminReportStockDailySnapshot
+    service_line: 188
+    params:
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: point_id, type: int32, source: query}
+      - {name: commodity_id, type: int32, source: query}
+      - {name: start_date, type: string, source: query}
+      - {name: end_date, type: string, source: query}
+    calls: ["device_service.Report.AdminReportStockDailySnapshot"]
+    notes: "库存快照明细表-每日, 手动Query绑定, start_date/end_date是begin_time/end_time的备选"
+
+  - method: GET
+    path: /admin/reportTicketV5
+    handler: AdminReportTicketV5
+    line: 888
+    service_method: AdminReportTicketV5
+    service_line: 193
+    params: []
+    calls: ["device_service.Report.AdminReportTicketV5"]
+    notes: "优惠券报表, 无参数"
+
+  # ==================== 其他报表 ====================
+  - method: GET
+    path: /admin/reportPointExport
+    handler: AdminReportPointExport
+    line: 905
+    service_method: AdminReportPointExport
+    service_line: 198
+    params: []
+    calls: ["device_service.Report.AdminReportPointExport"]
+    notes: "点位下载, 无参数"
+
+  - method: GET
+    path: /admin/reportTaskLog
+    handler: AdminReportTaskLog
+    line: 922
+    service_method: AdminReportTaskLog
+    service_line: 203
+    params:
+      - {name: begin_time, type: string, source: query}
+      - {name: end_time, type: string, source: query}
+      - {name: car_id, type: int32, source: query}
+    calls: ["device_service.Report.AdminReportTaskLog"]
+    notes: "补货地图下载, 手动Query绑定"
+
+  - method: POST
+    path: /admin/reportTaskinfoLog
+    handler: AdminReportTaskInfoLog
+    line: 942
+    service_method: AdminReportTaskInfoLog
+    service_line: 208
+    params: []
+    calls: ["device_service.Report.AdminReportTaskInfoLog"]
+    notes: "补货地图获取, ShouldBindJSON(AdminReportTaskInfoLogReq)"
+
+  - method: POST
+    path: /admin/reportProductSale
+    handler: AdminReportProductSale
+    line: 960
+    service_method: AdminReportProductSale
+    service_line: 214
+    params: []
+    calls: ["device_service.Report.AdminReportProductSale"]
+    notes: "获取商品销量, ShouldBindJSON(AdminReportProductSaleReq)"
+
+  - method: POST
+    path: /admin/reportProductSorting
+    handler: AdminReportProductSorting
+    line: 978
+    service_method: AdminReportProductSorting
+    service_line: 219
+    params: []
+    calls: ["device_service.Report.AdminReportProductSorting"]
+    notes: "商品分拣数据, ShouldBindJSON(AdminReportProductSortingReq)"
+
+  - method: POST
+    path: /admin/reportKitchenInventory
+    handler: AdminReportKitchenInventory
+    line: 996
+    service_method: AdminReportKitchenInventory
+    service_line: 224
+    params: []
+    calls: ["device_service.Report.AdminReportKitchenInventory"]
+    notes: "央厨库存, ShouldBindJSON(AdminReportKitchenInventoryReq)"
+
+  # ==================== V6 报表 ====================
+  - method: POST
+    path: /admin/reportV6ManagerOneMonth
+    handler: AdminReportV6ManagerOneMonth
+    line: 1014
+    service_method: AdminReportV6ManagerOneMonth
+    service_line: 229
+    params: []
+    calls: ["device_service.Report.AdminReportV6ManagerOneMonth"]
+    notes: "V6报表, ShouldBindJSON(AdminReportV6ManagerOneMonthReq)"
+
+  - method: POST
+    path: /admin/reportV6ManagerOneMonthV2
+    handler: AdminReportV6ManagerOneMonth
+    line: 1014
+    service_method: AdminReportV6ManagerOneMonth
+    service_line: 229
+    params: []
+    calls: ["device_service.Report.AdminReportV6ManagerOneMonth"]
+    notes: "V6报表V2(复用同一handler), route.go:177注册了两个path指向同一handler"
+
+  - method: POST
+    path: /admin/reportV6ManagerBdOneMonth
+    handler: AdminReportV6ManagerBdOneMonth
+    line: 1032
+    service_method: AdminReportV6ManagerBdOneMonth
+    service_line: 234
+    params: []
+    calls: ["device_service.Report.AdminReportV6ManagerBdOneMonth"]
+    notes: "V6报表Bd口径, ShouldBindJSON(AdminReportV6ManagerBdOneMonthReq)"
+
+  - method: POST
+    path: /admin/reportV6ManagerOneMonthTotal
+    handler: AdminReportV6ManagerOneMonthTotal
+    line: 1050
+    service_method: AdminReportV6ManagerOneMonthTotal
+    service_line: 240
+    params: []
+    calls: ["device_service.Report.AdminReportV6ManagerOneMonthTotal"]
+    notes: "V6报表总计, ShouldBindJSON(AdminReportV6ManagerOneMonthTotalReq)"
+
+  # ==================== GTO/财务/耗材/重算 ====================
+  - method: GET
+    path: /admin/reportGtoExport
+    handler: AdminReportGtoExport
+    line: 1067
+    service_method: AdminReportGtoExport
+    service_line: 246
+    params:
+      - {name: point_id, type: int32, source: query}
+      - {name: month, type: string, source: query}
+    calls: ["device_service.Report.AdminReportGtoExport"]
+    notes: "GTO报表导出, 手动Query绑定"
+
+  - method: POST
+    path: /admin/monthlyFinancialConfig
+    handler: AdminMonthlyFinancialConfig
+    line: 1083
+    service_method: AdminMonthlyFinancialConfig
+    service_line: 251
+    params: []
+    calls: ["device_service.Report.AdminMonthlyFinancialConfig"]
+    notes: "月度财务配置查询, ShouldBindJSON(AdminMonthlyFinancialConfigReq), 错误时返回HTTP状态码而非JSON"
+
+  - method: POST
+    path: /admin/monthlyFinancialConfigUpdate
+    handler: AdminMonthlyFinancialConfigUpdate
+    line: 1105
+    service_method: AdminMonthlyFinancialConfigUpdate
+    service_line: 256
+    params: []
+    calls: ["device_service.Report.AdminMonthlyFinancialConfigUpdate"]
+    notes: "根据ID修改月度点位配置, ShouldBindJSON(AdminMonthlyFinancialConfigUpdateReq), 错误时返回HTTP状态码而非JSON"
+
+  - method: POST
+    path: /admin/reportConsumableStat
+    handler: AdminReportConsumableStat
+    line: 1127
+    service_method: AdminReportConsumableStat
+    service_line: 261
+    params: []
+    calls: ["device_service.Report.AdminReportConsumableStat"]
+    notes: "耗材统计报表, ShouldBindJSON(AdminReportConsumableStatReq)"
+
+  - method: POST
+    path: /admin/recalcReportPoint
+    handler: AdminRecalcReportPoint
+    line: 1145
+    service_method: AdminRecalcReportPoint
+    service_line: 266
+    params: []
+    calls: ["device_service.Report.AdminRecalcReportPoint"]
+    notes: "重算点位报表数据, ShouldBindJSON(AdminRecalcReportPointReq)"

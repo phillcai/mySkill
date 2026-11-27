@@ -1,0 +1,26 @@
+# Auto-generated from smart-cooker/app/api/point/route.go + service.go
+# Source proto: point.proto
+# Package: point
+# Total active routes: 1
+# Total interface methods: 1
+
+service:
+  struct: Service
+  delegates:
+    device_service: device_service.Point
+  imports:
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+
+routes:
+
+  # ===== 点位管理 =====
+
+  - path: /admin/point/recoverFoodSafety
+    method: POST
+    handler: AdminRecoverFoodSafety
+    summary: "恢复食安停业"
+    tags: [Point]
+    request: proto.AdminRecoverFoodSafetyReq
+    response: proto.AdminRecoverFoodSafetyResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Point.AdminRecoverFoodSafety

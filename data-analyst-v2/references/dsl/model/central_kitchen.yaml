@@ -1,0 +1,875 @@
+source_file: app/internal/model/central_kitchen.go
+line_count: 299
+
+structs:
+  - name: Brand
+    comment: "品牌表"
+    table_name: brand
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "品牌id"
+      - name: CompanyId
+        type: int32
+        json: company_id
+        gorm: "column:company_id"
+        comment: "公司id"
+      - name: Name
+        type: string
+        json: name
+        gorm: "column:name"
+        comment: "品牌名称"
+      - name: Address
+        type: string
+        json: address
+        gorm: "column:address"
+        comment: "品牌地址"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "类型 1:自营，2：第3方"
+      - name: TakeType
+        type: int32
+        json: take_type
+        gorm: "column:take_type"
+        comment: "商品取货方式 1:品牌仓库自提，2:品牌配送至央厨"
+      - name: IsHalal
+        type: int32
+        json: is_halal
+        gorm: "column:is_halal"
+        comment: "是否清真: 1是 2否"
+      - name: BrandUserId
+        type: int32
+        json: brand_user_id
+        gorm: "column:brand_user_id"
+        comment: "品牌联系人id"
+      - name: Status
+        type: int32
+        json: status
+        gorm: "column:status"
+        comment: "状态 1:正常，2：删除"
+      - name: LogoImage
+        type: string
+        json: logo_image
+        gorm: "column:logo_image"
+        comment: "logo"
+      - name: Desc
+        type: string
+        json: desc
+        gorm: "column:desc"
+        comment: "描述"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+      - name: IsShow
+        type: int32
+        json: is_show
+        gorm: "column:is_show"
+        comment: "是否显示 0隐藏,1:显示"
+
+  - name: CentralKitchenProduction
+    table_name: central_kitchen_production
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "类型 1:CK库存 2:仓库库存 4:ESG库存"
+      - name: ProductionDate
+        type: string
+        json: production_date
+        gorm: "column:production_date"
+        comment: "生产日期"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: CommodityName
+        type: string
+        json: commodity_name
+        gorm: "column:commodity_name"
+        comment: "商品名称"
+      - name: Process
+        type: int32
+        json: process
+        gorm: "column:process"
+        comment: "盒菜工艺: 0无 1电热 2电磁 3微波 4微波(二合一)"
+      - name: IsNew
+        type: int32
+        json: is_new
+        gorm: "column:is_new"
+        comment: "是否新菜: 1是 0否"
+      - name: PlanProd
+        type: int32
+        json: plan_prod
+        gorm: "column:plan_prod"
+        comment: "计划产量"
+      - name: ActualProd
+        type: int32
+        json: actual_prod
+        gorm: "column:actual_prod"
+        comment: "动态产量"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: CentralKitchenProductionData
+    table_name: central_kitchen_production_data
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: Day
+        type: string
+        json: day
+        gorm: "column:day"
+        comment: "日期 2025-01-01"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: ProductionType
+        type: int32
+        json: production_type
+        gorm: "column:production_type"
+        comment: "类型 1:ck生产 2:oem采购入库（自有品牌或者饮料甜品小食） 3:esg采购入库"
+      - name: CommodityType
+        type: int32
+        json: commodity_type
+        gorm: "column:commodity_type"
+        comment: "商品类型 1 盒菜 2 米饭 3 调料 4餐具 5饮料 6甜品"
+      - name: CommodityName
+        type: string
+        json: commodity_name
+        gorm: "column:commodity_name"
+        comment: "商品名称"
+      - name: Qty
+        type: int32
+        json: qty
+        gorm: "column:qty"
+        comment: "入库数量"
+      - name: BuyQty
+        type: int32
+        json: buy_qty
+        gorm: "column:buy_qty"
+        comment: "采购数量"
+      - name: InitQty
+        type: int32
+        json: init_qty
+        gorm: "column:init_qty"
+        comment: "初始库存数量"
+      - name: DisposeQty
+        type: int32
+        json: dispose_qty
+        gorm: "column:dispose_qty"
+        comment: "销货数量"
+      - name: TotalPrice
+        type: int32
+        json: total_price
+        gorm: "column:total_price"
+        comment: "采购总价(分)"
+      - name: PointSaleQty
+        type: int32
+        json: point_sale_qty
+        gorm: "column:point_sale_qty"
+        comment: "点位销售数量"
+      - name: PointRealSalePrice
+        type: int32
+        json: point_real_sale_price
+        gorm: "column:point_real_sale_price"
+        comment: "点位实际销售金额"
+      - name: PointDiscountSalePrice
+        type: int32
+        json: point_discount_sale_price
+        gorm: "column:point_discount_sale_price"
+        comment: "点位商品打折前销售金额"
+      - name: PointRepairSaleQty
+        type: int32
+        json: point_repair_sale_qty
+        gorm: "column:point_repair_sale_qty"
+        comment: "点位销售补单数量"
+      - name: TestQty
+        type: int32
+        json: test_qty
+        gorm: "column:test_qty"
+        comment: "测试数量"
+      - name: PointShelvedQty
+        type: int32
+        json: point_shelved_qty
+        gorm: "column:point_shelved_qty"
+        comment: "点位上架数量"
+      - name: PointShelvedQtyOld
+        type: int32
+        json: point_shelved_qty_old
+        gorm: "column:point_shelved_qty_old"
+        comment: "点位老系统上架数量"
+      - name: PointAdjustQty
+        type: int32
+        json: point_adjust_qty
+        gorm: "column:point_adjust_qty"
+        comment: "点位调平数量"
+      - name: PointExpiredQty
+        type: int32
+        json: point_expired_qty
+        gorm: "column:point_expired_qty"
+        comment: "点位过期数量"
+      - name: PointQty
+        type: int32
+        json: point_qty
+        gorm: "column:point_qty"
+        comment: "点位库存数量"
+      - name: CKProductionQty
+        type: int32
+        json: ck_production_qty
+        gorm: "column:ck_production_qty"
+        comment: "央厨生产数量"
+      - name: CKAdjustQty
+        type: int32
+        json: ck_adjust_qty
+        gorm: "column:ck_adjust_qty"
+        comment: "央厨调平数据"
+      - name: PointTransferOutQty
+        type: int32
+        json: point_transfer_out_qty
+        gorm: "column:point_transfer_out_qty"
+        comment: "点位调拨出库数量"
+      - name: CarQty
+        type: int32
+        json: car_qty
+        gorm: "column:car_qty"
+        comment: "车辆库存数量"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: CentralKitchenInventory
+    table_name: central_kitchen_inventory
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "类型 1:CK库存 2:仓库库存 4:ESG库存"
+      - name: ProductionDate
+        type: string
+        json: production_date
+        gorm: "column:production_date"
+        comment: "生产日期"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: Process
+        type: int32
+        json: process
+        gorm: "column:process"
+        comment: "盒菜工艺: 0无 1电热 2电磁 3微波 4微波(二合一)"
+      - name: Qty
+        type: int32
+        json: qty
+        gorm: "column:qty"
+        comment: "数量"
+      - name: LockQty
+        type: int32
+        json: lock_qty
+        gorm: "column:lock_qty"
+        comment: "已锁定数量"
+      - name: ExpiredDate
+        type: string
+        json: expired_date
+        gorm: "column:expired_date"
+        comment: "过期时间"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: CentralKitchenPickingTask
+    comment: "央厨分拣任务表结构体"
+    table_name: central_kitchen_picking_task
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: PickingNo
+        type: string
+        json: picking_no
+        gorm: "column:picking_no"
+        comment: "分拣单号"
+      - name: BriefNo
+        type: string
+        json: brief_no
+        gorm: "column:brief_no"
+        comment: "方便分拣物料制作的简短号码"
+      - name: IsEsg
+        type: int32
+        json: is_esg
+        gorm: "column:is_esg"
+        comment: "是否ESG 0否 1是"
+      - name: ShiftNumber
+        type: int32
+        json: shift_number
+        gorm: "column:shift_number"
+        comment: "批次: 第1班 第2班 第3班 ..."
+      - name: CarId
+        type: int32
+        json: car_id
+        gorm: "column:car_id"
+        comment: "货车id"
+      - name: CarType
+        type: int32
+        json: car_type
+        gorm: "column:car_type"
+        comment: "车类型"
+      - name: Qty
+        type: string
+        json: qty
+        gorm: "column:qty"
+        comment: "分拣数量 sku/number"
+      - name: State
+        type: int32
+        json: state
+        gorm: "column:state"
+        comment: "分拣状态: -1已删除 1待分拣 2分拣中 3分拣完成 4装车完成"
+      - name: PointId
+        type: string
+        json: point_id
+        gorm: "column:point_id"
+        comment: "点位id, 已弃用"
+      - name: FrameIds
+        type: string
+        json: frame_ids
+        gorm: "column:frame_ids"
+        comment: "分拣的货架id"
+      - name: Ext
+        type: string
+        json: ext
+        gorm: "column:ext"
+        comment: "扩展"
+      - name: BiExt
+        type: string
+        json: bi_ext
+        gorm: "column:bi_ext"
+        comment: "BI扩展"
+      - name: ActualExt
+        type: string
+        json: actual_ext
+        gorm: "column:actual_ext"
+        comment: "实际分拣的商品"
+      - name: FrameInventoryInfo
+        type: string
+        json: frame_inventory_info
+        gorm: "column:frame_inventory_info"
+        comment: "货架库存快照"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: CentralKitchenPickingTaskCommodityInfo
+    comment: "央厨分拣任务商品信息"
+    table_name: ~
+    fields:
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        comment: "商品id"
+      - name: Qty
+        type: int32
+        json: qty
+        comment: "分拣数量"
+
+  - name: PhoneNoticeConfig
+    comment: "央厨分拣任务通知配置"
+    table_name: ~
+    fields:
+      - name: StartTime
+        type: string
+        json: start_time
+      - name: EndTime
+        type: string
+        json: end_time
+      - name: Phones
+        type: "[]string"
+        json: phones
+
+  - name: CentralKitchenFlow
+    table_name: central_kitchen_flow
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: InventoryType
+        type: int32
+        json: inventory_type
+        gorm: "column:inventory_type"
+        comment: "库存类型 1:央厨 2:仓库 4:ESG"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "类型 1:入库 2:出库到货架 4:损坏销货 5:过期销货 6:非测试点位出库 7:回库 8:其他销货 9:库存调平 10:库存销货"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: ProductionDate
+        type: string
+        json: production_date
+        gorm: "column:production_date"
+        comment: "批次"
+      - name: Qty
+        type: int32
+        json: qty
+        gorm: "column:qty"
+        comment: "数量"
+      - name: BeforeQty
+        type: int32
+        json: before_qty
+        gorm: "column:before_qty"
+        comment: "原始数量"
+      - name: AfterQty
+        type: int32
+        json: after_qty
+        gorm: "column:after_qty"
+        comment: "原始数量"
+      - name: CarId
+        type: int32
+        json: car_id
+        gorm: "column:car_id"
+        comment: "货车id"
+      - name: FrameId
+        type: int32
+        json: frame_id
+        gorm: "column:frame_id"
+        comment: "货架id"
+      - name: AdminId
+        type: int32
+        json: admin_id
+        gorm: "column:admin_id"
+        comment: "操作人id"
+      - name: AdminName
+        type: string
+        json: admin_name
+        gorm: "column:admin_name"
+        comment: "操作人name"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "备注"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: CentralKitchenTaskLog
+    comment: "央厨任务日志表"
+    table_name: central_kitchen_task_log
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: TaskType
+        type: int32
+        json: task_type
+        gorm: "column:task_type"
+        comment: "类型 1:央厨分拣任务 2:车辆分拣任务"
+      - name: TaskId
+        type: int32
+        json: task_id
+        gorm: "column:task_id"
+        comment: "任务id"
+      - name: State
+        type: int32
+        json: state
+        gorm: "column:state"
+        comment: "任务状态"
+      - name: AdminId
+        type: int32
+        json: admin_id
+        gorm: "column:admin_id"
+        comment: "操作人id"
+      - name: AdminName
+        type: string
+        json: admin_name
+        gorm: "column:admin_name"
+        comment: "操作人姓名"
+      - name: Remark
+        type: string
+        json: remark
+        gorm: "column:remark"
+        comment: "备注"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+      - name: BiExt
+        type: string
+        json: bi_ext
+        gorm: "column:bi_ext"
+        comment: "bi扩展"
+      - name: CarExt
+        type: string
+        json: car_ext
+        gorm: "column:car_ext"
+        comment: "车辆扩展"
+      - name: BatchNo
+        type: string
+        json: batch_no
+        gorm: "column:batch_no"
+      - name: CarId
+        type: int32
+        json: car_id
+        gorm: "column:car_id"
+      - name: Reason
+        type: string
+        json: reason
+        gorm: "column:reason"
+      - name: EventType
+        type: int32
+        json: event_type
+        gorm: "column:event_type"
+        comment: "事件 0其他，1跳过,2开始分拣,3分拣完成,4开始上架,5上架完成"
+
+  - name: InventoryQty
+    table_name: ~
+    fields:
+      - name: Qty
+        type: int32
+        json: qty
+        comment: "数量"
+      - name: LockQty
+        type: int32
+        json: lock_qty
+        comment: "锁定数量"
+      - name: ExpiryDate
+        type: string
+        json: expiry_date
+        comment: "过期时间 20250101"
+
+  - name: CentralKitchenWeekProductionBI
+    comment: "央厨生产单BI"
+    table_name: t_dynamic_dish_cnt_record
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: DT
+        type: string
+        json: dt
+        gorm: "column:dt"
+        comment: "生产日期 2025-01-01"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: Name
+        type: string
+        json: name
+        gorm: "column:name"
+        comment: "商品名称"
+      - name: DishType
+        type: int32
+        json: dish_type
+        gorm: "column:dish_type"
+        comment: "盒菜工艺: 2电磁 3微波"
+      - name: CommodityType
+        type: string
+        json: commodity_type
+        gorm: "column:commodity_type"
+        comment: "商品类型"
+      - name: PlanProd
+        type: int32
+        json: plan_prod
+        gorm: "column:plan_prod"
+        comment: "计划产量"
+      - name: MainFoodCnt
+        type: int32
+        json: main_food_cnt
+        gorm: "column:main_food_cnt"
+        comment: "数量, 正+ 负-"
+      - name: IsNew
+        type: int32
+        json: is_new
+        gorm: "column:is_new"
+        comment: "是否新菜: 1是 0否"
+      - name: CanAdd
+        type: int32
+        json: can_add
+        gorm: "column:can_add"
+        comment: "是否能增产 0否 1是"
+      - name: MainFoodCntRaw
+        type: int32
+        json: main_food_cnt_raw
+        gorm: "column:main_food_cnt_raw"
+        comment: "原始数量"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: TKitchenMenu
+    comment: "央厨菜单"
+    table_name: t_kitchen_menu
+    fields:
+      - name: DT
+        type: string
+        json: dt
+        gorm: "column:dt"
+        comment: "生产日期"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: IsNew
+        type: int32
+        json: is_new
+        gorm: "column:is_new"
+        comment: "是否新菜: 1是 0否"
+      - name: CanAdd
+        type: int32
+        json: can_add
+        gorm: "column:can_add"
+        comment: "是否能增产 0否 1是"
+
+  - name: TKitchenMenuESG
+    comment: "ESG央厨菜单"
+    table_name: t_kitchen_menu_esg
+    fields:
+      - name: DT
+        type: string
+        json: dt
+        gorm: "column:dt"
+        comment: "生产日期"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: IsNew
+        type: int32
+        json: is_new
+        gorm: "column:is_new"
+        comment: "是否新菜: 1是 0否"
+      - name: CanAdd
+        type: int32
+        json: can_add
+        gorm: "column:can_add"
+        comment: "是否能增产 0否 1是"
+
+  - name: TPointType
+    comment: "点位类型"
+    table_name: ~
+    fields:
+      - name: PointId
+        type: int32
+        json: point_id
+        comment: "点位id"
+      - name: PointName
+        type: string
+        json: point_name
+        comment: "点位名称"
+      - name: PointType
+        type: string
+        json: point_type
+        comment: "点位类型(大于40为大点位，小于20为小点位，其他为中点位)"
+      - name: Day7AvgDishCnt
+        type: int32
+        json: day7_avg_dish_cnt
+        comment: "最近7日日均盒菜数"
+      - name: CarId
+        type: int32
+        json: car_id
+        comment: "车id"
+      - name: CarNo
+        type: string
+        json: car_no
+        comment: "车牌号"
+
+  - name: CentralKitchenInventorySnapshot
+    comment: "央厨库存每日快照表"
+    table_name: central_kitchen_inventory_snapshot
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: Type
+        type: int32
+        json: type
+        gorm: "column:type"
+        comment: "类型 1CK库存 2仓库库存 4ESG库存"
+      - name: Day
+        type: time.Time
+        json: day
+        gorm: "column:day"
+        comment: "日期"
+      - name: CommodityId
+        type: int32
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "商品id"
+      - name: CommodityType
+        type: int32
+        json: commodity_type
+        gorm: "column:commodity_type"
+        comment: "商品类型 1 盒菜 2 米饭 3 调料 4餐具 5饮料 6甜品 7打包袋"
+      - name: CommodityName
+        type: string
+        json: commodity_name
+        gorm: "column:commodity_name"
+        comment: "商品名称"
+      - name: ProductionDate
+        type: string
+        json: production_date
+        gorm: "column:production_date"
+        comment: "生产批次"
+      - name: ExpiredDate
+        type: string
+        json: expired_date
+        gorm: "column:expired_date"
+        comment: "过期时间"
+      - name: Qty
+        type: int32
+        json: qty
+        gorm: "column:qty"
+        comment: "数量"
+      - name: LockQty
+        type: int32
+        json: lock_qty
+        gorm: "column:lock_qty"
+        comment: "已锁定数量"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+  - name: DriverSchedule
+    table_name: driver_schedule
+    fields:
+      - name: Id
+        type: int32
+        json: id
+        gorm: "column:id"
+        comment: "自增id"
+      - name: CarId
+        type: int32
+        json: car_id
+        gorm: "column:car_id"
+        comment: "车辆id"
+      - name: WeekDay
+        type: int32
+        json: week_day
+        gorm: "column:week_day"
+        comment: "星期: 0~6: 周日~周六"
+      - name: ShiftNumber
+        type: int32
+        json: shift_number
+        gorm: "column:shift_number"
+        comment: "班次: 1:白班 2:夜班"
+      - name: TallymanIds
+        type: string
+        json: tallyman_ids
+        gorm: "column:tallyman_ids"
+        comment: "理货员id, 逗号分割"
+      - name: CreateTime
+        type: time.Time
+        json: create_time
+        gorm: "column:create_time"
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        json: update_time
+        gorm: "column:update_time"
+        comment: "更新时间"
+
+constants: []
+type_aliases: []

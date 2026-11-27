@@ -1,0 +1,23 @@
+source_file: app/service/exporttask/tasks/order_list.go
+line_count: 71
+package: tasks
+
+methods:
+  - name: BatchRunExportOrder
+    line: 18
+    receiver: ""
+    params: "ctx *qms.Context"
+    returns: ""
+    logic: "循环最多20次 → RunExportOrder → 失败发Lark技术告警 → 无任务则break"
+    service_calls: [RunExportOrder, alert_notice.AlertNotice.CommonNoticeLarkDevelop]
+
+  - name: RunExportOrder
+    line: 32
+    receiver: ""
+    params: "ctx *qms.Context"
+    returns: "haveTasksToRun bool, err error"
+    logic: |
+      获取最老的pending任务(v3) → 检查已完成相同参数任务(复用结果) →
+      反序列化参数 → GeneraetOrderExportFile → FinishTask → 异步通知创建人
+    dao_calls: [dao.ExportTaskDao.GetOldestPendingTaskByTaskName]
+    service_calls: [exporttask.ExportTask.GetFinishedTaskByTaskNameAndParams, exporttask.ExportTask.FinishTask, device_service.Admin.GeneraetOrderExportFile, go NotifyCreator]

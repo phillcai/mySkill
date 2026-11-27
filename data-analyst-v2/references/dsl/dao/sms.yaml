@@ -1,0 +1,34 @@
+dao_file: sms.go
+receiver: Sms
+struct_var: SmsDao
+methods:
+
+  - name: SaveSmsSendLog
+    line: 15
+    receiver: "*Sms"
+    params: [ctx context.Context, log *model.SmsSendLog]
+    returns: [error]
+    sql_type: upsert
+    table: sms_send_log
+    sql: >
+      -- id=0: INSERT INTO sms_send_log (...) VALUES (...)
+      -- id>0: UPDATE sms_send_log SET remark=?, send_status=?, update_time=NOW() WHERE id=?
+    conditions:
+      - "[更新时] id = ?"
+    notes: >
+      id=0 创建新记录，id>0 更新指定字段（remark, send_status, update_time）。
+      自动设置 update_time。
+
+  - name: SavePhoneCallLog
+    line: 31
+    receiver: "*Sms"
+    params: [ctx context.Context, log *model.PhoneCallLog]
+    returns: [error]
+    sql_type: upsert
+    table: phone_call_log
+    sql: >
+      -- id=0: INSERT INTO phone_call_log (...) VALUES (...)
+      -- id>0: UPDATE phone_call_log SET remark=?, send_status=?, update_time=NOW() WHERE id=?
+    conditions:
+      - "[更新时] id = ?"
+    notes: 逻辑与 SaveSmsSendLog 相同，表不同

@@ -1,0 +1,436 @@
+source_file: app/subcmd/scripts/activity.go
+line_count: 1941
+constants:
+  - name: pageSize
+    line: 34
+    value: 5000
+
+functions:
+  - name: AllUserFlashDealPush
+    line: 36
+    params: ["ctx context.Context", "page int", "pointId int32", "selectType int32"]
+    returns: ["error"]
+    logic: |
+      FlashDeal推送给所有用户:
+      1. 按点位分页获取用户(pageSize=5000)
+      2. 过滤版本>25120101的用户
+      3. 获取Firebase token→逐个推送(间隔100ms)
+      4. 记录推送日志→递归下一页(最多100页)
+    dao_calls: ["dao.UserDao.BatchGetUserByPoint", "dao.UserDao.BatchGetUserFirebaseMap", "dao.PushDao.AddUsersPushRecord"]
+    service_calls: ["firebaselib.FirebaseClient.SendToToken"]
+    notes: "selectType=0: 50% OFF Flash Deal, selectType=1: OMG! 50% Flash Deal"
+
+  - name: AllUserBuyOneGetOnePush
+    line: 93
+    params: ["ctx context.Context", "page int", "pointId int32", "selectType int32"]
+    returns: ["error"]
+    logic: "买一送一推送: 与FlashDeal类似, 但过滤版本<25120101的用户"
+    dao_calls: ["dao.UserDao.BatchGetUserByPoint", "dao.UserDao.BatchGetUserFirebaseMap", "dao.PushDao.AddUsersPushRecord"]
+    service_calls: ["firebaselib.FirebaseClient.SendToToken"]
+    notes: "Bug: 递归调用了AllUserFlashDealPush而非AllUserBuyOneGetOnePush"
+
+  - name: SendOrder.PushFlashDealMessage
+    line: 150
+    params: ["selectType int32"]
+    returns: ["error"]
+    logic: |
+      FlashDeal推送入口:
+      1. 查询生效中的活动(special_activity in 1,4)
+      2. 遍历活动点位→检查FlashDeal库存
+      3. 有库存→special_activity=1调FlashDealPush, =4调BuyOneGetOnePush
+    dao_calls:
+      - "dao.GormDB().Find(activity_config)"
+      - "dao.GormDB().Find(activity_point)"
+      - "dao.PointDao.GetPointInfoById"
+    service_calls:
+      - "device_service.Point.GetPointIdByPoint"
+      - "dao.Inventory.GetPointFlashDealStock"
+      - "AllUserFlashDealPush"
+      - "AllUserBuyOneGetOnePush"
+    notes: "提前20分钟发推送"
+
+  - name: SendOrder.CalculateBuyOneGetOneActivity
+    line: 209
+    params: ["ctx context.Context", "biDataMap map[int32]int32"]
+    returns: ["map[int32]int32"]
+    logic: |
+      计算临期买一送一活动:
+      1. 查询special_activity=4的活动
+      2. 遍历所有点位(排除聚合点位/禁止点位)
+      3. 查询货道→统计临期商品数量
+      4. 未缓存+临期<销量→关闭活动; 否则开启
+      5. 只保留盒菜类商品
+      6. 更新activity_point→刷新菜单
+    dao_calls:
+      - "dao.GormDB().Find(activity_config)"
+      - "dao.AdminDao.GetAdminConfigValue(isFlashNoPoint)"
+      - "dao.AdminDao.GetAllPointListByMonitorCompanyId"
+      - "dao.GormDB().Find(activity_point)"
+      - "dao.GormDB().Find(inventory_device_shelf)"
+      - "dao.Commodity.GetByIds"
+      - "dao.GormDB().Model(ActivityPoint).Updates/Create"
+    service_calls:
+      - "cache.GetStringByCacheKey"
+      - "cache.SetStringByCacheKey"
+      - "device_service.NewService().SendDeviceRefreshMenu"
+    notes: ""
+
+  - name: SendOrder.GetFlashDealCommodity
+    line: 370
+    params: []
+    returns: ["error"]
+    logic: |
+      FlashDeal凌晨脚本:
+      1. 查询special_activity=1的活动
+      2. 先计算买一送一(CalculateBuyOneGetOneActivity)
+      3. 按点位类型(全部/部分)遍历→查询临期盒菜
+      4. 未缓存+临期<销量→关闭; 否则开启(取库存最多的3种)
+      5. 更新activity_point→刷新菜单
+    dao_calls:
+      - "dao.GormDB().Find(activity_config)"
+      - "dao.ActivityDao.GetFlashDealPointByBi"
+      - "dao.AdminDao.GetAdminConfigValue(isFlashNoPoint)"
+      - "dao.AdminDao.GetAllPointListByMonitorCompanyId"
+      - "dao.GormDB().Find(inventory_device_shelf)"
+      - "dao.Commodity.GetByIds"
+    service_calls:
+      - "cmd.CalculateBuyOneGetOneActivity"
+      - "cache.GetStringByCacheKey"
+      - "cache.SetStringByCacheKey"
+      - "device_service.NewService().SendDeviceRefreshMenu"
+    notes: "仅prd-sg获取BI数据"
+
+  - name: SendOrder.UpdateFatherFlashDealCommodityStatus
+    line: 561
+    params: ["ctx context.Context", "activityId int32"]
+    returns: ["error"]
+    logic: "更新聚合点位的FlashDeal: 查子点位缓存→有开启的→合并临期商品→更新父点位activity_point"
+    dao_calls:
+      - "dao.GormDB().Find(point father_id=-1)"
+      - "dao.GormDB().Find(point father_id=?)"
+      - "dao.GormDB().Find(inventory_device_shelf)"
+      - "dao.Commodity.GetByIds"
+      - "dao.GormDB().Model(ActivityPoint).Updates/Create"
+    service_calls: ["cache.GetStringByCacheKey"]
+    notes: ""
+
+  - name: SendOrder.OneHourToBiFlashDealCommodity
+    line: 650
+    params: []
+    returns: ["error"]
+    logic: "1小时写入FlashDeal商品到BI: 遍历活动点位→统计临期商品→写入activity_flashdeal_point表"
+    dao_calls:
+      - "dao.GormDB().Find(activity_config)"
+      - "dao.AdminDao.GetAllPointListByMonitorCompanyId"
+      - "dao.GormDB().Find(inventory_device_shelf)"
+      - "dao.Commodity.GetByIds"
+      - "dao.GormDB('master_Data').Create(activityFlashdealPointList)"
+    service_calls: ["cache.GetStringByCacheKey"]
+    notes: "美国不执行"
+
+  - name: SendOrder.SendUserFeedbackRecord
+    line: 755
+    params: []
+    returns: ["error"]
+    logic: |
+      用户反馈推送(1分钟):
+      1. 获取3分钟内反馈记录
+      2. 跳过当日已发和14天内有回复的
+      3. 按反馈类型生成推送内容(5种类型)
+      4. Firebase推送→记录详情
+    dao_calls: ["dao.UserDao.GetUserFeedbackRecordThreeMinute", "dao.UserDao.AddUserFeedbackDetail"]
+    service_calls: ["send_message.OnlySendMessageFirebaseData"]
+    notes: "反馈类型: 1=没看到喜欢的, 2=看了没买, 3=没完成结账, 4=取餐体验, 5=订单体验"
+
+  - name: SendOrder.TakeOutOneHourPush
+    line: 806
+    params: []
+    returns: ["error"]
+    logic: "取餐完成1小时后推送评价: 获取当日取餐订单→未评价的→Firebase推送评价页"
+    dao_calls:
+      - "dao.OrderDao.GetDayOrderListByTakeOut"
+      - "dao.EvaluateDao.SearchOrderEvaluateByOrderNo"
+      - "dao.UserDao.GetUserFirebaseToken"
+    service_calls: ["firebaselib.FirebaseClient.SendToToken", "cache.SetNxLockWithExpire"]
+    notes: "4小时内不重复推送"
+
+  - name: SendOrder.NewUserActivityPush
+    line: 833
+    params: ["page int"]
+    returns: ["error"]
+    logic: |
+      新注册30天用户活动推送(每日一次):
+      1. 获取30天内注册用户→获取进行中的30天新人活动
+      2. 根据注册天数和购买次数选择推送内容:
+         - 0次+3/7天: 活动折扣提醒
+         - 0次+21/27/30天: 即将过期提醒
+         - 1-2次: 继续使用提醒
+    dao_calls:
+      - "dao.UserDao.BatchSearchUserByCreateTime"
+      - "dao.ActivityDao.SearchActivityInfoList"
+      - "dao.ActivityDao.GetUserBuyOneActivityNumber"
+    service_calls: ["cache.GetUserActivity30Day", "send_message.OnlySendMessageFirebase"]
+    notes: "递归分页, 最多100页"
+
+  - name: SendOrder.AllUserFoodPush
+    line: 916
+    params: ["page int"]
+    returns: ["error"]
+    logic: |
+      所有用户11:15推送:
+      1. 获取30天内活跃用户的Firebase token
+      2. 按星期决定是否发送(周六日不发)
+      3. prd-sg特定10个点位→健康食品推送
+      4. 17点场次→只推特定点位
+    dao_calls: ["dao.UserDao.BatchGetUserFirebase", "dao.UserDao.GetUserInfo"]
+    service_calls: ["firebaselib.FirebaseClient.SendToToken"]
+    notes: "递归分页, 最多100页"
+
+  - name: SendOrder.UserFoodPushByHandle
+    line: 987
+    params: []
+    returns: ["error"]
+    logic: "手动推送指定用户: 硬编码用户ID列表→Firebase推送Benefits Reminder"
+    dao_calls: ["dao.UserDao.GetUserFirebaseToken"]
+    service_calls: ["firebaselib.FirebaseClient.SendToToken"]
+    notes: "硬编码用户列表"
+
+  - name: SendOrder.PaySuccessActivity
+    line: 1006
+    params: []
+    returns: ["error"]
+    logic: |
+      支付成功后处理队列(永久循环):
+      1. 从Redis队列RPop获取订单号
+      2. 积分分摊到商品+统计省多少钱
+      3. 非小程序/点餐屏→处理邀请+任务
+      4. APP来源→统计会员省钱(首单/活动/优惠券)
+      5. 纯调料订单→发送取餐推送
+      6. 分摊订单优惠(活动/手续费/优惠券/礼品卡/积分)
+    dao_calls:
+      - "dao.OrderDao.GetOrderByOrderNo"
+      - "dao.OrderDao.GetOrderProductList"
+      - "dao.MemberDao.GetMemberUsersScoresRecordByOrderNo"
+      - "dao.ActivityDao.OrderCheckInvite"
+      - "dao.ActivityDao.PaySuccessUserTaskAdd"
+      - "dao.OrderDao.SearchOrderExt"
+      - "dao.MemberDao.GetUserMemberCard"
+      - "dao.ActivityDao.GetActivityOrderLog"
+      - "dao.ActivityDao.GetActivityInfoById"
+      - "dao.TicketDao.GetUserTicketByOrderNo"
+    service_calls:
+      - "cache.RedisCli().RPop"
+      - "cmd.SplitSendMemberScores"
+      - "dao.MemberDao.UserAddMemberSavedPrice"
+      - "send_message.SendOrderPickCodeMessage"
+      - "cache.SetUserOrderPayNumIncr"
+      - "cache.SetNxLockWithExpire"
+      - "cmd.SplitActivityPrice"
+    notes: "永久循环从Redis队列消费"
+
+  - name: SendOrder.MemberPauseStatus
+    line: 1105
+    params: []
+    returns: ["error"]
+    logic: |
+      会员暂停状态管理(1小时):
+      1. 预暂停→到时间→更新为暂停中(status=close, pause_status=pause)
+      2. 暂停中→到期→恢复会员(status=open, 延长expire_time)
+    dao_calls:
+      - "dao.MemberDao.GetMemberUsersPauseRecordListByStatus"
+      - "dao.MemberDao.GetUserMemberCard"
+      - "dao.MemberDao.UpdateMemberUsersPauseRecord"
+    service_calls: []
+    notes: ""
+
+  - name: SendOrder.ImportRecommendCommodity
+    line: 1169
+    params: []
+    returns: ["error"]
+    logic: "导入推荐商品: 读取commodity_recommend→拆分recommend_commodity_id→写入commodity_recommend_new"
+    dao_calls: ["dao.GormDB().Find", "dao.GormDB().Create"]
+    service_calls: []
+    notes: "数据迁移"
+
+  - name: SendOrder.ErrorOrderSendTicket
+    line: 1196
+    params: []
+    returns: ["error"]
+    logic: "异常订单送券: 查10-13分钟前异常订单→盒菜/米饭有异常→触发赔偿"
+    dao_calls: ["dao.OrderDao.GetAllErrorOrderDay", "dao.OrderDao.GetOrderProductList"]
+    service_calls: ["device_service.Activity.ErrorOrderNeedReparation"]
+    notes: "排除超时的(履约后2小时未制作)"
+
+  - name: SendOrder.TmpScoresExpire
+    line: 1223
+    params: []
+    returns: ["error"]
+    logic: "临时积分过期处理: 查24小时内到期的临时积分→逐条删除(防重复20分钟)"
+    dao_calls: ["dao.MemberDao.GetUserTmpScores", "dao.MemberDao.DeleteUserTmpScores"]
+    service_calls: ["cache.SetNxLockWithExpire"]
+    notes: ""
+
+  - name: SendOrder.GetExpireCommodity
+    line: 1247
+    params: ["ctx context.Context", "pointId int32"]
+    returns: ["string"]
+    logic: "获取过期商品: 查点位库存→减去2天上架量→按剩余库存排序→取前5"
+    dao_calls:
+      - "dao.Inventory.GetPointInventoryListByPointId"
+      - "dao.Commodity.GetByIds"
+      - "dao.TallymanDao.SearchRecordDetailCommodityNum"
+    service_calls: []
+    notes: "仅盒菜(type=1)"
+
+  - name: SendOrder.BuOrderExt
+    line: 1359
+    params: []
+    returns: ["error"]
+    logic: |
+      补充缺失order_ext数据:
+      1. 查询特定时间段的订单
+      2. 已有ext跳过→查积分使用记录→查会员免费金额
+      3. 创建order_ext→有积分的释放锁定积分
+    dao_calls:
+      - "dao.GormDB().Find(order)"
+      - "dao.OrderDao.SearchOrderExt"
+      - "dao.GormDB().Find(member_users_scores_record)"
+      - "dao.OrderDao.GetOrderProductList"
+      - "dao.OrderDao.InsertOrderExt"
+      - "dao.MemberDao.PaySuccessSendScores"
+    service_calls: []
+    notes: "特定时间段数据修复"
+
+  - name: SendOrder.AgainSuanOneOrder
+    line: 1407
+    params: []
+    returns: ["error"]
+    logic: |
+      重跑V5报表: 遍历所有点位(排除companyId=3/测试/无菜单)→指定日期列表→删除旧数据→重新计算V5→插入
+    dao_calls:
+      - "dao.AdminDao.SearchAllPointList"
+      - "dao.ReportDao.DeletePointReportDayV5Point"
+      - "dao.ReportDao.GetPointInvestorDataV5"
+      - "dao.ReportDao.InsertPointReportDayV5"
+      - "dao.ReportDao.InsertReportCommodityDayV5"
+    service_calls: []
+    notes: "硬编码日期列表"
+
+  - name: SendOrder.AgainOnePointOrder
+    line: 1457
+    params: []
+    returns: ["error"]
+    logic: "重新计算V5报表(仅更新部分字段): 遍历点位→指定日期→重新计算→Updates"
+    dao_calls:
+      - "dao.AdminDao.SearchAllPointList"
+      - "dao.ReportDao.GetPointInvestorDataV5"
+      - "dao.GormDB().Model(ReportPointDayV5).Updates"
+    service_calls: []
+    notes: "硬编码日期列表"
+
+  - name: SendOrder.AgainMonthConfig
+    line: 1524
+    params: ["month string"]
+    returns: ["error"]
+    logic: "重新刷新月配置: 遍历所有点位→删除旧月配置→重新获取(自动创建)"
+    dao_calls:
+      - "dao.AdminDao.SearchAllPointList"
+      - "dao.GormDB().Delete(ReportPointMonthConfig)"
+      - "dao.ReportDao.GetReportPointMonthConfig"
+    service_calls: []
+    notes: "默认上个月"
+
+  - name: SendReport.SendOneUserPush
+    line: 1546
+    params: []
+    returns: ["error"]
+    logic: "临时推送: 给指定用户列表发送中奖短信"
+    dao_calls: ["dao.UserDao.GetUserInfo"]
+    service_calls: ["send_message.Sms.SendCommonMessage"]
+    notes: "硬编码用户ID列表"
+
+  - name: SendReport.SendPushNewUserActivity
+    line: 1597
+    params: []
+    returns: ["error"]
+    logic: |
+      新客活动未使用推送(11:35):
+      1. 查询首单免费活动(join_user=新用户)
+      2. 获取30天内参与但未使用的用户
+      3. 已使用→更新状态; 未使用→Firebase推送
+    dao_calls:
+      - "dao.GormDB().Find(activity_config)"
+      - "dao.GormDB().Find(activity_user)"
+      - "dao.GormDB().Find(activity_order_log)"
+      - "dao.GormDB().Model(ActivityUser).Updates"
+      - "dao.PushDao.AddUsersPushRecord"
+    service_calls: ["send_message.OnlySendMessageFirebaseData"]
+    notes: ""
+
+  - name: SendReport.ActivityBigMoney
+    line: 1671
+    params: []
+    returns: ["error"]
+    logic: "活动巨额优惠告警: 查大额活动订单→获取活动配置→发Lark告警"
+    dao_calls: ["dao.ActivityDao.GetActivityOrderLogByBig", "dao.ActivityDao.GetActivityConfByIds"]
+    service_calls: ["lark.AlertNoticeDevelop"]
+    notes: ""
+
+  - name: SendReport.BuFenTicketPrice
+    line: 1700
+    params: []
+    returns: ["error"]
+    logic: "补分摊优惠券价格: 指定订单号列表→调用BuFenTicketPriceTmp重新分摊"
+    dao_calls: ["dao.OrderDao.GetOrderByOrderNo", "dao.OrderDao.GetOrderProductList"]
+    service_calls: ["BuFenTicketPriceTmp"]
+    notes: "硬编码订单号列表"
+
+  - name: BuFenTicketPriceTmp
+    line: 1720
+    params: ["order *model.Order", "list []*model.OrderProduct"]
+    returns: []
+    logic: |
+      优惠券分摊算法:
+      1. 按PayPrice升序排列
+      2. 跳过免费商品(FreeType=首单免费 or PayPrice=0)
+      3. 按比例分摊: 每个商品ticket_price = payPrice * orderTicketPrice / productPriceTotal
+      4. 最后一个商品用减值(防除不尽)
+    dao_calls: ["dao.OrderDao.UpdateOneOrderProduct"]
+    service_calls: []
+    notes: ""
+
+  - name: SendReport.ActivityAutoScript
+    line: 1771
+    params: []
+    returns: ["error"]
+    logic: |
+      活动自动化脚本(每天0点):
+      开业流程(T+2):
+      1. 查询first_stock_time=前天的点位(排除特殊类型/自研柜)
+      2. 自动投放: 1 for 1(ID42) + 排除Free with a meal(ID25)
+      3. 自动投放广告274/275/276, 自动下架广告201
+      4. 发Lark群聊通知
+
+      活动结束流程(T+5):
+      - 公寓/政府组屋: T+5(3个自然日)
+      - 其他: 3个工作日
+      1. 投放Free with a meal(ID25), 下架1 for 1(ID42)
+      2. 投放广告201, 下架274/275/276
+      3. 更新isFlashNoPoint配置
+      4. 发Lark群聊通知
+    dao_calls:
+      - "dao.PointDao.GetPointFirstStockTimeConfig"
+      - "dao.AdminDao.GetAdminConfigValue"
+      - "dao.DeviceDao.GetAllDeviceMapByPointId"
+      - "dao.PointDao.GetPointInfoById"
+      - "dao.AdminDao.GetAdminUserInvestorById"
+      - "dao.PointDao.GetPointExtInfo"
+      - "dao.ActivityDao.CanActivityPointByIds"
+      - "dao.ActivityDao.AddActivityPoint"
+      - "dao.ActivityDao.DelActivityPoint"
+      - "dao.AdminDao.GetAdPointList"
+      - "dao.AdminDao.CreateAdPoint"
+      - "dao.AdminDao.DeleteAdPoint"
+      - "dao.AdminDao.UpdateAdminConfigByKey"
+    service_calls: ["lark.Lark.GetCommonNoticeClient().SendCardMsgToChat"]
+    notes: "美国不执行. 排除点位类型: 学校/公共通道/军事/医院"

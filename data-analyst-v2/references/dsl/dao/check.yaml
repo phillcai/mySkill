@@ -1,0 +1,161 @@
+dao_file: check.go
+receiver: Check
+struct_var: CheckDao
+methods:
+
+  - name: GetCheckListByPoint
+    line: 20
+    receiver: "*Check"
+    params: [ctx context.Context, pointId int32, day string]
+    returns: [*model.CheckList, error]
+    sql_type: select
+    table: check_list
+    sql: "SELECT * FROM check_list WHERE point_id = ? AND day = ?"
+    conditions:
+      - point_id = ?
+      - day = ?
+    notes: 获取某天某点位的点检任务
+
+  - name: GetCheckListById
+    line: 29
+    receiver: "*Check"
+    params: [ctx context.Context, id int32]
+    returns: [*model.CheckList, error]
+    sql_type: select
+    table: check_list
+    sql: "SELECT * FROM check_list WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: ""
+
+  - name: UpdateCheckListById
+    line: 38
+    receiver: "*Check"
+    params: [ctx context.Context, listId int32, updateMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: check_list
+    sql: "UPDATE check_list SET ...updateMap..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: 自动追加 update_time
+
+  - name: UpdateCheckDetailById
+    line: 47
+    receiver: "*Check"
+    params: [ctx context.Context, detailId int32, updateMap "map[string]interface{}"]
+    returns: [error]
+    sql_type: update
+    table: check_detail
+    sql: "UPDATE check_detail SET ...updateMap..., update_time = NOW() WHERE id = ?"
+    conditions:
+      - id = ?
+    notes: 自动追加 update_time
+
+  - name: CreateCheckListByPoint
+    line: 56
+    receiver: "*Check"
+    params: [ctx context.Context, checkList *model.CheckList, detailList "[]*model.CheckDetail"]
+    returns: [error]
+    sql_type: insert
+    table: check_list + check_detail
+    sql: >
+      BEGIN;
+      INSERT INTO check_list (...) VALUES (...);
+      INSERT INTO check_detail (...) VALUES (...);
+      COMMIT;
+    conditions: []
+    notes: >
+      事务操作。先创建 check_list 获取 ID，
+      再批量创建 check_detail（设置 list_id）。
+      detailList 为空时直接返回 nil。
+
+  - name: GetAllCheckWiki
+    line: 81
+    receiver: "*Check"
+    params: [ctx context.Context]
+    returns: ["[]*model.CheckWiki", "map[int32]*model.CheckWiki", error]
+    sql_type: select
+    table: check_wiki
+    sql: "SELECT * FROM check_wiki WHERE status = 1 LIMIT 100"
+    conditions:
+      - status = 1 (MysqlStatusOpen)
+    notes: 同时返回 list 和 map（key=Id），限制100条
+
+  - name: GetLastFinishCheckWikiByPoint
+    line: 94
+    receiver: "*Check"
+    params: [ctx context.Context, pointId int32, wikiId int32]
+    returns: [*model.CheckDetail, error]
+    sql_type: select
+    table: check_detail
+    sql: "SELECT * FROM check_detail WHERE point_id = ? AND wiki_id = ? AND is_check = 1"
+    conditions:
+      - point_id = ?
+      - wiki_id = ?
+      - is_check = 1
+    notes: 查询点位最近一个完成的 wiki
+
+  - name: GetDetailByListId
+    line: 103
+    receiver: "*Check"
+    params: [ctx context.Context, listId int32]
+    returns: ["[]*model.CheckDetail", error]
+    sql_type: select
+    table: check_detail
+    sql: "SELECT * FROM check_detail WHERE list_id = ?"
+    conditions:
+      - list_id = ?
+    notes: ""
+
+  - name: BatchGetDetailByListIds
+    line: 112
+    receiver: "*Check"
+    params: [ctx context.Context, listIds "[]int32"]
+    returns: ["[]*model.CheckDetail", error]
+    sql_type: select
+    table: check_detail
+    sql: "SELECT * FROM check_detail WHERE list_id IN (?)"
+    conditions:
+      - list_id IN (?)
+    notes: 批量查询
+
+  - name: GetThisMonthFinishCheckWikiCount
+    line: 121
+    receiver: "*Check"
+    params: [ctx context.Context, pointId int32, wikiId int32]
+    returns: [int64, error]
+    sql_type: select
+    table: check_detail
+    sql: "SELECT COUNT(*) FROM check_detail WHERE point_id = ? AND wiki_id = ? AND is_check = 1 AND create_time > '当月1日'"
+    conditions:
+      - point_id = ?
+      - wiki_id = ?
+      - is_check = 1
+      - create_time > 当月第一天 00:00:00
+    notes: 统计本月完成数
+
+  - name: SearchCheckList
+    line: 132
+    receiver: "*Check"
+    params: [ctx context.Context, req *proto.CheckAdminListReq, companyId int32]
+    returns: ["[]*model.CheckList", int64, error]
+    sql_type: select
+    table: check_list
+    sql: >
+      SELECT * FROM check_list WHERE 1=1
+      [AND check_user LIKE '%?%']
+      [AND company_id = ?]
+      [AND point_id = ?]
+      [AND device_id = ?]
+      [AND day >= ?]
+      [AND day <= ?]
+      ORDER BY id DESC LIMIT ?, ?
+    conditions:
+      - "[可选] check_user LIKE (模糊匹配)"
+      - "[可选] company_id = ?"
+      - "[可选] point_id = ?"
+      - "[可选] device_id = ?"
+      - "[可选] day >= beginTime"
+      - "[可选] day <= endTime"
+    notes: 带分页和 COUNT 的后台搜索列表

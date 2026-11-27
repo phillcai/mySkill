@@ -1,0 +1,147 @@
+service_file: doordash.go
+package: device_service
+receiver: DoordashService
+struct_var: Doordash
+description: Doordash外卖订单服务，含订单接收/确认、门店管理、骑手状态更新
+
+structs:
+  - name: ordersEventResp
+    fields: []
+
+methods:
+
+  - name: TakeawayDoordashNotify
+    line: 28
+    receiver: "*DoordashService"
+    params: [ctx *qms.Context, req *model.DashOrderReq]
+    returns: ["*proto.DashOrderNotifyResp", error]
+    logic: >
+      接收 Doordash 订单通知。仅处理 Event.Type=OrderCreate 且 Status=NEW。
+      调 genAwayOrder 生成 TakeawayOrder 记录并入库。
+      异步调 doorDashOrderConfirm 确认订单。
+    deps:
+      - genAwayOrder
+      - dao.GormDB().Create
+      - doorDashOrderConfirm (async)
+
+  - name: genAwayOrder
+    line: 42
+    receiver: (package-level)
+    params: [req *model.DashOrderReq]
+    returns: ["*model.TakeawayOrder", error]
+    logic: >
+      生成外卖订单记录。映射字段：
+      TakeOrderId=order.ID, TakeCode=DeliveryShortCode, TakeStoreId=store.MerchantSuppliedID,
+      TakeUserPhone=Consumer.Phone, TakeUserName=FirstName+" "+LastName,
+      DeliveryTime=EstimatedPickupTime, Source=1(Doordash), Paid=order.Subtotal。
+      初始 OrderNo=""，Status=0。
+
+  - name: doorDashOrderConfirm
+    line: 74
+    receiver: "*DoordashService"
+    params: [ctx *qms.Context, req *model.DashOrderReq, takeAwayOrder *model.TakeawayOrder]
+    returns: [error]
+    logic: >
+      Doordash 订单确认。调 genDoordashAwayOrder 生成实际订单。
+      保存 takeAwayOrder。
+      Status=1 → OrderStatus=success；否则 → fail, FailureReason="Commodity shortage"。
+      PUT /marketplace/api/v1/orders/{takeOrderId} 确认订单。
+    deps:
+      - genDoordashAwayOrder
+      - dao.TakeawayDao.GetTakeawayByPlatformPointId
+      - util.DashGenerateTokenWithDeveloper
+      - http.PutJson
+
+  - name: GetDoordashHost
+    line: 97
+    receiver: "*DoordashService"
+    params: []
+    returns: [string]
+    logic: 从配置读取 doordash_host，默认 https://openapi.doordash.com。
+
+  - name: genDoordashAwayOrder
+    line: 102
+    receiver: "*DoordashService"
+    params: [ctx *qms.Context, req *model.DashOrderReq, takeAwayOrder *model.TakeawayOrder]
+    returns: [error]
+    logic: >
+      生成 Doordash 实际订单。
+      1. 按 takeStoreId 查点位外卖配置 → 获取 pointId → 查点位和设备信息。
+      2. 查外卖菜单商品列表，构建 menuCommodityId → 商品明细映射。
+         套餐(MenuCommodityTypeMeal)展开为子商品；单品直接映射。
+      3. 遍历订单 categories→items，按 MerchantSuppliedID 匹配菜单商品，累加 productQty。
+      4. 调 Order.DeviceOrderCreateByTakeAway 创建实际订单（source=6=DoorDash）。
+      5. 成功 → Status=1, OrderNo=resp.OrderNo；失败 → Status=2, ErrorMsg。
+    deps:
+      - dao.PointDao.GetPointTakeAwayInfoByStore
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Commodity.QueryMenuCommodityByMenuId
+      - dao.Commodity.GetCommodityMealInfo
+      - Order.DeviceOrderCreateByTakeAway
+
+  - name: GetDoorDashStoreInfo
+    line: 164
+    receiver: "*DoordashService"
+    params: [ctx *qms.Context, pointTakeInfo *model.PointTakeaway]
+    returns: [DoorDashStoreInfoResp, error]
+    logic: >
+      获取 Doordash 门店信息。
+      GET /marketplace/api/v1/stores/{storeId}/store_details，Bearer token 认证。
+    deps:
+      - util.DashGenerateTokenWithDeveloper
+      - http.Get
+
+  - name: UpdateDoorDashStoreStatus
+    line: 177
+    receiver: "*DoordashService"
+    params: [ctx *qms.Context, pointTakeInfo *model.PointTakeaway, active bool]
+    returns: [DoorDashStoreUpdateResp, error]
+    logic: >
+      更新 Doordash 门店状态。active=false 时设置 Reason/Notes="Suspend business"，
+      ShouldSendEmail=true。PUT /marketplace/api/v1/stores/{storeId}/status。
+    deps:
+      - util.DashGenerateTokenWithDeveloper
+      - http.PutJson
+
+  - name: ChangeStoreStatus
+    line: 193
+    receiver: "*DoordashService"
+    params: [ctx *qms.Context, pointId int32, active bool]
+    returns: [error]
+    logic: >
+      变更门店状态。查 Doordash 平台(platformType=1)的 takeaway 配置，
+      status=1(启用)时调 UpdateDoorDashStoreStatus。
+    deps:
+      - dao.TakeawayDao.GetTakeawayByPlatformPointId
+      - UpdateDoorDashStoreStatus
+
+  - name: UpdatePickupDoorDashOrder
+    line: 204
+    receiver: "*DoordashService"
+    params: [ctx *qms.Context, orderNo string]
+    returns: [error]
+    logic: >
+      通知 Doordash 订单可取餐。查 takeaway 订单，OrderReadyForPickup=0 时发送。
+      PUT /marketplace/api/v1/orders/{takeOrderId}/events/order_ready_for_pickup。
+      HTTP 202 → 更新 OrderReadyForPickup=1。
+    deps:
+      - dao.TakeawayDao.GetTakeawayOrderByOrderNo
+      - dao.TakeawayDao.GetTakeawayByPlatformPointId
+      - util.DashGenerateTokenWithDeveloper
+      - http.PutJsonWithOutHttpCode
+
+  - name: DoorDashDasherStatus
+    line: 225
+    receiver: "*DoordashService"
+    params: [ctx *qms.Context, req *proto.DoorDashDasherStatusReq]
+    returns: ["*proto.DoorDashDasherStatusResp", error]
+    logic: >
+      Doordash 骑手状态更新。仅处理 Event.Type=dasher_status_update。
+      通过 ClientOrderId 查 takeaway 订单。映射 DasherStatus → DeliveryStatus（OrderDasherStatusMap）。
+      DeliveryStatus=4 时记录送达时间。Event.Status=FAILURE → DeliveryStatus=6。
+      事务中保存订单和 TakeawayDasherLog。
+    deps:
+      - dao.TakeawayDao.GetTakeawayOrderByOrderNo
+      - constant.OrderDasherStatusMap
+      - dao.GormDB().Transaction

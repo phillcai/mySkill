@@ -1,0 +1,62 @@
+source_file: app/service/temperature_monitor/config_service.go
+line_count: 225
+package: temperature_monitor
+struct: ConfigService
+
+structs:
+  - name: ThresholdConfig
+    fields: [SourceType string, SensorLocation string, ThresholdTemp float64, DurationMinutes int]
+
+methods:
+  - name: NewConfigService
+    line: 27
+    receiver: ""
+    params: ""
+    returns: "*ConfigService"
+
+  - name: GetThresholdConfig
+    line: 31
+    receiver: "*ConfigService"
+    params: "ctx *qms.Context, reading *temperature_monitor.TemperatureReading"
+    returns: "*ThresholdConfig, error"
+    logic: "按SourceType分发:car→getCarThresholdConfig / central_kitchen→getCentralKitchenThresholdConfig"
+
+  - name: getCarThresholdConfig
+    line: 44
+    receiver: "*ConfigService"
+    params: "ctx *qms.Context"
+    returns: "*ThresholdConfig, error"
+    logic: "从admin_config读取temp_mon_car_thr_temp和temp_mon_car_thr_dur;默认8°C/30min"
+    dao_calls: [dao.AdminDao.GetAdminConfigValue]
+
+  - name: getCentralKitchenThresholdConfig
+    line: 81
+    receiver: "*ConfigService"
+    params: "ctx *qms.Context, nodeId int32"
+    returns: "*ThresholdConfig, error"
+    logic: "getSensorLocation确定cold_room/kitchen → 读取对应配置;默认冷藏间10°C/厨房15°C/30min"
+    dao_calls: [dao.AdminDao.GetAdminConfigValue]
+    service_calls: [c.getSensorLocation]
+
+  - name: getSensorLocation
+    line: 149
+    receiver: "*ConfigService"
+    params: "ctx *qms.Context, nodeId int32"
+    returns: "string, error"
+    logic: "从admin_config读取cold_room/kitchen的NodeId列表 → 匹配返回位置"
+    dao_calls: [dao.AdminDao.GetAdminConfigValue]
+
+  - name: isIdInList
+    line: 181
+    receiver: "*ConfigService"
+    params: "id int32, listStr string"
+    returns: "bool"
+    logic: "逗号分隔列表中查找ID"
+
+  - name: GetIgnoredCars
+    line: 200
+    receiver: "*ConfigService"
+    params: "ctx *qms.Context"
+    returns: "[]string, error"
+    logic: "从admin_config读取temp_mon_ignored_cars(CSV) → 解析去空格"
+    dao_calls: [dao.AdminDao.GetAdminConfigValue]

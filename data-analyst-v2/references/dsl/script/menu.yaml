@@ -1,0 +1,41 @@
+file: app/subcmd/scripts/menu.go
+package: scripts
+description: 菜单相关脚本（初始化点位菜单、老商品重新激活、盒菜调料自动激活）
+receiver_struct: SendReport / SendOrder
+
+functions:
+  - name: InitPointMenu
+    receiver: "*SendReport"
+    returns: error
+    comment: 初始化点位菜单（普通菜单）
+    steps:
+      - 遍历所有商户 dao.AdminDao.GetAllCompany
+      - 获取绑定点位的设备 → 点位列表
+      - 获取现有菜单（menuType=Default）
+      - 无菜单但有 menuId 的点位 → dao.Commodity.CopyMenu 复制菜单
+      - Lark 通知已存在菜单 / 新建菜单结果
+
+  - name: RefreshOldCommodityMenu
+    receiver: "*SendReport"
+    params:
+      - { name: isActive, type: int32 }
+    returns: error
+    comment: "老商品重新激活菜单（isActive=1 执行激活，否则仅预览）"
+    steps:
+      - 获取所有商品、品牌、投资商、设备、点位
+      - 遍历商品（排除 menuCommodityType=2, status=0, isSale=2, isVirtual=2）
+      - 判断每个点位是否可激活 CanActiveMenuCommodity
+      - 筛选满足 AutoActive 方式的点位
+      - 对比已激活菜单，找出需要新激活的
+      - isActive=1 → AdminCommodityPointBind 激活 + Lark 通知
+      - isActive!=1 → 生成预览消息发 Lark
+
+  - name: AutoActivateBoxMealSpices
+    receiver: "*SendOrder"
+    returns: error
+    comment: 每日自动激活盒菜搭配的调料
+    steps:
+      - dao.PointDao.SearchAllPointListHasMenu 获取有菜单的点位
+      - 遍历调用 device_service.Admin.AppendBoxMealSpices(menuId)
+      - 每 10 个点位 sleep 1s
+      - 统计成功/失败，失败发 Lark 通知

@@ -1,0 +1,53 @@
+# Auto-generated from smart-cooker/app/api/lark/route.go + service.go
+# Source proto: lark.proto
+# Package: lark
+# Total active routes: 3
+# Total interface methods: 3
+
+service:
+  struct: Service
+  delegates:
+    alert_notice: alert_notice.AlertNotice
+    device_service: device_service.Admin
+  imports:
+    - alert_notice: "git.geebento.com/go/smart-cooker/app/service/alert_notice"
+    - device_service: "git.geebento.com/go/smart-cooker/app/service/device_service"
+
+routes:
+
+  # ===== Lark回调 =====
+
+  - path: /lark/alertNotice/callback
+    method: POST
+    handler: LarkAlertNoticeCallback
+    summary: "Lark预警卡片回调"
+    tags: [Lark]
+    request: proto.LarkAlertNoticeCallbackReq
+    response: "map[string]interface{}"
+    bind: ShouldBindJSON
+    service_delegate: alert_notice.AlertNotice.LarkAlertNoticeCallback
+    notes: "含 Challenge 验证逻辑：若 input.Challenge 非空则直接返回 input，不进入 service"
+
+  # ===== Lark菜单 =====
+
+  - path: /lark/menu/priceStrategyList
+    method: POST
+    handler: LarkMenuPriceStrategyList
+    summary: "获取菜单价格策略"
+    tags: [Lark]
+    request: proto.LarkMenuPriceStrategyListReq
+    response: proto.LarkMenuPriceStrategyListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Admin.LarkMenuPriceStrategyList
+
+  # ===== Lark点位 =====
+
+  - path: /lark/point/typeList
+    method: POST
+    handler: LarkPointTypeList
+    summary: "获取点位类型列表"
+    tags: [Lark]
+    request: proto.LarkPointTypeListReq
+    response: proto.LarkPointTypeListResp
+    bind: ShouldBindJSON
+    service_delegate: device_service.Admin.LarkPointTypeList

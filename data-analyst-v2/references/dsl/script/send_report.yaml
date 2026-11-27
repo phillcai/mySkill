@@ -1,0 +1,366 @@
+source_file: subcmd/scripts/send_report.go
+line_count: 1095
+receiver_type: SendReport
+functions:
+
+  - name: NewSendReport
+    line: 39
+    params: []
+    returns: [{type: "*SendReport"}]
+    logic: "工厂函数，创建 SendReport 实例"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: Command
+    line: 43
+    params: []
+    returns: [{type: cli.Command}]
+    logic: "CLI 命令定义：Name=SendReport, Aliases=[rp], Usage=报表"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: Flags
+    line: 53
+    params: []
+    returns: [{type: "[]cli.Flag"}]
+    logic: "定义 -c 参数（兼容框架配置路径）"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: ""
+    notes: ""
+
+  - name: Action
+    line: 61
+    params: []
+    returns: [{type: cli.ActionFunc}]
+    logic: |
+      SendReport 定时任务调度中心。注册所有 cron 任务：
+      - 08:00:37 每天发送昨日报表 GetReportPointDataYesterday
+      - 23:00:57 货道过期库存锁定 ShelfStockExpired
+      - 每分钟 美国设备上架24h自动停业 TallymanShelfDeal
+      - 02:30 自动温控配置 AutoTempConfig
+      - 每小时 小时报 ReportPointDataHourV4
+      - 01:13 每天报(前3天) ReportPointDataThreeDayV4
+      - 每30分钟 当天报 ReportPointDataDayV4By30Mins
+      - 16:00/20:00 异常订单推送 GetErrorOrderPush
+      - 02:00 同步Lark潜在客户 SyncCustomerContactRecordFromLarkBitable
+      - 01:10 V5日报 ReportPointDataPullV5(7)
+      - 每月8号02:10 V5月报 ReportMonthPointDataPullV5
+      - 01:50 V6日报 ReportPointDataPullV6(3)
+      - 每月1-8号02:50 V6月报 ReportMonthPointDataPullV6
+      - 02:55 V6当月月报
+      - 03:10 同步中国K数据 KSyncDataFromChina
+      - 每小时 创建用户弹窗 CreateUserPointPop
+      - 每小时 Lark预警汇总 LarkAlertNotice
+      - 11:35 新客活动提醒 SendPushNewUserActivity
+      - 01:08 同步Lark用户信息 SyncLarkUserInfo
+      - 每30分钟 同步点位类型到多维表格 SyncPointTypeToLarkBitable
+      - 01:13 删除历史多维表格 DeleteReportPointDataLarkBitable
+      - 每5分钟 活动优惠金额告警 ActivityBigMoney
+      - 每30分钟 库存锁定校验 InventoryPointLockedCheck
+      - 每10分钟 虚拟商品UV计算 VirtualCommodityShowUv
+      - 01:00 同步云盯顾客画像 SyncYundingCustomerDetail
+      - 01:13 同步云盯客流 SyncYundingCustomerFlow
+      - 每5分钟 xmini补货完成检查 XiniDeviceBuHuoNoFinish
+      - 08:00 调料柜模版校验 CheckSpiceCabinetTemplate
+      - 09:30 菜品校验预警 CheckMenuCommodity
+      - 每30分钟 Google地图数据 ExecutePointGoogleBaseScript
+      - 00:00 自动移除New Arrival标签 AutoRemoveCommodityTag
+      - 03:00 获取Grab流量数据 GetGrabMarketingDailyData
+      - 每10分钟 同步央厨月成本 SyncCKMonthCostData
+      - 00:05 同步实际生产库存 SyncCentralKitchenProductionData
+      - 每10分钟 同步投资商候选表 SyncInvestorApprovalData
+      - 每小时 设备正常点位停业预警 DoDeviceOpenButPointClose
+      - 05:00 获取Grab转账信息 GetGrabFinanceDailyData
+      - 每10分钟 缓存缺货率 CacheOverallStockShortageRate
+      - 每5分钟 加盟商缓存 UpdateInvestorFinanceOverviewCache
+      - 00:00 计算停业记录 DailyCutPointCloseLog
+      - 每2周 导出点位到OSS ExportPointsToOSS
+      - 00:03 活动自动脚本 ActivityAutoScript
+      - 每分钟 推送任务 ListenPushTask
+      - 04:07 收集评价 FeedbackCollect
+      - 05:06 评价总结 FeedbackSummary
+      - 01:13 CS Dashboard预计算 CsDashboardDailyCompute
+      - 每15分钟 全渠道评价监控 AllSourceReviewAlert
+      - 每周一10:00 新增点位通知 SendLastWeekNewPointToMerchants
+      - 每30秒 自动审核退款 OrderRefundApplyCheck
+      - 每天01:00 生成研讨会时间槽 GenerateSeminarSlotsCron
+      - 每5分钟 清理过期预订锁 CleanupExpiredLocksCron
+      - 每3分钟 温度监控 MonitorTemperatures
+      - 每天02:00 清理车辆温度记录 CleanupOldCarTemperatureRecords
+      - 每天03:00 清理央厨温度记录 CleanupOldCentralKitchenTemperatureRecords
+      - 每30秒 外置调料柜串口异常检查 CheckCondimentSerialAlarm
+      - 每月9号09:00 GTO提成报表 SendGtoReport
+      - 23:10 计算需过滤点位 PointSkipCalce
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "所有任务通过 cron 调度，使用秒级精度"
+    env_branches: []
+    cron_schedule: "总调度入口，见各子任务"
+    notes: "SendReport 是报表子命令的总调度中心，包含40+个定时任务"
+
+  - name: ReportPointDataDayV4By30Mins
+    line: 411
+    params: []
+    returns: [{type: error}]
+    logic: "当天报每半小时入口，转调 ReportPointDataDayV4(今日日期)"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: "50 */30 * * * ? (每30分钟)"
+    notes: ""
+
+  - name: ReportPointDataHourV4
+    line: 416
+    params: [{name: day, type: string}, {name: hour, type: int}]
+    returns: [{type: error}]
+    logic: |
+      V4版小时报数据：
+      1. 获取所有点位（dev环境只跑38号点位）
+      2. 过滤 isMonitor!=1 的点位
+      3. 按小时时间范围查询订单数据 GetReportPayOrderV4ByPointId
+      4. 查询漏斗数据 SearchPointReportDiyByTimeV4
+      5. 合并数据，按 orderSource-isNewUser 维度聚合
+      6. 点餐屏(source=5)强制设 isNewUser=0
+      7. 插入 report_point_hour_v4
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.DeletePointReportHourV4
+      - dao.ReportDao.GetReportPayOrderV4ByPointId
+      - dao.ReportDao.SearchPointReportDiyByTimeV4
+      - dao.ReportDao.InsertPointReportHourV4
+    service_calls: []
+    sql_direct: ""
+    post_process: |
+      ⚠️ 点餐屏 source=5 时强制 isNewUser=0（line 452-453），
+      因为点餐屏无法区分新老用户。
+      漏斗数据按相同 key 累加合并。
+    env_branches: []
+    cron_schedule: "1 1 * * * ? (每小时)"
+    notes: "hour=-1 时自动取前1小时"
+
+  - name: ReportPointDataThreeDayV4
+    line: 563
+    params: []
+    returns: [{type: error}]
+    logic: "每天跑前3天的V4日报数据，循环调用 ReportPointDataDayV4"
+    dao_calls: []
+    service_calls: []
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: "1 13 1 * * ? (每天01:13)"
+    notes: ""
+
+  - name: ReportPointDataDayV4
+    line: 573
+    params: [{name: day, type: string}]
+    returns: [{type: error}]
+    logic: |
+      V4版日报数据：
+      1. 获取所有点位
+      2. 按天时间范围(00:00:00~23:59:59)
+      3. 先删旧数据
+      4. 逐点位查询订单数据 + 漏斗数据
+      5. 合并聚合后插入 report_point_day_v4
+      6. 额外统计商品流水数据，按 commodity-source-isNewUser-reasonType 维度插入
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+      - dao.ReportDao.DeletePointReportDayV4
+      - dao.ReportDao.GetReportPayOrderV4ByPointId
+      - dao.ReportDao.SearchPointReportDiyByTimeV4
+      - dao.ReportDao.InsertPointReportDayV4
+      - dao.Inventory.AdminInventoryCommodityFlowListNew
+      - dao.ReportDao.InsertReportCommodityHourV4
+    service_calls:
+      - device_service.Inventory.GetReasonTypeStr
+    sql_direct: ""
+    post_process: |
+      点餐屏 source=5 强制 isNewUser=0。
+      商品流水的 reasonType 取前2个字符。
+      Amount 取负值（数据库存负数，负负得正）。
+    env_branches: []
+    cron_schedule: "每30分钟(当天) + 每天01:13(前3天)"
+    notes: "V4 报表含 orderSource 和 isNewUser 维度"
+
+  - name: UpdateCommodityPrice
+    line: 668
+    params: []
+    returns: [{type: error}]
+    logic: "从 CSV 文件读取商品价格，生成 UPDATE SQL 语句（未实际执行）"
+    dao_calls: []
+    service_calls: []
+    sql_direct: |
+      -- 生成的 SQL（只打印不执行）
+      UPDATE `commodity` SET `supply_price`=? WHERE id=?;
+      UPDATE `admin_user_investor_commodity` SET `supply_price`=? WHERE commodity_id=?;
+    post_process: "只打印SQL不执行，供手动操作"
+    env_branches: []
+    cron_schedule: ""
+    notes: "工具脚本，价格单位 float*100 转分"
+
+  - name: GetErrorOrderPush
+    line: 703
+    params: []
+    returns: [{type: error}]
+    logic: |
+      异常订单告警推送：
+      1. 查询近2天内30分钟前仍未处理的异常订单
+      2. 按设备维度统计数量
+      3. 推送告警消息
+    dao_calls:
+      - dao.OrderDao.GetAllErrorOrderDay
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.CompanyDao.GetCompanyInfo
+    service_calls:
+      - robotmessage.GlobalNotifyService.SendCommonMessage
+    sql_direct: ""
+    post_process: "无"
+    env_branches: []
+    cron_schedule: "1 3 16,20 * * ? (每天16:03和20:03)"
+    notes: ""
+
+  - name: SyncCustomerContactRecordFromLarkBitable
+    line: 739
+    params: []
+    returns: [{type: error}]
+    logic: |
+      从 Lark 多维表格同步潜在客户联系记录至DB：
+      1. 按环境选择 tableId（prd-usa/prd-sg）
+      2. 获取 Lark 表格记录
+      3. 获取 DB 已有记录
+      4. 新记录：插入DB；已有记录：对比字段差异后更新
+    dao_calls:
+      - dao.AppDao.GetCustomerContactRecord
+      - dao.AppDao.AddCustomerContactRecord
+      - dao.AppDao.UpdateCustomerContactRecord
+      - dao.PointDao.SearchPointByName
+    service_calls:
+      - lark.Lark.GetDevelopClient
+    sql_direct: ""
+    post_process: "同步字段：Name/Email/Phone/ZipCode/Address/Comment/Status/Remark/Source/Operator"
+    env_branches:
+      - condition: "serverEnv == prd-usa"
+        behavior: "使用 LarkTableCustomerContactUsa tableId"
+      - condition: "serverEnv == prd-sg"
+        behavior: "使用 LarkTableCustomerContactSg tableId"
+      - condition: "其他环境"
+        behavior: "直接返回"
+    cron_schedule: "1 0 2 * * ? (每天02:00)"
+    notes: ""
+
+  - name: CreateUserPointPop
+    line: 847
+    params: []
+    returns: [{type: error}]
+    logic: |
+      生成用户弹窗任务：
+      1. 获取所有弹窗配置
+      2. 按类型处理：
+         - type=1 新发券：跳过
+         - type=2 券快到期：查询即将到期的优惠券用户
+         - type=3 权益快到期：查询即将到期的活动用户（未使用的）
+      3. 批量生成弹窗任务
+      4. 永久1次类型：新任务废弃旧任务
+    dao_calls:
+      - dao.AppDao.GetAllUsersPopConf
+      - dao.TicketDao.GetUserValidTicketList
+      - dao.ActivityDao.GetUserValidActivityList
+      - dao.ActivityDao.GetActivityCommodityNum
+      - dao.AppDao.UpdateUsersPopUserExpire
+      - dao.AppDao.DelUsersPopUserList
+      - dao.AppDao.CreateUsersPopUser
+    service_calls: []
+    sql_direct: ""
+    post_process: "type=3 额外检查活动是否已使用"
+    env_branches: []
+    cron_schedule: "1 5 * * * ? (每小时)"
+    notes: ""
+
+  - name: UpdateInvestorFinanceOverviewCache
+    line: 913
+    params: []
+    returns: [{type: error}]
+    logic: "每5分钟更新加盟商财务数据缓存。调用 InvestorFinanceOverview 不走缓存"
+    dao_calls: []
+    service_calls:
+      - investor.Investor.InvestorFinanceOverview
+    sql_direct: ""
+    post_process: "设置 uid=4（系统用户），SelectDay=1（当天）"
+    env_branches: []
+    cron_schedule: "05 */5 * * * ? (每5分钟)"
+    notes: ""
+
+  - name: ExportPointsToOSS
+    line: 949
+    params: []
+    returns: [{type: error}]
+    logic: |
+      导出点位地理信息到 OSS：
+      1. 仅 prd-sg/prd-usa 环境执行
+      2. 获取所有点位
+      3. 过滤 is_show=1, is_delete=0, 有坐标
+      4. 映射状态：open_status=4且status=1→online, open_status=3→coming-soon
+      5. 生成 JSON 上传到 OSS
+    dao_calls:
+      - dao.AdminDao.SearchAllPointList
+    service_calls:
+      - apphttp.UploadFileWithFileName
+    sql_direct: ""
+    post_process: |
+      状态映射：
+      - open_status=4, status=1 → online
+      - open_status=4, status!=1 → offline
+      - open_status=3 → coming-soon
+      - 其他 → 跳过
+    env_branches:
+      - condition: "serviceEnv == prd-sg"
+        behavior: "生成 locations-sg.json"
+      - condition: "serviceEnv == prd-usa"
+        behavior: "生成 locations-us.json"
+      - condition: "其他环境"
+        behavior: "跳过"
+    cron_schedule: "19 27 21 3,18 * ? (每月3号和18号21:27)"
+    notes: "供 instachef 网站使用的点位数据"
+
+  - name: CheckCondimentSerialAlarm
+    line: 1032
+    params: []
+    returns: [{type: error}]
+    logic: |
+      外置调料柜串口异常延迟队列消费：
+      1. 从 Redis ZSet 取出到期的检查项
+      2. 查询订单商品
+      3. 筛选外置调料柜商品（container_type=3）
+      4. 有正常出货 → 恢复告警(-911)
+      5. 全部未出货 → 继续告警(-911)
+    dao_calls:
+      - dao.OrderDao.GetOrderProductList
+      - dao.DeviceDao.GetDeviceContainerListByIds
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+    service_calls:
+      - alert_notice.AlertNotice.RecoverAlertNoticeLark
+      - device_service.Report.DoPhoneWarning
+    sql_direct: ""
+    post_process: "先删再处理防止重复消费"
+    env_branches: []
+    cron_schedule: "每30秒"
+    notes: "cook_state>3 判定为正常出货"

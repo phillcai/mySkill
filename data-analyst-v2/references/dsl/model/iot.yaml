@@ -1,0 +1,39 @@
+source_file: app/internal/model/iot.go
+line_count: 15
+imports: []
+
+structs:
+  - name: JbdFirmware
+    comment: "iot固件升级表"
+    table_name: jbd_firmware
+    fields:
+      - name: FirmwareId
+        type: int64
+        column: firmwareId
+        json: firmwareId
+        gorm_extra: "primary_key"
+      - name: Version
+        type: string
+        column: version
+        json: version
+        comment: "固件版本号(从上传的版本文件名称中解析出对应版本号)"
+      - name: FirmwareState
+        type: int32
+        column: firmwareState
+        json: firmwareState
+        comment: "固件状态：0-待审核、1-灰度发布、2-正式发布"
+      - name: DeviceType
+        type: int32
+        column: deviceType
+        json: deviceType
+        comment: "设备类型，参考protocol.enum.DeviceType"
+      - name: IsDelete
+        type: int32
+        column: isDelete
+        json: isDelete
+        comment: "是否删除，0：否，1：是"
+      - name: JsonPath
+        type: string
+        column: jsonPath
+        json: jsonPath
+        comment: "存储json工艺路径"

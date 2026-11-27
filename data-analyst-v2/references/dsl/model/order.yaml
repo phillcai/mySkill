@@ -1,0 +1,1828 @@
+source_file: model/order.go
+line_count: 669
+
+constants:
+  - name: PaymentTypeCard
+    value: 0
+    line: 79
+  - name: PaymentTypeWechat
+    value: 1
+    line: 80
+  - name: PaymentTypeWechatMp
+    value: 2
+    line: 81
+  - name: PaymentTypePaypal
+    value: 3
+    line: 82
+  - name: PaymentTypePaynow
+    value: 4
+    line: 83
+  - name: PaymentTypeApplypay
+    value: 5
+    line: 84
+  - name: PaymentTypeGooglepay
+    value: 6
+    line: 85
+
+structs:
+  - name: OrderCreateProduct
+    table: order_create_product
+    line: 5
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 6
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 7
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        line: 8
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        line: 9
+      - name: PointId
+        type: int64
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 10
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: 商品名字
+        line: 11
+      - name: CommodityImage
+        type: string
+        column: commodity_image
+        json: commodity_image
+        comment: 下单时的图片
+        line: 12
+      - name: MenuCommodityType
+        type: int32
+        column: menu_commodity_type
+        json: menu_commodity_type
+        comment: 菜单商品类型1：普通商品，2：套餐商品
+        line: 13
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 14
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 15
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: 数量
+        line: 17
+      - name: ProductPrice
+        type: int32
+        column: product_price
+        json: product_price
+        comment: 商品价格-分
+        line: 18
+      - name: PriceUnit
+        type: int32
+        column: price_unit
+        json: price_unit
+        comment: 单位
+        line: 19
+    methods:
+      - name: TableName
+        returns: string
+        value: order_create_product
+        line: 23
+  - name: MealProductInfo
+    line: 27
+    fields:
+      - name: MealId
+        type: int32
+        line: 28
+      - name: Price
+        type: int32
+        line: 29
+  - name: CommodityMeal
+    table: commodity_meal
+    line: 32
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 33
+      - name: MealId
+        type: int32
+        column: meal_id
+        json: meal_id
+        line: 34
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        line: 35
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        comment: 商品名字
+        line: 36
+      - name: Qty
+        type: int32
+        column: qty
+        json: qty
+        comment: 数量
+        line: 37
+      - name: Price
+        type: int32
+        column: price
+        json: price
+        comment: 商品价格-分
+        line: 38
+      - name: ThumbImage
+        type: string
+        column: thumb_image
+        json: thumb_image
+        line: 39
+    methods:
+      - name: TableName
+        returns: string
+        value: commodity_meal
+        line: 43
+  - name: OrderProductOutNum
+    line: 47
+    fields:
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        json: commodity_id
+        line: 48
+      - name: CommodityName
+        type: string
+        column: commodity_name
+        json: commodity_name
+        line: 49
+      - name: OutNum
+        type: int32
+        column: out_num
+        json: out_num
+        line: 50
+      - name: SaleNum
+        type: int32
+        column: sale_num
+        json: sale_num
+        line: 51
+  - name: OrderPayWays
+    table: order_pay_ways
+    line: 90
+    comment: OrderPayWays支付方式管理
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 91
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        line: 92
+      - name: Platform
+        type: int32
+        column: platform
+        json: platform
+        line: 93
+      - name: Name
+        type: string
+        column: name
+        json: name
+        line: 94
+      - name: PaymentType
+        type: int32
+        column: payment_type
+        json: payment_type
+        line: 95
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 96
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 97
+      - name: CurrencyCode
+        type: string
+        column: currency_code
+        json: currency_code
+        line: 98
+      - name: ClientId
+        type: string
+        column: client_id
+        json: client_id
+        line: 99
+      - name: Secret
+        type: string
+        column: secret
+        json: secret
+        line: 100
+      - name: ApiHost
+        type: string
+        column: api_host
+        json: api_host
+        line: 101
+      - name: ReturnUrl
+        type: string
+        column: return_url
+        json: return_url
+        line: 102
+      - name: NotifyUrl
+        type: string
+        column: notify_url
+        json: notify_url
+        line: 103
+      - name: P1key
+        type: string
+        column: p1key
+        json: p1key
+        line: 104
+      - name: P2key
+        type: string
+        column: p2key
+        json: p2key
+        line: 105
+      - name: P3key
+        type: string
+        column: p3key
+        json: p3key
+        line: 106
+      - name: Extend
+        type: string
+        column: extend
+        json: extend
+        line: 107
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        line: 108
+      - name: Icon
+        type: string
+        column: icon
+        json: icon
+        line: 109
+      - name: PointId
+        type: string
+        column: point_id
+        json: point_id
+        comment: 点位独有的
+        line: 110
+      - name: Sort
+        type: int32
+        column: sort
+        json: sort
+        line: 111
+      - name: IsHide
+        type: int32
+        column: is_hide
+        json: is_hide
+        line: 112
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_ways
+        line: 116
+  - name: OrderPayPaynow
+    table: order_pay_paynow
+    line: 142
+    comment: "CREATE TABLE `order_pay_paynow` ( `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID', `order_no` varchar(64) CHARACTER SET utf8 COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT '订单号', `type` tinyint(1) NOT NULL DEFAULT '1' COMMENT '支付方式　，1为hitpay', `is_refund` int(1) NOT NULL DEFAULT '0' COMMENT '是否为退款订单', `amount` int(11) NOT NULL DEFAULT '0' COMMENT '支付金额', `transaction_id` varchar(100) NOT NULL DEFAULT '' COMMENT '第三方交易ID', `payment_id` varchar(100) NOT NULL DEFAULT '' COMMENT '第三方标记', `email` varchar(50) NOT NULL DEFAULT '' COMMENT 'Email', `redirect_url` varchar(200) NOT NULL DEFAULT '' COMMENT '支付前端跳转地址', `notify_data` text NOT NULL COMMENT '通知数据', `status` int(11) NOT NULL DEFAULT '0' COMMENT '状态，0为待支付，1为支付中，2为支付成功，3为支付失败,4为退款成功，5为退款失败', `status_remark` varchar(100) NOT NULL DEFAULT '' COMMENT '状态处理注释', `notify_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '通知时间', `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间', `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间', PRIMARY KEY (`id`), KEY `idx_order_no` (`order_no`) USING BTREE, KEY `idx_transationid` (`transaction_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='paynow支付单信息'; OrderPayPaynow paynow支付单信息"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 143
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 144
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        line: 145
+      - name: IsRefund
+        type: int32
+        column: is_refund
+        json: is_refund
+        line: 146
+      - name: Amount
+        type: int32
+        column: amount
+        json: amount
+        line: 147
+      - name: TransactionId
+        type: string
+        column: transaction_id
+        json: transaction_id
+        line: 148
+      - name: PaymentId
+        type: string
+        column: payment_id
+        json: payment_id
+        line: 149
+      - name: Email
+        type: string
+        column: email
+        json: email
+        line: 150
+      - name: RedirectUrl
+        type: string
+        column: redirect_url
+        json: redirect_url
+        line: 151
+      - name: NotifyData
+        type: string
+        column: notify_data
+        json: notify_data
+        line: 152
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        line: 153
+      - name: StatusRemark
+        type: string
+        column: status_remark
+        json: status_remark
+        line: 154
+      - name: NotifyTime
+        type: time.Time
+        column: notify_time
+        json: notify_time
+        line: 155
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 156
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 157
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_paynow
+        line: 161
+  - name: OrderMqttLog
+    table: order_mqtt_log
+    line: 165
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 166
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 167
+      - name: Param
+        type: string
+        column: param
+        json: param
+        line: 168
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态：1：发送中，2：发送成功，-1：发送失败
+        line: 169
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 170
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 171
+      - name: MqttType
+        type: string
+        column: mqtt_type
+        json: mqtt_type
+        line: 172
+      - name: OneId
+        type: int64
+        column: one_id
+        json: one_id
+        line: 173
+    methods:
+      - name: TableName
+        returns: string
+        value: order_mqtt_log
+        line: 177
+  - name: OrderProductExt
+    table: order_product_ext
+    line: 182
+    comment: 订单商品扩展表
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 183
+      - name: OrderProductId
+        type: int32
+        column: order_product_id
+        json: order_product_id
+        line: 184
+      - name: ActivityPriceInvestor
+        type: int32
+        column: activity_price_investor
+        json: activity_price_investor
+        comment: 活动供应商占比-分
+        line: 185
+      - name: ActivityPriceCompany
+        type: int32
+        column: activity_price_company
+        json: activity_price_company
+        comment: 活动商户占比-分
+        line: 186
+      - name: FeePriceInvestor
+        type: int32
+        column: fee_price_investor
+        json: fee_price_investor
+        comment: 手续费供应商占比-分
+        line: 187
+      - name: FeePriceCompany
+        type: int32
+        column: fee_price_company
+        json: fee_price_company
+        comment: 手续费商户占比-分
+        line: 188
+      - name: GiftCardPriceInvestor
+        type: int32
+        column: gift_card_price_investor
+        json: gift_card_price_investor
+        comment: 礼品卡投资商-分
+        line: 189
+      - name: TicketPriceInvestor
+        type: int32
+        column: ticket_price_investor
+        json: ticket_price_investor
+        comment: 优惠券投资商-分
+        line: 190
+      - name: GiftCardPriceCompany
+        type: int32
+        column: gift_card_price_company
+        json: gift_card_price_company
+        comment: 礼品卡商户-分
+        line: 191
+      - name: TicketPriceCompany
+        type: int32
+        column: ticket_price_company
+        json: ticket_price_company
+        comment: 优惠券商户-分
+        line: 192
+      - name: BaseScores
+        type: int32
+        column: base_scores
+        json: base_scores
+        comment: 分摊-使用基础积分数
+        line: 193
+      - name: MemberScores
+        type: int32
+        column: member_scores
+        json: member_scores
+        comment: 分摊-使用会员积分数
+        line: 194
+      - name: SendBaseScores
+        type: int32
+        column: send_base_scores
+        json: send_base_scores
+        comment: 分摊-赠送基础积分数
+        line: 195
+      - name: SendMemberScores
+        type: int32
+        column: send_member_scores
+        json: send_member_scores
+        comment: 分摊-赠送会员积分数
+        line: 196
+      - name: IsRefund
+        type: int32
+        column: is_refund
+        json: is_refund
+        comment: "是否退款 1:退款"
+        line: 197
+      - name: ActivityId
+        type: int32
+        column: activity_id
+        json: activity_id
+        comment: 命中活动id
+        line: 198
+    methods:
+      - name: TableName
+        returns: string
+        value: order_product_ext
+        line: 201
+  - name: OrderPayAdyen
+    table: order_pay_adyen
+    line: 206
+    comment: adyen支付单信息
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 207
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 208
+      - name: PayHeader
+        type: string
+        column: pay_header
+        json: pay_header
+        line: 209
+      - name: PayReq
+        type: string
+        column: pay_req
+        json: pay_req
+        comment: 支付请求头
+        line: 210
+      - name: PayResp
+        type: string
+        column: pay_resp
+        json: pay_resp
+        comment: 支付请求结果
+        line: 211
+      - name: PayWeekhook
+        type: string
+        column: pay_weekhook
+        json: pay_weekhook
+        comment: 支付请求weekhook
+        line: 212
+      - name: Poiid
+        type: string
+        column: poiid
+        json: poiid
+        line: 213
+      - name: ServiceId
+        type: string
+        column: service_id
+        json: service_id
+        line: 214
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:待支付,1完成支付,-1支付失败"
+        line: 215
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 216
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 217
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        line: 218
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        line: 219
+      - name: FailedMsg
+        type: string
+        column: failed_msg
+        json: failed_msg
+        line: 220
+      - name: Reason
+        type: string
+        column: reason
+        json: reason
+        line: 221
+      - name: PspReference
+        type: string
+        column: psp_reference
+        json: psp_reference
+        comment: 交易号
+        line: 222
+      - name: PaymentAccount
+        type: string
+        column: payment_account
+        json: payment_account
+        comment: adyen支付账号
+        line: 223
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_adyen
+        line: 226
+  - name: OrderPayAdyenOnline
+    table: order_pay_adyen_online
+    line: 253
+    comment: "CREATE TABLE `order_pay_adyen_online` ( `id` bigint(20) NOT NULL AUTO_INCREMENT, `order_no` varchar(64) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '订单号', `paymentType` varchar(20) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '支付类型', `pay_req` text COLLATE utf8_unicode_ci COMMENT '支付请求头', `pay_resp` text COLLATE utf8_unicode_ci NOT NULL COMMENT '支付请求结果', `pay_weekhook` text COLLATE utf8_unicode_ci NOT NULL COMMENT '支付请求weekhook', `psp_reference` varchar(32) COLLATE utf8_unicode_ci NOT NULL DEFAULT '0' COMMENT '交易订单id', `create_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '创建时间', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, `status` int(11) NOT NULL DEFAULT '0' COMMENT '0:待支付,1完成支付,-1支付失败', `pay_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '支付时间', `pay_way` int(11) DEFAULT '0' COMMENT '支付方式id', `failed_msg` varchar(256) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '错误码', `reason` varchar(256) COLLATE utf8_unicode_ci DEFAULT NULL COMMENT '原因', `pay_amount` int(11) DEFAULT NULL COMMENT '支付金额', `pay_channel` varchar(20) COLLATE utf8_unicode_ci DEFAULT NULL COMMENT '支付渠道安卓或ios', `point_id` int(11) DEFAULT NULL, PRIMARY KEY (`id`), KEY `idx_order_no` (`order_no`), KEY `idx-psp-id` (`psp_reference`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='adyen支付单信息'; adyen支付单信息"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 254
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 255
+      - name: PaymentType
+        type: string
+        column: payment_type
+        json: payment_type
+        line: 256
+      - name: PayReq
+        type: string
+        column: pay_req
+        json: pay_req
+        comment: 支付请求头
+        line: 257
+      - name: PayResp
+        type: string
+        column: pay_resp
+        json: pay_resp
+        comment: 支付请求结果
+        line: 258
+      - name: PayWeekhook
+        type: string
+        column: pay_weekhook
+        json: pay_weekhook
+        comment: 支付请求weekhook
+        line: 259
+      - name: PspReference
+        type: string
+        column: psp_reference
+        json: psp_reference
+        line: 260
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 261
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 262
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:待支付,1完成支付,-1支付失败"
+        line: 263
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        line: 264
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        line: 265
+      - name: FailedMsg
+        type: string
+        column: failed_msg
+        json: failed_msg
+        line: 266
+      - name: Reason
+        type: string
+        column: reason
+        json: reason
+        line: 267
+      - name: PayAmount
+        type: int32
+        column: pay_amount
+        json: pay_amount
+        line: 268
+      - name: PayChannel
+        type: string
+        column: pay_channel
+        json: pay_channel
+        line: 269
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 270
+      - name: UserId
+        type: int32
+        column: user_id
+        json: user_id
+        line: 271
+      - name: SessionId
+        type: string
+        column: session_id
+        json: session_id
+        line: 272
+      - name: BrandCode
+        type: string
+        column: brand_code
+        json: brand_code
+        line: 273
+      - name: BuyMember
+        type: int32
+        column: buy_member
+        json: buy_member
+        comment: "1:购买会员"
+        line: 274
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_adyen_online
+        line: 277
+  - name: OrderExt
+    table: order_ext
+    line: 282
+    comment: 订单商品扩展表
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 283
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 284
+      - name: VersionCode
+        type: string
+        column: version_code
+        json: version_code
+        comment: 版本
+        line: 285
+      - name: Platform
+        type: int32
+        column: platform
+        json: platform
+        comment: "1:安卓2:ios"
+        line: 286
+      - name: PreTakeTime
+        type: time.Time
+        column: pre_take_time
+        json: pre_take_time
+        comment: 下单时计算出的取餐时间
+        line: 287
+      - name: EndTakeTime
+        type: time.Time
+        column: end_take_time
+        json: end_take_time
+        comment: 最后一个包裹的出餐时间
+        line: 288
+      - name: ReparationPrice
+        type: int32
+        column: reparation_price
+        json: reparation_price
+        comment: 超时补偿分
+        line: 289
+      - name: Scores
+        type: int32
+        column: scores
+        json: scores
+        comment: 使用积分
+        line: 290
+      - name: MemberFree
+        type: int32
+        column: member_free
+        json: member_free
+        comment: 会员免费金额
+        line: 291
+      - name: MergeMember
+        type: int32
+        column: merge_member
+        json: merge_member
+        comment: "0:默认 1:合并会员订单"
+        line: 292
+      - name: IsBooked
+        type: int32
+        column: is_booked
+        json: is_booked
+        comment: 是否预约
+        line: 293
+      - name: BookStartTime
+        type: time.Time
+        column: book_start_time
+        json: book_start_time
+        comment: 预约开始时间
+        line: 294
+      - name: BookEndTime
+        type: time.Time
+        column: book_end_time
+        json: book_end_time
+        comment: 预约结束时间
+        line: 295
+      - name: SessionId
+        type: string
+        column: session_id
+        json: session_id
+        line: 296
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 297
+      - name: UserOrigin
+        type: int32
+        column: user_origin
+        json: user_origin
+        comment: "0:默认 1:app临时下单"
+        line: 298
+      - name: SkuNum
+        type: int32
+        column: sku_num
+        json: sku_num
+        comment: 下单时盒菜数量
+        line: 299
+      - name: SkuStr
+        type: string
+        column: sku_str
+        json: sku_str
+        comment: 下单时盒菜sku的商品ids
+        line: 300
+    methods:
+      - name: TableName
+        returns: string
+        value: order_ext
+        line: 303
+  - name: OrderPayLog
+    table: order_pay_logs
+    line: 323
+    comment: "OrderPayLog CREATE TABLE `order_pay_log` ( `id` bigint(20) NOT NULL AUTO_INCREMENT, `point_id` int(11) DEFAULT NULL, `order_no` varchar(64) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '订单号', `pay_way` int(11) DEFAULT '0' COMMENT '支付方式id', `payment_type` int(11) DEFAULT '0' COMMENT '支付类型id', `payment_method` varchar(20) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT '支付类型', `event_type` int(11) NOT NULL DEFAULT '0' COMMENT '0:客户端收到创建订单,1:调起支付成功,2:调起支付失败 3 付款发起(adyenOnline到服务端支付) 4:付款返回 5:客户端查到支付成功 6:客户端查到支付失败 7:服务端webhook', `event_msg` varchar(2000) COLLATE utf8_unicode_ci NOT NULL DEFAULT ” COMMENT 'event说明', `report_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '上报时间', `create_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '创建时间', PRIMARY KEY (`id`), KEY `idx_order_no` (`order_no`), KEY `idx-point-id` (`point_id`), KEY `idx-create` (`create_time`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='订单信息状态上报';"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 324
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 325
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 326
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        line: 327
+      - name: PaymentType
+        type: int32
+        column: payment_type
+        json: payment_type
+        line: 328
+      - name: PaymentMethod
+        type: string
+        column: payment_method
+        json: payment_method
+        line: 329
+      - name: EventType
+        type: int32
+        column: event_type
+        json: event_type
+        line: 330
+      - name: EventMsg
+        type: string
+        column: event_msg
+        json: event_msg
+        line: 331
+      - name: ReportTime
+        type: time.Time
+        column: report_time
+        json: report_time
+        line: 332
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 333
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_logs
+        line: 336
+  - name: MemberOrders
+    table: member_orders
+    line: 358
+    comment: "CREATE TABLE `member_orders` ( `id` int(11) NOT NULL AUTO_INCREMENT COMMENT '主键ID', `user_id` int(11) NOT NULL DEFAULT '0' COMMENT 'uid', `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `order_no` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '订单id', `member_id` int(11) NOT NULL DEFAULT '0' COMMENT '会员类型id', `amount` int(11) NOT NULL DEFAULT '0' COMMENT '付款金额', `pay_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '支付时间', `status` tinyint(4) DEFAULT '1' COMMENT '状态 0:创建 1:支付完成 2:支付取消', `subscription_type` int(11) NOT NULL DEFAULT '0' COMMENT '0:客服端发起 1:服务端自动发起', `is_first` tinyint(4) DEFAULT '1' COMMENT '状态 1:首次购买 2:续费', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `uk_order_no` (`order_no`), KEY `index_user_id` (`user_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='会员订单表';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 359
+      - name: UserId
+        type: int32
+        column: user_id
+        json: user_id
+        line: 361
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        line: 362
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        line: 363
+      - name: PaymentType
+        type: int32
+        column: payment_type
+        json: payment_type
+        line: 364
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 366
+      - name: Source
+        type: int32
+        column: source
+        json: source
+        comment: 5 2c2p自动回调
+        line: 367
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 369
+      - name: MemberId
+        type: int32
+        column: member_id
+        json: member_id
+        line: 371
+      - name: Amount
+        type: int32
+        column: amount
+        json: amount
+        line: 373
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        line: 375
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        line: 377
+      - name: SubscriptionType
+        type: int32
+        column: subscription_type
+        json: subscription_type
+        line: 379
+      - name: IsFirst
+        type: int32
+        column: is_first
+        json: is_first
+        line: 381
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 383
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 385
+      - name: MemberType
+        type: int32
+        column: member_type
+        json: member_type
+        line: 386
+      - name: FreeCommodity
+        type: int32
+        column: free_commodity
+        json: free_commodity
+        comment: 一元会员的免单菜价-分
+        line: 387
+      - name: RefundStatus
+        type: int32
+        column: refund_status
+        json: refund_status
+        comment: 退款状态：0默认，1：退款中，2：退款成功，-1：退款失败
+        line: 388
+      - name: RefundName
+        type: string
+        column: refund_name
+        json: refund_name
+        comment: 退款人
+        line: 389
+    methods:
+      - name: TableName
+        returns: string
+        value: member_orders
+        line: 392
+  - name: OrderPaySchool
+    table: order_pay_school
+    line: 397
+    comment: 校园卡支付单信息
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 398
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 399
+      - name: PayHeader
+        type: string
+        column: pay_header
+        json: pay_header
+        line: 400
+      - name: PayReq
+        type: string
+        column: pay_req
+        json: pay_req
+        comment: 支付请求头
+        line: 401
+      - name: PayResp
+        type: string
+        column: pay_resp
+        json: pay_resp
+        comment: 支付请求结果
+        line: 402
+      - name: PayWeekhook
+        type: string
+        column: pay_weekhook
+        json: pay_weekhook
+        comment: 支付请求weekhook
+        line: 403
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:待支付,1完成支付,-1支付失败,-2订单已取消支付失败"
+        line: 404
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 405
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 406
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        line: 407
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        line: 408
+      - name: FailedMsg
+        type: string
+        column: failed_msg
+        json: failed_msg
+        line: 409
+      - name: Reason
+        type: string
+        column: reason
+        json: reason
+        line: 410
+      - name: AccountId
+        type: string
+        column: account_id
+        json: account_id
+        comment: AccountID
+        line: 411
+      - name: AccountType
+        type: string
+        column: account_type
+        json: account_type
+        comment: AccountType
+        line: 412
+      - name: TransId
+        type: string
+        column: trans_id
+        json: trans_id
+        comment: 校园卡交易流水
+        line: 413
+      - name: TranType
+        type: string
+        column: tran_type
+        json: tran_type
+        comment: VendMoney 扣款  VendMoneyRefund 退款
+        line: 414
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_school
+        line: 417
+  - name: UserAdyenStorePayLog
+    table: user_adyen_store_pay_log
+    line: 434
+    comment: "CREATE TABLE `user_adyen_store_pay_log` ( `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'ID', `user_id` int(11) DEFAULT '0' COMMENT '用户id', `pay_token_id`  varchar(64) NOT NULL DEFAULT '0' COMMENT '存卡token', `card_brand`  varchar(64) NOT NULL DEFAULT '0' COMMENT '存卡类型', `card_bin`  varchar(64) NOT NULL DEFAULT '0' COMMENT '存卡卡号', `is_delete` int(11) DEFAULT '0' COMMENT '是否删除', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY  `uk_user_token` (`user_id`,`pay_token_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC COMMENT='用户存卡操作记录';"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 435
+      - name: UserId
+        type: int32
+        column: user_id
+        json: user_id
+        line: 437
+      - name: PayTokenId
+        type: string
+        column: pay_token_id
+        json: pay_token_id
+        line: 439
+      - name: CardBrand
+        type: string
+        column: card_brand
+        json: card_brand
+        line: 441
+      - name: CardBin
+        type: string
+        column: card_bin
+        json: card_bin
+        line: 443
+      - name: IsDelete
+        type: int32
+        column: is_delete
+        json: is_delete
+        line: 445
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 447
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 449
+    methods:
+      - name: TableName
+        returns: string
+        value: user_adyen_store_pay_log
+        line: 452
+  - name: OrderPayNets
+    table: order_pay_nets
+    line: 470
+    comment: "CREATE TABLE `order_pay_nets` ( `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID', `order_no` varchar(64) CHARACTER SET utf8 COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT '订单号', `point_id` int(11) NOT NULL DEFAULT '1' COMMENT '点位id', `card_name` varchar(20) NOT NULL DEFAULT '' COMMENT '支付卡类型', `terminal_id` varchar(20) NOT NULL DEFAULT '0' COMMENT '终端id', `nets_info` varchar(1000) NOT NULL DEFAULT '' COMMENT '状态处理注释', `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间', `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间', PRIMARY KEY (`id`), KEY `idx_order_no` (`order_no`) USING BTREE, KEY `idx_point_id` (`point_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COMMENT='nets支付单信息';"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 471
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 473
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 475
+      - name: CardName
+        type: string
+        column: card_name
+        json: card_name
+        line: 477
+      - name: TerminalId
+        type: string
+        column: terminal_id
+        json: terminal_id
+        line: 479
+      - name: NetsInfo
+        type: string
+        column: nets_info
+        json: nets_info
+        line: 481
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 483
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 485
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_nets
+        line: 488
+  - name: OrderSuccessNum
+    line: 493
+    comment: 订单成功数
+    fields:
+      - name: DeviceId
+        type: int32
+        json: device_id
+        comment: 设备id
+        line: 494
+      - name: Source
+        type: int32
+        json: source
+        comment: "订单来源0：5:点餐屏 9:app"
+        line: 495
+      - name: PayNum
+        type: int32
+        json: pay_num
+        comment: 支付成功数
+        line: 496
+      - name: OrderNum
+        type: int32
+        json: order_num
+        comment: 订单单数
+        line: 497
+  - name: OrderPayAscan
+    table: order_pay_ascan
+    line: 525
+    comment: "CREATE TABLE `order_pay_ascan` ( `id` bigint(20) NOT NULL AUTO_INCREMENT, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `order_no` varchar(64) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT '订单号', `date` date NOT NULL DEFAULT '0000-00-00' COMMENT '订单日期', `identifier` char(6) COLLATE utf8_unicode_ci DEFAULT NULL COMMENT '交易标识号', `amount` int(11) NOT NULL DEFAULT '0' COMMENT '交易金额', `response_resp` char(2) COLLATE utf8_unicode_ci NOT NULL COMMENT '2位响应码', `prn` varchar(64) COLLATE utf8_unicode_ci NOT NULL COMMENT '交易标', `bank_approval_code` varchar(32) COLLATE utf8_unicode_ci NOT NULL DEFAULT '0' COMMENT '银行批准码', `invoice_number` varchar(32) COLLATE utf8_unicode_ci NOT NULL DEFAULT '0' COMMENT '终端发票号', `create_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '创建时间', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, `status` int(11) NOT NULL DEFAULT '0' COMMENT '0:待支付,1完成支付,-1支付失败,-2订单已取消支付失败', `refund_status` int(11) NOT NULL DEFAULT '0' COMMENT '0:未退,1 退款中,2 完成退款,3', `pay_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '支付时间', `pay_way` int(11) DEFAULT '0' COMMENT '支付方式id', `failed_msg` varchar(256) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT '错误码', `reason` varchar(256) COLLATE utf8_unicode_ci DEFAULT NULL COMMENT '原因', PRIMARY KEY (`id`), KEY `idx_order_no` (`order_no`), KEY `idx-service-id` (`date`,`identifier`), KEY `idx_point_id` (`point_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='ascan支付单信息';"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 526
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 527
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        comment: 设备id
+        line: 528
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: 订单号
+        line: 529
+      - name: Date
+        type: string
+        column: date
+        json: date
+        comment: 订单日期
+        line: 530
+      - name: Identifier
+        type: string
+        column: identifier
+        json: identifier
+        comment: 交易标识号
+        line: 531
+      - name: Amount
+        type: int32
+        column: amount
+        json: amount
+        comment: 交易金额
+        line: 532
+      - name: ResponseResp
+        type: string
+        column: response_resp
+        json: response_resp
+        comment: 2位响应码
+        line: 533
+      - name: Prn
+        type: string
+        column: prn
+        json: prn
+        comment: 交易标
+        line: 534
+      - name: ApprovalCode
+        type: string
+        column: approval_code
+        json: approval_code
+        comment: 批准码
+        line: 535
+      - name: BankApprovalCode
+        type: string
+        column: bank_approval_code
+        json: bank_approval_code
+        comment: 银行批准码
+        line: 536
+      - name: InvoiceNumber
+        type: string
+        column: invoice_number
+        json: invoice_number
+        comment: 终端发票号
+        line: 537
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 538
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 539
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:待支付,1完成支付,-1支付失败,-2订单已取消支付失败"
+        line: 540
+      - name: RefundStatus
+        type: int32
+        column: refund_status
+        json: refund_status
+        comment: "0:未退,1:退款中,2:完成退款,3:订单取消退款成功,4:退款申请中,-1:退款失败"
+        line: 541
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        comment: 支付时间
+        line: 542
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        comment: 支付方式id
+        line: 543
+      - name: FailedMsg
+        type: string
+        column: failed_msg
+        json: failed_msg
+        comment: 错误码
+        line: 544
+      - name: Reason
+        type: string
+        column: reason
+        json: reason
+        comment: 原因
+        line: 545
+      - name: TerminalId
+        type: string
+        column: terminal_id
+        json: terminal_id
+        comment: 终端id
+        line: 546
+      - name: ScreenId
+        type: int32
+        column: screen_id
+        json: screen_id
+        comment: 屏幕id
+        line: 547
+      - name: PaymentResponse
+        type: string
+        column: payment_response
+        json: payment_response
+        comment: 支付返回
+        line: 548
+      - name: RefundResponse
+        type: string
+        column: refund_response
+        json: refund_response
+        comment: 退款返回
+        line: 549
+      - name: CardType
+        type: string
+        column: card_type
+        json: card_type
+        comment: 卡类型
+        line: 550
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_ascan
+        line: 553
+  - name: OrderPayCcpp
+    table: order_pay_ccpp
+    line: 558
+    comment: adyen支付单信息
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 559
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 560
+      - name: PayReq
+        type: string
+        column: pay_req
+        json: pay_req
+        comment: 支付请求头
+        line: 561
+      - name: PayResp
+        type: string
+        column: pay_resp
+        json: pay_resp
+        comment: 支付请求结果
+        line: 562
+      - name: PayWeekhook
+        type: string
+        column: pay_weekhook
+        json: pay_weekhook
+        comment: 支付请求weekhook
+        line: 563
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:待支付,1完成支付,-1支付失败"
+        line: 564
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 565
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 566
+      - name: PayTime
+        type: time.Time
+        column: pay_time
+        json: pay_time
+        line: 567
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        line: 568
+      - name: FailedMsg
+        type: string
+        column: failed_msg
+        json: failed_msg
+        line: 569
+      - name: Reason
+        type: string
+        column: reason
+        json: reason
+        line: 570
+      - name: CodeUrl
+        type: string
+        column: code_url
+        json: code_url
+        line: 571
+      - name: PayType
+        type: string
+        column: pay_type
+        json: pay_type
+        line: 572
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_ccpp
+        line: 575
+  - name: UserCcppCards
+    table: user_ccpp_cards
+    line: 580
+    comment: ccpp用户存卡token表
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 581
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        line: 582
+      - name: CustomerToken
+        type: string
+        column: customer_token
+        json: customer_token
+        line: 583
+      - name: CardLast4
+        type: string
+        column: card_last4
+        json: card_last4
+        line: 584
+      - name: CardBrand
+        type: string
+        column: card_brand
+        json: card_brand
+        line: 585
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:有效 -1:失效"
+        line: 586
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 587
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 588
+      - name: AccountNo
+        type: string
+        column: account_no
+        json: account_no
+        line: 589
+    methods:
+      - name: TableName
+        returns: string
+        value: user_ccpp_cards
+        line: 592
+  - name: OrderPayOmise
+    table: order_pay_omise
+    line: 616
+    comment: "CREATE TABLE `order_pay_omise` (  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID', `order_no` varchar(64) CHARACTER SET utf8 COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT '订单号', `is_refund` int(1) NOT NULL DEFAULT '0' COMMENT '是否为退款订单', `amount` int(11) NOT NULL DEFAULT '0' COMMENT '支付金额', `charge_id` varchar(64) NOT NULL DEFAULT '' COMMENT '第三方交易ID', `notify_data` text NOT NULL COMMENT '通知数据', `pay_resp` text COLLATE utf8_unicode_ci NOT NULL COMMENT '支付请求结果', `status` int(11) NOT NULL DEFAULT '0' COMMENT '状态，0为待支付，1为支付中，2为支付成功，3为支付失败', `notify_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '通知时间', `pay_way` int(11) DEFAULT '0' COMMENT '支付方式id', `failed_msg` varchar(256) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT '错误码', `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间', `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间', PRIMARY KEY (`id`), KEY `idx_order_no` (`order_no`) USING BTREE, KEY `idx_charge_id` (`charge_id`)  ) ENGINE=InnoDB AUTO_INCREMENT=152 DEFAULT CHARSET=utf8mb4 COMMENT='omise支付单信息';"
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 617
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 618
+      - name: IsRefund
+        type: int32
+        column: is_refund
+        json: is_refund
+        line: 619
+      - name: Amount
+        type: int32
+        column: amount
+        json: amount
+        line: 620
+      - name: ChargeId
+        type: string
+        column: charge_id
+        json: charge_id
+        line: 621
+      - name: NotifyData
+        type: string
+        column: notify_data
+        json: notify_data
+        gorm_type: text
+        line: 622
+      - name: PayResp
+        type: string
+        column: pay_resp
+        json: pay_resp
+        gorm_type: text
+        line: 623
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 0为待支付，1为支付中，2为支付成功，3为支付失败
+        line: 624
+      - name: NotifyTime
+        type: time.Time
+        column: notify_time
+        json: notify_time
+        line: 625
+      - name: PayWay
+        type: int32
+        column: pay_way
+        json: pay_way
+        line: 626
+      - name: FailedMsg
+        type: string
+        column: failed_msg
+        json: failed_msg
+        line: 627
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 628
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 629
+    methods:
+      - name: TableName
+        returns: string
+        value: order_pay_omise
+        line: 632
+  - name: OrderRefundApply
+    table: order_refund_apply
+    line: 637
+    comment: 用户退款申请表
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        line: 638
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        line: 639
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        line: 640
+      - name: ApplyNo
+        type: string
+        column: apply_no
+        json: apply_no
+        line: 641
+      - name: ApplyReason
+        type: int32
+        column: apply_reason
+        json: apply_reason
+        line: 642
+      - name: ApplyReasonDetail
+        type: int32
+        column: apply_reason_detail
+        json: apply_reason_detail
+        line: 643
+      - name: ApplyMsg
+        type: string
+        column: apply_msg
+        json: apply_msg
+        line: 644
+      - name: ApplyPriceType
+        type: int32
+        column: apply_price_type
+        json: apply_price_type
+        comment: 申请类型 1钱 2等额优惠券
+        line: 645
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "申请状态：-1 审核不通过 0默认，1：待审核，2:审核中，3:审核通过 4打款中 5打款完成 6完结"
+        line: 646
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 647
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 648
+      - name: ApplyTime
+        type: time.Time
+        column: apply_time
+        json: apply_time
+        line: 649
+      - name: CheckTime
+        type: time.Time
+        column: check_time
+        json: check_time
+        line: 650
+      - name: CheckMsg
+        type: string
+        column: check_msg
+        json: check_msg
+        line: 651
+      - name: CheckName
+        type: string
+        column: check_name
+        json: check_name
+        line: 652
+      - name: RefundTime
+        type: time.Time
+        column: refund_time
+        json: refund_time
+        line: 653
+      - name: ApplyGiftCardPrice
+        type: int32
+        column: apply_gift_card_price
+        json: apply_gift_card_price
+        line: 654
+      - name: ApplyPrice
+        type: int32
+        column: apply_price
+        json: apply_price
+        line: 655
+      - name: OrderProductIds
+        type: string
+        column: order_product_ids
+        json: order_product_ids
+        comment: "退款商品唯一id多个,号分割"
+        line: 656
+      - name: ApplyScores
+        type: int32
+        column: apply_scores
+        json: apply_scores
+        comment: 申请退积分
+        line: 657
+      - name: CallbackScores
+        type: int32
+        column: callback_scores
+        json: callback_scores
+        comment: 回收积分
+        line: 658
+      - name: ApplyImage
+        type: string
+        column: apply_image
+        json: apply_image
+        line: 659
+      - name: IsSystem
+        type: int32
+        column: is_system
+        json: is_system
+        comment: 是否是系统退款 0否 1是
+        line: 660
+      - name: IsMoneyToTicket
+        type: int32
+        column: is_money_to_ticket
+        json: is_money_to_ticket
+        comment: 1退钱失败转退优惠券
+        line: 661
+      - name: ComeFrom
+        type: string
+        column: come_from
+        json: come_from
+        comment: "来源标记：h5=H5页面申请"
+        line: 662
+      - name: Email
+        type: string
+        column: email
+        json: email
+        comment: 用户邮箱
+        line: 663
+    methods:
+      - name: TableName
+        returns: string
+        value: order_refund_apply
+        line: 666

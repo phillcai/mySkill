@@ -1,0 +1,332 @@
+source_file: app/internal/model/ticket.go
+line_count: 92
+imports:
+  - time
+
+structs:
+  - name: TicketConfig
+    table_name: ticket_config
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态0:有效，1：禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "优惠券标题"
+      - name: TicketPrice
+        type: int32
+        column: ticket_price
+        json: ticket_price
+        comment: "优惠券金额-分"
+      - name: TicketType
+        type: int32
+        column: ticket_type
+        json: ticket_type
+        comment: "优惠券类型：0:满减、1：无门槛"
+      - name: ProductMinPrice
+        type: int32
+        column: product_min_price
+        json: product_min_price
+        comment: "商品最低金额-分"
+      - name: TicketValidType
+        type: int32
+        column: ticket_valid_type
+        json: ticket_valid_type
+        comment: "优惠券有效类型0：相对日期、1：绝对日期"
+      - name: TicketValidDay
+        type: int32
+        column: ticket_valid_day
+        json: ticket_valid_day
+        comment: "有效天数，ticket_valid_type为0时有效"
+      - name: TicketValidBeginTime
+        type: time.Time
+        column: ticket_valid_begin_time
+        json: ticket_valid_begin_time
+        comment: "开始有效时间，ticket_valid_type为1时有效"
+      - name: TicketValidEndTime
+        type: time.Time
+        column: ticket_valid_end_time
+        json: ticket_valid_end_time
+        comment: "最晚有效时间，ticket_valid_type为1时有效"
+      - name: TicketUseSource
+        type: int32
+        column: ticket_use_source
+        json: ticket_use_source
+        comment: "优惠券使用场景0：营销，1：异常订单补偿"
+      - name: TicketIssueUser
+        type: int32
+        column: ticket_issue_user
+        json: ticket_issue_user
+        comment: "优惠券发行用户0：全部，1：部分 2:会员专享 3非会员 4:新用户"
+      - name: TicketIssueStart
+        type: time.Time
+        column: ticket_issue_start
+        json: ticket_issue_start
+        comment: "优惠券发行开始时间"
+      - name: TicketIssueFinish
+        type: time.Time
+        column: ticket_issue_finish
+        json: ticket_issue_finish
+        comment: "优惠券发行结束时间"
+      - name: Desc
+        type: string
+        column: desc
+        json: desc
+        comment: "优惠券使用描述"
+      - name: CreateUser
+        type: int32
+        column: create_user
+        json: create_user
+        comment: "创建人"
+      - name: UpdateUser
+        type: int32
+        column: update_user
+        json: update_user
+        comment: "创建人"
+      - name: TicketCode
+        type: string
+        column: ticket_code
+        json: ticket_code
+        comment: "优惠券编码"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: InvestorPercent
+        type: int32
+        column: investor_percent
+        json: investor_percent
+        comment: "投资商分摊比例0-100"
+      - name: InitNum
+        type: int32
+        column: init_num
+        json: init_num
+        comment: "初始张数"
+      - name: SendNum
+        type: int32
+        column: send_num
+        json: send_num
+        comment: "已发张数"
+      - name: UseType
+        type: int32
+        column: use_type
+        json: use_type
+        comment: "0:不限，1:和活动互斥"
+      - name: Discount
+        type: float32
+        column: discount
+        json: discount
+        comment: "折扣(0-1) 0.9=9折"
+      - name: OfferType
+        type: int32
+        column: offer_type
+        json: offer_type
+        comment: "优惠类型：0:金额优惠 1:折扣优惠"
+      - name: WhichOne
+        type: int32
+        column: which_one
+        json: which_one
+        comment: "哪个商品优惠：0:所有 2:第2个商品"
+      - name: OffMaxPrice
+        type: int32
+        column: off_max_price
+        json: off_max_price
+        comment: "折扣劵最大优惠金额-分"
+      - name: TicketWay
+        type: int32
+        column: ticket_way
+        json: ticket_way
+        comment: "发行方式1:线上 2线下（废弃）"
+      - name: GetMethod
+        type: int32
+        column: get_method
+        json: get_method
+        comment: "领取方式 1:自动发 2活动领取 3固定码 4:动态码"
+
+  - name: TicketUser
+    table_name: ticket_user
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:有效，1：已使用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "优惠券标题"
+      - name: TicketPrice
+        type: int32
+        column: ticket_price
+        json: ticket_price
+        comment: "优惠券金额-分"
+      - name: TicketType
+        type: int32
+        column: ticket_type
+        json: ticket_type
+        comment: "优惠券类型：0:满减、1：无门槛"
+      - name: ProductMinPrice
+        type: int32
+        column: product_min_price
+        json: product_min_price
+        comment: "商品最低金额-分"
+      - name: TicketValidBeginTime
+        type: time.Time
+        column: ticket_valid_begin_time
+        json: ticket_valid_begin_time
+        comment: "开始有效时间"
+      - name: TicketValidEndTime
+        type: time.Time
+        column: ticket_valid_end_time
+        json: ticket_valid_end_time
+        comment: "最晚有效时间"
+      - name: CreateUser
+        type: int32
+        column: create_user
+        json: create_user
+        comment: "创建人"
+      - name: UserId
+        type: int64
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: TicketConfId
+        type: int32
+        column: ticket_conf_id
+        json: ticket_conf_id
+        comment: "优惠券配置id"
+      - name: Desc
+        type: string
+        column: desc
+        json: desc
+        comment: "优惠券使用描述"
+      - name: OrderNo
+        type: string
+        column: order_no
+        json: order_no
+        comment: "订单"
+      - name: ComeFrom
+        type: string
+        column: come_from
+        json: come_from
+        comment: "来源"
+      - name: UseTime
+        type: time.Time
+        column: use_time
+        json: use_time
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: UseType
+        type: int32
+        column: use_type
+        json: use_type
+        comment: "0:不限，1:和活动互斥"
+      - name: Discount
+        type: float32
+        column: discount
+        json: discount
+        comment: "折扣(0-1) 0.9=9折"
+      - name: OfferType
+        type: int32
+        column: offer_type
+        json: offer_type
+        comment: "优惠类型：0:金额优惠 1:折扣优惠"
+      - name: WhichOne
+        type: int32
+        column: which_one
+        json: which_one
+        comment: "哪个商品优惠：0:所有 2:第2个商品"
+      - name: OffMaxPrice
+        type: int32
+        column: off_max_price
+        json: off_max_price
+        comment: "折扣劵最大优惠金额-分"
+      - name: SecretCode
+        type: string
+        column: secret_code
+        json: secret_code
+        comment: "秘钥"
+      - name: OpName
+        type: string
+        column: op_name
+        json: op_name
+        comment: "操作人"
+
+  - name: UserReportNum
+    comment: "用户优惠券数量（非DB表，纯JSON结构）"
+    fields:
+      - name: UserId
+        type: int64
+        json: user_id
+        comment: "用户id"
+      - name: Num
+        type: int32
+        json: num
+        comment: "数量"
+
+  - name: TicketConfigPoint
+    table_name: ticket_config_point
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primary_key"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "0:有效，1：已使用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+      - name: TicketConfId
+        type: int32
+        column: ticket_conf_id
+        json: ticket_conf_id
+        comment: "优惠券配置id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id 0:代表所有点位"

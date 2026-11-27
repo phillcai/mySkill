@@ -1,0 +1,250 @@
+dao_file: fenjian_charitable.go
+package: dao
+receiver_type: FenJianCharitable
+singleton: FenJianCharitableDao = FenJianCharitable{}
+tables:
+  - activity_charity (model.ActivityCharity)
+  - activity_charity_delivery (model.ActivityCharityDelivery)
+  - activity_charity_delivery_commodity (model.ActivityCharityDeliveryCommodity)
+  - central_kitchen_car_task (model.CentralKitchenCarTask)
+  - inventory_shelf (model.InventoryShelf)
+
+methods:
+  - name: SaveActivityCharity
+    line: 19
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, charity *model.ActivityCharity, deliveryList []*model.ActivityCharityDelivery]
+    returns: [err error]
+    sql_type: INSERT / UPDATE + DELETE + INSERT (transaction)
+    table: "[activity_charity, activity_charity_delivery]"
+    sql: |
+      BEGIN;
+      -- charity.Id > 0 (更新):
+      UPDATE activity_charity SET contact_name=?, phone_region=?, phone=?, address=?, latitude=?, longitude=?, company_id=?, update_user=?, remark=?, update_time=NOW() WHERE id=?;
+      DELETE FROM activity_charity_delivery WHERE charity_activity_id=?;
+      -- charity.Id == 0 (新增):
+      INSERT INTO activity_charity (..., status=1, create_time=NOW(), update_time=NOW()) VALUES (...);
+      -- 保存配送配置:
+      INSERT INTO activity_charity_delivery (..., charity_activity_id=:id, status=1, create_time=NOW(), update_time=NOW()) VALUES (...), (...);
+      COMMIT;
+    conditions:
+      - { field: id, op: "=", param: charity.Id, when: "Id > 0" }
+    notes: "事务: 更新时先删旧配送配置再重建; 新增时 status=MysqlStatusOpen(1)"
+
+  - name: GetActivityCharityById
+    line: 71
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, id int32]
+    returns: [ret *model.ActivityCharity, err error]
+    sql_type: SELECT
+    table: activity_charity
+    sql: "SELECT * FROM activity_charity WHERE id = ?;"
+    conditions:
+      - { field: id, op: "=", param: id }
+    notes: "用 Find 而非 First"
+
+  - name: GetActivityCharityDeliveryList
+    line: 80
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, charityActivityId int32]
+    returns: [ret []*model.ActivityCharityDelivery, err error]
+    sql_type: SELECT
+    table: activity_charity_delivery
+    sql: |
+      SELECT * FROM activity_charity_delivery
+       WHERE charity_activity_id = ? AND status = 1
+       ORDER BY week_day ASC;
+    conditions:
+      - { field: charity_activity_id, op: "=", param: charityActivityId }
+      - { field: status, op: "=", value: "MysqlStatusOpen(1)" }
+    notes: ~
+
+  - name: GetActivityCharityDeliveryByCarId
+    line: 89
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, charityActivityId int32, carId int32]
+    returns: [ret *model.ActivityCharityDelivery, err error]
+    sql_type: SELECT
+    table: activity_charity_delivery
+    sql: "SELECT * FROM activity_charity_delivery WHERE charity_activity_id=? AND car_id=? AND status=1 LIMIT 1;"
+    conditions:
+      - { field: charity_activity_id, op: "=", param: charityActivityId }
+      - { field: car_id, op: "=", param: carId }
+      - { field: status, op: "=", value: 1 }
+    notes: "用 First"
+
+  - name: GetFirstActivityCharity
+    line: 98
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, companyId int32]
+    returns: [ret *model.ActivityCharity, err error]
+    sql_type: SELECT
+    table: activity_charity
+    sql: "SELECT * FROM activity_charity WHERE company_id=? AND status=1 ORDER BY id ASC LIMIT 1;"
+    conditions:
+      - { field: company_id, op: "=", param: companyId }
+      - { field: status, op: "=", value: 1 }
+    notes: "用 First, 取最早一条"
+
+  - name: GetTodayCharityDeliveryList
+    line: 107
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, weekDay int32]
+    returns: [ret []*model.ActivityCharityDelivery, err error]
+    sql_type: SELECT
+    table: activity_charity_delivery
+    sql: |
+      SELECT * FROM activity_charity_delivery
+       WHERE week_day = ? AND status = 1
+       ORDER BY charity_activity_id ASC;
+    conditions:
+      - { field: week_day, op: "=", param: weekDay }
+      - { field: status, op: "=", value: 1 }
+    notes: "获取今天需配送的慈善配置"
+
+  - name: GetCharityActivityByIds
+    line: 116
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, ids []int32]
+    returns: [result map[int32]*model.ActivityCharity, err error]
+    sql_type: SELECT
+    table: activity_charity
+    sql: "SELECT * FROM activity_charity WHERE id IN (?) AND status = 1;"
+    conditions:
+      - { field: id, op: IN, param: ids }
+      - { field: status, op: "=", value: 1 }
+    notes: "Go 后处理: 按 id 转 map; ids 为空时返回空 map"
+
+  - name: GetCharityDeliveryCompletedQty
+    line: 132
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, taskId int32]
+    returns: [totalQty int32, err error]
+    sql_type: SELECT (aggregate)
+    table: activity_charity_delivery_commodity
+    sql: "SELECT COALESCE(SUM(qty), 0) FROM activity_charity_delivery_commodity WHERE task_id=? AND status=1;"
+    conditions:
+      - { field: task_id, op: "=", param: taskId }
+      - { field: status, op: "=", value: 1 }
+    notes: "统计慈善任务已回收数量"
+
+  - name: GetCharityDeliveryCommodityList
+    line: 144
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, taskId int32]
+    returns: [ret []*model.ActivityCharityDeliveryCommodity, err error]
+    sql_type: SELECT
+    table: activity_charity_delivery_commodity
+    sql: |
+      SELECT * FROM activity_charity_delivery_commodity
+       WHERE task_id=? AND status=1 ORDER BY id ASC;
+    conditions:
+      - { field: task_id, op: "=", param: taskId }
+      - { field: status, op: "=", value: 1 }
+    notes: ~
+
+  - name: GetTodayCharityTaskByCarId
+    line: 153
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, carId int32]
+    returns: [ret *model.CentralKitchenCarTask, err error]
+    sql_type: SELECT
+    table: central_kitchen_car_task
+    sql: |
+      SELECT * FROM central_kitchen_car_task
+       WHERE car_id=? AND task_type=:CarTaskTypeCharity AND state=:CarTaskStateDefault
+         AND create_time >= ':today 00:00:00' AND create_time < ':today 23:59:59'
+       ORDER BY id DESC LIMIT 1;
+    conditions:
+      - { field: car_id, op: "=", param: carId }
+      - { field: task_type, op: "=", value: "CarTaskTypeCharity" }
+      - { field: state, op: "=", value: "CarTaskStateDefault" }
+      - { field: create_time, op: ">=", value: "today 00:00:00" }
+      - { field: create_time, op: "<", value: "today 23:59:59" }
+    notes: "用 First, 按 id DESC 取最新"
+
+  - name: GetTodayCharityTasks
+    line: 166
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, dateStr string]
+    returns: [ret []*model.CentralKitchenCarTask, err error]
+    sql_type: SELECT
+    table: central_kitchen_car_task
+    sql: |
+      SELECT * FROM central_kitchen_car_task
+       WHERE task_type=:CarTaskTypeCharity AND state=:CarTaskStateDefault
+         AND create_time >= ':dateStr 00:00:00' AND create_time < ':dateStr 23:59:59'
+       ORDER BY id ASC;
+    conditions:
+      - { field: task_type, op: "=", value: "CarTaskTypeCharity" }
+      - { field: state, op: "=", value: "CarTaskStateDefault" }
+      - { field: create_time, op: ">=", param: "dateStr+' 00:00:00'" }
+      - { field: create_time, op: "<", param: "dateStr+' 23:59:59'" }
+    notes: ~
+
+  - name: GetCharityCommodityShelfList
+    line: 179
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, pointId int32, deviceId int32, cabinetIds []int32]
+    returns: [ret []*model.InventoryShelf, err error]
+    sql_type: SELECT
+    table: inventory_shelf
+    sql: |
+      SELECT * FROM inventory_shelf
+       WHERE point_id=? AND device_id=? AND cabinet_id IN (?) AND amount > 0 AND lock_amount = 0;
+    conditions:
+      - { field: point_id, op: "=", param: pointId }
+      - { field: device_id, op: "=", param: deviceId }
+      - { field: cabinet_id, op: IN, param: cabinetIds }
+      - { field: amount, op: ">", value: 0 }
+      - { field: lock_amount, op: "=", value: 0 }
+    notes: "cabinetIds 为空时返回空列表"
+
+  - name: SaveCharityDeliveryCommodity
+    line: 193
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, taskId int32, carId int32, batchNo string, charityActivityId int32, commodityDeltaMap map[int32]int32]
+    returns: [err error]
+    sql_type: SELECT + UPDATE / DELETE / INSERT (transaction)
+    table: activity_charity_delivery_commodity
+    sql: |
+      BEGIN;
+      -- 查询现有数据:
+      SELECT * FROM activity_charity_delivery_commodity WHERE task_id=? AND status=1 ORDER BY id ASC;
+      -- 对每个 commodityId 增量处理:
+      --   已存在且 newQty<=0: DELETE FROM activity_charity_delivery_commodity WHERE id=?;
+      --   已存在且 newQty>0:  UPDATE activity_charity_delivery_commodity SET qty=?, update_time=NOW() WHERE id=?;
+      --   不存在且 deltaQty>0: INSERT INTO activity_charity_delivery_commodity (...) VALUES (...);
+      COMMIT;
+      -- 事务外: 调用 checkAndUpdateOpState 检查是否满足 delivery_qty
+    conditions:
+      - { field: task_id, op: "=", param: taskId }
+      - { field: status, op: "=", value: 1 }
+    notes: "增量/减量更新慈善任务菜品; 事务后异步检查 delivery_qty 是否达标"
+
+  - name: ParseCharityTaskExt
+    line: 270
+    receiver: "*FenJianCharitable"
+    params: [ext string]
+    returns: [charityActivityId int32, deliveryQty int32, extData map[string]interface{}]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: "纯 Go: 解析 JSON ext 字段, 提取 charity_activity_id 和 delivery_qty"
+
+  - name: checkAndUpdateOpState
+    line: 288
+    receiver: "*FenJianCharitable"
+    params: [ctx context.Context, taskId int32]
+    returns: [err error]
+    sql_type: ~
+    table: ~
+    sql: ~
+    conditions: []
+    notes: |
+      Go 编排:
+      1. FenJianCarDao.GetCentralKitchenCarTaskById 获取任务
+      2. ParseCharityTaskExt 解析 delivery_qty
+      3. GetCharityDeliveryCompletedQty 获取已回收数量
+      4. 若 completedQty >= deliveryQty → FenJianCarDao.UpdateCentralKitchenCarTaskById 设 op_state=2

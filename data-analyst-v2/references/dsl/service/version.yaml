@@ -1,0 +1,171 @@
+service_file: version.go
+package: device_service
+description: 设备版本管理服务，包含版本记录CRUD、版本升级任务管理、点餐屏/设备列表查询
+
+structs:
+  - name: VersionService
+    fields: []
+
+variables:
+  - name: Version
+    type: "*VersionService"
+
+methods:
+
+  - name: AdminDeviceVersionList
+    line: 24
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceVersionListReq]
+    returns: ["*proto.AdminDeviceVersionListResp", error]
+    logic: >
+      设备版本记录列表。分页查询 device_version_list 表，
+      批量获取每个版本关联的标签列表(GetTagListByDeviceVersionIds)，
+      组装返回数据包含 Id、AppType、DeviceType、VersionCode、Url、ApkMd5、
+      Content、Remark、CreateTime、TagList、IsToAllMachinesVersion。
+    deps:
+      - dao.VersionDao.GetDeviceVersionList
+      - dao.TagDao.GetTagListByDeviceVersionIds
+
+  - name: AdminDeviceVersionSetToAllMachines
+    line: 75
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceVersionSetToAllMachinesReq]
+    returns: ["*proto.HttpRespEmptyData", error]
+    logic: >
+      设置版本记录为推送给所有机器。校验 Id!=0，
+      调 dao.VersionDao.SetToAllMachinesVersion 更新。
+    validation: "Id != 0"
+    deps:
+      - dao.VersionDao.SetToAllMachinesVersion
+
+  - name: AdminDeviceVersionNeedUpdate
+    line: 86
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceVersionNeedUpdateReq]
+    returns: ["*proto.AdminDeviceVersionNeedUpdateResp", error]
+    logic: >
+      获取机器是否需要更新版本。
+      1) 校验 AppType、DeviceId、VersionCode 非空。
+      2) 查设备信息获取 PointId 和 DeviceType。
+      3) 查点位信息，检查状态为审核中(1)/安装中(2)/待开业(3)才需要更新。
+      4) 查全量版本(GetToAllMachinesVersion)，无则不需更新。
+      5) 比较版本号(字符串比较)，全量版本 > 当前版本才需更新。
+      6) 获取标签列表，返回版本信息，NoticeDuration=5秒。
+    validation: "AppType!=0, DeviceId!=0, VersionCode!=''"
+    deps:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.VersionDao.GetToAllMachinesVersion
+      - dao.TagDao.GetTagListByDeviceVersionIds
+
+  - name: AdminDeviceVersionUpgradeSave
+    line: 173
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceVersionUpgradeSaveReq]
+    returns: ["*proto.AdminDeviceVersionUpgradeSaveResp", error]
+    logic: >
+      设备版本升级任务创建。校验 VersionId!=0。
+      查版本信息和已开启的升级任务。IsForce=2 时解析定时升级时间。
+      UpgradeType=1 按设备升级：遍历设备ID，关闭旧升级任务，
+        AppType=2(发热仓)按 address 列表创建，其他 address=[0]。
+      UpgradeType=2 全量升级：先下架同类型全量任务，创建一条全量记录，
+        DeviceType=4(点餐屏)查绑定屏幕列表，其他查所有在线设备。
+      IsForce=1 时异步批量发送 MQTT 升级指令(BatchSendDeviceUpgrade)。
+    validation: "VersionId!=0; UpgradeType=1 时 DeviceId 不能为空"
+    deps:
+      - dao.VersionDao.GetDeviceVersionListById
+      - dao.VersionDao.FindDeviceUpgradeByVersionId
+      - dao.VersionDao.UpdateDeviceUpgradeByDeviceId
+      - dao.VersionDao.UpdateDeviceUpgradeSave
+      - dao.VersionDao.UpdateDeviceUpgradeByType
+      - dao.VersionDao.AddDeviceUpgrade
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.DeviceDao.SearchDeviceScreenListHasBind
+      - dao.DeviceDao.GetAllOnlineDeviceList
+      - NewService().BatchSendDeviceUpgrade
+
+  - name: AdminDeviceVersionUpgradeLogs
+    line: 334
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceVersionUpgradeLogsReq]
+    returns: ["*proto.AdminDeviceVersionUpgradeLogsResp", error]
+    logic: >
+      设备版本升级日志列表。校验 VersionId!=0。
+      分页查询升级记录，查版本信息确认 DeviceType。
+      DeviceType=4(点餐屏)时通过 screenMap 间接获取 DeviceId 和 PointId；
+      其他类型直接通过 deviceMap 获取。
+      批量查询 point 信息，组装返回数据包含 VersionId、UpgradeType、DeviceId、
+      DeviceName、PointName、IsForce、State、CreateTime、UpgradeTime、Address。
+    validation: "VersionId!=0"
+    deps:
+      - dao.VersionDao.GetDeviceUpgradeList
+      - dao.VersionDao.GetDeviceVersionListById
+      - dao.DeviceDao.SearchDeviceScreenMapByScreenIds
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.AdminDao.SearchPointInfoByIds
+
+  - name: AdminDeviceVersionAdd
+    line: 432
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceVersionAddReq]
+    returns: ["*proto.AdminDeviceVersionAddResp", error]
+    logic: >
+      设备版本新增/编辑。
+      VersionId=0 新增：查重(AppType+DeviceType+VersionCode)，
+        ApkMd5 为空时从 cache.GetUploadMd5 获取，调 AddDeviceVersion 保存(含 TagIds)。
+      VersionId>0 编辑：仅更新 content、remark、update_time 和标签关联。
+    deps:
+      - dao.VersionDao.FindDeviceVersionList
+      - dao.VersionDao.AddDeviceVersion
+      - dao.VersionDao.UpdateDeviceVersion
+      - cache.GetUploadMd5
+
+  - name: AdminDeviceScreenList
+    line: 479
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceScreenListReq]
+    returns: ["*proto.AdminDeviceScreenListResp", error]
+    logic: >
+      查询点餐屏/设备列表。先通过 PointName 搜索点位 ID 列表。
+      TagId>0 时，查标签关联的设备取交集过滤。
+      DeviceType=4(点餐屏)：查 ai_device_screen 列表，关联 point/device/tag 信息，
+        按 IsMonitor 降序 + ScreenId 降序排序。
+      其他类型(default)：查 ai_device 列表，关联 point/tag 信息，
+        根据 AppType 返回不同 VersionCode：
+        1=apk版本, 2=发热仓固件(FirmwareVersion), 3=主控(MainVersion),
+        4=丰巢柜(SingleCabinetVersion), 5=自研冷食柜主控(SpiceCabinetVersion)。
+    deps:
+      - dao.AdminDao.SearchPointIdByName
+      - dao.TagDao.GetDeviceListByTagId
+      - dao.DeviceDao.SearchDeviceScreenList
+      - dao.DeviceDao.SearchDeviceList
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.TagDao.GetTagListByDeviceIds
+
+  - name: AdminDeviceVersionUpgradeDelete
+    line: 645
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceVersionUpgradeDeleteReq]
+    returns: ["*proto.AdminDeviceVersionUpgradeDeleteResp", error]
+    logic: >
+      设备版本升级取消。校验 UpgradeId>0。
+      查升级记录，状态非 Open 则直接返回成功。
+      更新 state=Close, update_time=now。
+    validation: "UpgradeId>0"
+    deps:
+      - dao.VersionDao.FindDeviceUpgradeById
+      - dao.VersionDao.UpdateDeviceUpgrade
+
+  - name: AdminDeviceVersionDelete
+    line: 667
+    receiver: "*VersionService"
+    params: [ctx *qms.Context, req *proto.AdminDeviceVersionDeleteReq]
+    returns: ["*proto.AdminDeviceVersionUpgradeSaveResp", error]
+    logic: >
+      设备版本记录删除。校验 VersionId>0。
+      查版本信息存在后，调 DeleteDeviceVersion 删除。
+    validation: "VersionId>0"
+    deps:
+      - dao.VersionDao.GetDeviceVersionListById
+      - dao.VersionDao.DeleteDeviceVersion

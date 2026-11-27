@@ -1,0 +1,32 @@
+source_file: app/service/self_cs/feedback_mapping.go
+line_count: 104
+package: self_cs
+
+structs:
+  - name: FeedbackCategoryMapping
+    fields: [Primary int, Secondary int, NameZh string, NameEn string]
+
+methods:
+  - name: GetFeedbackCategoryMapping
+    line: 23
+    receiver: ""
+    params: "ctx *qms.Context, feedbackType int32, reason int32"
+    returns: "*FeedbackCategoryMapping, error"
+    logic: "feedbackType=2→payment_fb_reason_cat / =3→other_fb_reason_to_cat → 从admin_config读取JSON映射 → 按reason查找"
+    dao_calls: [dao.AdminDao.GetAdminConfigValue]
+
+  - name: GetRefundReasonCategoryMapping
+    line: 58
+    receiver: ""
+    params: "ctx *qms.Context, reason int32"
+    returns: "*FeedbackCategoryMapping, error"
+    logic: "从admin_config读取refund_reason_to_cat → 按reason查找"
+    dao_calls: [dao.AdminDao.GetAdminConfigValue]
+
+  - name: GetAllRefundReasonMappings
+    line: 82
+    receiver: ""
+    params: "ctx *qms.Context"
+    returns: "map[int32]FeedbackCategoryMapping, error"
+    logic: "从admin_config读取refund_reason_to_cat → 转换string key为int32"
+    dao_calls: [dao.AdminDao.GetAdminConfigValue]

@@ -1,0 +1,324 @@
+source_file: app/subcmd/scripts/test_case_generator.go
+line_count: 1857
+functions:
+  - name: NewSSHClient
+    line: 66
+    receiver: null
+    params: ["config SSHConfig"]
+    returns: ["*ssh.Client", "error"]
+    logic: |
+      创建SSH客户端。读取私钥文件 -> 解析私钥 -> 建立SSH连接。
+      超时30秒，HostKeyCallback使用InsecureIgnoreHostKey。
+    dao_calls: []
+    service_calls: []
+    notes: "SSH私钥路径硬编码为 /Users/admin/.ssh/id_ed25519"
+
+  - name: NewTunnel
+    line: 96
+    receiver: null
+    params: ["sshClient *ssh.Client", "localPort int", "remoteHost string", "remotePort int"]
+    returns: ["*Tunnel", "error"]
+    logic: |
+      创建SSH隧道。监听本地端口 -> 启动goroutine转发连接。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: forward
+    line: 119
+    receiver: "*Tunnel"
+    params: []
+    returns: []
+    logic: |
+      SSH隧道转发连接。接受本地连接 -> 建立远程连接 -> 双向复制数据。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: copyConn
+    line: 157
+    receiver: null
+    params: ["dst net.Conn", "src net.Conn"]
+    returns: ["int64", "error"]
+    logic: "复制连接数据，封装 io.Copy。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Close
+    line: 162
+    receiver: "*Tunnel"
+    params: []
+    returns: [error]
+    logic: "关闭SSH隧道的本地监听器。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: TableName_TestPoint
+    line: 180
+    receiver: "TestPoint"
+    params: []
+    returns: [string]
+    logic: "返回表名 point"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: TableName_TestCar
+    line: 193
+    receiver: "TestCar"
+    params: []
+    returns: [string]
+    logic: "返回表名 central_kitchen_car"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: TableName_TestCarPoint
+    line: 205
+    receiver: "TestCarPoint"
+    params: []
+    returns: [string]
+    logic: "返回表名 central_kitchen_car_point"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: TableName_TestPointExt
+    line: 215
+    receiver: "TestPointExt"
+    params: []
+    returns: [string]
+    logic: "返回表名 point_ext"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: TableName_TestPointGoogleBase
+    line: 226
+    receiver: "TestPointGoogleBase"
+    params: []
+    returns: [string]
+    logic: "返回表名 point_google_base"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: NewTestCaseGenerator
+    line: 276
+    receiver: null
+    params: ["tunnel *Tunnel"]
+    returns: ["*TestCaseGenerator", "error"]
+    logic: |
+      创建测试用例生成器。通过SSH隧道连接MySQL数据库。
+      DSN格式: user:pass@tcp(host:port)/db?charset=utf8mb4&parseTime=True&loc=Local
+    dao_calls: []
+    service_calls: []
+    notes: "数据库凭据硬编码在常量中"
+
+  - name: Close_TestCaseGenerator
+    line: 292
+    receiver: "*TestCaseGenerator"
+    params: []
+    returns: [error]
+    logic: "关闭数据库连接。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: LoadPoints
+    line: 301
+    receiver: "*TestCaseGenerator"
+    params: ["ctx context.Context"]
+    returns: ["[]TestPoint", "error"]
+    logic: |
+      加载点位数据(只读)。条件: is_monitor=1 AND is_delete=0 AND is_test=0，按ID排序。
+    dao_calls: []
+    service_calls: []
+    notes: "直接使用gorm查询"
+
+  - name: LoadCars
+    line: 314
+    receiver: "*TestCaseGenerator"
+    params: ["ctx context.Context"]
+    returns: ["[]TestCar", "error"]
+    logic: "加载车辆数据(只读)，按id desc排序。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: LoadExistingAssignments
+    line: 326
+    receiver: "*TestCaseGenerator"
+    params: ["ctx context.Context", "carIds []int32"]
+    returns: ["[]TestCarPoint", "error"]
+    logic: "加载已有分配(只读)，可按carId过滤。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: LoadPointExt
+    line: 340
+    receiver: "*TestCaseGenerator"
+    params: ["ctx context.Context", "pointIds []int32"]
+    returns: ["map[int32]TestPointExt", "error"]
+    logic: "加载点位扩展信息(只读)，返回pointId->TestPointExt映射。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: LoadTimeMatrix
+    line: 357
+    receiver: "*TestCaseGenerator"
+    params: ["ctx context.Context", "pointIds []int32"]
+    returns: ["map[int32]map[int32]TestPointGoogleBase", "error"]
+    logic: "加载Google距离/时间矩阵(只读)，条件distance>0。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: CalculateStockOutPoints
+    line: 391
+    receiver: "*TestCaseGenerator"
+    params: ["ctx context.Context", "pointIds []int32"]
+    returns: ["map[int32]StockOutInfo", "error"]
+    logic: |
+      从JSON文件读取缺货点位数据。文件路径: examples/test_output/stockout.json。
+      计算缺货小时数 = 缺货时间 - 当前时间。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: checkCarPointCompatibility
+    line: 447
+    receiver: null
+    params: ["car TestCar", "point TestPoint", "pointExt TestPointExt"]
+    returns: [bool]
+    logic: |
+      检查车辆与点位的兼容性。CarTypeLimit=1时仅允许carId=14，否则都兼容。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: buildTimeMatrixForAlgorithm
+    line: 457
+    receiver: null
+    params: ["pointIds []int32", "timeMatrixMap map[int32]map[int32]TestPointGoogleBase", "pointsMap map[int32]TestPoint"]
+    returns: ["[][]float64"]
+    logic: |
+      构建算法需要的时间矩阵(分钟为单位)。
+      有数据时 duration/60.0，无数据时用 estimateTimeBetweenPoints 估算。
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: estimateTimeBetweenPoints
+    line: 488
+    receiver: null
+    params: ["fromID int32", "toID int32", "pointsMap map[int32]TestPoint"]
+    returns: [float64]
+    logic: |
+      估算两点间时间(分钟)。欧几里得距离*111000m -> distance/500 -> 限制[5,60]分钟。
+      默认30分钟。
+    dao_calls: []
+    service_calls: []
+    notes: "新加坡地区简化计算"
+
+  - name: WriteCSV
+    line: 519
+    receiver: null
+    params: ["filename string", "headers []string", "data [][]string"]
+    returns: [error]
+    logic: "写入CSV文件，支持UTF-8 BOM。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: ExportToCSV
+    line: 545
+    receiver: "*TestCaseGenerator"
+    params: ["points []TestPoint", "cars []TestCar", "existingAssignments []TestCarPoint", "stockOutMap map[int32]StockOutInfo", "allocationResults []AllocationResult", "outputDir string"]
+    returns: [error]
+    logic: |
+      导出所有数据到CSV文件。生成6个文件:
+      input_points.csv, input_vehicles.csv, existing_assignments.csv,
+      stockout_points.csv, allocation_result.csv, summary.csv
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: ExportMapDataJSON
+    line: 708
+    receiver: "*TestCaseGenerator"
+    params: ["points []TestPoint", "cars []TestCar", "allocationResults []AllocationResult", "outputDir string"]
+    returns: [error]
+    logic: |
+      导出地图数据为JSON格式，并生成包含Google Maps的HTML可视化文件。
+      HTML内嵌JSON数据，使用Google Maps API渲染。
+      车辆固定颜色: 2=红, 14=绿, 15=蓝, 其他=紫。
+    dao_calls: []
+    service_calls: []
+    notes: "Google Maps API Key硬编码在HTML中"
+
+  - name: NewTestCaseGeneratorCmd
+    line: 1504
+    receiver: null
+    params: []
+    returns: ["*TestCaseGeneratorCmd"]
+    logic: "创建TestCaseGeneratorCmd实例。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Command
+    line: 1509
+    receiver: "*TestCaseGeneratorCmd"
+    params: []
+    returns: ["cli.Command"]
+    logic: "返回CLI命令配置：name=test_case_generator, alias=tcg。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Flags
+    line: 1520
+    receiver: "*TestCaseGeneratorCmd"
+    params: []
+    returns: ["[]cli.Flag"]
+    logic: "返回命令行标志：-c 配置文件目录。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: Action
+    line: 1530
+    receiver: "*TestCaseGeneratorCmd"
+    params: []
+    returns: ["cli.ActionFunc"]
+    logic: "返回CLI动作函数，调用GenerateTestCase。"
+    dao_calls: []
+    service_calls: []
+    notes: ""
+
+  - name: GenerateTestCase
+    line: 1537
+    receiver: "*TestCaseGeneratorCmd"
+    params: []
+    returns: [error]
+    logic: |
+      生成测试用例的主函数。7个步骤:
+      1. 创建SSH客户端
+      2. 建立SSH隧道
+      3. 初始化数据库连接
+      4. 加载数据(点位/车辆/分配/扩展信息/时间矩阵/缺货点位)
+      5. 执行 NewImprovedVehicleAllocationAlgorithm 分配算法
+         - 过滤routeType=3车辆和未开业点位
+         - 设置权重: alpha=0.20, beta=0.15, gamma=0.05, geographic=0.60
+         - 使用固定质心(西/中/北/东)
+      6. 导出CSV
+      7. 导出地图数据JSON+HTML
+    dao_calls: []
+    service_calls:
+      - vehicle_allocation.NewImprovedVehicleAllocationAlgorithm
+    notes: "独立的CLI命令，通过SSH隧道直连数据库"

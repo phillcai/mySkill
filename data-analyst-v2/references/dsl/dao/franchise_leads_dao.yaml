@@ -1,0 +1,479 @@
+file: franchise_leads_dao.go
+package: dao
+receiver: FranchiseLeads
+lines: 771
+
+types:
+  - name: SeminarBookingRecord
+    line: 710
+    fields:
+      - LeadsId: int32
+      - TargetId: int32
+      - SlotId: "*int64"
+      - LeadsStatus: int32
+      - CurMeetingType: int32
+      - CurMeetingTime: "*time.Time"
+      - Name: string
+      - Phone: string
+      - PhoneRegion: string
+      - Email: string
+      - FormInfo: string
+    table_name: franchise_leads
+
+methods:
+  - name: CreateProspect
+    line: 18
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "prospect *model.FranchiseProspect"]
+    returns: [error]
+    sql_type: INSERT
+    table: franchise_prospect
+    sql: "INSERT INTO franchise_prospect (...) VALUES (...)"
+    notes: create_time/update_time=NOW(), status=AdminUserStatusOpen
+
+  - name: GetProspectById
+    line: 29
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.FranchiseProspect", error]
+    sql_type: SELECT
+    table: franchise_prospect
+    sql: "SELECT * FROM franchise_prospect WHERE id = ? AND status = ?"
+    notes: 返回nil如果Id==0
+
+  - name: GetProspectByPhone
+    line: 41
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, phone string, phoneRegion string]
+    returns: ["*model.FranchiseProspect", error]
+    sql_type: SELECT
+    table: franchise_prospect
+    sql: "SELECT * FROM franchise_prospect WHERE phone = ? AND phone_region = ? AND status = ?"
+
+  - name: GetProspectByEmail
+    line: 53
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, email string]
+    returns: ["*model.FranchiseProspect", error]
+    sql_type: SELECT
+    table: franchise_prospect
+    sql: "SELECT * FROM franchise_prospect WHERE email = ? AND status = ?"
+
+  - name: GetProspectByMultipleFields
+    line: 65
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, phone string, phoneRegion string, email string, name string]
+    returns: ["*model.FranchiseProspect", error]
+    sql_type: SELECT
+    table: franchise_prospect
+    sql: |
+      SELECT * FROM franchise_prospect
+      WHERE status = ?
+        AND (phone = ? AND phone_region = ?) AND (email = ?) AND (name = ?)
+    notes: 动态组合条件，至少匹配一个字段，用 AND 连接所有条件
+
+  - name: UpdateProspect
+    line: 112
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "prospect *model.FranchiseProspect"]
+    returns: [error]
+    sql_type: UPDATE
+    table: franchise_prospect
+    sql: |
+      UPDATE franchise_prospect
+      SET name=?, phone=?, phone_region=?, account_name=?, email=?, form_info=?, investor_id=?, update_time=NOW()
+      WHERE id = ?
+
+  - name: CreateLeads
+    line: 130
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "leads *model.FranchiseLeads"]
+    returns: [error]
+    sql_type: INSERT
+    table: franchise_leads
+    sql: "INSERT INTO franchise_leads (...) VALUES (...)"
+    notes: 默认 leads_stage=WaitingResponse, leads_status=InProgress
+
+  - name: GetLeadsById
+    line: 147
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.FranchiseLeads", error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: "SELECT * FROM franchise_leads WHERE id = ?"
+
+  - name: GetLeadsByTargetId
+    line: 159
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, targetId int32]
+    returns: ["*model.FranchiseLeads", error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: "SELECT * FROM franchise_leads WHERE target_id = ?"
+
+  - name: UpdateLeads
+    line: 171
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "leads *model.FranchiseLeads"]
+    returns: [error]
+    sql_type: UPDATE
+    table: franchise_leads
+    sql: |
+      UPDATE franchise_leads
+      SET source=?, sales_person_id=?, leads_manager_id=?, leads_stage=?, leads_status=?,
+          cur_meeting_type=?, cur_meeting_time=?, update_time=NOW()
+          [, slot_id=?]  -- if SlotId != nil
+      WHERE id = ?
+
+  - name: UpdateLeadsStageAndStatus
+    line: 192
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsId int32, stage int32, status int32, meetingType int32, "meetingTime *time.Time"]
+    returns: [error]
+    sql_type: UPDATE
+    table: franchise_leads
+    sql: |
+      UPDATE franchise_leads
+      SET update_time = NOW()
+        [, leads_stage = ?]  -- if stage > 0
+        [, leads_status = ?]  -- if status > 0
+        [, cur_meeting_type = ?]  -- if meetingType > 0
+        [, cur_meeting_time = ?]  -- if meetingTime != nil
+      WHERE id = ?
+
+  - name: GetLeadsList
+    line: 216
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, salesPersonId int32, leadsManagerId int32, leadsStatus int32, source string, page int32, pageSize int32]
+    returns: ["[]*model.FranchiseLeads", int64, error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: |
+      SELECT COUNT(*) FROM franchise_leads
+      WHERE [sales_person_id = ?] [AND leads_manager_id = ?] [AND leads_status = ?] [AND source = ?]
+
+      SELECT * FROM franchise_leads
+      WHERE ...
+      ORDER BY create_time DESC LIMIT ? OFFSET ?
+
+  - name: CreateLeadsExtend
+    line: 251
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "extend *model.FranchiseLeadsExtend"]
+    returns: [error]
+    sql_type: INSERT
+    table: franchise_leads_extend
+    sql: "INSERT INTO franchise_leads_extend (...) VALUES (...)"
+
+  - name: GetLeadsExtendByLeadsId
+    line: 262
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsId int32]
+    returns: ["*model.FranchiseLeadsExtend", error]
+    sql_type: SELECT
+    table: franchise_leads_extend
+    sql: "SELECT * FROM franchise_leads_extend WHERE leads_id = ? AND status = ?"
+
+  - name: UpdateLeadsExtend
+    line: 274
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "extend *model.FranchiseLeadsExtend"]
+    returns: [error]
+    sql_type: UPDATE
+    table: franchise_leads_extend
+    sql: |
+      UPDATE franchise_leads_extend
+      SET leads_history=?, conversation_id=?, notes=?, update_time=NOW()
+      WHERE leads_id = ?
+
+  - name: UpdateLeadsHistory
+    line: 288
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsId int32, history string]
+    returns: [error]
+    sql_type: UPDATE
+    table: franchise_leads_extend
+    sql: |
+      UPDATE franchise_leads_extend
+      SET leads_history = ?, update_time = NOW()
+      WHERE leads_id = ?
+
+  - name: GetLeadsWithProspect
+    line: 300
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsId int32]
+    returns: ["*model.FranchiseLeads", "*model.FranchiseProspect", "*model.FranchiseLeadsExtend", error]
+    sql_type: COMPOSITE
+    notes: |
+      组合查询: GetLeadsById -> GetProspectById -> GetLeadsExtendByLeadsId
+
+  - name: GetLeadsStatsByStatus
+    line: 323
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, salesPersonId int32]
+    returns: ["map[int32]int64", error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: |
+      SELECT leads_status, COUNT(*) as count
+      FROM franchise_leads
+      [WHERE sales_person_id = ?]
+      GROUP BY leads_status
+    notes: 返回 map[leadsStatus] -> count
+
+  - name: GetProspectList
+    line: 349
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, page int32, pageSize int32]
+    returns: ["[]*model.FranchiseProspect", int64, error]
+    sql_type: SELECT
+    table: franchise_prospect
+    sql: |
+      SELECT COUNT(*) FROM franchise_prospect WHERE status = ?
+      SELECT * FROM franchise_prospect WHERE status = ? ORDER BY create_time DESC LIMIT ? OFFSET ?
+
+  - name: GetLeadsListByIds
+    line: 370
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "ids []int32"]
+    returns: ["[]*model.FranchiseLeads", error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: "SELECT * FROM franchise_leads WHERE id IN (?)"
+
+  - name: GetProspectListByIds
+    line: 382
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "ids []int32"]
+    returns: ["[]*model.FranchiseProspect", error]
+    sql_type: SELECT
+    table: franchise_prospect
+    sql: "SELECT * FROM franchise_prospect WHERE id IN (?) AND status = ?"
+
+  - name: GetLeadsExtendListByLeadsIds
+    line: 394
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "leadsIds []int32"]
+    returns: ["[]*model.FranchiseLeadsExtend", error]
+    sql_type: SELECT
+    table: franchise_leads_extend
+    sql: "SELECT * FROM franchise_leads_extend WHERE leads_id IN (?) AND status = ?"
+
+  - name: GetGoogleAdsStatsTotal
+    line: 408
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "startDate *time.Time", "endDate *time.Time"]
+    returns: [int64, float64, error]
+    sql_type: SELECT
+    table: franchise_google_ads_stats
+    sql: |
+      SELECT COALESCE(SUM(clicks), 0) as total_clicks, COALESCE(SUM(cost), 0) as total_cost
+      FROM franchise_google_ads_stats
+      WHERE status = ?
+        [AND date >= ?]  -- if startDate != nil
+        [AND date <= ?]  -- if endDate != nil
+
+  - name: GetLeadsCountTotal
+    line: 434
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "startDate *time.Time", "endDate *time.Time"]
+    returns: [int64, error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: |
+      SELECT COUNT(*) FROM franchise_leads
+      [WHERE create_time >= ?]  [AND create_time <= ?]
+
+  - name: GetLeadsCountByStatus
+    line: 452
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsStatus int32, "startDate *time.Time", "endDate *time.Time"]
+    returns: [int64, error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: |
+      SELECT COUNT(*) FROM franchise_leads
+      WHERE leads_status = ?
+        [AND create_time >= ?]  [AND create_time <= ?]
+
+  - name: GetLeadsCountByStage
+    line: 471
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsStage int32, "startDate *time.Time", "endDate *time.Time"]
+    returns: [int64, error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: |
+      SELECT COUNT(*) FROM franchise_leads
+      WHERE leads_stage = ?
+        [AND create_time >= ?]  [AND create_time <= ?]
+
+  - name: GetLeadsCountByStageAndStatus
+    line: 490
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsStage int32, leadsStatus int32, "startDate *time.Time", "endDate *time.Time"]
+    returns: [int64, error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: |
+      SELECT COUNT(*) FROM franchise_leads
+      WHERE leads_stage = ? AND leads_status = ?
+        [AND create_time >= ?]  [AND create_time <= ?]
+
+  - name: GetLeadsStatsByStageAndStatus
+    line: 509
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "startDate *time.Time", "endDate *time.Time"]
+    returns: ["map[int32]map[int32]int64", error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: |
+      SELECT leads_stage, leads_status, COUNT(*) as count
+      FROM franchise_leads
+      [WHERE create_time >= ?]  [AND create_time <= ?]
+      GROUP BY leads_stage, leads_status
+    notes: 返回 map[stage][status] -> count
+
+  - name: DeleteLeads
+    line: 544
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsId int32]
+    returns: [error]
+    sql_type: DELETE
+    table: franchise_leads, franchise_leads_extend, franchise_prospect
+    sql: |
+      -- 1. GetLeadsById 获取线索
+      -- 2. DELETE FROM franchise_leads_extend WHERE leads_id = ?
+      -- 3. DELETE FROM franchise_leads WHERE id = ?
+      -- 4. DELETE FROM franchise_prospect WHERE id = ? (leads.TargetId)
+      -- 5. 如果有活跃 slot 预订，同步 booked_count
+    notes: 删除线索及关联的 prospect 和 extend
+
+  - name: CreateGoogleAdsStats
+    line: 587
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "stats *model.FranchiseGoogleAdsStats"]
+    returns: [error]
+    sql_type: INSERT
+    table: franchise_google_ads_stats
+    sql: "INSERT INTO franchise_google_ads_stats (...) VALUES (...)"
+
+  - name: GetGoogleAdsStatsByDate
+    line: 598
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "date time.Time", campaignName string]
+    returns: ["*model.FranchiseGoogleAdsStats", error]
+    sql_type: SELECT
+    table: franchise_google_ads_stats
+    sql: |
+      SELECT * FROM franchise_google_ads_stats
+      WHERE date >= ? AND date < ? AND status = ?
+        [AND campaign_name = ?]
+
+  - name: UpdateGoogleAdsStats
+    line: 620
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, "stats *model.FranchiseGoogleAdsStats"]
+    returns: [error]
+    sql_type: UPDATE
+    table: franchise_google_ads_stats
+    sql: |
+      UPDATE franchise_google_ads_stats
+      SET clicks=?, cost=?, impressions=?, conversions=?, update_time=NOW()
+      WHERE id = ?
+
+  - name: GetActiveSeminarBookingByPhone
+    line: 638
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, phone string, phoneRegion string]
+    returns: ["*model.FranchiseLeads", error]
+    sql_type: COMPOSITE
+    notes: |
+      1. GetProspectByPhone 查找 prospect
+      2. SELECT * FROM franchise_leads WHERE target_id = ? AND cur_meeting_type = 1 AND leads_status = 1
+
+  - name: GetActiveSeminarBookingByProspectId
+    line: 662
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, prospectId int32]
+    returns: ["*model.FranchiseLeads", error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: "SELECT * FROM franchise_leads WHERE target_id = ? AND cur_meeting_type = 1 AND leads_status = 1"
+
+  - name: GetSeminarBookingsBySlotId
+    line: 677
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, slotId int64]
+    returns: ["[]*model.FranchiseLeads", error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: "SELECT * FROM franchise_leads WHERE slot_id = ?"
+
+  - name: GetActiveSeminarBookingsBySlotId
+    line: 688
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, slotId int64]
+    returns: ["[]*model.FranchiseLeads", error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: "SELECT * FROM franchise_leads WHERE slot_id = ? AND leads_status = 1"
+
+  - name: CountActiveBookingsBySlotId
+    line: 698
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, slotId int64]
+    returns: [int32, error]
+    sql_type: SELECT
+    table: franchise_leads
+    sql: "SELECT COUNT(*) FROM franchise_leads WHERE slot_id = ? AND leads_status = 1"
+
+  - name: GetSeminarBookingsWithProspectBySlotId
+    line: 732
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, slotId int64]
+    returns: ["[]*SeminarBookingRecord", error]
+    sql_type: SELECT
+    table: franchise_leads as fl
+    join:
+      - "INNER JOIN franchise_prospect fp ON fl.target_id = fp.id"
+    sql: |
+      SELECT fl.id as leads_id, fl.target_id, fl.slot_id, fl.leads_status,
+             fl.cur_meeting_type, fl.cur_meeting_time,
+             fp.name, fp.phone, fp.phone_region, fp.email, fp.form_info
+      FROM franchise_leads as fl
+      INNER JOIN franchise_prospect fp ON fl.target_id = fp.id
+      WHERE fl.slot_id = ?
+      ORDER BY fl.create_time ASC
+
+  - name: GetActiveSeminarBookingsWithProspectBySlotId
+    line: 748
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, slotId int64]
+    returns: ["[]*SeminarBookingRecord", error]
+    sql_type: SELECT
+    table: franchise_leads as fl
+    join:
+      - "INNER JOIN franchise_prospect fp ON fl.target_id = fp.id"
+    sql: |
+      SELECT fl.id as leads_id, fl.target_id, fl.slot_id, fl.leads_status,
+             fl.cur_meeting_type, fl.cur_meeting_time,
+             fp.name, fp.phone, fp.phone_region, fp.email, fp.form_info
+      FROM franchise_leads as fl
+      INNER JOIN franchise_prospect fp ON fl.target_id = fp.id
+      WHERE fl.slot_id = ? AND fl.leads_status = 1
+      ORDER BY fl.create_time ASC
+
+  - name: CancelSeminarBooking
+    line: 762
+    receiver: "*FranchiseLeads"
+    params: [ctx context.Context, leadsId int32]
+    returns: [error]
+    sql_type: UPDATE
+    table: franchise_leads
+    sql: |
+      UPDATE franchise_leads
+      SET leads_status = 3, update_time = NOW()
+      WHERE id = ?
+    notes: leads_status=3 对应 LeadsStatusLost（流失）

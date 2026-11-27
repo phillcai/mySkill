@@ -1,0 +1,197 @@
+source_file: app/service/device_service/bookXmini.go
+line_count: 853
+package: device_service
+imports:
+  - fmt
+  - sort
+  - time
+  - cache
+  - constconfig
+  - qlog
+  - dao
+  - model
+  - util
+  - utils
+  - qms
+  - cast
+  - gorm
+
+methods:
+  - name: GenBookAllotTrainByOrderProductXmini
+    line: 20
+    receiver: "*BookService"
+    params:
+      - ctx: "*qms.Context"
+      - orderNo: string
+      - productList: "[]*model.OrderProduct"
+      - deviceId: int32
+      - bookDate: int32
+      - bookTime: int32
+      - bookedTimeBegin: time.Time
+    returns:
+      - "map[string]*model.BookedAllotTrainLog"
+      - error
+    logic:
+      - 初始化设备参数(leaveCook/enterCook/useCookNum/startBefore/cookToCache)
+      - 从cache获取设备仓位状态(HotNotErr/WaveCanUse)
+      - 从cache获取设备MCU列表
+      - 遍历productList过滤有效菜品(ErrorNum==0, CommodityType==1或2, CookerType!=3, CookState<14)
+      - 获取已有排单记录bookedAllotOrg,构建bookedAllotMap(key="orderProductId_isOut")
+      - 过滤已有真实执行时间(RealStartTime>1682500948)的记录
+      - 获取额外orderProduct信息补全orderProductNewMap
+      - 计算startTime=bookedTimeBegin+2秒
+      - 获取deviceMcuMap/orderMap/orderExtMap/bookMap
+      - 对allCookProducts排序(按PayTime升序,TakeCodeNum升序,CraftTime降序)
+      - 为每个菜品构建中间状态bookedAllotMiddleListMap(设置CaleTime/BookedStartTime)
+      - "CaleTime优先级: deviceMcuMap > AppReceiveTime > bookMap.SendTime > bookMap.BookedTimeBegin > orderExt.BookStartTime"
+      - 循环处理中间列表直到全部完成(IsOut==-1)
+      - "按阶段分派: ColdToCache->doMainPickupXmini, HotIn/MicrowaveIn->doEnterCookXmini, HotToCache/MicrowaveToCache->doLeaveCookXmini"
+      - 如果mainPickupNum>=1且等于doAllotLen则跳出循环
+      - 返回bookedAllotMap
+    dao_calls:
+      - dao.BookedDao.GetBookedAllotByTimeNew
+      - dao.OrderDao.GetOrderProductByIds
+      - dao.DeviceDao.GetDevicexMcuActLog
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.BookedDao.GetBookedMapByOrderNos
+    service_calls:
+      - cache.GetDeviceCellState
+      - cache.GetDeviceMcuList
+      - doMainPickupXmini
+      - doEnterCookXmini
+      - doLeaveCookXmini
+    notes:
+      - 与DoScheduledBookingByOrderProductNewXmini类似但返回map而非写DB
+      - waveCanUse<=0时设为0(非1),与另一方法不同
+      - CookerType>=3的过滤条件在另一方法中是>=3,本方法是==3
+
+  - name: DoScheduledBookingByOrderProductNewXmini
+    line: 263
+    receiver: "*BookService"
+    params:
+      - ctx: "*qms.Context"
+      - orderNo: string
+      - productList: "[]*model.OrderProduct"
+      - deviceId: int32
+      - bookDate: int32
+      - bookTime: int32
+      - bookedTimeBegin: time.Time
+    returns:
+      - error
+    logic:
+      - 与GenBookAllotTrainByOrderProductXmini相同的排单计算逻辑
+      - waveCanUse<=0时设为1(与上一方法的0不同)
+      - CookerType>=3过滤(与上一方法的==3不同)
+      - 部分bookStartTime逻辑被注释掉
+      - 排单计算完成后收集bookedAllot列表
+      - 过滤ErrorNum<0的产品
+      - 调用getBoxUseTimes计算箱体使用时间
+      - 获取realBookedAllot对比差异,分为addBookedAllot和changeBookedAllot
+      - 计算orderFinishMap(每个产品最晚完成时间)
+      - 事务写入DB(批量insert新记录/逐条update变更记录/更新dishes_time)
+      - 异步发送SendDeviceRefreshOrderTakeTime
+      - 更新productList中的DishesTime
+    dao_calls:
+      - dao.BookedDao.GetBookedAllotByTimeNew
+      - dao.OrderDao.GetOrderProductByIds
+      - dao.DeviceDao.GetDevicexMcuActLog
+      - dao.OrderDao.GetOrderMapByOrderNos
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.BookedDao.GetBookedMapByOrderNos
+      - dao.OrderDao.GetOrderProductMapByIds
+      - dao.BookedDao.GetBookedAllotByTimeNewByIds
+      - dao.BookedDao.GetCurBookOrderTime
+      - dao.GormDB().Transaction (批量insert/update/update dishes_time)
+    service_calls:
+      - cache.GetDeviceCellState
+      - cache.GetDeviceMcuList
+      - doMainPickupXmini
+      - doEnterCookXmini
+      - doLeaveCookXmini
+      - getBoxUseTimes
+      - NewService().SendDeviceRefreshOrderTakeTime
+    notes:
+      - 核心排单+持久化方法,Xmini设备专用
+      - 事务中同时写booked_allot_train_log和order_product表
+      - 错误时返回nil而非error(静默失败)
+
+  - name: doMainPickupXmini
+    line: 677
+    receiver: 无(包级函数)
+    params:
+      - v: "*model.OrderProduct"
+      - info: "*model.BookedAllotTrainLog"
+      - bookedAllotMap: "map[string]*model.BookedAllotTrainLog"
+      - deviceMcuList: "[]*model.DeviceMcuStatus"
+      - startBefore: int32
+      - lastEnterToCache: int64
+    returns:
+      - "*model.BookedAllotTrainLog"
+      - int32
+    logic:
+      - 获取冷柜到缓存区的排单(ColdToCache)
+      - 调用getLastEnterCacheTime获取最后入缓存时间
+      - "如果已有记录且RealStartTime有效: 使用真实时间"
+      - "否则: 调用getMainPickupTime计算取货时间和货架位"
+      - 如果startTime==-1 && caleTime==-1返回-1(无法分配)
+      - 写入或更新bookedAllotMap
+      - "根据CookerType设置下一阶段IsOut: 1->HotIn, 2->MicrowaveIn, 3->ColdOut"
+      - 返回更新后的info
+    dao_calls: []
+    service_calls:
+      - getLastEnterCacheTime
+      - getMainPickupTime
+      - bookedAllotMapToList
+    notes:
+      - 返回-1表示无法入仓分配
+
+  - name: doEnterCookXmini
+    line: 743
+    receiver: 无(包级函数)
+    params:
+      - v: "*model.OrderProduct"
+      - bInfo: "*model.BookedAllotTrainLog"
+      - bookedAllotMap: "map[string]*model.BookedAllotTrainLog"
+      - useCookNum: int32
+      - waveCanUse: int32
+      - enterCook: int32
+    returns:
+      - "*model.BookedAllotTrainLog"
+    logic:
+      - 获取入热仓/微波记录
+      - 确保startTime不早于ColdToCache的结束时间
+      - "如果已有记录且RealStartTime有效: 使用真实时间"
+      - "否则: 调用getVicePickupTime计算副取货时间"
+      - endTime = startTime + enterCook + CraftTime + 3秒缓冲
+      - "设置下一阶段: HotToCache或MicrowaveToCache"
+    dao_calls: []
+    service_calls:
+      - getVicePickupTime
+    notes:
+      - 3秒缓冲用于等待炒制完成复位
+
+  - name: doLeaveCookXmini
+    line: 806
+    receiver: 无(包级函数)
+    params:
+      - v: "*model.OrderProduct"
+      - bInfo: "*model.BookedAllotTrainLog"
+      - bookedAllotMap: "map[string]*model.BookedAllotTrainLog"
+      - leaveCook: int32
+      - cookToCache: int32
+    returns:
+      - "*model.BookedAllotTrainLog"
+    logic:
+      - 获取出热仓/微波到缓存区的记录
+      - "如果已有记录且RealStartTime有效: 使用真实时间"
+      - "否则: 调用getVicePickOutTime计算出仓时间"
+      - endTime = startTime + cookToCache(到暂存区时间)
+      - 设置IsOut=-1(完成)
+      - CaleTime = startTime + leaveCook
+    dao_calls: []
+    service_calls:
+      - getVicePickOutTime
+    notes:
+      - 这是排单流程的最后一个阶段
+      - IsOut=-1标记该产品排单完成

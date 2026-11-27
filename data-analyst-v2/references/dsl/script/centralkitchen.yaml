@@ -1,0 +1,100 @@
+file: app/subcmd/scripts/centralkitchen.go
+package: scripts
+description: 央厨相关脚本（分拣单生成、车辆点位任务、装车任务等）
+receiver_struct: SendOrder / SendReport
+
+structs:
+  - name: OldData
+    comment: 恢复数据用的旧数据结构
+    fields:
+      - { name: Code, type: int }
+      - { name: Message, type: string }
+      - name: Data
+        type: struct
+        fields:
+          - { name: PickingNumber, type: string }
+          - { name: CarId, type: int }
+          - { name: CarNo, type: string }
+          - { name: UpdateTime, type: string }
+          - { name: State, type: int }
+          - { name: MainNum, type: string }
+          - { name: CondimentNum, type: string }
+          - { name: FrameNum, type: int }
+          - { name: BlueboxNum, type: int }
+          - name: FrameList
+            type: "[]struct"
+            comment: 含 FrameId/FrameType/FrameName/FrameRows/FrameCols/FrameInfo(含CommodityList/ShelfList)
+
+functions:
+  - name: InitCentralkitchenTask
+    receiver: "*SendOrder"
+    params:
+      - { name: carId, type: int32 }
+      - { name: shiftNumber, type: int32 }
+    returns: void
+    comment: 央厨生成分拣单
+    env_guard: prd-sg / qa
+    logic:
+      - central_kitchen.CentralKitchen.MaintainPickingTaskPool(ctx)
+      - 若 ErrNoGoodsToPicking → 1 小时内只告警一次
+      - 其他错误 → Lark 告警
+
+  - name: InitCarPointTask
+    receiver: "*SendOrder"
+    returns: error
+    comment: 定时脚本生成点位任务（车辆补货任务路由）
+    steps:
+      - 获取央厨车列表
+      - 检查 GoogleRouteLogLock Redis 标记 → 触发 CarPointAssignmentBi
+      - 遍历每辆车：
+        - 获取点位列表，<= 1 个则跳过
+        - 获取车上货架和盒菜库存
+        - 满足 callbackTotal2 + callbackSku2 条件时：
+          - 获取上一个完成的装车单、可见任务
+          - 根据上一任务类型确定经纬度
+          - fenjian.Car.GetNextPoint 计算下一个点位
+          - 生成补货任务 CentralKitchenDriverAddCarPointTask
+          - 记录日志 CreateCentralKitchenTaskLog
+          - Lark 通知司机
+
+  - name: ReturnOldData
+    receiver: "*SendOrder"
+    returns: void
+    comment: 恢复数据（用硬编码 JSON 恢复车辆 2 的货架库存）
+
+  - name: CarNeedHelp
+    receiver: "*SendReport"
+    returns: error
+    comment: "废弃。调用 dao.FenJianCarDao.GetBiNeedHelpPointRoute"
+
+  - name: CallbackAutoDispose
+    receiver: "*SendOrder"
+    returns: error
+    comment: "回库任务完成后，自动完成销货任务"
+    logic:
+      - 查询 task_type=回库, state=default, transfer_state=2, finish_shelve < 2小时前
+      - 遍历调用 CentralKitchenCarExpireDispose
+
+  - name: FenJianSeasoningChangeShelf
+    receiver: "*SendReport"
+    returns: void
+    comment: 测试自动分配调料
+
+  - name: CreateCarAddBoxTask
+    receiver: "*SendOrder"
+    returns: error
+    comment: 生成车辆装车任务
+    steps:
+      - 获取央厨车列表
+      - 排除虚拟父车
+      - 无任务且车上无货架时：
+        - 虚拟车(RouteType=3, FatherId>0) → FenJianVirtualCarCreateAddBoxTask
+        - 普通车 → FenJianCarCreateAddBoxTask（检查是否需要装饮料）
+      - 每辆车处理后 sleep 1s
+
+  - name: QueryFatherCarDrink
+    receiver: "*SendOrder"
+    params:
+      - { name: fatherCarId, type: int32 }
+    returns: bool
+    comment: 查询父车是否需要装饮料（Redis 缓存 180s）

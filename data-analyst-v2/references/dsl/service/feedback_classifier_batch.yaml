@@ -1,0 +1,77 @@
+service_file: classifier_batch.go
+package: feedback
+description: 反馈批量分类器，从数据库读取未处理反馈，通过 LLM 批量分类，更新数据库并触发路由
+
+constants:
+  - name: DefaultBatchSize
+    value: 50
+    description: 每次 API 调用处理 50 条
+  - name: MaxRetries
+    value: 3
+    description: 失败批次最多重试 3 次
+
+structs:
+  - name: FeedbackBatchClassifier
+    fields:
+      - name: llmClassifier
+        type: "*feedbackComp.LLMClassifier"
+
+methods:
+
+  - name: NewFeedbackBatchClassifier
+    line: 25
+    receiver: "(constructor)"
+    params: []
+    returns: ["*FeedbackBatchClassifier"]
+    logic: >
+      构造函数。初始化 llmClassifier(feedbackComp.NewLLMClassifier())。
+    deps:
+      - feedbackComp.NewLLMClassifier
+
+  - name: ClassifyUnprocessed
+    line: 34
+    receiver: "*FeedbackBatchClassifier"
+    params: [ctx context.Context, maxItems int, startTime "*time.Time", endTime "*time.Time"]
+    returns: [error]
+    logic: >
+      分类指定日期范围内的未处理反馈。
+      startTime 默认昨日 00:00，endTime 默认今日 00:00。
+      1) ListUnprocessedByLLM 获取未处理反馈(最多 maxItems 条)。
+      2) 按 DefaultBatchSize(50) 分批调用 processBatch。
+      3) 批次间 sleep 100ms 限速。
+    deps:
+      - dao.FeedbackDao.ListUnprocessedByLLM
+      - self.processBatch
+
+  - name: processBatch
+    line: 95
+    receiver: "*FeedbackBatchClassifier"
+    params: [ctx context.Context, batch []*model.FeedbackItemFull]
+    returns: [successCount int, errorCount int]
+    logic: >
+      处理单个批次。
+      1) llmClassifier.ClassifyBatch 调用 LLM 批量分类。
+         失败→回退到 processBatchWithDefaultCategories。
+      2) 遍历结果，更新内存中的 PrimaryCategory/SecondaryCategory/Severity/Status。
+      3) BatchUpdateClassificationDirect 批量更新数据库。
+         DB 更新失败→全部计为错误。
+      4) FeedbackRouter.BatchRouteWithItems 批量路由(source=2=llm_classified)。
+    deps:
+      - self.llmClassifier.ClassifyBatch
+      - dao.FeedbackDao.BatchUpdateClassificationDirect
+      - feedbackComp.NewFeedbackRouter
+      - self.processBatchWithDefaultCategories
+      - constconfig.GetLLMModelVersion
+
+  - name: processBatchWithDefaultCategories
+    line: 242
+    receiver: "*FeedbackBatchClassifier"
+    params: [ctx context.Context, batch []*model.FeedbackItemFull]
+    returns: [successCount int, errorCount int]
+    logic: >
+      LLM 不可用时的回退处理。
+      反馈项在写入时已有默认分类(Others/Unknown/Medium/New)，
+      无需更新分类字段。但必须执行路由确保 Lark 跟踪不丢失。
+      调用 FeedbackRouter.BatchRouteWithItems(source=3=default_routed)。
+    deps:
+      - feedbackComp.NewFeedbackRouter

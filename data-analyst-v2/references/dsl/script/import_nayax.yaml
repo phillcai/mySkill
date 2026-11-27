@@ -1,0 +1,81 @@
+file: app/subcmd/scripts/import_nayax.go
+package: scripts
+description: Nayax 支付日志导入、退款单导入、报表补数据、点位扩展信息导入
+receiver_struct: ImportNayax
+
+constants:
+  PointMap:
+    "VM NUS": 14
+    "VM NTU": 13
+    "Grab Kitchen": 12
+    "Keppel Bay Tower": 2
+    "Mapletree Business City": 18
+
+functions:
+  - name: NewImportNayax
+    returns: "*ImportNayax"
+
+  - name: Command
+    receiver: "*ImportNayax"
+    returns: cli.Command
+    cli:
+      name: "ina name"
+      aliases: [in]
+      usage: "ina us"
+
+  - name: Flags
+    receiver: "*ImportNayax"
+    returns: "[]cli.Flag"
+
+  - name: Action
+    receiver: "*ImportNayax"
+    returns: cli.ActionFunc
+    logic: 调用 cmd.Complete()
+
+  - name: Complete
+    receiver: "*ImportNayax"
+    returns: error
+    logic: 调用 BatchUpdateNayaxPayLog
+
+  - name: BatchUpdateNayaxPayLog
+    receiver: "*ImportNayax"
+    params:
+      - { name: ctx, type: "*qms.Context" }
+    returns: error
+    comment: 批量查找订单号匹配 Nayax 支付日志
+    logic:
+      - 分页遍历 NayaxPayLog (id 172*100 ~ 179*100)
+      - 根据 payTime +-15s + payPrice + pointId 匹配订单
+      - 更新 order_no
+
+  - name: GetNayaxTime
+    params:
+      - { name: str, type: string }
+    returns: time.Time
+    comment: "解析 Nayax 时间格式 2023/2/10 14:28:12"
+
+  - name: AdminImportRefundOrderExcel
+    receiver: "*ImportNayax"
+    params:
+      - { name: ctx, type: "*qms.Context" }
+    returns: error
+    comment: 从 Excel 导入 Nayax 支付日志
+
+  - name: ComplementaryData
+    receiver: "*ImportNayax"
+    params:
+      - { name: lastDate, type: string }
+      - { name: pointId, type: int32 }
+    returns: error
+    comment: 补数据（生成日报表和商品报表）
+    logic:
+      - dao.ReportDao.CreateDatePointReport
+      - dao.ReportDao.CreateDateCommodityReport
+
+  - name: AdminImportPointExtExcel
+    receiver: "*ImportNayax"
+    params:
+      - { name: ctx, type: "*qms.Context" }
+    returns: error
+    comment: 从 Excel 导入点位扩展信息（location_leasing_cost, utility_cost, machine_depreciation_cost）
+    logic: 更新 point_ext 和 report_point_month_config 表

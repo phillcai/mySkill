@@ -1,0 +1,97 @@
+source_files:
+  - app/api/state/route.go (157 lines)
+  - app/api/state/service.go (135 lines)
+package: state
+proto_source: state.proto
+tags: State
+
+service_delegates:
+  - service: inline  # ApiStateLog 和 ApiAdReport 在 service.go 内直接实现
+    methods:
+      - ApiStateLog
+      - ApiAdReport
+      - ApiConfig
+  - service: device_service.Admin
+    methods:
+      - ApiEmailReport
+      - ApiEmailOrderRefund
+
+notes: |
+  混合模式：部分方法 service.go 内联实现，部分委托 device_service.Admin。
+  ApiStateLog: 解析 req.Items 批量写入 api_state_log 表（dao.GormDB().Create）。
+  ApiAdReport: 计算 MD5 key 后存入 Redis（cache.SetAdReportInfo）。
+  ApiConfig: 通过 dao.AdminDao.GetAdminConfigByKeys 查询配置。
+  ApiEmailReport/ApiEmailOrderRefund: 委托到 device_service.Admin。
+  错误处理：前4个路由用 ctx.Status + ctx.JSONPB，最后1个用 appHttp.Output。
+
+routes:
+  - path: /api/state/log
+    method: POST
+    handler: ApiStateLog
+    summary: 打点日志上报
+    description: "设备信息+事件日志批量写入 api_state_log 表"
+    request_type: proto.ApiStateLogReq
+    response_type: proto.ApiStateLogResp
+    bind: ShouldBindJSON
+    delegate: inline
+    notes: |
+      service 内联实现：解析 req.Items，逐条构建 model.ApiStateLog，批量 Create。
+      从 JWT token 提取 uid，从 header 提取 versionCode。
+
+  - path: /api/state/unsafe/log
+    method: POST
+    handler: ApiStateLog  # 复用同一 handler
+    summary: 打点日志上报(免鉴权)
+    request_type: proto.ApiStateLogReq
+    response_type: proto.ApiStateLogResp
+    bind: ShouldBindJSON
+    delegate: inline
+    notes: 与 /api/state/log 使用同一 handler，路径不同可能用于免鉴权场景
+
+  - path: /api/ad/report
+    method: POST
+    handler: ApiAdReport
+    summary: 点击上报
+    description: 广告点击上报
+    request_type: proto.ApiAdReportReq
+    response_type: proto.ApiAdReportResp
+    bind: ShouldBindJSON
+    delegate: inline
+    notes: |
+      service 内联实现：用 ip+appName+platform 生成 MD5 key，
+      将请求 JSON 存入 Redis（cache.SetAdReportInfo）。
+
+  - path: /api/email/track
+    method: POST
+    handler: ApiEmailReport
+    summary: 邮件track上报
+    description: 邮件track上报
+    request_type: proto.ApiEmailReportReq
+    response_type: proto.ApiEmailReportResp
+    bind: ShouldBindJSON
+    delegate: device_service.Admin.ApiEmailReport
+
+  - path: /api/config/get
+    method: POST
+    handler: ApiConfig
+    summary: 配置获取
+    description: 根据 keys 批量获取 admin_config 配置
+    request_type: proto.ApiConfigReq
+    response_type: proto.ApiConfigResp
+    bind: ShouldBindJSON
+    delegate: inline
+    notes: |
+      service 内联实现：req.Keys 为空直接返回空。
+      调用 dao.AdminDao.GetAdminConfigByKeys 查询，返回 map[key]value。
+
+  - path: /api/v1/order/refund/callback
+    method: GET
+    handler: ApiEmailOrderRefund
+    summary: 邮箱退款回调
+    description: email 邮箱订单退款回调
+    request_type: proto.ApiEmailOrderRefundReq
+    response_type: proto.ApiEmailOrderRefundResp
+    bind: ShouldBindQuery
+    delegate: device_service.Admin.ApiEmailOrderRefund
+
+route_count: 6

@@ -1,0 +1,31 @@
+# SLS 日志分析助手配置文件
+# 复制到 ~/.config/sls-analyst/config.yaml 后填入真实值
+#
+# cp config.example.yaml ~/.config/sls-analyst/config.yaml
+
+# SLS 服务地址
+endpoint: cn-shenzhen.log.aliyuncs.com
+
+# 默认查询目标
+default_project: your-project-name
+default_logstore: your-logstore-name
+
+# 默认查询参数
+default_minutes: 15
+default_limit: 100
+
+# 代理（海外区域需要，国内可删除此行）
+# https_proxy: http://127.0.0.1:7897
+
+# 阿里云凭据（此文件不在 git 仓库中，可安全存放）
+access_key_id: your-access-key-id
+access_key_secret: your-access-key-secret
+
+# Logstore 别名（可选，方便快速切换查询目标）
+# aliases:
+#   app:
+#     project: your-project-name
+#     logstore: your-app-logstore
+#   nginx:
+#     project: your-project-name
+#     logstore: your-nginx-logstore

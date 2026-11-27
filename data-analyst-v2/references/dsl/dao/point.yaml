@@ -1,0 +1,1486 @@
+# point.go DAO DSL — auto-generated from smart-cooker/app/internal/dao/point.go
+# receiver: *Point  |  var PointDao = Point{}
+
+methods:
+
+  - name: GetAllPointListByMonitorBig
+    line: 31
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.Point", error]
+    sql: |
+      SELECT a.* FROM point a LEFT JOIN point_ext b ON a.id = b.point_id
+      WHERE a.is_monitor = 1 AND b.point_size = 1
+    sql_type: SELECT
+    table: point, point_ext
+    conditions: [is_monitor=1, point_size=1]
+    notes: "获取所有监控中的大点位"
+
+  - name: SearchPointListByName
+    line: 41
+    receiver: "*Point"
+    params: [ctx context.Context, pointName string]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE point_name LIKE ? AND is_delete = 0"
+    sql_type: SELECT
+    table: point
+    conditions: ["point_name LIKE %name%", is_delete=0]
+    notes: "根据名称模糊搜索点位"
+
+  - name: SearchPointListByNameNew
+    line: 49
+    receiver: "*Point"
+    params: [ctx context.Context, pointName string, companyId int32]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE company_id = ? AND point_name LIKE ?"
+    sql_type: SELECT
+    table: point
+    conditions: [company_id, "point_name LIKE %name%"]
+    notes: ""
+
+  - name: GetPointListByInvestorId
+    line: 58
+    receiver: "*Point"
+    params: [ctx context.Context, investorId int32]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE investor_id = ?"
+    sql_type: SELECT
+    table: point
+    conditions: [investor_id]
+    notes: "获取投资商的点位列表"
+
+  - name: SearchPointListByAll
+    line: 67
+    receiver: "*Point"
+    params: [ctx context.Context, pointName string, companyId int32, pointIds []int32, "page, pageSize int32", isMonitor int32, openStatus []int32, needDevice bool]
+    returns: ["map[int32]*model.Point", int64, error]
+    sql: |
+      SELECT a.* FROM `point` a
+      [INNER JOIN ai_device b ON a.id = b.point_id]
+      WHERE a.company_id = ? AND a.is_delete = 0
+        [AND a.id = ? / a.point_name LIKE ?]
+        [AND a.id IN (?)]
+        [AND a.is_monitor = ?]
+        [AND a.open_status IN (?)]
+        [AND b.id > 0]
+      ORDER BY ... LIMIT ?,?
+    sql_type: SELECT
+    table: point, ai_device
+    conditions: [company_id, is_delete=0, "pointName (可选)", "pointIds (可选)", "isMonitor (可选)", "openStatus (可选)", "needDevice (可选)"]
+    notes: "查询商户所有的点位，支持多种过滤条件"
+
+  - name: SearchPointAndPointExtToIds
+    line: 110
+    receiver: "*Point"
+    params: [ctx context.Context, pointName string, companyId int32, pointStatus int32, pointType []int32, investorId []int32]
+    returns: ["[]int32"]
+    sql: |
+      SELECT * FROM point a INNER JOIN point_ext b ON a.id = b.point_id
+      WHERE a.company_id = ? AND a.is_delete = 0
+        [AND a.point_name LIKE ?] [AND a.status = ?] [AND b.point_type IN (?)] [AND a.investor_id IN (?)]
+    sql_type: SELECT
+    table: point, point_ext
+    conditions: [company_id, is_delete=0, "多个可选条件"]
+    notes: "查询点位ID列表"
+
+  - name: SearchPointListByIds
+    line: 136
+    receiver: "*Point"
+    params: [ctx context.Context, ids []int32]
+    returns: ["map[int32]*model.Point", error]
+    sql: "SELECT * FROM point WHERE id IN (?) AND is_delete = 0"
+    sql_type: SELECT
+    table: point
+    conditions: ["id IN (ids)", is_delete=0]
+    notes: "根据点位id批量查找，返回map"
+
+  - name: SearchPointListByPointIds
+    line: 152
+    receiver: "*Point"
+    params: [ctx context.Context, ids []int32]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE id IN (?) AND is_delete = 0"
+    sql_type: SELECT
+    table: point
+    conditions: ["id IN (ids)", is_delete=0]
+    notes: "根据点位id批量查找，返回slice"
+
+  - name: SearchPointSliceByIds
+    line: 162
+    receiver: "*Point"
+    params: [ctx context.Context, ids []int32]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE id IN (?) AND is_delete = 0"
+    sql_type: SELECT
+    table: point
+    conditions: ["id IN (ids)", is_delete=0]
+    notes: "同 SearchPointListByPointIds"
+
+  - name: SearchPointListAll
+    line: 174
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["map[int32]*model.Point", error]
+    sql: "SELECT * FROM point WHERE id > 0 AND is_delete = 0"
+    sql_type: SELECT
+    table: point
+    conditions: ["id > 0", is_delete=0]
+    notes: "查询所有点位"
+
+  - name: SearchAllPointListHasMenu
+    line: 187
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["map[int32]*model.Point", "[]int32", error]
+    sql: "SELECT * FROM point WHERE id > 0 AND is_delete = 0 AND menu_id > 0"
+    sql_type: SELECT
+    table: point
+    conditions: ["id > 0", is_delete=0, "menu_id > 0"]
+    notes: "查询所有有菜单的点位"
+
+  - name: GetMenuPointListByIds
+    line: 201
+    receiver: "*Point"
+    params: [ctx context.Context, menuIds []int32]
+    returns: ["map[int32][]*proto.MenuPoint", error]
+    sql: |
+      -- 第一次：直接绑定
+      SELECT * FROM point WHERE menu_id IN (?) AND is_delete = 0
+      -- 第二次：外卖绑定
+      SELECT p.id, p.point_name, pt.menu_id FROM point p INNER JOIN point_takeaway pt ON p.id = pt.point_id WHERE pt.menu_id IN (?) AND p.is_delete = 0
+    sql_type: SELECT
+    table: point, point_takeaway
+    conditions: ["menu_id IN (menuIds)", is_delete=0]
+    notes: "获取菜单绑定的点位列表（含外卖绑定）"
+
+  - name: GetPointTemperatureAlarmList
+    line: 231
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]*model.PointTemperatureAlarm", error]
+    sql: "SELECT * FROM point_temperature_alarm WHERE 1=1 [AND point_id IN (?)]"
+    sql_type: SELECT
+    table: point_temperature_alarm
+    conditions: ["point_id IN (pointIds) (可选)"]
+    notes: "点位温度预警"
+
+  - name: SavePointTemperatureAlarm
+    line: 248
+    receiver: "*Point"
+    params: [ctx context.Context, "param *model.PointTemperatureAlarm"]
+    returns: [error]
+    sql: |
+      INSERT INTO point_temperature_alarm ...
+      UPDATE point SET alarm_email = ? WHERE id = ?
+    sql_type: INSERT/UPDATE
+    table: point_temperature_alarm, point
+    conditions: []
+    notes: "点位温度预警保存，并更新point的alarm_email"
+
+  - name: UpdatePointTemperatureAlarm
+    line: 260
+    receiver: "*Point"
+    params: [ctx context.Context, id int32, pointId int32, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql: |
+      UPDATE point_temperature_alarm SET ... WHERE id = ?
+      UPDATE point SET alarm_email = ? WHERE id = ?
+    sql_type: UPDATE
+    table: point_temperature_alarm, point
+    conditions: [id, pointId]
+    notes: ""
+
+  - name: SearchPointListByFatherId
+    line: 272
+    receiver: "*Point"
+    params: [ctx context.Context, fatherId int32]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE father_id = ?"
+    sql_type: SELECT
+    table: point
+    conditions: [father_id]
+    notes: "根据father_id查询子点位"
+
+  - name: SearchAllChildPointList
+    line: 281
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE father_id > 0"
+    sql_type: SELECT
+    table: point
+    conditions: ["father_id > 0"]
+    notes: "查询所有的子点位"
+
+  - name: UpdatePointFatherId
+    line: 291
+    receiver: "*Point"
+    params: [ctx context.Context, mergeType int32, pointId int32, "childPointList []*model.ChildPointIdsItemReq"]
+    returns: ["[]int32", error]
+    sql: |
+      SELECT * FROM point WHERE father_id = ?
+      UPDATE point SET father_id = 0 WHERE id IN (?)
+      UPDATE point_ext SET order_pre = '' WHERE point_id IN (?)
+      UPDATE point SET father_id = ? WHERE id = ?
+      UPDATE point_ext SET order_pre = ? WHERE point_id = ?
+    sql_type: UPDATE
+    table: point, point_ext
+    conditions: [father_id, point_id]
+    notes: "修改点位合并类型 1普通点位 2聚合点位"
+
+  - name: UpdatePointTemperatureAlarmByPid
+    line: 348
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE point_temperature_alarm SET ... WHERE point_id = ?"
+    sql_type: UPDATE
+    table: point_temperature_alarm
+    conditions: [point_id]
+    notes: ""
+
+  - name: GetPointTemperatureAlarm
+    line: 357
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["*model.PointTemperatureAlarm", error]
+    sql: "SELECT * FROM point_temperature_alarm WHERE point_id = ?"
+    sql_type: SELECT
+    table: point_temperature_alarm
+    conditions: [point_id]
+    notes: "获取点位温度预警"
+
+  - name: SearchPointAlarmList
+    line: 377
+    receiver: "*Point"
+    params: [ctx context.Context, companyId int32, pointIds []int32, "page, pageSize, status, alarmType int32"]
+    returns: ["[]*model.PointAlarm", int64, error]
+    sql: |
+      SELECT * FROM point_alarm WHERE 1=1
+        [AND company_id = ?] [AND point_id IN (?)] [AND status = ?] [AND alarm_type = ?]
+      ORDER BY id DESC LIMIT ?,?
+    sql_type: SELECT
+    table: point_alarm
+    conditions: ["company_id (可选)", "point_id IN (可选)", "status (可选)", "alarm_type (可选)"]
+    notes: "获取点位告警记录列表，带分页"
+
+  - name: GetPointAlarmInfo
+    line: 405
+    receiver: "*Point"
+    params: [ctx context.Context, alarmId int32]
+    returns: ["*model.PointAlarm", error]
+    sql: "SELECT * FROM point_alarm WHERE id = ?"
+    sql_type: SELECT
+    table: point_alarm
+    conditions: [id]
+    notes: ""
+
+  - name: GetPointAlarmNoFinishList
+    line: 414
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, alarmType int32]
+    returns: ["[]*model.PointAlarm", error]
+    sql: "SELECT * FROM point_alarm WHERE point_id = ? AND alarm_type = ? AND status != ?"
+    sql_type: SELECT
+    table: point_alarm
+    conditions: [point_id, alarm_type, "status != PointAlarmStatusFinish"]
+    notes: "获取点位未完成预警"
+
+  - name: UpdatePointAlarmInfo
+    line: 423
+    receiver: "*Point"
+    params: [ctx context.Context, alarmId int32, "updateMap map[string]interface{}", "operationLog *model.PointAlarmOperation"]
+    returns: [error]
+    sql: |
+      UPDATE point_alarm SET ... WHERE id = ?
+      INSERT INTO point_alarm_operation ...
+    sql_type: UPDATE/INSERT
+    table: point_alarm, point_alarm_operation
+    conditions: [id = alarmId]
+    notes: "事务：修改点位物料告警+写操作记录"
+
+  - name: SearchPointAlarmOperationList
+    line: 443
+    receiver: "*Point"
+    params: [ctx context.Context, alarmId int32]
+    returns: ["[]*model.PointAlarmOperation", error]
+    sql: "SELECT * FROM point_alarm_operation WHERE alarm_id = ? ORDER BY id ASC"
+    sql_type: SELECT
+    table: point_alarm_operation
+    conditions: [alarm_id]
+    notes: ""
+
+  - name: SavePointSupplementBagInfo
+    line: 452
+    receiver: "*Point"
+    params: [ctx context.Context, "device *model.AiDevice"]
+    returns: [error]
+    sql: "INSERT INTO point_alarm (point_id, device_id, ..., alarm_type=PointAlarmTypePack, status=PointAlarmStatusFinish)"
+    sql_type: INSERT
+    table: point_alarm
+    conditions: []
+    notes: "新增点位补充购物袋的记录"
+
+  - name: SavePointAlarmInfoNew
+    line: 471
+    receiver: "*Point"
+    params: [ctx context.Context, "device *model.AiDevice", alarmType int32, value string]
+    returns: [bool, int32]
+    sql: "INSERT INTO point_alarm ..."
+    sql_type: INSERT
+    table: point_alarm
+    conditions: []
+    notes: "新增物料预警，返回是否需要停业；含打包袋数量调整逻辑"
+
+  - name: SavePointAlarmInfo
+    line: 525
+    receiver: "*Point"
+    params: [ctx context.Context, "deviceId, alarmType int32", value string]
+    returns: [error, int32]
+    sql: |
+      SELECT * FROM point_alarm WHERE device_id = ? AND alarm_type = ? ORDER BY id DESC
+      SELECT * FROM ai_device WHERE id = ?
+      INSERT INTO point_alarm ...
+    sql_type: SELECT/INSERT
+    table: point_alarm, ai_device
+    conditions: [device_id, alarm_type]
+    notes: "新增点位物料告警，检查1小时内是否有未完成的"
+
+  - name: ResetAgainGetPackageNum
+    line: 575
+    receiver: "*Point"
+    params: [ctx context.Context, "device *model.AiDevice"]
+    returns: [error]
+    sql: "UPDATE inventory_device_package SET lock_amount = ?, update_time = NOW() WHERE id = ?"
+    sql_type: UPDATE
+    table: inventory_device_package
+    conditions: [id]
+    notes: "复位重新计算点位打包袋"
+
+  - name: GetPointAlarmContent
+    line: 591
+    receiver: "*Point"
+    params: [alarmType int32, alarmValue string]
+    returns: [string]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "纯Go逻辑，无SQL"
+
+  - name: GetDeviceAlarmInfo
+    line: 601
+    receiver: "*Point"
+    params: [ctx context.Context, "deviceId, alarmType int32"]
+    returns: ["*model.PointAlarm", error]
+    sql: "SELECT * FROM point_alarm WHERE device_id = ? AND alarm_type = ? ORDER BY id DESC"
+    sql_type: SELECT
+    table: point_alarm
+    conditions: [device_id, alarm_type]
+    notes: ""
+
+  - name: UpdateDeviceAlarmInfo
+    line: 610
+    receiver: "*Point"
+    params: [ctx context.Context, "deviceId, alarmType int32", "updateMap map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE point_alarm SET ... WHERE device_id = ? AND alarm_type = ?"
+    sql_type: UPDATE
+    table: point_alarm
+    conditions: [device_id, alarm_type]
+    notes: ""
+
+  - name: SearchDeviceAlarmInfo
+    line: 617
+    receiver: "*Point"
+    params: [ctx context.Context, "deviceId, alarmType, status int32", alarmContent string]
+    returns: ["*model.PointAlarm", error]
+    sql: "SELECT * FROM point_alarm WHERE device_id = ? AND alarm_type = ? [AND status = ?] [AND alarm_content = ?] ORDER BY id DESC"
+    sql_type: SELECT
+    table: point_alarm
+    conditions: [device_id, alarm_type, "status (可选)", "alarm_content (可选)"]
+    notes: ""
+
+  - name: GetPointTakeAwayInfoByStore
+    line: 632
+    receiver: "*Point"
+    params: [ctx context.Context, storeId string]
+    returns: ["*model.PointTakeaway", error]
+    sql: "SELECT * FROM point_takeaway WHERE store_id = ?"
+    sql_type: SELECT
+    table: point_takeaway
+    conditions: [store_id]
+    notes: ""
+
+  - name: DeletePointAlarmByDeviceIds
+    line: 641
+    receiver: "*Point"
+    params: [ctx context.Context, deviceIds []int32]
+    returns: [error]
+    sql: "DELETE FROM point_alarm WHERE device_id IN (?)"
+    sql_type: DELETE
+    table: point_alarm
+    conditions: ["device_id IN (deviceIds)"]
+    notes: ""
+
+  - name: SavePointOrderModeLog
+    line: 652
+    receiver: "*Point"
+    params: [ctx context.Context, "param *model.PointOrderModeLog"]
+    returns: [error]
+    sql: "INSERT INTO point_order_mode_log ..."
+    sql_type: INSERT
+    table: point_order_mode_log
+    conditions: []
+    notes: ""
+
+  - name: UpdatePointOrderMode
+    line: 660
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "pointUpdateMap map[string]interface{}", "orderModeLog *model.PointOrderModeLog"]
+    returns: [error]
+    sql: |
+      UPDATE point SET ... WHERE id = ?
+      INSERT INTO point_order_mode_log ...
+    sql_type: UPDATE/INSERT
+    table: point, point_order_mode_log
+    conditions: [id = pointId]
+    notes: "事务：修改下单模式+写日志"
+
+  - name: SearchPointCommodityInventoryAlarm
+    line: 680
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.PointCommodityInventoryAlarm", error]
+    sql: "SELECT * FROM point_commodity_inventory_alarm WHERE point_id = ? AND commodity_id > 0"
+    sql_type: SELECT
+    table: point_commodity_inventory_alarm
+    conditions: [point_id, "commodity_id > 0"]
+    notes: ""
+
+  - name: SavePointImage
+    line: 689
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, pointImage []string, pointCert []string]
+    returns: [error]
+    sql: |
+      DELETE FROM point_image WHERE point_id = ? AND image_type IN (?)
+      INSERT INTO point_image ...
+    sql_type: DELETE/INSERT
+    table: point_image
+    conditions: [point_id, "image_type IN (default, cert)"]
+    notes: "事务：保存点位图片"
+
+  - name: BatchGetPointImageMap
+    line: 729
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32][]string", error]
+    sql: "SELECT * FROM point_image WHERE point_id IN (?) AND image_type = ?"
+    sql_type: SELECT
+    table: point_image
+    conditions: ["point_id IN (pointIds)", "image_type = PointImageTypeDefault"]
+    notes: ""
+
+  - name: GetPointImageMap
+    line: 745
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["map[int32][]string", error]
+    sql: "SELECT * FROM point_image WHERE point_id = ? AND image_type IN (?)"
+    sql_type: SELECT
+    table: point_image
+    conditions: [point_id, "image_type IN (Default, Cert, TakeFood, TakeTableware)"]
+    notes: ""
+
+  - name: GetPointImageByImageType
+    line: 761
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, imageType int32]
+    returns: [string]
+    sql: "SELECT * FROM point_image WHERE point_id = ? AND image_type = ? ORDER BY id DESC"
+    sql_type: SELECT
+    table: point_image
+    conditions: [point_id, image_type]
+    notes: ""
+
+  - name: SavePointRestockRoadmap
+    line: 770
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, imageUrls []string]
+    returns: [error]
+    sql: |
+      DELETE FROM point_image WHERE point_id = ? AND image_type = ?
+      INSERT INTO point_image ...
+    sql_type: DELETE/INSERT
+    table: point_image
+    conditions: [point_id, "image_type = PointImageTypeRestockRoadmap"]
+    notes: "事务：保存补货路线图"
+
+  - name: GetPointRestockRoadmap
+    line: 803
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]string", error]
+    sql: "SELECT * FROM point_image WHERE point_id = ? AND image_type = ? ORDER BY id ASC"
+    sql_type: SELECT
+    table: point_image
+    conditions: [point_id, "image_type = PointImageTypeRestockRoadmap"]
+    notes: ""
+
+  - name: SavePointImageQr
+    line: 816
+    receiver: "*Point"
+    params: [ctx context.Context, "param *model.PointImageQr"]
+    returns: [error]
+    sql: "INSERT INTO point_image_qr ..."
+    sql_type: INSERT
+    table: point_image_qr
+    conditions: []
+    notes: ""
+
+  - name: UpdatePointImageQr
+    line: 824
+    receiver: "*Point"
+    params: [ctx context.Context, id int32, "paramMap map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE point_image_qr SET ... WHERE id = ?"
+    sql_type: UPDATE
+    table: point_image_qr
+    conditions: [id]
+    notes: ""
+
+  - name: DeletePointImageQr
+    line: 832
+    receiver: "*Point"
+    params: [ctx context.Context, id int32]
+    returns: [error]
+    sql: "DELETE FROM point_image_qr WHERE id = ?"
+    sql_type: DELETE
+    table: point_image_qr
+    conditions: [id]
+    notes: ""
+
+  - name: SearchPointImageQrExist
+    line: 840
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, name string]
+    returns: ["*model.PointImageQr", error]
+    sql: "SELECT * FROM point_image_qr WHERE point_id = ? AND name = ?"
+    sql_type: SELECT
+    table: point_image_qr
+    conditions: [point_id, name]
+    notes: ""
+
+  - name: SearchPointImageQrList
+    line: 849
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "page, pageSize, status int32"]
+    returns: ["[]*model.PointImageQr", int64, error]
+    sql: "SELECT * FROM point_image_qr WHERE point_id = ? [AND status = ?] ORDER BY id DESC LIMIT ?,?"
+    sql_type: SELECT
+    table: point_image_qr
+    conditions: [point_id, "status (可选)"]
+    notes: "带分页"
+
+  - name: SearchIntelligentOrderingConfigInfo
+    line: 866
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["*model.PointIntelligentOrderingConfig", error]
+    sql: "SELECT * FROM point_intelligent_ordering_config WHERE point_id = ?"
+    sql_type: SELECT
+    table: point_intelligent_ordering_config
+    conditions: [point_id]
+    notes: ""
+
+  - name: SearchIntelligentOrderingConfigList
+    line: 874
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.PointIntelligentOrderingConfig", error]
+    sql: "SELECT * FROM point_intelligent_ordering_config WHERE week_order_times != '' ORDER BY point_id ASC LIMIT 1000"
+    sql_type: SELECT
+    table: point_intelligent_ordering_config
+    conditions: ["week_order_times != ''"]
+    notes: ""
+
+  - name: SearchIntelligentOrderingConfigSettingInfo
+    line: 882
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, orderingDay int32]
+    returns: ["*model.PointIntelligentOrderingConfigSetting", error]
+    sql: "SELECT * FROM point_intelligent_ordering_config_setting WHERE point_id = ? AND ordering_day = ?"
+    sql_type: SELECT
+    table: point_intelligent_ordering_config_setting
+    conditions: [point_id, ordering_day]
+    notes: ""
+
+  - name: SavePointBookedTime
+    line: 890
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "data *proto.AdminPointBookedTimeSaveReqData"]
+    returns: [error]
+    sql: |
+      DELETE FROM point_booked_time_conf WHERE point_id = ? AND week_day = ?
+      INSERT INTO point_booked_time_conf ...
+    sql_type: DELETE/INSERT
+    table: point_booked_time_conf
+    conditions: [point_id, week_day]
+    notes: ""
+
+  - name: SearchPointBookedTime
+    line: 911
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.PointBookedTimeConf", error]
+    sql: "SELECT * FROM point_booked_time_conf WHERE point_id = ? ORDER BY WEEKDAY(week_day) ASC"
+    sql_type: SELECT
+    table: point_booked_time_conf
+    conditions: [point_id]
+    notes: ""
+
+  - name: SearchPointBookedTimeByWeekDay
+    line: 919
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, weekDay string]
+    returns: ["*model.PointBookedTimeConf", error]
+    sql: "SELECT * FROM point_booked_time_conf WHERE point_id = ? AND week_day = ?"
+    sql_type: SELECT
+    table: point_booked_time_conf
+    conditions: [point_id, week_day]
+    notes: "带Redis缓存"
+
+  - name: GetPointAdyenInfo
+    line: 944
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, merchantId string]
+    returns: ["*model.PointAdyenStore", error]
+    sql: "SELECT * FROM point_adyen_store WHERE point_id = ? AND merchant_id = ?"
+    sql_type: SELECT
+    table: point_adyen_store
+    conditions: [point_id, merchant_id]
+    notes: "带Redis缓存"
+
+  - name: GetPointIsFengchao
+    line: 967
+    receiver: "*Point"
+    params: ["pointInfo *model.Point", "deviceInfo *model.AiDevice"]
+    returns: [int32]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "纯Go逻辑，判断是否丰巢柜。0=老版本 1=丰巢 2=扫码取调料柜 3=Xmini"
+
+  - name: GetDeviceModel
+    line: 992
+    receiver: "*Point"
+    params: ["deviceInfo *model.AiDevice"]
+    returns: [int32]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "纯Go逻辑，查询设备类型"
+
+  - name: GetPointInfoById
+    line: 1024
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["*model.Point", error]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "代理调用 AdminDao.SearchPointInfoById"
+
+  - name: GetPointInfoByDeviceId
+    line: 1039
+    receiver: "*Point"
+    params: [ctx context.Context, deviceId int32]
+    returns: ["*model.Point", error]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "先查DeviceDao获取pointId，再调GetPointInfoById"
+
+  - name: SearchPointByName
+    line: 1047
+    receiver: "*Point"
+    params: [ctx context.Context, pointName string]
+    returns: ["*model.Point", error]
+    sql: "SELECT * FROM point WHERE point_name = ? AND is_delete = 0"
+    sql_type: SELECT
+    table: point
+    conditions: [point_name, is_delete=0]
+    notes: "精确匹配名称"
+
+  - name: SavePointSpiceCabinetStatus
+    line: 1056
+    receiver: "*Point"
+    params: [ctx context.Context, "pointId, spiceCabinetStatus int32"]
+    returns: [error]
+    sql: "UPDATE point SET spice_cabinet_status = ? WHERE id = ?"
+    sql_type: UPDATE
+    table: point
+    conditions: [id = pointId]
+    notes: ""
+
+  - name: GetPointExtInfo
+    line: 1065
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["*model.PointExt", error]
+    sql: "SELECT * FROM point_ext WHERE point_id = ?"
+    sql_type: SELECT
+    table: point_ext
+    conditions: [point_id]
+    notes: ""
+
+  - name: GetEsgPointList
+    line: 1074
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point_ext WHERE is_esg = 1"
+    sql_type: SELECT
+    table: point_ext
+    conditions: [is_esg=1]
+    notes: "获取ESG点位列表，再关联 point 表"
+
+  - name: CreatePointExtInfo
+    line: 1096
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: [error]
+    sql: "INSERT INTO point_ext (point_id, create_time, update_time, logistic_cost=50, fiexed_cost=4300)"
+    sql_type: INSERT
+    table: point_ext
+    conditions: []
+    notes: ""
+
+  - name: GetPointExtMapInfo
+    line: 1115
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]*model.PointExt", error]
+    sql: "SELECT * FROM point_ext WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: point_ext
+    conditions: ["point_id IN (pointIds)"]
+    notes: ""
+
+  - name: GetPointIdsByPointType
+    line: 1131
+    receiver: "*Point"
+    params: [ctx context.Context, pointType int32, pointIds []int32]
+    returns: ["[]int32", error]
+    sql: "SELECT point_id FROM point_ext WHERE point_type = ? [AND point_id IN (?)]"
+    sql_type: SELECT
+    table: point_ext
+    conditions: [point_type, "point_id IN (可选)"]
+    notes: "Pluck point_id"
+
+  - name: savePointExt
+    line: 1144
+    receiver: "*Point"
+    params: [ctx context.Context, "tx *gorm.DB", "info *model.PointExt"]
+    returns: [error]
+    sql: |
+      -- 不存在则 INSERT
+      INSERT INTO point_ext ...
+      -- 存在则 UPDATE
+      UPDATE point_ext SET open_date=?, operating_cost=?, ... WHERE point_id = ?
+    sql_type: INSERT/UPDATE
+    table: point_ext
+    conditions: [point_id]
+    notes: "私有方法，在事务中使用"
+
+  - name: UpdatePointSize
+    line: 1188
+    receiver: "*Point"
+    params: [ctx context.Context, "pointId, pointSize, holidayStatus, day7AvgDishCnt int32"]
+    returns: [error]
+    sql: |
+      UPDATE point_ext SET point_size=?, holiday_status=?, day7_avg_dish_cnt=?, update_time=NOW() WHERE point_id=?
+      -- 如果从休假→非休假:
+      UPDATE point SET is_monitor=1, update_time=NOW() WHERE id=? AND is_monitor=0
+    sql_type: UPDATE/INSERT
+    table: point_ext, point
+    conditions: [point_id]
+    notes: "更新点位规模，含休假状态切换逻辑"
+
+  - name: SavePointExtInfo
+    line: 1231
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "params map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE point_ext SET ..., update_time=NOW() WHERE point_id = ?"
+    sql_type: UPDATE
+    table: point_ext
+    conditions: [point_id]
+    notes: "更新点位扩展信息，带操作日志"
+
+  - name: CheckPointExtIsHolidayStop
+    line: 1272
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: [int32]
+    sql: "SELECT * FROM point_handle_log WHERE status = 1 AND handle_type = 3 AND point_id = ?"
+    sql_type: SELECT
+    table: point_handle_log
+    conditions: [status=1, handle_type=3, point_id]
+    notes: "检查点位是否停业，带Redis缓存(300s)"
+
+  - name: UpdatePointExtAndConfig
+    line: 1302
+    receiver: "*Point"
+    params: [ctx context.Context, "info *model.PointExt"]
+    returns: [error]
+    sql: |
+      -- 事务内
+      -- 1. savePointExt
+      -- 2. UPDATE report_point_month_config SET ... WHERE point_id=? AND month=? AND investor_id=?
+    sql_type: UPDATE
+    table: point_ext, report_point_month_config
+    conditions: [point_id, month, investor_id]
+    notes: "事务：更新点位扩展+月报配置"
+
+  - name: GetPointExtList
+    line: 1349
+    receiver: "*Point"
+    params: [ctx context.Context, pointId []int32]
+    returns: ["map[int32]*model.PointExt", error]
+    sql: "SELECT * FROM point_ext WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: point_ext
+    conditions: ["point_id IN (pointId)"]
+    notes: ""
+
+  - name: GetAllPointExtMap
+    line: 1366
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["map[int32]*model.PointExt", error]
+    sql: "SELECT * FROM point_ext"
+    sql_type: SELECT
+    table: point_ext
+    conditions: []
+    notes: "获取所有点位扩展信息"
+
+  - name: GetAllPoint
+    line: 1380
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point"
+    sql_type: SELECT
+    table: point
+    conditions: []
+    notes: ""
+
+  - name: DeletePoint
+    line: 1389
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: [error]
+    sql: "UPDATE point SET is_delete = 1, update_time = NOW() WHERE id = ?"
+    sql_type: UPDATE
+    table: point
+    conditions: [id = pointId]
+    notes: "软删除点位"
+
+  - name: DeletePointPhysical
+    line: 1405
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: [error]
+    sql: "DELETE FROM point WHERE id = ? AND is_show = 0"
+    sql_type: DELETE
+    table: point
+    conditions: [id, is_show=0]
+    notes: "物理删除点位"
+
+  - name: GetInvestorPointByCompany
+    line: 1417
+    receiver: "*Point"
+    params: [ctx context.Context, companyId int32, investorType int32]
+    returns: ["[]*model.Point", error]
+    sql: |
+      SELECT p.* FROM point p LEFT JOIN admin_user_investor a ON p.investor_id = a.id
+      WHERE p.company_id = ? [AND a.investor_type = ? / (a.investor_type = ? OR p.investor_id = 0)]
+      ORDER BY p.id ASC
+    sql_type: SELECT
+    table: point, admin_user_investor
+    conditions: [company_id, "investor_type (可选)"]
+    notes: "查询外部/内部投资商点位"
+
+  - name: GetInvestorPointByPointId
+    line: 1433
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32, investorType int32]
+    returns: [int32]
+    sql: |
+      SELECT p.* FROM point p LEFT JOIN admin_user_investor a ON p.investor_id = a.id
+      WHERE p.id IN (?) [AND a.investor_type = ? / ...]
+      ORDER BY p.id ASC
+    sql_type: SELECT
+    table: point, admin_user_investor
+    conditions: ["p.id IN (pointIds)", "investorType (可选)"]
+    notes: "返回符合条件的点位数量"
+
+  - name: GetPointSizeByPointIds
+    line: 1455
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32]
+    returns: [int32, int32, int32]
+    sql: "SELECT * FROM point_ext WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: point_ext
+    conditions: ["point_id IN (pointIds)"]
+    notes: "返回大/中/小点位数量"
+
+  - name: GetInvestorPointSizeByPointIds
+    line: 1480
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32]
+    returns: [int32, int32, int32]
+    sql: |
+      SELECT px.* FROM point p
+      LEFT JOIN admin_user_investor a ON p.investor_id = a.id
+      LEFT JOIN point_ext px ON px.point_id = p.id
+      WHERE px.point_id IN (?) AND a.investor_type = 1
+    sql_type: SELECT
+    table: point, admin_user_investor, point_ext
+    conditions: ["px.point_id IN (pointIds)", "a.investor_type = 1"]
+    notes: "外部投资商的大/中/小点位数量"
+
+  - name: SearchCompanyAlertTimeByWeekDay
+    line: 1508
+    receiver: "*Point"
+    params: [ctx context.Context, companyId int32, weekDay string, alertType int32]
+    returns: ["*model.CompanyAlertTimeConf", error]
+    sql: "SELECT * FROM company_alert_time_conf WHERE company_id = ? AND week_day = ? AND alert_type = ?"
+    sql_type: SELECT
+    table: company_alert_time_conf
+    conditions: [company_id, week_day, alert_type]
+    notes: "带Redis缓存(300s)"
+
+  - name: GetCurrentAlertList
+    line: 1530
+    receiver: "*Point"
+    params: ["ctx *qms.Context", "companyId, alertType int32"]
+    returns: ["[]string", "[]string", "[]string", error]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "获取值班/备用/上级电话列表，通过SearchCompanyAlertTimeByWeekDay代理"
+
+  - name: GetCurrentAlertListEmail
+    line: 1562
+    receiver: "*Point"
+    params: ["ctx *qms.Context", "companyId, alertType int32"]
+    returns: ["[]string", "[]string", "[]string", error]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "同上，返回邮箱"
+
+  - name: SaveCompanyAlertTime
+    line: 1600
+    receiver: "*Point"
+    params: [ctx context.Context, "companyId, alertType int32", weekDay string, "alertTimes []*proto.AdminPointAlertTimeData"]
+    returns: [error]
+    sql: |
+      DELETE FROM company_alert_time_conf WHERE company_id = ? AND week_day = ? AND alert_type = ?
+      INSERT INTO company_alert_time_conf ...
+    sql_type: DELETE/INSERT
+    table: company_alert_time_conf
+    conditions: [company_id, week_day, alert_type]
+    notes: "事务"
+
+  - name: SearchCompanyAlertTime
+    line: 1626
+    receiver: "*Point"
+    params: [ctx context.Context, companyId int32]
+    returns: ["[]*model.CompanyAlertTimeConf", error]
+    sql: "SELECT * FROM company_alert_time_conf WHERE company_id = ?"
+    sql_type: SELECT
+    table: company_alert_time_conf
+    conditions: [company_id]
+    notes: ""
+
+  - name: BatchGetPointHandleLog
+    line: 1638
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32, status int32]
+    returns: ["map[int32]*model.PointHandleLog", error]
+    sql: "SELECT * FROM point_handle_log WHERE point_id IN (?) AND status = ? ORDER BY id DESC"
+    sql_type: SELECT
+    table: point_handle_log
+    conditions: ["point_id IN (pointIds)", status]
+    notes: ""
+
+  - name: GetUnFinishPointHandleLog
+    line: 1654
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.PointHandleLog", error]
+    sql: "SELECT * FROM point_handle_log WHERE status = 1 AND create_time >= ? AND create_time < ?"
+    sql_type: SELECT
+    table: point_handle_log
+    conditions: [status=1, "create_time范围(365天前到2分钟前)"]
+    notes: ""
+
+  - name: GetLastPointHandleLog
+    line: 1667
+    receiver: "*Point"
+    params: [ctx context.Context, "pointId, status, handleType int32"]
+    returns: ["*model.PointHandleLog", error]
+    sql: "SELECT * FROM point_handle_log WHERE point_id = ? [AND status = ?] [AND handle_type = ?] ORDER BY id DESC"
+    sql_type: SELECT
+    table: point_handle_log
+    conditions: [point_id, "status (可选)", "handleType (可选)"]
+    notes: ""
+
+  - name: GetPointHandleLogList
+    line: 1685
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32, "handleType, status int32", businessIds []string]
+    returns: ["map[int32][]*model.PointHandleLog", error]
+    sql: "SELECT * FROM point_handle_log WHERE point_id IN (?) [AND handle_type = ?] [AND status = ?] [AND business_id IN (?)] ORDER BY id DESC"
+    sql_type: SELECT
+    table: point_handle_log
+    conditions: ["point_id IN (pointIds)", "handleType (可选)", "status (可选)", "businessIds (可选)"]
+    notes: ""
+
+  - name: GetPointHandleCloseTime
+    line: 1708
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: [time.Time, int32, error]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "获取点位关店时间，通过GetLastPointHandleLog代理，带Redis缓存(24h)"
+
+  - name: CreatePointHandleLog
+    line: 1731
+    receiver: "*Point"
+    params: [ctx context.Context, "info *model.PointHandleLog"]
+    returns: [error]
+    sql: "INSERT INTO point_handle_log ..."
+    sql_type: INSERT
+    table: point_handle_log
+    conditions: []
+    notes: ""
+
+  - name: UpdatePointHandleLog
+    line: 1741
+    receiver: "*Point"
+    params: [ctx context.Context, id int32, "updateMap map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE point_handle_log SET ..., update_time = NOW() WHERE id = ?"
+    sql_type: UPDATE
+    table: point_handle_log
+    conditions: [id]
+    notes: ""
+
+  - name: GetPointHandleLog
+    line: 1750
+    receiver: "*Point"
+    params: [ctx context.Context, id int32]
+    returns: ["*model.PointHandleLog", error]
+    sql: "SELECT * FROM point_handle_log WHERE id = ?"
+    sql_type: SELECT
+    table: point_handle_log
+    conditions: [id]
+    notes: ""
+
+  - name: GetOtherPointList
+    line: 1759
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE id NOT IN (?) AND is_monitor = 1"
+    sql_type: SELECT
+    table: point
+    conditions: ["id NOT IN (pointIds)", is_monitor=1]
+    notes: ""
+
+  - name: UpdatePointLocation
+    line: 1768
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "longitude, latitude float64"]
+    returns: [error]
+    sql: "UPDATE point SET longitude = ?, latitude = ? WHERE id = ?"
+    sql_type: UPDATE
+    table: point
+    conditions: [id = pointId]
+    notes: ""
+
+  - name: UpdatePointInfoById
+    line: 1780
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "updateMap map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE point SET ... WHERE id = ?"
+    sql_type: UPDATE
+    table: point
+    conditions: [id = pointId]
+    notes: ""
+
+  - name: GetPointListByOpenStatus
+    line: 1791
+    receiver: "*Point"
+    params: [ctx context.Context, openStatus int32]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE open_status = ?"
+    sql_type: SELECT
+    table: point
+    conditions: [open_status]
+    notes: ""
+
+  - name: GetPointListByOpenStatusAndMonitor
+    line: 1800
+    receiver: "*Point"
+    params: [ctx context.Context, isMonitor int32, openStatus []int32]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE [is_monitor = ?] [AND open_status IN (?)]"
+    sql_type: SELECT
+    table: point
+    conditions: ["isMonitor (可选)", "openStatus (可选)"]
+    notes: ""
+
+  - name: UpdatePointPassportTallyman
+    line: 1816
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, tallymanIds []int32]
+    returns: [error]
+    sql: |
+      SELECT * FROM point_passport_tallyman WHERE point_id = ?
+      DELETE FROM point_passport_tallyman WHERE point_id = ? AND tallyman_id IN (?)
+      INSERT INTO point_passport_tallyman ...
+    sql_type: SELECT/DELETE/INSERT
+    table: point_passport_tallyman
+    conditions: [point_id]
+    notes: "事务：更新点位通行证理货员"
+
+  - name: GetPointPassportTallymanList
+    line: 1867
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["[]*model.AdminUserTallyman", error]
+    sql: "SELECT * FROM point_passport_tallyman WHERE point_id = ?"
+    sql_type: SELECT
+    table: point_passport_tallyman
+    conditions: [point_id]
+    notes: "获取后再通过 TallymanDao 查理货员详情"
+
+  - name: CreatePointRestockStatus
+    line: 1883
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: [error]
+    sql: "INSERT INTO point_restock_status ..."
+    sql_type: INSERT
+    table: point_restock_status
+    conditions: []
+    notes: ""
+
+  - name: GetPointRestockStatus
+    line: 1899
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32]
+    returns: ["*model.PointRestockStatus", error]
+    sql: "SELECT * FROM point_restock_status WHERE point_id = ? LIMIT 1"
+    sql_type: SELECT
+    table: point_restock_status
+    conditions: [point_id]
+    notes: "使用 First"
+
+  - name: GetPointRestockStatusList
+    line: 1908
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]*model.PointRestockStatus", error]
+    sql: "SELECT * FROM point_restock_status WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: point_restock_status
+    conditions: ["point_id IN (pointIds)"]
+    notes: ""
+
+  - name: UpdatePointRestockStatus
+    line: 1927
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "updateMap map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE point_restock_status SET ..., updated_time = NOW() WHERE point_id = ?"
+    sql_type: UPDATE
+    table: point_restock_status
+    conditions: [point_id]
+    notes: ""
+
+  - name: UpdatePointRestockInfo
+    line: 1937
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "restockQty, restockOtherQty int32"]
+    returns: [error]
+    sql: "UPDATE point_restock_status SET ... WHERE point_id = ?"
+    sql_type: UPDATE
+    table: point_restock_status
+    conditions: [point_id]
+    notes: "更新补货时间和数量"
+
+  - name: UpdatePointLowStockThreshold
+    line: 1962
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "lowStockLt8At, lowSkuLt7At int64"]
+    returns: [error]
+    sql: "UPDATE point_restock_status SET ... WHERE point_id = ?"
+    sql_type: UPDATE
+    table: point_restock_status
+    conditions: [point_id]
+    notes: "更新低库存阈值触发时间"
+
+  - name: UpsertPointRestockStatus
+    line: 2000
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, "updateMap map[string]interface{}"]
+    returns: [error]
+    sql: ""
+    sql_type: NONE
+    table: ""
+    conditions: []
+    notes: "代理：先GetPointRestockStatus，不存在则Create，存在则Update"
+
+  - name: GetPointOpenList
+    line: 2016
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.Point"]
+    sql: "SELECT * FROM point WHERE is_delete = 0 AND open_status = ? AND is_monitor = 1"
+    sql_type: SELECT
+    table: point
+    conditions: [is_delete=0, "open_status = PointStatusOpen", is_monitor=1]
+    notes: "获取开业的点位列表（监控中）"
+
+  - name: GetPointOpenListNotMonitor
+    line: 2025
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE is_delete = 0 AND open_status = ? AND is_monitor != 1 AND is_test = 0 AND father_id != -1"
+    sql_type: SELECT
+    table: point
+    conditions: [is_delete=0, "open_status = PointStatusOpen", "is_monitor != 1", is_test=0, "father_id != -1"]
+    notes: "获取开业但未监控的非测试非聚合点位"
+
+  - name: CreatePointCloseCancel
+    line: 2034
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, remark string]
+    returns: [error]
+    sql: |
+      SELECT * FROM point_close_cancel WHERE point_id = ? AND status = 0
+      INSERT INTO point_close_cancel ...
+    sql_type: SELECT/INSERT
+    table: point_close_cancel
+    conditions: [point_id, status=0]
+    notes: "已存在则跳过"
+
+  - name: UpdatePointCloseCancel
+    line: 2055
+    receiver: "*Point"
+    params: [ctx context.Context, id int64, "updateMap map[string]interface{}"]
+    returns: [error]
+    sql: "UPDATE point_close_cancel SET ..., update_time = NOW() WHERE id = ?"
+    sql_type: UPDATE
+    table: point_close_cancel
+    conditions: [id]
+    notes: ""
+
+  - name: GetPointCloseCancelList
+    line: 2061
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.PointCloseCancel", error]
+    sql: "SELECT * FROM point_close_cancel WHERE create_time >= ? AND status = 0 ORDER BY id DESC"
+    sql_type: SELECT
+    table: point_close_cancel
+    conditions: ["create_time >= 10分钟前", status=0]
+    notes: ""
+
+  - name: UpdatePointGto
+    line: 2071
+    receiver: "*Point"
+    params: [ctx context.Context, "gto *model.PointGto"]
+    returns: [error]
+    sql: |
+      SELECT * FROM point_gto WHERE point_id = ?
+      -- 存在: UPDATE point_gto SET ... WHERE id = ?
+      -- 不存在: INSERT INTO point_gto ...
+    sql_type: SELECT/UPDATE/INSERT
+    table: point_gto
+    conditions: [point_id]
+    notes: "Upsert GTO配置"
+
+  - name: GetPointGtoByPointId
+    line: 2090
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int64]
+    returns: ["*model.PointGto", error]
+    sql: "SELECT * FROM point_gto WHERE point_id = ?"
+    sql_type: SELECT
+    table: point_gto
+    conditions: [point_id]
+    notes: ""
+
+  - name: BatchGetPointGtoMap
+    line: 2103
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32]
+    returns: ["map[int32]*model.PointGto", error]
+    sql: "SELECT * FROM point_gto WHERE point_id IN (?)"
+    sql_type: SELECT
+    table: point_gto
+    conditions: ["point_id IN (pointIds)"]
+    notes: ""
+
+  - name: GetPointSubsidyRuleByPointId
+    line: 2119
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, subsidyRuleType int32]
+    returns: ["*model.PointSubsidyRule", error]
+    sql: "SELECT * FROM point_subsidy_rule WHERE point_id = ? AND subsidy_rule_type = ?"
+    sql_type: SELECT
+    table: point_subsidy_rule
+    conditions: [point_id, subsidy_rule_type]
+    notes: ""
+
+  - name: GetPointFirstStockTime
+    line: 2128
+    receiver: "*Point"
+    params: [ctx context.Context, pointId int32, openDate string]
+    returns: [time.Time]
+    sql: |
+      SELECT * FROM point_ext WHERE point_id = ?
+      SELECT * FROM central_kitchen_car_task WHERE point_id = ? AND task_type = ? AND state = ? AND create_time >= ? ORDER BY finish_pick ASC
+      SELECT * FROM tallyman_operation_record WHERE point_id = ? AND reason_type = 10 AND create_time >= ? ORDER BY create_time ASC
+    sql_type: SELECT
+    table: point_ext, central_kitchen_car_task, tallyman_operation_record
+    conditions: [point_id, task_type, state]
+    notes: "查询点位首次补货时间，可能触发更新point_ext"
+
+  - name: GetPointFirstStockTimeConfig
+    line: 2166
+    receiver: "*Point"
+    params: [ctx context.Context, firstStockTime string]
+    returns: ["[]*model.PointExt", error]
+    sql: "SELECT * FROM point_ext WHERE 1=1 [AND first_stock_time >= ? AND first_stock_time <= ?]"
+    sql_type: SELECT
+    table: point_ext
+    conditions: ["first_stock_time范围 (可选)"]
+    notes: ""
+
+  - name: GetPointExtListByFirstStockTime
+    line: 2179
+    receiver: "*Point"
+    params: [ctx context.Context, "startTime, endTime string"]
+    returns: ["[]*model.PointExt", error]
+    sql: "SELECT * FROM point_ext WHERE first_stock_time >= ? AND first_stock_time <= ?"
+    sql_type: SELECT
+    table: point_ext
+    conditions: [first_stock_time范围]
+    notes: ""
+
+  - name: GetPointByPageForTheCommodityInInventory
+    line: 2188
+    receiver: "*Point"
+    params: [ctx context.Context, commodityId int32, "params map[string]any", "specialParams map[string]any", "page, pageSize int32"]
+    returns: ["[]*model.Point", int64, error]
+    sql: |
+      SELECT DISTINCT a.* FROM `point` a LEFT JOIN inventory_point b ON a.id = b.point_id
+      WHERE [b.commodity_id = ?] [AND a.xxx = ?] [AND a.point_name LIKE ?] [AND a.open_status IN (?)]
+      ORDER BY a.id ASC LIMIT ?,?
+    sql_type: SELECT
+    table: point, inventory_point
+    conditions: ["commodity_id (可选)", "动态params", "specialParams"]
+    notes: "分页获取点位的商品库存"
+
+  - name: GetPendingOrOpeningPointListByPage
+    line: 2215
+    receiver: "*Point"
+    params: [ctx context.Context, "params map[string]any", "specialParams map[string]any", "page, pageSize int32"]
+    returns: ["[]*model.Point", int64, error]
+    sql: |
+      SELECT a.* FROM `point` a
+      WHERE [动态params] [AND point_name LIKE ?] AND open_status IN (PointStatusOpen, PointStatusPending)
+      LIMIT ?,?
+    sql_type: SELECT
+    table: point
+    conditions: ["open_status IN (Open, Pending)", "动态params"]
+    notes: ""
+
+  - name: UpdatePointViewStats
+    line: 2236
+    receiver: "*Point"
+    params: [ctx context.Context, "pointId, source, os int32", page string]
+    returns: [error]
+    sql: |
+      SELECT * FROM point_view_stats WHERE point_id = ? AND source = ? AND os = ? AND page = ?
+      -- 不存在: INSERT INTO point_view_stats ...
+      -- 存在: UPDATE point_view_stats SET pv = pv + 1, update_time = NOW() WHERE id = ?
+    sql_type: SELECT/INSERT/UPDATE
+    table: point_view_stats
+    conditions: [point_id, source, os, page]
+    notes: "更新点位浏览量统计(pv+1)"
+
+  - name: GetPointViewStats
+    line: 2264
+    receiver: "*Point"
+    params: [ctx context.Context, pointIds []int32, "source, os int32", page string]
+    returns: ["map[int32]int32", error]
+    sql: "SELECT * FROM point_view_stats WHERE point_id IN (?) [AND source = ?] [AND os = ?] [AND page = ?]"
+    sql_type: SELECT
+    table: point_view_stats
+    conditions: ["point_id IN (pointIds)", "source (可选)", "os (可选)", "page (可选)"]
+    notes: ""
+
+  - name: GetPointsByKey
+    line: 2289
+    receiver: "*Point"
+    params: [ctx context.Context, key string]
+    returns: ["[]*model.Point", error]
+    sql: "SELECT * FROM point WHERE is_delete = 0 AND (id = ? / point_name LIKE ?)"
+    sql_type: SELECT
+    table: point
+    conditions: [is_delete=0, "id = key(数字) / point_name LIKE key"]
+    notes: "根据名称模糊搜索或ID精确搜索"
+
+  - name: GetAllPointGto
+    line: 2305
+    receiver: "*Point"
+    params: [ctx context.Context]
+    returns: ["[]*model.PointGto", error]
+    sql: "SELECT * FROM point_gto"
+    sql_type: SELECT
+    table: point_gto
+    conditions: []
+    notes: ""
+
+  - name: GetPointGtoByCompanyId
+    line: 2314
+    receiver: "*Point"
+    params: [ctx context.Context, companyId int32]
+    returns: ["[]*model.PointGto", error]
+    sql: "SELECT g.* FROM point_gto g JOIN point p ON g.point_id = p.id WHERE p.company_id = ?"
+    sql_type: SELECT
+    table: point_gto, point
+    conditions: ["p.company_id"]
+    notes: ""

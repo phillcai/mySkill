@@ -1,0 +1,335 @@
+source_file: app/internal/model/email.go
+line_count: 111
+imports:
+  - time
+
+structs:
+  - name: UserEmailConfig
+    comment: "用户邮件配置表"
+    table_name: user_email_config
+    fields:
+      - name: UserId
+        type: int32
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: EmailType
+        type: int32
+        column: email_type
+        json: email_type
+        comment: "邮件接收类型 1:订单消息 2:促销信息"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "状态：0已订阅 1未订阅"
+
+  - name: EmailTemplate
+    comment: "邮件模板"
+    table_name: email_template
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "id"
+      - name: Name
+        type: string
+        column: name
+        json: name
+        comment: "模板名称"
+      - name: Subject
+        type: string
+        column: subject
+        json: subject
+        comment: "邮件主题"
+      - name: Code
+        type: string
+        column: code
+        json: code
+        comment: "唯一标识"
+      - name: FilePath
+        type: string
+        column: file_path
+        json: file_path
+        comment: "文件地址"
+      - name: Placeholder
+        type: string
+        column: placeholder
+        json: placeholder
+        comment: "占位符json"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: EmailSendLog
+    comment: "邮件发送记录"
+    table_name: email_send_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "id"
+      - name: Date
+        type: int32
+        column: date
+        json: date
+        comment: "日期：20240101"
+      - name: UserId
+        type: int32
+        column: user_id
+        json: user_id
+        comment: "用户id"
+      - name: Email
+        type: string
+        column: email
+        json: email
+        comment: "邮箱"
+      - name: EmailType
+        type: int32
+        column: email_type
+        json: email_type
+        comment: "邮件接收类型 1:订单消息, 2:促销信息"
+      - name: TemplateId
+        type: int32
+        column: template_id
+        json: template_id
+        comment: "邮件模板id"
+      - name: BusinessId
+        type: string
+        column: business_id
+        json: business_id
+        comment: "业务id:订单id, 计划任务id"
+      - name: MessageId
+        type: string
+        column: message_id
+        json: message_id
+        comment: "message_id"
+      - name: IsOpen
+        type: int32
+        column: is_open
+        json: is_open
+        comment: "是否打开 0:否, 1:是"
+      - name: IsUnsubscribe
+        type: int32
+        column: is_unsubscribe
+        json: is_unsubscribe
+        comment: "是否取消订阅 0:否, 1:是"
+      - name: IsClick
+        type: int32
+        column: is_click
+        json: is_click
+        comment: "是否点击 0:否, 1:是"
+      - name: SendStatus
+        type: int32
+        column: send_status
+        json: send_status
+        comment: "发送状态 0:发送成功 1:发送失败"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: SmsSendLog
+    comment: "短信发送记录"
+    table_name: sms_send_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "id"
+      - name: Date
+        type: int32
+        column: date
+        json: date
+        comment: "日期：20240101"
+      - name: PhoneRegion
+        type: string
+        column: phone_region
+        json: phone_region
+        comment: "手机号区号"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "手机号"
+      - name: Platform
+        type: int32
+        column: platform
+        json: platform
+        comment: "运营商 1:infobip 2:国内阿里云 3:海外阿里云 4:aws"
+      - name: SmsType
+        type: int32
+        column: sms_type
+        json: sms_type
+        comment: "短信类型 0:其他 1:营销 2:短信验证码 3:通知"
+      - name: MessageId
+        type: string
+        column: message_id
+        json: message_id
+        comment: "message_id"
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "发送内容"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注信息"
+      - name: SendStatus
+        type: int32
+        column: send_status
+        json: send_status
+        comment: "发送状态 0:未知 1:发送成功 2:发送失败"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: PhoneCallLog
+    comment: "电话发送记录"
+    table_name: phone_call_log
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "id"
+      - name: Date
+        type: int32
+        column: date
+        json: date
+        comment: "日期：20240101"
+      - name: PhoneRegion
+        type: string
+        column: phone_region
+        json: phone_region
+        comment: "手机号区号"
+      - name: Phone
+        type: string
+        column: phone
+        json: phone
+        comment: "手机号"
+      - name: Platform
+        type: int32
+        column: platform
+        json: platform
+        comment: "运营商 1:infobip 2:国内阿里云 3:海外阿里云 4:aws"
+      - name: SmsType
+        type: int32
+        column: sms_type
+        json: sms_type
+        comment: "短信类型 0:预警运维 1:预警运营 2:其他"
+      - name: MessageId
+        type: string
+        column: message_id
+        json: message_id
+        comment: "message_id"
+      - name: Content
+        type: string
+        column: content
+        json: content
+        comment: "发送内容"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注信息"
+      - name: SendStatus
+        type: int32
+        column: send_status
+        json: send_status
+        comment: "发送状态 0:未知 1:发送成功 2:发送失败"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: EmailSendSchedule
+    comment: "邮件发送计划"
+    table_name: email_send_schedule
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "id"
+      - name: TemplateId
+        type: int32
+        column: template_id
+        json: template_id
+        comment: "模板id"
+      - name: FilePath
+        type: string
+        column: file_path
+        json: file_path
+        comment: "收件人列表文件"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: SendTotal
+        type: int32
+        column: send_total
+        json: send_total
+        comment: "总发送量"
+      - name: SendState
+        type: int32
+        column: send_state
+        json: send_state
+        comment: "发送状态 0未发送 1已发送 2发送失败"
+      - name: SendTime
+        type: time.Time
+        column: send_time
+        json: send_time
+        comment: "发送时间"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 0启用 1禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

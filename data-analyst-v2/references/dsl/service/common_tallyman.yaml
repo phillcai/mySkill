@@ -1,0 +1,12 @@
+source_file: app/service/common/tallyman.go
+line_count: 24
+package: common
+
+methods:
+  - name: TallymanCommon
+    line: 13
+    receiver: ""
+    params: "ctx *qms.Context, req *proto.GlobalCommonReq"
+    returns: "int, *proto.GlobalCommonResp, error"
+    logic: "构建tallyman URL(conf.UrlForward.Tallyman + ctx.FullPath()) → 复制headers → http.PostWithHeaders → 返回GlobalCommonResp"
+    notes: "tallyman通用请求转发;透传所有headers"

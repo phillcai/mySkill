@@ -1,0 +1,399 @@
+source_file: app/internal/dao/fenjian_car_bi.go
+line_count: 2402
+methods:
+  - name: GetDrinkAndDessertByBi
+    line: 32
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "map[int32]int32"
+    sql: |
+      SELECT commodity_id,
+        cast(CASE WHEN commodity_cnt >= qty THEN qty ELSE commodity_cnt END AS signed) commodity_cnt
+      FROM (
+        SELECT a.commodity_id,
+          CASE WHEN coalesce(b.commodity_cnt,c.commodity_cnt,0) <= 24 THEN 24
+               ELSE round(coalesce(b.commodity_cnt,c.commodity_cnt,0),0) END commodity_cnt,
+          qty
+        FROM (
+          -- 子查询: ck_mgmt库甜品饮料库存qty
+          SELECT b.commodity_id, b.commodity_name, SUM(a.quantity/c.num) qty
+          FROM ck_mgmt.inv_model a
+          INNER JOIN ck_mgmt.material_model b ON a.material_model_id = b.model_id
+          LEFT JOIN (...purchasing_unit_model...) c ON a.purchasing_unit_model_id = c.model_id
+          WHERE a.quantity > 0 AND LEFT(b.code,1) IN ('B','D')
+          GROUP BY b.commodity_id, b.commodity_name
+        ) a
+        LEFT JOIN (
+          -- 子查询: 车辆绑定点位14天订单甜品饮料销量
+          SELECT commodity_id, round(SUM(commodity_cnt),0) commodity_cnt
+          FROM smart_cooker_sg.central_kitchen_car WHERE id = ?
+          INNER JOIN smart_cooker_sg.central_kitchen_car_point b ON a.id = b.car_id
+          INNER JOIN (
+            SELECT point_id, commodity_id, COUNT(1)*1.2/14 commodity_cnt
+            FROM smart_cooker_sg.`order` WHERE order_mode=1
+              AND date(create_time) >= date_sub(current_date, interval 14 day)
+              AND date(create_time) < current_date AND date(pay_time) >= '2020-01-01' AND company_id=1
+            INNER JOIN smart_cooker_sg.order_product WHERE commodity_type IN (5,6)
+            ON a.order_no = b.order_no
+            GROUP BY point_id, commodity_id
+          ) c ON b.point_id = c.point_id
+          GROUP BY commodity_id
+        ) b ON a.commodity_id = b.commodity_id
+        LEFT JOIN (
+          -- 子查询: 同上车辆平均甜品饮料销量
+          SELECT AVG(commodity_cnt) commodity_cnt FROM (...same subquery with carId=?...)
+        ) c ON 1=1
+      ) a
+    sql_type: SELECT
+    table: "ck_mgmt.inv_model, ck_mgmt.material_model, smart_cooker_sg.order, smart_cooker_sg.order_product, smart_cooker_sg.central_kitchen_car, smart_cooker_sg.central_kitchen_car_point"
+    conditions: "order_mode=1, date(create_time) 14天内, commodity_type IN (5,6)"
+    notes: "使用GetMasterDb(); Raw SQL; 参数: carId传两次; 甜品饮料补货量计算"
+
+  - name: GetDrinkAndDessertPoint
+    line: 194
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "[]int32"
+    sql: |
+      SELECT distinct a.point_id
+      FROM (
+        -- 点位库存
+        SELECT point_id, sum(amount) as point_id_stock FROM t_point_stock WHERE point_id IN (?) GROUP BY point_id
+      ) a
+      LEFT JOIN (
+        SELECT *, CASE WHEN device_type=1 THEN 108 WHEN id=55 THEN 72 ELSE 96 END point_max_stock
+        FROM t_point WHERE country='Singapore'
+      ) b ON a.point_id = b.id
+      LEFT JOIN (
+        -- 未来36h/5天主食预测销量(基于t_point_hour_weight/t_point_dt_weight/t_order_wide)
+        SELECT point_id, round(SUM(case WHEN rn<=35 THEN main_food_cnt end),0) 36_hour_main_food_cnt,
+               round(SUM(case WHEN rn<=119 THEN main_food_cnt end),0) 5_day_main_food_cnt
+        FROM (...复杂子查询 t_point/t_numbers/t_point_hour_weight/t_point_dt_weight/t_order_wide...)
+        GROUP BY point_id
+      ) c ON a.point_id = c.point_id
+      LEFT JOIN (
+        -- 全局平均预测销量
+        SELECT 'new' point_id, AVG(36_hour_main_food_cnt), AVG(5_day_main_food_cnt) FROM (...同上...)
+      ) d ON 1=1
+      WHERE (36_hour_main_food_cnt is not null AND point_id_stock-36_hour_main_food_cnt < 30)
+         or (36_hour_main_food_cnt is null AND point_id_stock-avg_36_hour_main_food_cnt < 30)
+    sql_type: SELECT
+    table: "t_point_stock, t_point, t_numbers, t_point_hour_weight, t_point_dt_weight, t_order_wide"
+    conditions: "country='Singapore', commodity_type=1, 7天内订单"
+    notes: "使用GetBiDb(); Raw SQL; 参数: pointIds传两次; 判断哪些点位需要补饮料甜品"
+
+  - name: PointAddCommodityMaxByBi
+    line: 382
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32, carId int32"
+    returns: "bool"
+    sql: |
+      SELECT a.point_id, avg_dish_cnt
+      FROM (
+        SELECT point_id, day7_avg_dish_cnt avg_dish_cnt FROM smart_cooker_sg.point_ext WHERE point_id = ?
+      ) a
+      INNER JOIN (
+        SELECT SUM(qty) qty FROM smart_cooker_sg.central_kitchen_frame_inventory
+        WHERE frame_id IN (SELECT distinct frame_id FROM smart_cooker_sg.central_kitchen_car_frame WHERE state=2 AND car_id=?)
+        AND commodity_type=1 AND qty>0
+      ) b ON 1=1
+      WHERE (qty-avg_dish_cnt*5) < 15
+    sql_type: SELECT
+    table: "smart_cooker_sg.point_ext, smart_cooker_sg.central_kitchen_frame_inventory, smart_cooker_sg.central_kitchen_car_frame"
+    conditions: "point_id=?, car_id=?, state=2, commodity_type=1, qty>0"
+    notes: "使用GetBiDb(); Raw SQL; 判断点位容量是否低于80份"
+
+  - name: PointAddCommodityByBi
+    line: 423
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointId int32, isLast int32"
+    returns: "[]*PointAddCommodityByBiResult"
+    sql: "constconfig.PointFenJianBiSql2 (外部常量SQL)"
+    sql_type: SELECT
+    table: "外部SQL常量引用"
+    conditions: "commodityIds, pointId, carId"
+    notes: "使用GetBiDb(); Raw SQL来自constconfig.PointFenJianBiSql2; QA/DEV环境直接返回车上库存; 有三种SQL分支(PointFenJianBiSql/2/3)"
+
+  - name: GetNextPointByBi
+    line: 517
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointIds []int32, pointDistMap map[int32]int32"
+    returns: "[]*GetNextPointByBiResp, string"
+    sql: "constconfig.PointStockOutSql (外部常量SQL)"
+    sql_type: SELECT
+    table: "外部SQL常量引用"
+    conditions: "pointIds, carId"
+    notes: "使用GetBiDb(); Raw SQL来自constconfig.PointStockOutSql; 计算下一个补货点位; Go后排序"
+
+  - name: GetNextPointByBiV2
+    line: 567
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, pointIds []int32"
+    returns: "[]*GetNextPointByBiResp, string"
+    sql: "constconfig.PointAssignmentBiCarSql (外部常量SQL)"
+    sql_type: SELECT
+    table: "外部SQL常量引用"
+    conditions: "carId"
+    notes: "使用GetBiDb(); Raw SQL来自constconfig.PointAssignmentBiCarSql; V2版本计算下一个补货点位"
+
+  - name: GetMainPickingInfoByBi
+    line: 615
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, car *model.CentralKitchenCar, shiftNumber int32"
+    returns: "[]*GetMainPickingInfoByBiResp, error"
+    sql: |
+      SELECT a.* FROM central_kitchen_inventory as a
+      INNER JOIN commodity as b ON a.commodity_id=b.id
+      WHERE `type`=? AND expired_date >= ? AND (qty - lock_qty) > 0 AND b.commodity_type IN (1,2)
+    sql_type: SELECT
+    table: "central_kitchen_inventory, commodity"
+    conditions: "type=inventoryType, expired_date>=today, qty-lock_qty>0, commodity_type IN (1,2)"
+    notes: "仅QA/DEV环境走此查询; 正式环境返回空; 盒菜分拣数量"
+
+  - name: GetMainPickingInfoByBiForTypeCK
+    line: 653
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "[]*GetMainPickingInfoByBiResp, error"
+    sql: |
+      SELECT a.* FROM central_kitchen_inventory as a
+      INNER JOIN commodity as b ON a.commodity_id=b.id
+      WHERE `type`=CentralKitchenInventoryTypeCK AND expired_date >= ? AND (qty - lock_qty) > 0 AND b.commodity_type IN (1,2)
+    sql_type: SELECT
+    table: "central_kitchen_inventory, commodity"
+    conditions: "type=CK, expired_date>=today, commodity_type IN (1,2)"
+    notes: "仅QA/DEV环境; 央厨CK类型库存; Go后处理乘0.2"
+
+  - name: SelectBigPointByBI
+    line: 696
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32, noPointId int32, latitude float32, longitude float32"
+    returns: "int32"
+    sql: |
+      SELECT a.point_id, point_max_stock-amount point_size
+      FROM smart_cooker_sg.point_ext a
+      INNER JOIN (SELECT id, CASE WHEN device_type=1 THEN 108 WHEN id=55 THEN 72 ELSE 96 END point_max_stock
+                  FROM t_point WHERE country="Singapore" AND device_type=1) b ON a.point_id=b.id
+      INNER JOIN (
+        SELECT point_id, SUM(amount) amount FROM (
+          SELECT point_id, commodity_id, CEIL(amount/3)*3 amount FROM (
+            SELECT point_id, commodity_id, SUM(abs(amount))-SUM(abs(locked_amount)) amount
+            FROM smart_cooker_sg.inventory_point
+            WHERE commodity_id IN (SELECT id FROM smart_cooker_sg.commodity WHERE commodity_type=1) AND amount>0
+            GROUP BY point_id, commodity_id
+          ) a GROUP BY point_id, commodity_id
+        ) a GROUP BY point_id
+      ) c ON a.point_id=c.point_id
+      LEFT JOIN (
+        -- 补货时间限制过滤 (t_delivery_point_restrictions_detail + JSON_TABLE)
+      ) d ON a.point_id=d.point_id
+      WHERE avg_dish_cnt>20 AND point_max_stock-amount>40 AND d.point_id is null
+      ORDER BY cast(point_max_stock-amount AS signed) DESC
+    sql_type: SELECT
+    table: "smart_cooker_sg.point_ext, t_point, smart_cooker_sg.inventory_point, smart_cooker_sg.commodity, t_delivery_point_restrictions_detail"
+    conditions: "device_type=1, country=Singapore, avg_dish_cnt>20, 空位>40"
+    notes: "使用GetBiDb(); QA/DEV直接返回车辆绑定的点位; 查询大点位用于补货"
+
+  - name: GetCentralKitchenWeekProductionByMenu
+    line: 823
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, sunday time.Time, kitchenMenus []*model.TKitchenMenu"
+    returns: "map[int32]map[string]*model.CentralKitchenWeekProductionBI, error"
+    sql: |
+      -- 非常长的SQL (~350行), 涉及:
+      -- report.t_point_hour_forecast_sale (JSON_TABLE解析小时预测)
+      -- report.t_commodity_ratio_weight (商品比例权重)
+      -- report.t_kitchen_menu (厨房菜单)
+      -- smart_cooker_sg.point, smart_cooker_sg.menu_commodity, smart_cooker_sg.commodity
+      -- 计算每个commodity_id每天的生产数量(main_food_cnt)
+      SELECT CASE WHEN weekday(dt)<>6 THEN date_sub(dt, interval 1 day) ELSE date_sub(dt, interval 2 day) END dt,
+             commodity_id, name, cast(MAX(dish_type) AS signed) dish_type, cast(SUM(main_food_cnt) AS signed) main_food_cnt
+      FROM (...) GROUP BY ...
+    sql_type: SELECT
+    table: "report.t_point_hour_forecast_sale, report.t_commodity_ratio_weight, report.t_kitchen_menu, smart_cooker_sg.point, smart_cooker_sg.menu_commodity, smart_cooker_sg.commodity"
+    conditions: "friday参数传8次; is_monitor=1; 下下周时间范围"
+    notes: "使用GetBiDb(); QA/DEV返回mock数据; 同步菜单到BI用GormDB('master_Data'); 央厨生产单"
+
+  - name: GetEsgCentralKitchenWeekProductionByMenu
+    line: 1208
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, productionDateTime time.Time, kitchenMenus []*model.TKitchenMenuESG"
+    returns: "map[int32]map[string]*model.CentralKitchenWeekProductionBI, error"
+    sql: |
+      -- 类似GetCentralKitchenWeekProductionByMenu但用于ESG
+      -- 使用 report.t_kitchen_menu_esg 代替 t_kitchen_menu
+      -- 额外条件 is_halal=2
+      SELECT CASE WHEN weekday(dt)=6 THEN date_sub(dt,interval 2 day)
+                  WHEN weekday(dt)=0 THEN date_sub(dt,interval 3 day)
+                  ELSE date_sub(dt,interval 1 day) END dt,
+             commodity_id, name, dish_type, GREATEST(SUM(main_food_cnt),1) main_food_cnt
+      FROM (...) WHERE commodity_id is not null GROUP BY ...
+    sql_type: SELECT
+    table: "report.t_point_hour_forecast_sale, report.t_commodity_ratio_weight, report.t_kitchen_menu_esg, smart_cooker_sg.point, smart_cooker_sg.menu_commodity, smart_cooker_sg.commodity"
+    conditions: "is_monitor=1, is_halal=2, CURDATE()相关时间范围"
+    notes: "使用GetBiDb(); 无参数; QA/DEV返回mock数据; ESG央厨生产单"
+
+  - name: GetCentralKitchenWeekDynamicProductionByBi
+    line: 1521
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32]map[string]*model.CentralKitchenWeekProductionBI, error"
+    sql: |
+      SELECT a.date dt, a.commodity_id commodity_id, b.name name,
+        CASE WHEN a.type=3 THEN 4 WHEN b.cook_place=1 THEN 2 ELSE 3 END dish_type,
+        a.result_plan_num plan_prod, a.new_change_num main_food_cnt,
+        a.is_new is_new, a.flag can_add, a.old_plan_num main_food_cnt_raw
+      FROM report.t_dynamic_production_adjustment_result a
+      LEFT JOIN smart_cooker_sg.commodity b ON a.commodity_id = b.id
+      WHERE a.date = (CASE WHEN DAYOFWEEK(CURRENT_DATE)=6 THEN DATE_ADD(CURRENT_DATE, INTERVAL 2 day)
+                           WHEN DAYOFWEEK(CURRENT_DATE)=7 THEN CURRENT_DATE
+                           ELSE DATE_ADD(CURRENT_DATE, INTERVAL 1 day) END)
+    sql_type: SELECT
+    table: "report.t_dynamic_production_adjustment_result, smart_cooker_sg.commodity"
+    conditions: "date=次日(周五+2天,周六当天,其他+1天)"
+    notes: "使用GetBiDb(); QA/DEV返回空; 动态增减产单; 结果保存到BI"
+
+  - name: SaveCentralKitchenWeekDynamicProduction
+    line: 1592
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, list []*model.CentralKitchenWeekProductionBI"
+    returns: "error"
+    sql: |
+      DELETE FROM central_kitchen_week_production_bi WHERE dt IN (?);
+      INSERT INTO central_kitchen_week_production_bi ...
+    sql_type: DELETE+INSERT
+    table: "central_kitchen_week_production_bi"
+    conditions: "dt IN dateArr"
+    notes: "使用GormDB('master_Data'); 先删后插保存动态增减产单"
+
+  - name: GetPointTypeByBi
+    line: 1613
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "[]*model.TPointType, error"
+    sql: "constconfig.PointTypeSql (外部常量SQL)"
+    sql_type: SELECT
+    table: "外部SQL常量引用"
+    conditions: "无"
+    notes: "使用GetBiDb(); Raw SQL来自constconfig.PointTypeSql; QA环境替换smart_cooker_sg为smart_cooker"
+
+  - name: GetPointRestockTimeByBi
+    line: 1630
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32][]*model.TDeliveryPointRestrictionsDetail, error"
+    sql: "SELECT * FROM t_delivery_point_restrictions_detail"
+    sql_type: SELECT
+    table: "t_delivery_point_restrictions_detail"
+    conditions: "无(全表); Go过滤掉全天全周记录"
+    notes: "使用GormDB('master_Data'); 获取点位补货时间配置"
+
+  - name: GetPointRestockTimeByBiNew
+    line: 1650
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32][]*model.TDeliveryPointRestrictionsDetail, error"
+    sql: "SELECT * FROM t_delivery_point_restrictions_detail"
+    sql_type: SELECT
+    table: "t_delivery_point_restrictions_detail"
+    conditions: "无(全表)"
+    notes: "使用GormDB('master_Data'); 不过滤全天全周记录的版本"
+
+  - name: GetNextPointByBiNear
+    line: 1666
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, subPoints []int32"
+    returns: "[]*GetNextPointByBiResp, string"
+    sql: |
+      -- 非常长的SQL (~130行), 涉及:
+      -- smart_cooker_sg.point, smart_cooker_sg.ai_device, smart_cooker_sg.point_ext
+      -- smart_cooker_sg.inventory_point, smart_cooker_sg.commodity
+      -- t_outline_point_rank, t_delivery_point_restrictions_detail (JSON_TABLE)
+      -- 判断is_restock, 过滤夜间21:00-09:00, point_rank排序
+      SELECT a.point_id, c.point_rank FROM (...) WHERE is_restock=1
+        AND cast(c.point_rank AS signed) > cast(coalesce(d.point_rank,0) AS signed)
+        AND ((TIME(NOW()) >= '21:00:00') or (TIME(NOW()) <= '09:00:00'))
+    sql_type: SELECT
+    table: "smart_cooker_sg.point, smart_cooker_sg.ai_device, smart_cooker_sg.point_ext, smart_cooker_sg.inventory_point, t_outline_point_rank, t_delivery_point_restrictions_detail"
+    conditions: "is_monitor=1, 夜间时段, subPoints参数"
+    notes: "使用GetBiDb(); 边缘点位顺路补货"
+
+  - name: GetBiNearPointId
+    line: 1819
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, carId int32"
+    returns: "[]int32"
+    sql: "SELECT * FROM t_outline_point_rank WHERE car_id = ?"
+    sql_type: SELECT
+    table: "t_outline_point_rank"
+    conditions: "car_id=?"
+    notes: "使用GormDB('master_Data')"
+
+  - name: GetBiNearPointIds
+    line: 1831
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "[]int32"
+    sql: "SELECT * FROM t_outline_point_rank"
+    sql_type: SELECT
+    table: "t_outline_point_rank"
+    conditions: "无(全表)"
+    notes: "使用GormDB('master_Data')"
+
+  - name: GetBiNearPointIdsByLevel
+    line: 1844
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "map[int32]int32"
+    sql: "SELECT * FROM t_outline_point_rank"
+    sql_type: SELECT
+    table: "t_outline_point_rank"
+    conditions: "无(全表)"
+    notes: "使用GormDB('master_Data'); 返回pointId->level映射; 追加ESG点位"
+
+  - name: GetBiNeedHelpPointRoute
+    line: 1874
+    receiver: "*FenJianCar"
+    params: "ctx context.Context"
+    returns: "error"
+    sql: |
+      -- 非常长的SQL (~470行), 涉及:
+      -- smart_cooker_sg.point, smart_cooker_sg.ai_device, smart_cooker_sg.point_ext
+      -- t_point_stock, smart_cooker_sg.inventory_device_shelf (JSON_TABLE)
+      -- t_point, t_numbers, t_point_hour_weight, t_point_dt_weight, t_order_wide
+      -- t_delivery_point_restrictions_detail (JSON_TABLE)
+      -- smart_cooker_sg.central_kitchen_car_task, smart_cooker_sg.central_kitchen_car_point
+      -- 计算每辆车的紧急补货点位数量
+      SELECT car_id, urgent_point_id, urgent_point_cnt,
+        CASE WHEN urgent_point_type NOT IN (0.5,1,1.5,2,3) THEN 1 ELSE 0 END is_free
+      FROM (...) GROUP BY b.car_id
+    sql_type: SELECT
+    table: "smart_cooker_sg.point, t_point_stock, t_order_wide, smart_cooker_sg.central_kitchen_car_point等"
+    conditions: "is_monitor=1, country=Singapore, 复杂缺货判断逻辑"
+    notes: "使用GetBiDb(); 计算救援点位; 结果写入central_kitchen_help_point(先清后插)"
+
+  - name: GetLatestDeliveryDataLogByPointId
+    line: 2364
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointId int32"
+    returns: "*model.TDeliveryDataLog, error"
+    sql: "SELECT * FROM t_delivery_data_log WHERE point_id = ? ORDER BY id DESC LIMIT 1"
+    sql_type: SELECT
+    table: "t_delivery_data_log"
+    conditions: "point_id=?"
+    notes: "使用GetBiDb().First()"
+
+  - name: GetLatestDeliveryDataLogByPointIds
+    line: 2376
+    receiver: "*FenJianCar"
+    params: "ctx context.Context, pointIds []int32"
+    returns: "map[int32]*model.TDeliveryDataLog, error"
+    sql: |
+      SELECT t1.* FROM t_delivery_data_log t1
+      INNER JOIN (
+        SELECT point_id, MAX(id) as max_id FROM t_delivery_data_log WHERE point_id IN (?) GROUP BY point_id
+      ) t2 ON t1.point_id = t2.point_id AND t1.id = t2.max_id
+    sql_type: SELECT
+    table: "t_delivery_data_log"
+    conditions: "point_id IN (?)"
+    notes: "使用GetBiDb().Raw(); 每个点位最新一条记录"

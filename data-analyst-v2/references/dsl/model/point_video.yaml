@@ -1,0 +1,270 @@
+source_file: app/internal/model/point_video.go
+line_count: 77
+imports:
+  - time
+
+structs:
+  - name: PointVideoConfig
+    comment: "设备录像配置"
+    table_name: point_video_config
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "标题"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "类型：1冷柜 2副柜 3调料柜 4外部"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: DeviceSerial
+        type: string
+        column: device_serial
+        json: device_serial
+        comment: "萤石设备序列号"
+      - name: Password
+        type: string
+        column: password
+        json: password
+        comment: "视频加密密码"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: PointVideoRecord
+    comment: "设备录像记录"
+    table_name: point_video_record
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: ConfigId
+        type: int32
+        column: config_id
+        json: config_id
+        comment: "配置id"
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "标题"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "类型：1冷柜 2副柜 3调料柜 4外部"
+      - name: Date
+        type: int32
+        column: date
+        json: date
+        comment: "日期：年月日"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: DeviceSerial
+        type: string
+        column: device_serial
+        json: device_serial
+        comment: "萤石设备序列号"
+      - name: StartTime
+        type: time.Time
+        column: start_time
+        json: start_time
+        comment: "开始时间"
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        comment: "结束时间"
+      - name: VideoUrl
+        type: string
+        column: video_url
+        json: video_url
+        comment: "视频链接"
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: "备注"
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:启用 2:禁用"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"
+
+  - name: PointVideoFile
+    comment: "点位监控视频文件"
+    table_name: point_video_file
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        comment: "ID"
+      - name: Date
+        type: int32
+        column: date
+        json: date
+        comment: "日期：年月日"
+      - name: TaskId
+        type: string
+        column: task_id
+        json: task_id
+        comment: "任务id"
+      - name: FileId
+        type: string
+        column: file_id
+        json: file_id
+        comment: "文件id"
+      - name: ConfigId
+        type: int32
+        column: config_id
+        json: config_id
+        comment: "配置id"
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id"
+      - name: CompanyId
+        type: int32
+        column: company_id
+        json: company_id
+        comment: "商户id"
+      - name: DeviceSerial
+        type: string
+        column: device_serial
+        json: device_serial
+        comment: "萤石设备序列号"
+      - name: Title
+        type: string
+        column: title
+        json: title
+        comment: "标题"
+      - name: Type
+        type: int32
+        column: type
+        json: type
+        comment: "类型：1冷柜 2副柜 3调料柜 4外部"
+      - name: StartTime
+        type: time.Time
+        column: start_time
+        json: start_time
+        comment: "开始时间"
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        comment: "结束时间"
+      - name: ProgressRate
+        type: int32
+        column: progress_rate
+        json: progress_rate
+        comment: "任务进度: 0~100"
+      - name: DownloadUrl
+        type: string
+        column: download_url
+        json: download_url
+        comment: "莹石下载链接"
+      - name: VideoUrl
+        type: string
+        column: video_url
+        json: video_url
+        comment: "在线观看链接"
+      - name: FileSize
+        type: int32
+        column: file_size
+        json: file_size
+        comment: "文件大小, 单位: 字节"
+      - name: Expire
+        type: time.Time
+        column: expire
+        json: expire
+        comment: "文件在线观看过期时间"
+      - name: Duration
+        type: int32
+        column: duration
+        json: duration
+        comment: "转码时长，单位：秒"
+      - name: State
+        type: int32
+        column: state
+        json: state
+        comment: "任务状态：0-已完成，1-排队中，2-进行中，3-已结束，4-异常结束，5-暂停中，6-已取消，7-未开始"
+      - name: ErrMsg
+        type: string
+        column: err_msg
+        json: err_msg
+        comment: "错误信息"
+      - name: AdminId
+        type: int32
+        column: admin_id
+        json: admin_id
+        comment: "操作人id"
+      - name: BusinessType
+        type: int32
+        column: business_type
+        json: business_type
+        comment: "业务类型: 1手动录制 2设备异常"
+      - name: BusinessId
+        type: string
+        column: business_id
+        json: business_id
+        comment: "业务id"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: "创建时间"
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: "更新时间"

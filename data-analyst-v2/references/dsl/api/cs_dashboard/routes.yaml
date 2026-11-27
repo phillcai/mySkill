@@ -1,0 +1,83 @@
+source_files:
+  - app/api/cs_dashboard/route.go (156 lines)
+  - app/api/cs_dashboard/service.go (45 lines)
+package: cs_dashboard
+tags: CsDashboard
+
+service_delegates:
+  - service: device_service.CsDashboard
+    methods:
+      - CsDashboardExecutive
+      - CsDashboardChannelDistribution
+      - CsDashboardH5SelfService
+      - CsDashboardRefundMonitor
+      - CsDashboardFulfillmentOverview
+      - CsDashboardFulfillmentDrill
+
+notes: |
+  这是 cs_dashboard 包（有下划线），与 csdashboard 包（无下划线）路由路径相同。
+  service.go 薄层委托到 device_service.CsDashboard。
+  错误处理方式: appHttp.Output(ctx, err, input, output)。
+
+routes:
+  - path: /admin/csDashboard/executive
+    method: POST
+    handler: CsDashboardExecutive
+    summary: 客服看板-核心数据
+    description: 核心KPI卡片：Zendesk工单指标、退款指标、订单履约指标及迷你趋势图
+    request_type: proto.CsDashboardFilterReq
+    response_type: proto.CsDashboardExecutiveResp
+    bind: ShouldBindJSON
+    delegate: device_service.CsDashboard.CsDashboardExecutive
+
+  - path: /admin/csDashboard/channelDistribution
+    method: POST
+    handler: CsDashboardChannelDistribution
+    summary: 客服看板-渠道分布总览
+    description: 各渠道反馈量趋势、Issue Type分布与细分、渠道工单占比及平均处理时长
+    request_type: proto.CsDashboardFilterReq
+    response_type: proto.CsDashboardChannelDistributionResp
+    bind: ShouldBindJSON
+    delegate: device_service.CsDashboard.CsDashboardChannelDistribution
+
+  - path: /admin/csDashboard/h5SelfService
+    method: POST
+    handler: CsDashboardH5SelfService
+    summary: 客服看板-H5自助服务分析
+    description: H5 PV趋势、首页模块入口点击热度及退款/查单/改单等自助漏斗（h5_events表就绪后生效）
+    request_type: proto.CsDashboardFilterReq
+    response_type: proto.CsDashboardH5SelfServiceResp
+    bind: ShouldBindJSON
+    delegate: device_service.CsDashboard.CsDashboardH5SelfService
+
+  - path: /admin/csDashboard/refundMonitor
+    method: POST
+    handler: CsDashboardRefundMonitor
+    summary: 客服看板-退款与补发监控
+    description: 退款/补发综合趋势、退款用户统计、执行状态分类、退款原因排名及自动/人工审核趋势
+    request_type: proto.CsDashboardFilterReq
+    response_type: proto.CsDashboardRefundMonitorResp
+    bind: ShouldBindJSON
+    delegate: device_service.CsDashboard.CsDashboardRefundMonitor
+
+  - path: /admin/csDashboard/fulfillmentOverview
+    method: POST
+    handler: CsDashboardFulfillmentOverview
+    summary: 客服看板-订单履约概览
+    description: 每日履约趋势、商品/设备/订单/渠道/用户类型多维度履约完成率及热力图
+    request_type: proto.CsDashboardFilterReq
+    response_type: proto.CsDashboardFulfillmentOverviewResp
+    bind: ShouldBindJSON
+    delegate: device_service.CsDashboard.CsDashboardFulfillmentOverview
+
+  - path: /admin/csDashboard/fulfillmentDrill
+    method: POST
+    handler: CsDashboardFulfillmentDrill
+    summary: 客服看板-履约交叉钻取
+    description: 任意两个维度（设备类型/商品类型/订单类型/门店新旧/点位类型/渠道/用户类型）交叉热力图
+    request_type: proto.CsDashboardFulfillmentDrillReq
+    response_type: proto.CsDashboardFulfillmentDrillResp
+    bind: ShouldBindJSON
+    delegate: device_service.CsDashboard.CsDashboardFulfillmentDrill
+
+route_count: 6

@@ -1,0 +1,173 @@
+file: point_video.go
+receiver: PointVideo
+singleton: PointVideoDao
+
+methods:
+  - name: BatchCreatePointVideoConfig
+    line: 16
+    receiver: "*PointVideo"
+    params: [ctx context.Context, infos "[]*model.PointVideoConfig"]
+    returns: [error]
+    sql_type: INSERT
+    table: point_video_config
+    sql: "INSERT INTO point_video_config (...) VALUES (...)"
+    conditions: []
+    notes: "批量插入，设置所有记录的 create_time, update_time = NOW()，空列表跳过"
+
+  - name: GetPointVideoConfigList
+    line: 37
+    receiver: "*PointVideo"
+    params: [ctx context.Context, companyId int32]
+    returns: ["[]*model.PointVideoConfig", error]
+    sql_type: SELECT
+    table: point_video_config
+    sql: "SELECT * FROM point_video_config WHERE status=1 [AND company_id=?]"
+    conditions:
+      - "status = 1"
+      - "company_id = ?（可选，companyId>0）"
+    notes: ""
+
+  - name: UpdatePointVideoConfig
+    line: 52
+    receiver: "*PointVideo"
+    params: [ctx context.Context, id int32, param "map[string]interface{}"]
+    returns: [error]
+    sql_type: UPDATE
+    table: point_video_config
+    sql: "UPDATE point_video_config SET ..., update_time=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "自动追加 update_time = NOW()"
+
+  - name: GetPointVideoConfig
+    line: 61
+    receiver: "*PointVideo"
+    params: [ctx context.Context, companyId int32, pointId int32, pointType int32]
+    returns: ["*model.PointVideoConfig", error]
+    sql_type: SELECT
+    table: point_video_config
+    sql: "SELECT * FROM point_video_config WHERE company_id=? AND point_id=? AND `type`=? AND status=1 ORDER BY id DESC"
+    conditions:
+      - "company_id = ?"
+      - "point_id = ?"
+      - "`type` = ?"
+      - "status = 1"
+    notes: "type 是 MySQL 保留字，需反引号"
+
+  - name: GetPointVideoConfigListByPointId
+    line: 71
+    receiver: "*PointVideo"
+    params: [ctx context.Context, companyId int32, pointId int32]
+    returns: ["[]*model.PointVideoConfig", error]
+    sql_type: SELECT
+    table: point_video_config
+    sql: "SELECT * FROM point_video_config WHERE status=1 [AND company_id=? AND point_id=?] ORDER BY `type` ASC"
+    conditions:
+      - "status = 1"
+      - "company_id = ? AND point_id = ?（可选，companyId>0）"
+    notes: ""
+
+  - name: GetLatestPointVideoRecord
+    line: 86
+    receiver: "*PointVideo"
+    params: [ctx context.Context, configId int32, pointId int32, date int32]
+    returns: ["*model.PointVideoRecord", error]
+    sql_type: SELECT
+    table: point_video_record
+    sql: "SELECT * FROM point_video_record WHERE config_id=? AND point_id=? AND date=? AND status=1 ORDER BY end_time DESC LIMIT 1"
+    conditions:
+      - "config_id = ?"
+      - "point_id = ?"
+      - "date = ?"
+      - "status = 1"
+    notes: "取最新一条（ORDER BY end_time DESC LIMIT 1）"
+
+  - name: CreatPointVideoRecord
+    line: 96
+    receiver: "*PointVideo"
+    params: [ctx context.Context, infos "[]*model.PointVideoRecord"]
+    returns: [error]
+    sql_type: INSERT
+    table: point_video_record
+    sql: "INSERT INTO point_video_record (...) VALUES (...)"
+    conditions: []
+    notes: "分批插入，每批50条。失败的记录收集后重试一次"
+
+  - name: GetPointVideoList
+    line: 117
+    receiver: "*PointVideo"
+    params: [ctx context.Context, videoType int32, pointId int32, companyId int32, date int32, state int32, businessType int32, page int32, pageSize int32, deviceSerial string]
+    returns: ["[]*model.PointVideoFile", int64, error]
+    sql_type: SELECT
+    table: point_video_file
+    sql: "SELECT * FROM point_video_file WHERE company_id=? [AND ...] ORDER BY id DESC LIMIT ?,?"
+    conditions:
+      - "company_id = ?"
+      - "`type` = ?（可选，videoType>0）"
+      - "point_id = ?（可选，pointId>0）"
+      - "date = ?（可选，date>0）"
+      - "state = ?（可选，state>=0）"
+      - "business_type = ?（可选，businessType>=0）"
+      - "device_serial = ?（可选，deviceSerial非空）"
+    notes: "分页查询，先COUNT再OFFSET+LIMIT，默认 page=1, pageSize=20"
+
+  - name: GetPointVideoListByBusinessIds
+    line: 158
+    receiver: "*PointVideo"
+    params: [ctx context.Context, businessType int32, businessIds "[]string"]
+    returns: ["map[string][]*model.PointVideoFile", error]
+    sql_type: SELECT
+    table: point_video_file
+    sql: "SELECT * FROM point_video_file WHERE 1=1 [AND business_type=?] AND business_id IN (?) ORDER BY id DESC"
+    conditions:
+      - "1=1（基础条件）"
+      - "business_type = ?（可选，businessType>0）"
+      - "business_id IN (?)"
+    notes: "返回 map[business_id => files]，空 businessIds 返回空map"
+
+  - name: GetPointVideoListByIds
+    line: 183
+    receiver: "*PointVideo"
+    params: [ctx context.Context, ids "[]int32"]
+    returns: ["[]*model.PointVideoFile", error]
+    sql_type: SELECT
+    table: point_video_file
+    sql: "SELECT * FROM point_video_file WHERE id IN (?)"
+    conditions:
+      - "id IN (?)"
+    notes: "空 ids 返回空列表"
+
+  - name: CreatPointVideoFile
+    line: 197
+    receiver: "*PointVideo"
+    params: [ctx context.Context, info "*model.PointVideoFile"]
+    returns: [error]
+    sql_type: INSERT
+    table: point_video_file
+    sql: "INSERT INTO point_video_file (...) VALUES (...)"
+    conditions: []
+    notes: ""
+
+  - name: UpdatePointVideoFile
+    line: 202
+    receiver: "*PointVideo"
+    params: [ctx context.Context, info "*model.PointVideoFile"]
+    returns: [error]
+    sql_type: UPDATE
+    table: point_video_file
+    sql: "UPDATE point_video_file SET file_id=?, progress_rate=?, download_url=?, video_url=?, file_size=?, expire=?, duration=?, state=?, err_msg=?, update_time=NOW() WHERE id=?"
+    conditions:
+      - "id = ?"
+    notes: "id==0 时直接返回nil。更新指定字段列表"
+
+  - name: GetLatestByBusinessType
+    line: 223
+    receiver: "*PointVideo"
+    params: [ctx context.Context, businessType int32]
+    returns: ["*model.PointVideoFile", error]
+    sql_type: SELECT
+    table: point_video_file
+    sql: "SELECT * FROM point_video_file WHERE business_type=? ORDER BY id DESC LIMIT 1"
+    conditions:
+      - "business_type = ?"
+    notes: "取最新一条"

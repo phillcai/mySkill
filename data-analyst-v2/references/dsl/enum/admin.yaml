@@ -1,0 +1,428 @@
+source_file: constant/admin.go
+line_count: 316
+constants:
+  - group: "Pagination"
+    comment: "分页默认值"
+    line: 3
+    values:
+      - name: DEFAULT_PAGE_SIZE
+        value: 10
+        comment: "默认每页条数"
+      - name: DEFAULT_PAGE_START
+        value: 1
+        comment: "默认起始页"
+      - name: MAX_DB_QUERY_LIMIT
+        value: 2000
+        comment: "数据库查询最大限制"
+
+  - group: "NewsState"
+    comment: "品牌动态状态 1:已发布 2:已下架"
+    line: 10
+    values:
+      - name: NewsStateDeployed
+        value: 1
+        comment: "已发布"
+      - name: NewsStateUnDeploy
+        value: 2
+        comment: "已下架"
+
+  - group: "StatusCommodity"
+    comment: "商品状态 1:已上架 2:已下架"
+    line: 18
+    values:
+      - name: STATUS_COMMODITY_ONLINE
+        value: 1
+        comment: "已上架"
+      - name: STATUS_COMMODITY_OFFLINE
+        value: 2
+        comment: "已下架"
+
+  - group: "CommodityOpType"
+    comment: "商品上下架操作 1:上架 2:下架"
+    line: 31
+    values:
+      - name: COMMODITY_OP_TYPE_ONLINE
+        value: 1
+        comment: "上架"
+      - name: COMMODITY_OP_TYPE_OFFLINE
+        value: 2
+        comment: "下架"
+
+  - group: "CommoditySpecType"
+    comment: "规格配置 1:set 2:pcs 3:portion 4:bottle"
+    line: 49
+    values:
+      - name: COMMODITY_SPEC_TYPE_PACKET
+        value: 1
+        comment: "set"
+      - name: COMMODITY_SPEC_TYPE_PIECE
+        value: 2
+        comment: "pcs"
+      - name: COMMODITY_SPEC_TYPE_PART
+        value: 3
+        comment: "portion"
+      - name: COMMODITY_SPEC_TYPE_BOTTLE
+        value: 4
+        comment: "bottle"
+
+  - group: "CommoditySpicyLevel"
+    comment: "辣度配置 0:不辣 1:微辣 2:中辣 3:特辣"
+    line: 66
+    values:
+      - name: COMMODITY_SPICY_LEVEL_0
+        value: 0
+        comment: "不辣"
+      - name: COMMODITY_SPICY_LEVEL_1
+        value: 1
+        comment: "微辣"
+      - name: COMMODITY_SPICY_LEVEL_2
+        value: 2
+        comment: "中辣"
+      - name: COMMODITY_SPICY_LEVEL_3
+        value: 3
+        comment: "特辣"
+
+  - group: "CommodityType"
+    comment: "商品类型 1:普通 2:每周套餐"
+    line: 88
+    values:
+      - name: COMMODITY_TYPE_NORMAL
+        value: 1
+        comment: "normal"
+      - name: COMMODITY_TYPE_WEEKLY
+        value: 2
+        comment: "weekly combo"
+
+  - group: "WithSpices"
+    comment: "是否搭配调料 1:搭配 2:不搭配"
+    line: 99
+    values:
+      - name: WithSpicesOpen
+        value: 1
+        comment: "搭配"
+      - name: WithSpicesClose
+        value: 2
+        comment: "不搭配"
+
+  - group: "DeviceCookRecordStatus"
+    comment: "炒制状态 1:开始炒制 2:炒制完成 3:炒制失败"
+    line: 103
+    values:
+      - name: DeviceCookRecordStatusBegin
+        value: 1
+        comment: "开始炒制"
+      - name: DeviceCookRecordStatusFinish
+        value: 2
+        comment: "炒制完成"
+      - name: DeviceCookRecordStatusError
+        value: 3
+        comment: "炒制失败"
+
+  - group: "SmsSendStatus"
+    comment: "sms发送状态 0:未知 1:发送成功 2:发送失败"
+    line: 108
+    values:
+      - name: SmsSendStatusUnknown
+        value: 0
+        comment: "未知"
+      - name: SmsSendStatusSuccess
+        value: 1
+        comment: "发送成功"
+      - name: SmsSendStatusFailure
+        value: 2
+        comment: "发送失败"
+
+  - group: "SmsPlatform"
+    comment: "sms运营商 1:infobip 2:国内阿里云 3:海外阿里云 4:aws"
+    line: 115
+    values:
+      - name: SmsPlatformInfobip
+        value: 1
+        comment: "infobip"
+      - name: SmsPlatformAliyun
+        value: 2
+        comment: "国内阿里云"
+      - name: SmsPlatformAliyunOversea
+        value: 3
+        comment: "海外阿里云"
+      - name: SmsPlatformAws
+        value: 4
+        comment: "aws"
+
+  - group: "SmsType"
+    comment: "sms类型 0:其他 1:营销 2:短信验证码 3:通知"
+    line: 123
+    values:
+      - name: SmsTypeOther
+        value: 0
+        comment: "其他"
+      - name: SmsTypeMarketing
+        value: 1
+        comment: "营销"
+      - name: SmsTypeVerify
+        value: 2
+        comment: "短信验证码"
+      - name: SmsTypeNotify
+        value: 3
+        comment: "通知"
+
+  - group: "EmailType"
+    comment: "邮件接收类型 1:订单消息 2:促销信息 3:脚本消息"
+    line: 131
+    values:
+      - name: EmailTypeOrder
+        value: 1
+        comment: "订单消息"
+      - name: EmailTypePromotion
+        value: 2
+        comment: "促销信息"
+      - name: EmailTypeJob
+        value: 3
+        comment: "脚本消息"
+
+  - group: "EmailSendState"
+    comment: "邮件发送状态 0:未发送 1:已发送 2:发送失败"
+    line: 138
+    values:
+      - name: EmailSendStateUnsent
+        value: 0
+        comment: "未发送"
+      - name: EmailSendStateSent
+        value: 1
+        comment: "已发送"
+      - name: EmailSendStateFailed
+        value: 2
+        comment: "发送失败"
+
+  - group: "DeviceModel"
+    comment: "设备类型 1:X1.3 2:X1.3丰巢柜 3:Xmini 4:Xmini双微波 5:X1.3重构 6:X1.5 7:自研饮料柜 8:X1.3重构丰巢柜 9:果昔机 11:X2机器"
+    line: 146
+    values:
+      - name: DeviceModelX13
+        value: 1
+        comment: "X1.3"
+      - name: DeviceModelX13FengChao
+        value: 2
+        comment: "X1.3丰巢柜"
+      - name: DeviceModelXmini
+        value: 3
+        comment: "Xmini"
+      - name: DeviceModelXminiDoubleMicrowave
+        value: 4
+        comment: "Xmini双微波"
+      - name: DeviceModelX13Rebuild
+        value: 5
+        comment: "X1.3重构"
+      - name: DeviceModelX15
+        value: 6
+        comment: "X1.5"
+      - name: DeviceModelDrink
+        value: 7
+        comment: "自研饮料柜"
+      - name: DeviceModelX13RebuildFengChao
+        value: 8
+        comment: "X1.3重构丰巢柜"
+      - name: DeviceModelSmoothie
+        value: 9
+        comment: "果昔机"
+      - name: DeviceModelX2Machine
+        value: 11
+        comment: "X2机器"
+
+  - group: "PointLicense"
+    comment: "点位许可 1:限制访问 2:无限访问"
+    line: 182
+    values:
+      - name: PointLicenseRestrictedAccess
+        value: 1
+        comment: "限制访问"
+      - name: PointLicenseUnlimitedAccess
+        value: 2
+        comment: "无限访问"
+
+  - group: "PointSize"
+    comment: "点位规模 1:大点位 2:中点位 3:小点位"
+    line: 198
+    values:
+      - name: PointSizeBig
+        value: 1
+        comment: "大点位"
+      - name: PointSizeMedium
+        value: 2
+        comment: "中点位"
+      - name: PointSizeSmall
+        value: 3
+        comment: "小点位"
+
+  - group: "PointCarTypeLimit"
+    comment: "点位车辆类型限制 0:不限制 1:限制小车 2:限制大车"
+    line: 211
+    values:
+      - name: PointCarTypeLimitNone
+        value: 0
+        comment: "不限制"
+      - name: PointCarTypeLimitSmall
+        value: 1
+        comment: "限制小车"
+      - name: PointCarTypeLimitBig
+        value: 2
+        comment: "限制大车"
+
+  - group: "PointStatus"
+    comment: "点位开业状态 1:审核中 2:安装中 3:待开业 4:开业中 5:已关店"
+    line: 223
+    values:
+      - name: PointStatusAuditing
+        value: 1
+        comment: "审核中"
+      - name: PointStatusInstalling
+        value: 2
+        comment: "安装中"
+      - name: PointStatusPending
+        value: 3
+        comment: "待开业"
+      - name: PointStatusOpen
+        value: 4
+        comment: "开业中"
+      - name: PointStatusClosed
+        value: 5
+        comment: "已关店"
+
+  - group: "Compare"
+    comment: "比较运算符"
+    line: 309
+    values:
+      - name: CompareGT
+        value: 1
+        comment: ">"
+      - name: CompareGTE
+        value: 2
+        comment: ">="
+      - name: CompareLT
+        value: 3
+        comment: "<"
+      - name: CompareLTE
+        value: 4
+        comment: "<="
+      - name: CompareEQ
+        value: 5
+        comment: "="
+
+variables:
+  - name: StatusCommodityMap
+    type: "map[int]string"
+    line: 23
+    entries:
+      1: "已上架"
+      2: "已下架"
+
+  - name: StatusCommodityOpTypeMap
+    type: "map[int32]string"
+    line: 36
+    entries:
+      1: "上架"
+      2: "下架"
+
+  - name: StatusCommodityOpTypeStatusMap
+    type: "map[int32]int"
+    line: 41
+    entries:
+      1: 1
+      2: 2
+
+  - name: CommoditySpecMap
+    type: "map[int32]string"
+    line: 56
+    entries:
+      1: "set"
+      2: "pcs"
+      3: "portion"
+      4: "bottle"
+
+  - name: CommoditySpicyLevelMap
+    type: "map[int32]string"
+    line: 73
+    entries:
+      0: "Not Spicy"
+      1: "Mild Spicy"
+      2: "Spicy"
+
+  - name: CommoditySpicyLevelInt32Map
+    type: "map[string]int32"
+    line: 78
+    entries:
+      "不辣": 0
+      "微辣": 1
+      "中辣": 2
+      "特辣": 3
+
+  - name: CommodityTypeMap
+    type: "map[int32]string"
+    line: 93
+    entries:
+      1: "normal"
+      2: "weekly combo"
+
+  - name: DeviceModelIdNameMap
+    type: "map[int32]string"
+    line: 160
+    entries:
+      1: "X1.3"
+      2: "X1.3丰巢柜"
+      3: "Xmini"
+      4: "Xmini双微波"
+      5: "X1.3重构"
+      6: "X1.5"
+      7: "自研饮料柜"
+      8: "X1.3重构丰巢柜"
+      9: "果昔机"
+      11: "X2机器"
+
+  - name: DeviceSpiceCabinetMap
+    type: "map[int32]string"
+    line: 173
+    entries:
+      1: "1旧五易调料柜"
+      2: "赤普调料柜"
+      3: "伍易调料柜"
+      4: "赤普饮料柜"
+      5: "自研冷食柜"
+
+  - name: PointTagIdMap
+    type: "map[string]int32"
+    line: 187
+    entries:
+      "Restricted Access": 1
+      "Unlimited Access": 2
+      "Public Access": 2
+
+  - name: PointTagTextMap
+    type: "map[int32]string"
+    line: 192
+    entries:
+      1: "Restricted Access"
+      2: "Public Access"
+
+  - name: PointSizeMap
+    type: "map[int32]string"
+    line: 204
+    entries:
+      1: "大点位"
+      2: "中点位"
+      3: "小点位"
+
+  - name: LarkPointCarTypeLimitMap
+    type: "map[string]int32"
+    line: 217
+    entries:
+      "Small vehicles: 2.2m": 1
+      "Large trucks: 2.8m": 2
+
+functions:
+  - name: GetOpenStatus
+    line: 231
+    comment: "获取点位开业状态文案：1审核中 2安装中 3待开业 4开业中 5已关店"
+
+  - name: GetBoxPosition
+    line: 250
+    comment: "获取餐盒位置，根据shelfType/cookState/deviceModel返回位置描述(冷柜货道/冷柜天车/缓存区/副柜天车/发热仓/微波仓/暂存位/打包仓/丰巢柜/出餐口/打包中转平台等)"

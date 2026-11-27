@@ -1,0 +1,1171 @@
+source_file: wechat.go
+line_count: 6020
+method_count: 54
+methods:
+  - name: WechatOrderTrial
+    line: 45
+    end_line: 540
+    line_count: 496
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatTrialReq, noMax bool"
+    returns: "(*proto.WechatTrialResp, error)"
+    logic:
+      - param_validation
+      - deep_copy_copier
+      - db_transaction
+      - multi_loop_20
+    dao_calls:
+      - dao.ActivityDao.ActivityAgainAssignment
+      - dao.ActivityDao.BatchGetGiftCardUserByKeys
+      - dao.ActivityDao.GetFlashDealActivity
+      - dao.ActivityDao.GetNoUsedGiftCardUserListByUserId
+      - dao.ActivityDao.GetUserAutoJoinActivityId
+      - dao.ActivityDao.GetUserCanJoinActivityNew
+      - dao.ActivityDao.GetUserTrialActivityMap
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.Commodity.GetByIds
+      - dao.Commodity.SearchMenuCommodityByMenuIds
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.GetPointFlashDealMaxStock
+      - dao.Inventory.GetPointNearExpireStock
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetUserMemberCard
+      - dao.MemberDao.GetUserMemberUsersScores
+      - dao.TicketDao.GetUserTicketById
+      - dao.UserDao.GetUserInfo
+    service_calls:
+      - Devicex.CheckDeviceCanOrder
+      - Order.GetTaxPrice
+      - Point.GetPointCanOpenStatus
+      - Point.GetPointMenuId
+      - Ticket.GetTicketCanDiscountPrice
+      - Ticket.GetTicketMinPriceByProduct
+    post_process: []
+    notes: ""
+  - name: ArrayUniqueActivity
+    line: 541
+    end_line: 553
+    line_count: 13
+    receiver: ""
+    params: "arr []*proto.WechatTrialActivityItem"
+    returns: "(result []*proto.WechatTrialActivityItem)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetBestActivityV2
+    line: 554
+    end_line: 687
+    line_count: 134
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, activityId int32, activityMap map[int32][]*model.ActivityConfig, productList []*CreateOrderProductNew, flashStockMap map[int32]int32, tierMap map[int32][]*model.ActivityPriceTier"
+    returns: "([]*CreateOrderProductNew, int32, int32, []*proto.WechatTrialCanUseActivity, string, []*proto.TrialActivityItem)"
+    logic:
+      - result_sorting
+      - deep_copy_copier
+      - multi_loop_12
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetBestActivity
+    line: 688
+    end_line: 775
+    line_count: 88
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, activityList []*model.ActivityConfig, productList []*CreateOrderProductNew, flashStockMap map[int32]int32, tierMap map[int32][]*model.ActivityPriceTier"
+    returns: "([]*CreateOrderProductNew, int32)"
+    logic:
+      - result_sorting
+      - multi_loop_3
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetTrialActivity
+    line: 776
+    end_line: 947
+    line_count: 172
+    receiver: "*WechatService"
+    params: "ctx context.Context, activityList []*model.ActivityConfig, commodityInfo *CreateOrderProductNew, whichOne int32, commodityTypeMap map[int32]int32, flashStockMap map[int32]int32, buyOneGetOneIdMap map[int32]int32, flashDealIndex int32, tierMap map[int32][]*model.ActivityPriceTier"
+    returns: "*proto.MenuActivity"
+    logic:
+      - result_sorting
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.CheckActivityDiscountPrice
+    service_calls:
+      - Activity.calculateTierActivityPrice
+    post_process: []
+    notes: ""
+  - name: GetBestTicket
+    line: 948
+    end_line: 981
+    line_count: 34
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, userId int64, amount int32, companyId int32, pointId int32, activityId int32, productList []*CreateOrderProductNew"
+    returns: "(*model.TicketUser, *model.TicketUser, int32, []int64)"
+    logic: []
+    dao_calls:
+      - dao.TicketDao.GetTicketUserBestByPoint
+    service_calls:
+      - Ticket.GetTicketMinPriceCanUse
+    post_process: []
+    notes: ""
+  - name: GetTicketUserAmount
+    line: 982
+    end_line: 992
+    line_count: 11
+    receiver: "*WechatService"
+    params: "param *model.TicketUser, price int32"
+    returns: int32
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatOrderCreate
+    line: 993
+    end_line: 1114
+    line_count: 122
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.OrderCreateReq"
+    returns: "(*proto.OrderCreateResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - async_goroutine
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.AdminDao.SearchPointInfoById
+      - dao.OrderDao.InsertOrderPrepay
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.UpdateUserDetail
+    service_calls:
+      - Devicex.CheckDeviceCanOrder
+      - Order.DeviceOrderCreateV2
+      - Order.OrderPayCallBack
+    post_process: []
+    notes: ""
+  - name: WechatGetUserTicket
+    line: 1115
+    end_line: 1283
+    line_count: 169
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatGetUserTicketReq"
+    returns: "(*proto.WechatGetUserTicketResp, error)"
+    logic:
+      - pagination
+      - db_transaction
+      - multi_loop_5
+    dao_calls:
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoById
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.TicketDao.BatchGetTicketPointByTicketId
+      - dao.TicketDao.GetTicketConfMapByIds
+      - dao.TicketDao.GetTicketUserByIds
+      - dao.TicketDao.GetTicketUserSearch
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatOrderList
+    line: 1284
+    end_line: 1576
+    line_count: 293
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatOrderListReq"
+    returns: "(*proto.WechatOrderListResp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - result_sorting
+      - cache_read_write
+      - db_transaction
+      - multi_loop_4
+    dao_calls:
+      - cache.GetOrderErrorLastStatus
+      - cache.GetOrderWaitingKey
+      - cache.GetStringByCacheKey
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.EvaluateDao.GetCanEvaluateByOrderNo
+      - dao.EvaluateDao.SearchOrderEvaluateMap
+      - dao.MemberDao.BatchGetMemberCompany
+      - dao.MemberDao.CheckMemberCanCashback
+      - dao.MemberDao.GetUserMemberCard
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderByTwoOrder
+      - dao.OrderDao.GetOrderListByUid
+      - dao.OrderDao.GetOrderProductInfo
+      - dao.OrderDao.GetOrderProductListMap
+      - dao.OrderDao.GetOrderProductLocked
+      - dao.OrderDao.GetOrderTotal
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.PointDao.GetPointIsFengchao
+    service_calls:
+      - Activity.GetActivityReparationInfoByOrderNos
+      - Devicex.DeviceXSearchOrderProductForDevice
+    post_process: []
+    notes: ""
+  - name: WechatOrderListV2
+    line: 1577
+    end_line: 1860
+    line_count: 284
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatOrderListV2Req"
+    returns: "(*proto.WechatOrderListV2Resp, error)"
+    logic:
+      - param_validation
+      - pagination
+      - cache_read_write
+      - db_transaction
+      - multi_loop_8
+    dao_calls:
+      - cache.GetOrderWaitingKey
+      - cache.GetStringByCacheKey
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.EvaluateDao.SearchOrderEvaluateMap
+      - dao.MemberDao.CheckMemberCanCashback
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetUserMemberCard
+      - dao.OrderDao.BatchGetOrderProductExtById
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderByTwoOrder
+      - dao.OrderDao.GetOrderListByUid
+      - dao.OrderDao.GetOrderProductInfo
+      - dao.OrderDao.GetOrderProductListMap
+      - dao.OrderDao.GetOrderProductLocked
+      - dao.OrderDao.GetOrderTotal
+    service_calls:
+      - Devicex.DeviceXSearchOrderProductForDevice
+      - Order.GetOrderStatusByOrderProductList
+      - Order.QueryOrderCanRefund
+    post_process: []
+    notes: ""
+  - name: OrderGetEvaluate
+    line: 1861
+    end_line: 1894
+    line_count: 34
+    receiver: "*WechatService"
+    params: "canEvaluate bool, orderProduct []*model.OrderProduct, twoList []*model.Order, orderNo string"
+    returns: bool
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetTakeInfo
+    line: 1895
+    end_line: 2112
+    line_count: 218
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, orderInfo *model.Order, orderProduct []*model.OrderProduct, device *model.AiDevice"
+    returns: "*proto.WechatOrderListItem"
+    logic:
+      - result_sorting
+      - cache_read_write
+      - mqtt_device_msg
+      - multi_loop_5
+    dao_calls:
+      - cache.GetOrderErrorLastStatus
+      - dao.CookDao.BatchGetDeviceCookRecord
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderMqttLogByOrderNo
+    service_calls:
+      - App.CheckAppSendTablewareVersion
+    post_process: []
+    notes: ""
+  - name: GetTakeInfoProductList
+    line: 2113
+    end_line: 2210
+    line_count: 98
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, orderInfo *model.Order, orderProduct []*model.OrderProduct, device *model.AiDevice, orderExt *model.OrderExt"
+    returns: "[]*proto.WechatOrderInfoPrintProductItem"
+    logic:
+      - result_sorting
+      - multi_loop_3
+    dao_calls:
+      - dao.ActivityDao.GetActivityReparationOrder
+      - dao.CookDao.BatchGetDeviceCookRecord
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.BatchGetOrderProductExtById
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+      - dao.PointDao.GetPointExtMapInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: FengChaoGetOrderStatus
+    line: 2211
+    end_line: 2243
+    line_count: 33
+    receiver: "*WechatService"
+    params: "device *model.AiDevice, order *model.Order, orderProductList []*model.OrderProduct"
+    returns: int32
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatOrderDetail
+    line: 2244
+    end_line: 2650
+    line_count: 407
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatOrderDetailReq"
+    returns: "(*proto.WechatOrderDetailResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - cache_read_write
+      - deep_copy_copier
+      - db_transaction
+      - multi_loop_10
+    dao_calls:
+      - cache.GetOrderErrorLastStatus
+      - cache.GetOrderWaitingKey
+      - cache.GetStringByCacheKey
+      - dao.ActivityDao.GetActivityConfByIds
+      - dao.ActivityDao.GetActivityOrderLog
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.EvaluateDao.SearchOrderEvaluateByOrderNo
+      - dao.LuckyDrawDao.GetUserOrderDrawRecordMap
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetMemberUsersScoresRecordByOrderNo
+      - dao.MemberDao.GetUserMemberCard
+      - dao.OrderDao.BatchGetOrderProductExtById
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderByTwoOrder
+      - dao.OrderDao.GetOrderProductInfo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.GetOrderRefundApplyByOrderNo
+      - dao.OrderDao.SearchOrderExt
+      - dao.OrderDao.SearchOrderRefundByOrderNo
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointIsFengchao
+      - dao.TicketDao.GetUserTicketByOrderNo
+    service_calls:
+      - Activity.GetActivityReparationInfoByOrderNos
+      - Admin.GetMealListByOrderNo
+      - Devicex.DeviceXSearchOrderProductForDevice
+      - Order.GetOrderStatusByOrderProductList
+      - Order.QueryOrderCanRefund
+    post_process: []
+    notes: ""
+  - name: WechatSearchPointList
+    line: 2651
+    end_line: 2994
+    line_count: 344
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatSearchPointListReq"
+    returns: "(*proto.WechatSearchPointListResp, error)"
+    logic:
+      - result_sorting
+      - db_transaction
+      - multi_loop_15
+    dao_calls:
+      - dao.ActivityDao.GetFlashDealActivityPointIdMap
+      - dao.ActivityDao.SearchActivityPointList
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.GetPointBusinessTimeByPointIdAndWeekDay
+      - dao.AdminDao.IsTestUser
+      - dao.AdminDao.SearchOnlinePointList
+      - dao.AdminDao.SearchOnlinePointListByCoordinate
+      - dao.AdminDao.SearchOnlinePointListHasTest
+      - dao.BrandDao.GetBrandListByIds
+      - dao.BrandDao.GetPointBrandIds
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.PointDao.BatchGetPointImageMap
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.PointDao.SearchAllChildPointList
+      - dao.PointDao.SearchPointListByFatherId
+      - dao.PointDao.SearchPointListByPointIds
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.GetUsersFavoriteList
+      - dao.UserDao.GetUsersHistoryPointList
+      - dao.UserDao.GetUsersOrderPointSort
+    service_calls:
+      - Activity.GetActivityReparationInfoByPointIds
+      - Point.GetPointCanOpenStatus
+    post_process: []
+    notes: ""
+  - name: GetPointTagString
+    line: 2995
+    end_line: 3014
+    line_count: 20
+    receiver: "*WechatService"
+    params: tagId string
+    returns: "([]string, int32)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetBrandShowPositionConf
+    line: 3015
+    end_line: 3035
+    line_count: 21
+    receiver: "*WechatService"
+    params: "ctx *qms.Context"
+    returns: "(conf *model.BrandShowPositionConf, err error)"
+    logic:
+      - json_marshal_unmarshal
+    dao_calls:
+      - dao.AdminDao.GetAdminConfigValue
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatPointDetail
+    line: 3036
+    end_line: 3321
+    line_count: 286
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatPointDetailReq"
+    returns: "(*proto.WechatPointDetailResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+      - multi_loop_12
+    dao_calls:
+      - dao.ActivityDao.GetFlashDealActivityPointIdMap
+      - dao.ActivityDao.GetPointCanJoinActivity
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.GetCompanyPriceUnit
+      - dao.AdminDao.GetPointBusinessTimeByPointId
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BrandDao.GetBrandListByIds
+      - dao.BrandDao.GetPointBrandIds
+      - dao.FenJianCarDao.GetPointTaskLastOneState
+      - dao.LogDao.GetBatchPointCloseLog
+      - dao.MemberDao.GetOneDollarMemberConf
+      - dao.MemberDao.GetUserMemberCard
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointImageMap
+      - dao.PointDao.GetPointIsFengchao
+      - dao.PointDao.SearchPointListByFatherId
+      - dao.PointDao.SearchPointListByPointIds
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.GetUsersFavoriteList
+      - dao.UserDao.GetUsersPointAlertRecord
+    service_calls:
+      - Activity.GetActivityReparationInfoByPointIds
+      - Devicex.DeviceXCheckPointStock
+      - Devicex.DeviceXPointCloseOpType
+      - Point.GetDeviceInfoByPointIds
+      - Point.GetPointCanOpenStatus
+      - Point.GetPointLocationImage
+    post_process: []
+    notes: ""
+  - name: GetDeviceInfo
+    line: 3322
+    end_line: 3371
+    line_count: 50
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.GetDeviceInfoReq"
+    returns: "(*proto.GetDeviceInfoResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.GetPointBusinessTimeByPointIdAndWeekDay
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+    service_calls:
+      - Devicex.CheckDeviceCanOrderByDevice
+    post_process: []
+    notes: ""
+  - name: OrderCancel
+    line: 3372
+    end_line: 3426
+    line_count: 55
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.OrderCancelReq"
+    returns: "(*proto.OrderCancelResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - async_goroutine
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.ActivityDao.UpdateActivityOrderLogStatus
+      - dao.AdminDao.SearchPointInfoById
+      - dao.MemberDao.CancelOrderReturnFreeAndScores
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.UpdateOneOrderStatus
+      - dao.TicketDao.RefundUserTicketByOrderNo
+    service_calls:
+      - Activity.RefundGiftCard
+      - Inventory.ApiUnLock
+    post_process: []
+    notes: ""
+  - name: WechatTakeInfo
+    line: 3427
+    end_line: 3494
+    line_count: 68
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatTakeInfoReq"
+    returns: "(*proto.WechatTakeInfoResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.GetOrderWaitingKey
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceContainerByDeviceId
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.PointDao.GetPointIsFengchao
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetPackageState
+    line: 3495
+    end_line: 3548
+    line_count: 54
+    receiver: "*WechatService"
+    params: "list []*proto.WechatOrderInfoPrintProductItem, deviceType int32"
+    returns: int32
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: TakeFoodList
+    line: 3549
+    end_line: 3584
+    line_count: 36
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.TakeFoodListReq"
+    returns: "(*proto.TakeFoodListResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.GetPutInOrder
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatGetPhoneByCode
+    line: 3585
+    end_line: 3610
+    line_count: 26
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatGetPhoneByCodeReq"
+    returns: "(*proto.WechatGetPhoneByCodeResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+      - wechat_api_call
+    dao_calls:
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.UpdateUserPhone
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatMenu
+    line: 3611
+    end_line: 3790
+    line_count: 180
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.DeviceXMenuReq"
+    returns: "(*proto.DeviceXMenuResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - cache_read_write
+      - deep_copy_copier
+      - db_transaction
+      - multi_loop_9
+    dao_calls:
+      - cache.SetUserFromMenuPoint
+      - dao.ActivityDao.CheckActivityDiscountPrice
+      - dao.ActivityDao.GetFlashDealActivity
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.Inventory.GetPointNearExpireStock
+      - dao.MemberDao.CheckUserMemberExpire
+      - dao.MemberDao.CheckUserMemberProductFree
+      - dao.MemberDao.GetUserMemberCard
+      - dao.UserDao.GetUserInfo
+      - dao.UserDao.GetUsersCommodityAlertRecord
+    service_calls:
+      - Inventory.ApiGetPointMenuStocksNew
+      - Order.GetTaxPrice
+      - Point.GetPointIdByPoint
+    post_process: []
+    notes: ""
+  - name: WechatUserInfo
+    line: 3791
+    end_line: 3821
+    line_count: 31
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatUserInfoReq"
+    returns: "(*proto.WechatUserInfoResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - dao.UserDao.GetUserInfo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatGetPayInfo
+    line: 3822
+    end_line: 3854
+    line_count: 33
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatGetPayInfoReq"
+    returns: "(*proto.WechatGetPayInfoResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.SearchOrderPrepay
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatGetUserTicketBest
+    line: 3855
+    end_line: 3867
+    line_count: 13
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatGetUserTicketBestReq"
+    returns: "(*proto.WechatGetUserTicketBestResp, error)"
+    logic:
+      - param_validation
+    dao_calls:
+      - dao.TicketDao.GetTicketUserMax
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatGetUserTicketPopup
+    line: 3868
+    end_line: 3900
+    line_count: 33
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatGetUserTicketPopupReq"
+    returns: "(*proto.WechatGetUserTicketPopupResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.DelSendUserTicketPop
+      - cache.GetSendUserGiftCardPop
+      - cache.GetSendUserTicketPop
+      - cache.SetNxUserTicketPopup
+      - cache.SetSendUserGiftCardPop
+      - dao.ActivityDao.GetNewGiftCardNumByUserId
+      - dao.TicketDao.GetUserValidTicketNum
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatSendTicket
+    line: 3901
+    end_line: 3972
+    line_count: 72
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, uid int64"
+    returns: "(bool, error, int32)"
+    logic: []
+    dao_calls:
+      - dao.TicketDao.CheckUserHasByTicketConfIds
+      - dao.TicketDao.GetIssueUserAllTicketConf
+      - dao.TicketDao.InsertTicketUser
+    service_calls:
+      - Ticket.GetZeroTime
+    post_process: []
+    notes: ""
+  - name: WechatLoginByCode
+    line: 3973
+    end_line: 4019
+    line_count: 47
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatLoginByCodeReq"
+    returns: "(*proto.WechatLoginByCodeResp, error)"
+    logic:
+      - param_validation
+      - wechat_api_call
+    dao_calls:
+      - dao.UserDao.CreateUser
+      - dao.UserDao.GetUserByUnionid
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: RefundNotifyCallBack
+    line: 4020
+    end_line: 4066
+    line_count: 47
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.RefundNotifyCallBackReq"
+    returns: "(*proto.RefundNotifyCallBackResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+    dao_calls:
+      - cache.GetOrderRefundReason
+      - dao.OrderDao.CreateOrderRefundHistory
+      - dao.OrderDao.GetOrderByOrderNo
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: GetCompanyOnlinePoint
+    line: 4067
+    end_line: 4082
+    line_count: 16
+    receiver: "*WechatService"
+    params: "ctx *qms.Context"
+    returns: "map[int32][]*proto.UserTicketPointItem"
+    logic: []
+    dao_calls:
+      - dao.AdminDao.SearchOnlinePointList
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatGetUserTicketNew
+    line: 4083
+    end_line: 4221
+    line_count: 139
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatGetUserTicketReq"
+    returns: "(*proto.WechatGetUserTicketNewResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - db_transaction
+      - multi_loop_5
+    dao_calls:
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.TicketDao.BatchGetTicketPointByTicketId
+      - dao.TicketDao.GetTicketConfMapByIds
+      - dao.TicketDao.GetTicketUserSearch
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatMenuArrivalAlert
+    line: 4222
+    end_line: 4260
+    line_count: 39
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatMenuArrivalAlertReq"
+    returns: "(*proto.WechatMenuArrivalAlertResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+      - db_transaction
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.UserDao.CreateUsersAlertRecord
+    service_calls:
+      - Inventory.GetCommodityStocks
+    post_process: []
+    notes: ""
+  - name: WechatMenuArrivalAddStock
+    line: 4261
+    end_line: 4302
+    line_count: 42
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, pointId int32, commodityIds []int32"
+    returns: error
+    logic: []
+    dao_calls:
+      - dao.Commodity.GetByIds
+      - dao.UserDao.GetUsersAlertRecord
+      - dao.UserDao.UpdateUsersAlertRecord
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatMenuArrivalOpenDoor
+    line: 4303
+    end_line: 4322
+    line_count: 20
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, pointId int32"
+    returns: error
+    logic:
+      - async_goroutine
+    dao_calls:
+      - dao.UserDao.GetUsersAlertRecord
+      - dao.UserDao.UpdateUsersAlertRecord
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatMenuArrivalAlertCancel
+    line: 4323
+    end_line: 4346
+    line_count: 24
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatMenuArrivalAlertReq"
+    returns: "(*proto.WechatMenuArrivalAlertResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.UserDao.CancelUsersAlertRecord
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatSearchOrderByPhone
+    line: 4347
+    end_line: 4498
+    line_count: 152
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatSearchOrderByPhoneReq"
+    returns: "(*proto.WechatSearchOrderByPhoneResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - cache_read_write
+      - multi_loop_4
+    dao_calls:
+      - cache.GetOrderWaitingKey
+      - dao.AdminDao.GetCompanyInfoMap
+      - dao.AdminDao.SearchPointInfoByIds
+      - dao.DeviceDao.BatchGetDeviceMap
+      - dao.MemberDao.BatchGetMemberCompany
+      - dao.OrderDao.BatchSearchOrderExtMap
+      - dao.OrderDao.GetOrderListByPhoneAndSource
+      - dao.OrderDao.GetOrderProductInfo
+      - dao.OrderDao.GetOrderProductListMap
+      - dao.OrderDao.GetOrderProductLocked
+      - dao.PointDao.GetPointIsFengchao
+    service_calls:
+      - Activity.GetActivityReparationInfoByOrderNos
+    post_process: []
+    notes: ""
+  - name: WechatGetMenuByWeb
+    line: 4499
+    end_line: 4549
+    line_count: 51
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatGetMenuByWebReq"
+    returns: "(*proto.DeviceXMenuResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - json_marshal_unmarshal
+    dao_calls:
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.SearchDeviceScreenById
+      - dao.OrderDao.GetNoFinishOrderByTwoHours
+      - dao.OrderDao.GetOrderCommodityMap
+    service_calls:
+      - Inventory.ApiGetPointMenuStocks
+    post_process: []
+    notes: ""
+  - name: WechatSearchOrderByCommodityId
+    line: 4550
+    end_line: 4612
+    line_count: 63
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatSearchOrderByCommodityIdReq"
+    returns: "(*proto.WechatSearchOrderByPhoneResp, error)"
+    logic:
+      - param_validation
+      - json_marshal_unmarshal
+      - multi_loop_3
+    dao_calls:
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.DeviceDao.GetDeviceMapByPointId
+      - dao.OrderDao.GetOrderByOrderNos
+      - dao.OrderDao.GetOrderNoByCommodity
+      - dao.OrderDao.GetOrderProductLocked
+      - dao.UserDao.InsertUsersSearchOrderRecord
+    service_calls:
+      - Point.GetPointIdByPoint
+    post_process: []
+    notes: ""
+  - name: WechatPutOutFoodByWeb
+    line: 4613
+    end_line: 4696
+    line_count: 84
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatPutOutFoodByWebReq"
+    returns: "(*proto.WechatPutOutFoodByWebResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - json_marshal_unmarshal
+      - mqtt_device_msg
+    dao_calls:
+      - cache.GetStringByCacheKey
+      - cache.SetStringByCacheKey
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.GetOrderProductLocked
+      - dao.OrderDao.UpdateOneOrderByOrderNo
+      - dao.UserDao.InsertUsersSearchOrderRecord
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatOrderDetailNoLogin
+    line: 4697
+    end_line: 4828
+    line_count: 132
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatOrderDetailNoLoginReq"
+    returns: "(*proto.WechatOrderDetailNoLoginResp, error)"
+    logic:
+      - param_validation
+      - cache_read_write
+      - mqtt_device_msg
+    dao_calls:
+      - cache.GetOrderErrorLastStatus
+      - cache.GetOrderWaitingKey
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointImageMap
+      - dao.PointDao.GetPointIsFengchao
+    service_calls:
+      - Admin.GetMealListByOrderNo
+    post_process: []
+    notes: ""
+  - name: WechatOrderDetailNoLoginV2
+    line: 4829
+    end_line: 5201
+    line_count: 373
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatOrderDetailNoLoginV2Req"
+    returns: "(*proto.WechatOrderDetailResp, error)"
+    logic:
+      - param_validation
+      - result_sorting
+      - cache_read_write
+      - deep_copy_copier
+      - mqtt_device_msg
+      - multi_loop_10
+    dao_calls:
+      - cache.GetOrderErrorLastStatus
+      - cache.GetOrderWaitingKey
+      - dao.ActivityDao.GetActivityConfByIds
+      - dao.ActivityDao.GetActivityOrderLog
+      - dao.AdminDao.GetCompanyInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.BookedDao.GetBookedByOrderNo
+      - dao.Commodity.BatchGetCommoditySpices
+      - dao.Commodity.GetByIds
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.EvaluateDao.SearchOrderEvaluateByOrderNo
+      - dao.MemberDao.GetMemberCompany
+      - dao.MemberDao.GetMemberUsersScoresRecordByOrderNo
+      - dao.MemberDao.GetUserMemberCard
+      - dao.OrderDao.BatchGetOrderProductExtById
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderByTwoOrder
+      - dao.OrderDao.GetOrderProductInfo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.GetOrderRefundApplyByOrderNo
+      - dao.OrderDao.SearchOrderExt
+      - dao.OrderDao.SearchOrderRefundByOrderNo
+      - dao.PointDao.GetPointExtInfo
+      - dao.PointDao.GetPointIsFengchao
+      - dao.TicketDao.GetUserTicketByOrderNo
+    service_calls:
+      - Activity.GetActivityReparationInfoByOrderNos
+      - Admin.GetMealListByOrderNo
+      - Devicex.DeviceXSearchOrderProductForDevice
+      - Order.GetOrderStatusByOrderProductList
+      - Order.QueryOrderCanRefund
+    post_process: []
+    notes: ""
+  - name: WechatOrderDetailOrderStatus
+    line: 5202
+    end_line: 5297
+    line_count: 96
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatOrderDetailNoLoginReq"
+    returns: "(*proto.WechatOrderDetailOrderStatusResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+      - multi_loop_3
+    dao_calls:
+      - cache.GetStringByCacheKey
+      - cache.SetNxLockWithExpire
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductMap
+      - dao.PointDao.GetPointIsFengchao
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatOrderPickupByH5NoLogin
+    line: 5298
+    end_line: 5346
+    line_count: 49
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatOrderPickupByH5NoLoginReq"
+    returns: "(*proto.WechatOrderPickupByH5NoLoginResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+      - mqtt_device_msg
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.AdminDao.SearchPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderByPickUpCode
+      - dao.PointDao.GetPointIsFengchao
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatOrderDiscardedStatus
+    line: 5347
+    end_line: 5397
+    line_count: 51
+    receiver: "*WechatService"
+    params: "order *model.Order, orderProductList []*model.OrderProduct"
+    returns: "(int32, int32, int32)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatOrderDiscardedStatusFinish
+    line: 5398
+    end_line: 5425
+    line_count: 28
+    receiver: "*WechatService"
+    params: "order *model.Order, orderProductList []*model.OrderProduct"
+    returns: "(int32, int32, int32)"
+    logic: []
+    dao_calls: []
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: WechatApplyRefund
+    line: 5426
+    end_line: 5652
+    line_count: 227
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatApplyRefundReq"
+    returns: "(*proto.WechatApplyRefundResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+      - db_transaction
+      - mqtt_device_msg
+      - multi_loop_6
+    dao_calls:
+      - cache.DelOrderRefund
+      - cache.SetNxOrderRefund
+      - dao.ActivityDao.SumGiftCardUseRefundPriceByOrder
+      - dao.AdminDao.SearchPointInfoById
+      - dao.OrderDao.BatchGetOrderProductExtById
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+      - dao.OrderDao.CreateOrderRefundApply
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.GetOrderRefundApplyByOrderNo
+      - dao.OrderDao.UpdateOneOrderByOrderNo
+    service_calls:
+      - Inventory.ApiUnLock
+      - Order.QueryOrderCanRefund
+    post_process: []
+    notes: ""
+  - name: WechatGetRefundApply
+    line: 5653
+    end_line: 5780
+    line_count: 128
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatGetRefundApplyReq"
+    returns: "(*proto.WechatGetRefundApplyResp, error)"
+    logic:
+      - param_validation
+      - db_transaction
+    dao_calls:
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.GetOrderRefundApplyByApplyNo
+      - dao.OrderDao.SearchOrderExt
+    service_calls:
+      - Order.GetApplyReasonMsgMap
+    post_process: []
+    notes: ""
+  - name: WechatOrderBindPhone
+    line: 5781
+    end_line: 5835
+    line_count: 55
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.WechatOrderBindPhoneReq"
+    returns: "(*proto.WechatOrderBindPhoneResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+    dao_calls:
+      - cache.SetNxLockWithExpire
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.UpdateOneOrderByOrderNo
+      - dao.UserDao.OnlyGetUserByPhone
+    service_calls: []
+    post_process: []
+    notes: ""
+  - name: H5ApplyRefund
+    line: 5836
+    end_line: 6020
+    line_count: 185
+    receiver: "*WechatService"
+    params: "ctx *qms.Context, req *proto.H5ApplyRefundReq"
+    returns: "(*proto.WechatApplyRefundResp, error)"
+    logic:
+      - param_validation
+      - concurrency_lock
+      - cache_read_write
+      - multi_loop_6
+    dao_calls:
+      - cache.DelOrderRefund
+      - cache.SetNxOrderRefund
+      - dao.OrderDao.BatchGetOrderProductExtById
+      - dao.OrderDao.BatchGetOrderProductRefundStatus
+      - dao.OrderDao.CreateOrderRefundApply
+      - dao.OrderDao.GetOrderByOrderNo
+      - dao.OrderDao.GetOrderProductList
+      - dao.OrderDao.UpdateOneOrderByOrderNo
+    service_calls:
+      - Order.QueryOrderCanRefund
+    post_process: []
+    notes: ""

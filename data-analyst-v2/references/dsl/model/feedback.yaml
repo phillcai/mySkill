@@ -1,0 +1,432 @@
+source_file: app/internal/model/feedback.go
+line_count: 178
+
+structs:
+  - name: FeedbackItem
+    comment: "FeedbackItem represents the main feedback items table"
+    table_name: feedback_items
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id;primary_key"
+      - name: SourceChannel
+        type: int
+        json: source_channel
+        gorm: "column:source_channel"
+      - name: SourceType
+        type: int
+        json: source_type
+        gorm: "column:source_type"
+      - name: SourceId
+        type: string
+        json: source_id
+        gorm: "column:source_id"
+      - name: UserId
+        type: int64
+        json: user_id
+        gorm: "column:user_id"
+      - name: OrderNo
+        type: string
+        json: order_no
+        gorm: "column:order_no"
+      - name: DeviceId
+        type: int32
+        json: device_id
+        gorm: "column:device_id"
+      - name: PointId
+        type: int32
+        json: point_id
+        gorm: "column:point_id"
+      - name: PrimaryCategory
+        type: int
+        json: primary_category
+        gorm: "column:primary_category"
+      - name: SecondaryCategory
+        type: int
+        json: secondary_category
+        gorm: "column:secondary_category"
+      - name: Severity
+        type: int
+        json: severity
+        gorm: "column:severity"
+      - name: Status
+        type: int
+        json: status
+        gorm: "column:status"
+      - name: SourceCreatedAt
+        type: time.Time
+        json: source_created_at
+        gorm: "column:source_created_at"
+        comment: "记录 feedback item 在反馈来源的实际产生时间"
+      - name: CreatedAt
+        type: time.Time
+        json: created_at
+        gorm: "column:created_at"
+      - name: UpdatedAt
+        type: time.Time
+        json: updated_at
+        gorm: "column:updated_at"
+
+  - name: FeedbackItemExt
+    comment: "FeedbackItemExt represents the extension table with infrequently accessed fields"
+    table_name: feedback_items_ext
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id;primary_key"
+      - name: Title
+        type: string
+        json: title
+        gorm: "column:title"
+      - name: Content
+        type: string
+        json: content
+        gorm: "column:content"
+      - name: Language
+        type: string
+        json: language
+        gorm: "column:language"
+      - name: ContactName
+        type: string
+        json: contact_name
+        gorm: "column:contact_name"
+      - name: ContactPhone
+        type: string
+        json: contact_phone
+        gorm: "column:contact_phone"
+      - name: ContactPhoneRegion
+        type: string
+        json: contact_phone_region
+        gorm: "column:contact_phone_region"
+      - name: ContactEmail
+        type: string
+        json: contact_email
+        gorm: "column:contact_email"
+      - name: RatingOverall
+        type: "*int"
+        json: rating_overall
+        gorm: "column:rating_overall"
+      - name: RatingFood
+        type: "*int"
+        json: rating_food
+        gorm: "column:rating_food"
+      - name: RatingPickup
+        type: "*int"
+        json: rating_pickup
+        gorm: "column:rating_pickup"
+      - name: RatingPrice
+        type: "*int"
+        json: rating_price
+        gorm: "column:rating_price"
+      - name: TicketId
+        type: string
+        json: ticket_id
+        gorm: "column:ticket_id"
+      - name: TicketRequired
+        type: int
+        json: ticket_required
+        gorm: "column:ticket_required"
+        comment: "TicketRequired:1 表示工单已经被生成了，无需再生成工单"
+      - name: TicketStatus
+        type: int
+        json: ticket_status
+        gorm: "column:ticket_status;default:0"
+        comment: "0=none, 1=open, 2=pending, 3=on-hold, 4=solved, 5=rejected"
+      - name: RouteImmediately
+        type: int
+        json: route_immediately
+        gorm: "column:route_immediately"
+        comment: "0=no, 1=yes"
+      - name: Departments
+        type: string
+        json: departments
+        gorm: "column:departments"
+        comment: 'JSON array: ["QA","Hardware"]'
+      - name: CommodityId
+        type: "*int32"
+        json: commodity_id
+        gorm: "column:commodity_id"
+        comment: "SKU/commodity ID from feedback"
+      - name: MediaUrls
+        type: string
+        json: media_urls
+        gorm: "column:media_urls"
+        comment: "JSON array of image/video URLs"
+      - name: RefundApplyNo
+        type: string
+        json: refund_apply_no
+        gorm: "column:refund_apply_no"
+        comment: "Refund application number (for refund-related feedback)"
+      - name: LlmProcessedAt
+        type: "*time.Time"
+        json: llm_processed_at
+        gorm: "column:llm_processed_at"
+      - name: LlmConfidence
+        type: "*float64"
+        json: llm_confidence
+        gorm: "column:llm_confidence"
+      - name: LlmModelVersion
+        type: int
+        json: llm_model_version
+        gorm: "column:llm_model_version"
+      - name: ClassificationSource
+        type: int
+        json: classification_source
+        gorm: "column:classification_source;default:0"
+        comment: "0=unclassified, 1=pre_classified, 2=llm_classified, 3=default_routed"
+      - name: RoutedAt
+        type: "*time.Time"
+        json: routed_at
+        gorm: "column:routed_at"
+        comment: "Timestamp when item was routed"
+      - name: ZendeskChannel
+        type: string
+        json: zendesk_channel
+        gorm: "column:zendesk_channel"
+        comment: "Zendesk渠道(via.channel: phone,email,messaging,api等)"
+      - name: CreatedAt
+        type: time.Time
+        json: created_at
+        gorm: "column:created_at"
+      - name: UpdatedAt
+        type: time.Time
+        json: updated_at
+        gorm: "column:updated_at"
+
+  - name: FeedbackItemFull
+    comment: "FeedbackItemFull is a combined struct for operations requiring both tables"
+    table_name: ~
+    embeds:
+      - FeedbackItem
+      - FeedbackItemExt
+
+  - name: FeedbackIngestionDTO
+    comment: "FeedbackIngestionDTO is used for ingesting feedback from various sources"
+    table_name: ~
+    fields:
+      - name: SourceChannel
+        type: int
+        json: source_channel
+      - name: SourceType
+        type: int
+        json: source_type
+      - name: SourceId
+        type: string
+        json: source_id
+      - name: Phone
+        type: string
+        json: phone
+      - name: PhoneRegion
+        type: string
+        json: phone_region
+      - name: Email
+        type: string
+        json: email
+      - name: Name
+        type: string
+        json: name
+      - name: UserId
+        type: int64
+        json: user_id
+      - name: OrderNo
+        type: string
+        json: order_no
+      - name: DeviceId
+        type: int32
+        json: device_id
+      - name: PointId
+        type: int32
+        json: point_id
+      - name: Title
+        type: string
+        json: title
+      - name: Content
+        type: string
+        json: content
+      - name: Language
+        type: string
+        json: language
+      - name: Action
+        type: string
+        json: action
+      - name: Item
+        type: string
+        json: sku
+      - name: ItemType
+        type: string
+        json: item_type
+      - name: TicketId
+        type: string
+        json: ticket_id
+        comment: "Zendesk ticket ID if ingesting from Zendesk"
+      - name: RatingOverall
+        type: "*int"
+        json: rating_overall
+      - name: RatingFood
+        type: "*int"
+        json: rating_food
+      - name: RatingPickup
+        type: "*int"
+        json: rating_pickup
+      - name: RatingPrice
+        type: "*int"
+        json: rating_price
+      - name: PrimaryCategory
+        type: "*int"
+        json: primary_category
+      - name: SecondaryCategory
+        type: "*int"
+        json: secondary_category
+      - name: Severity
+        type: "*int"
+        json: severity
+      - name: IsPreClassified
+        type: bool
+        json: is_pre_classified
+        comment: "Explicit flag: true if categories were assigned by humans"
+      - name: SourceCreatedAt
+        type: "*time.Time"
+        json: source_created_at
+      - name: MediaUrls
+        type: "[]string"
+        json: media_urls
+      - name: RefundApplyNo
+        type: string
+        json: refund_apply_no
+        comment: "Refund application number"
+      - name: RefundAmount
+        type: int64
+        json: refund_amount
+        comment: "Refund amount in cents"
+      - name: InitialTicketStatus
+        type: "*int"
+        json: initial_ticket_status
+        comment: "Initial Zendesk ticket status"
+      - name: ZendeskChannel
+        type: string
+        json: zendesk_channel
+      - name: ForceCreateZendeskTicket
+        type: "*bool"
+        json: "-"
+        comment: "nil=按规则, true=强制建单, false=强制不建单"
+
+  - name: FeedbackClassificationResult
+    comment: "FeedbackClassificationResult represents the output from classification logic"
+    table_name: ~
+    fields:
+      - name: PrimaryCategory
+        type: int
+        json: primary_category
+      - name: SecondaryCategory
+        type: int
+        json: secondary_category
+      - name: Severity
+        type: int
+        json: severity
+      - name: Confidence
+        type: float64
+        json: confidence
+      - name: TicketRequired
+        type: bool
+        json: ticket_required
+      - name: RatingOverall
+        type: int
+        json: "rating_overall,omitempty"
+      - name: RatingFood
+        type: int
+        json: "rating_food,omitempty"
+      - name: RatingPickup
+        type: int
+        json: "rating_pickup,omitempty"
+      - name: RatingPrice
+        type: int
+        json: "rating_price,omitempty"
+
+  - name: FeedbackDepartmentSummary
+    comment: "FeedbackDepartmentSummary represents daily department summary aggregations"
+    table_name: feedback_department_summaries
+    fields:
+      - name: Id
+        type: int64
+        json: id
+        gorm: "column:id;primary_key"
+      - name: Department
+        type: string
+        json: department
+        gorm: "column:department"
+      - name: SummaryDate
+        type: time.Time
+        json: summary_date
+        gorm: "column:summary_date"
+      - name: TotalFeedback
+        type: int
+        json: total_feedback
+        gorm: "column:total_feedback"
+      - name: HighSeverity
+        type: int
+        json: high_severity
+        gorm: "column:high_severity"
+      - name: MediumSeverity
+        type: int
+        json: medium_severity
+        gorm: "column:medium_severity"
+      - name: LowSeverity
+        type: int
+        json: low_severity
+        gorm: "column:low_severity"
+      - name: KeyIssues
+        type: string
+        json: key_issues
+        gorm: "column:key_issues"
+        comment: "JSON array of strings"
+      - name: ActionItems
+        type: string
+        json: action_items
+        gorm: "column:action_items"
+        comment: "JSON array of strings"
+      - name: Summary
+        type: string
+        json: summary
+        gorm: "column:summary"
+        comment: "LLM-generated summary"
+      - name: LarkRecordId
+        type: string
+        json: lark_record_id
+        gorm: "column:lark_record_id"
+        comment: "Lark table record ID"
+      - name: CreatedAt
+        type: time.Time
+        json: created_at
+        gorm: "column:created_at"
+      - name: UpdatedAt
+        type: time.Time
+        json: updated_at
+        gorm: "column:updated_at"
+
+  - name: IngestResult
+    comment: "IngestResult represents the result of ingesting a single feedback item in a batch"
+    table_name: ~
+    fields:
+      - name: FeedbackId
+        type: int64
+        comment: "ID of the ingested/existing feedback item"
+      - name: IsNew
+        type: bool
+        comment: "True if newly created, false if already existed (idempotency)"
+      - name: Error
+        type: error
+        comment: "Per-item error if ingestion failed for this specific item"
+
+  - name: SourceIdentifier
+    comment: "SourceIdentifier uniquely identifies a feedback source for idempotency checks"
+    table_name: ~
+    fields:
+      - name: SourceChannel
+        type: int
+      - name: SourceId
+        type: string
+
+constants: []
+type_aliases: []

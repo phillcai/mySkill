@@ -1,0 +1,350 @@
+source_file: app/service/device_service/fault.go
+line_count: 908
+package: device_service
+imports:
+  - encoding/base64
+  - encoding/json
+  - fmt
+  - net/http
+  - strconv
+  - strings
+  - time
+  - middleware
+  - constant
+  - proto
+  - cache
+  - constconfig
+  - qlog
+  - robotmessage
+  - dao
+  - errors
+  - appHttp
+  - model
+  - util
+  - utils
+  - qms
+  - conf2
+  - rest
+  - copier
+  - cast
+
+structs:
+  - name: FaultService
+    line: 35
+    fields: []
+    notes: 故障类型服务,单例Fault
+
+singleton:
+  - "var Fault = &FaultService{}"
+
+methods:
+  - name: AdminFaultWikiList
+    line: 41
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultWikiListReq"
+    returns:
+      - "*proto.AdminFaultWikiListResp"
+      - error
+    logic:
+      - 分页参数默认处理(Page<=0设1, PageSize<=0设默认)
+      - 计算offset
+      - 查询故障手册列表(支持SearchKey/FaultType/Level过滤)
+      - 构建分页响应
+    dao_calls:
+      - dao.FaultDao.GetFaultWikiList
+    service_calls: []
+    notes: 故障手册列表查询
+
+  - name: AdminFaultWikiListExport
+    line: 76
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultWikiListExportReq"
+    returns:
+      - "*proto.AdminFaultWikiListExportResp"
+      - error
+    logic:
+      - 查询全部故障手册(pageSize=10000)
+      - 构建CSV内容(故障ID/代码/名/类型/排查方法/处理措施/等级/时间)
+      - 故障类型映射(有故障位/没有故障位)
+      - 导出CSV文件
+    dao_calls:
+      - dao.FaultDao.GetFaultWikiList
+    service_calls:
+      - util.ExportCsv
+    notes: CSV导出
+
+  - name: AdminFaultWikiAdd
+    line: 122
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultWikiAddReq"
+    returns:
+      - "*proto.AdminFaultWikiAddResp"
+      - error
+    logic:
+      - 校验Name非空、FaultCode必须8位
+      - 需要故障位的故障码后2位必须是00
+      - 检查故障码是否已存在
+      - 插入新故障手册
+    dao_calls:
+      - dao.FaultDao.GetFaultWikiByCode
+      - dao.FaultDao.InsertFaultWiki
+    service_calls: []
+
+  - name: AdminFaultWikiUpdate
+    line: 159
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultWikiUpdateReq"
+    returns:
+      - "*proto.AdminFaultWikiUpdateResp"
+      - error
+    logic:
+      - 校验WikiId>0、FaultCode 8位
+      - 更新name/fault_code/fault_type/check_method/repair_method/level
+      - 处理Duplicate entry错误
+    dao_calls:
+      - dao.FaultDao.UpdateFaultWiki
+    service_calls: []
+
+  - name: AdminFaultWikiSync
+    line: 185
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultWikiSyncReq"
+    returns:
+      - "*proto.AdminFaultWikiSyncResp"
+      - error
+    logic:
+      - RunTime>1时拒绝(防循环同步)
+      - "prd环境: 获取故障手册,向prd-sg/prd-usa/qa发HTTP同步"
+      - "其他环境: 不存在则创建(调AdminFaultWikiAdd),存在则更新(调AdminFaultWikiUpdate)"
+      - 使用JWT token认证
+    dao_calls:
+      - dao.FaultDao.GetFaultWikiByCode
+    service_calls:
+      - util.GenerateTokenForSyncFaultWiki
+      - appHttp.PostJsonWithOutSidecar
+      - AdminFaultWikiAdd
+      - AdminFaultWikiUpdate
+    notes:
+      - 跨环境同步故障手册
+      - 域名映射prd-sg/prd-usa/qa
+
+  - name: AdminFaultWikiSyncAll
+    line: 281
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultWikiSyncAllReq"
+    returns:
+      - "*proto.AdminFaultWikiSyncAllResp"
+      - error
+    logic:
+      - "prd环境: 获取全部故障手册,gzip压缩+base64编码,发送到所有其他环境"
+      - "其他环境: base64解码+gzip解压,反序列化为DeviceFaultWiki列表,调SyncFaultWiki批量同步"
+    dao_calls:
+      - dao.FaultDao.GetAllFaultWikiList
+      - dao.FaultDao.SyncFaultWiki
+    service_calls:
+      - util.CompressGzip
+      - util.DecompressGzip
+      - util.GenerateTokenForSyncFaultWiki
+      - appHttp.PostJsonWithOutSidecar
+    notes: 一键全量同步
+
+  - name: AdminFaultLogReport
+    line: 363
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultLogReportReq"
+    returns:
+      - "*proto.AdminFaultLogReportResp"
+      - error
+    logic:
+      - 校验DeviceId非0,FaultCode 8位
+      - DeviceId>1000000时兼容松松bug(通过screen查device)
+      - Redis去重(SetNxDeviceFaultReport)
+      - 创建DeviceFaultLog(含PositionList/RunParam JSON序列化)
+      - 查询设备和点位信息
+      - "需告警时(IsMonitor==1 && Status==1):"
+      - "  搜索故障码(前缀011/00001/FF11截断为00)"
+      - "  Level==2跳过,Level==1计数满3次才告警(带-p1后缀)"
+      - "  特定故障码映射alertCode(FF100002=-303等)"
+      - "  发送robotmessage通知"
+    dao_calls:
+      - dao.DeviceDao.SearchDeviceScreenById
+      - dao.FaultDao.InsertFaultLog
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.AdminDao.SearchPointInfoById
+      - dao.FaultDao.GetFaultWikiByCode
+      - dao.CompanyDao.GetCompanyInfo
+    service_calls:
+      - cache.SetNxDeviceFaultReport
+      - cache.RedisCli().Incr
+      - cache.RedisCli().Expire
+      - cache.RedisCli().Del
+      - Report.DoPhoneWarning
+      - robotmessage.GlobalNotifyService.SendCommonMessage
+    notes:
+      - 故障码到alertCode映射表在代码中硬编码
+      - Level 1故障需累积3次才告警
+
+  - name: AdminFaultLogList
+    line: 470
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultLogListReq"
+    returns:
+      - "*proto.AdminFaultLogListResp"
+      - error
+    logic:
+      - 分页参数默认处理
+      - 按SearchKey搜索设备获取deviceIds
+      - 调用GetFaultLogList获取列表
+    dao_calls:
+      - dao.DeviceDao.GetDeviceBySearch
+    service_calls:
+      - GetFaultLogList
+    notes: 大部分旧代码被注释,委托给GetFaultLogList
+
+  - name: GetFaultLogList
+    line: 558
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - deviceIds: "[]int32"
+      - offset: int32
+      - pageSize: int32
+      - status: "[]int32"
+    returns:
+      - "[]*proto.AdminFaultLogListItem"
+      - int64
+      - error
+    logic:
+      - 查询故障日志列表
+      - 故障码前缀011/00001/FF11截断为00
+      - 批量获取wiki和设备信息
+      - "组装结果: 故障名处理(FaultTypeNeedPosition带位置,FaultTypeSelfColdCabinet带位置字符串)"
+      - "FF11前缀: pos不+1"
+      - "wiki.Name含%占位符: Sprintf格式化,否则追加(pos)"
+    dao_calls:
+      - dao.FaultDao.GetFaultLogList
+      - dao.FaultDao.GetFaultWikiListByCode
+      - dao.DeviceDao.GetDeviceListByIds
+    service_calls:
+      - util.RemoveDuplicateElement
+
+  - name: AdminFaultLogSubmit
+    line: 628
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultLogSubmitReq"
+    returns:
+      - "*proto.AdminFaultLogSubmitResp"
+      - error
+    logic:
+      - 校验Ids非空
+      - "OpType 1: status=已处理"
+      - "OpType 2: status=删除"
+      - 设置operation_name/remark/operation_time
+      - 批量更新
+    dao_calls:
+      - dao.FaultDao.UpdateFaultLog
+    service_calls:
+      - getUid
+
+  - name: getUid
+    line: 655
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+    returns:
+      - int64
+    logic: 从Header获取uid
+    dao_calls: []
+    service_calls: []
+
+  - name: AdminFaultLogDetail
+    line: 662
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminFaultLogDetailReq"
+    returns:
+      - "*proto.AdminFaultLogDetailResp"
+      - error
+    logic:
+      - 查询故障日志详情
+      - 查询wiki获取名称/排查/处理方法
+      - 反序列化PositionList和RunParam
+      - 批量查询orderProduct,组装FaultDetailReportProduct(截断TakeCode为前5位)
+    dao_calls:
+      - dao.FaultDao.GetFaultLogById
+      - dao.FaultDao.GetFaultWikiByCode
+      - dao.OrderDao.GetOrderProductMapByIds
+    service_calls: []
+
+  - name: AdminPointCloseLogList
+    line: 731
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminPointCloseLogListReq"
+    returns:
+      - "*proto.AdminPointCloseLogListResp"
+      - error
+    logic:
+      - 获取companyId
+      - 查询停业记录列表
+      - 批量获取point/investor/pointExt/device信息
+      - 组装响应(含投资商/设备型号/点位类型等)
+    dao_calls:
+      - dao.LogDao.BatchSearchPointCloseLogList
+      - dao.PointDao.SearchPointListByIds
+      - dao.AdminDao.GetAdminUserInvestorByIdList
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.DeviceDao.GetDeviceMapByPointId
+    service_calls:
+      - middleware.GetCompanyId
+
+  - name: AdminPointCloseLogListExport
+    line: 788
+    receiver: "*FaultService"
+    params:
+      - ctx: "*qms.Context"
+      - req: "*proto.AdminPointCloseLogListReq"
+    returns:
+      - "*proto.AdminPointCloseLogListExportResp"
+      - error
+    logic:
+      - companyId为0时使用默认
+      - 查询全部停业记录(pageSize=10000)
+      - 批量获取point/investor/pointExt/device信息
+      - 构建Excel内容(15列)
+      - 导出xlsx文件
+    dao_calls:
+      - dao.LogDao.BatchSearchPointCloseLogList
+      - dao.PointDao.SearchPointListByIds
+      - dao.AdminDao.GetAdminUserInvestorByIdList
+      - dao.PointDao.GetPointExtMapInfo
+      - dao.DeviceDao.GetDeviceMapByPointId
+    service_calls:
+      - middleware.GetCompanyId
+      - constconfig.GetDefaultCompanyId
+      - constconfig.GetPointTypeEn
+      - constant.GetPointCloseReason
+      - constconfig.GetPointCloseMessageByOpType
+      - GetDeviceModelStr
+      - util.ExportExcelSheets
+    notes: 导出为xlsx格式

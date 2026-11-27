@@ -1,0 +1,137 @@
+source_file: app/service/alert_notice/alert.go
+line_count: 859
+package: alert_notice
+
+methods:
+  - name: SendAlertCardNoticeFirst
+    line: 26
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, deviceId int32, pointId int32, alertCode int32"
+    returns: "error"
+    logic: |
+      防并发(SetNx) → 解析告警码(-302特殊处理positionId) → 获取告警配置 →
+      -101/-100检查分拣车任务存在则跳过 → 查已有记录存在则跳过 →
+      -91/-98检查-89记录存在则跳过 → 解析升级时间 → 构建AlertNoticeRecordNew →
+      按环境确定companyId → 按type(1/4/6/8)获取通知列表 →
+      按环境追加硬编码手机号和邮箱 → 调用SendAlertCardNotice
+    dao_calls:
+      - dao.LogDao.GetAlertNoticeConfigNew
+      - dao.FenJianCarDao.GetCentralKitchenCarTaskByPointId
+      - dao.LogDao.GetAlertNoticeRecordNewByAlertCode
+      - dao.PointDao.GetCurrentAlertList
+    service_calls:
+      - s.SendAlertCardNotice
+    notes: "首次下发告警通知;按type区分通知组;环境区分手机号列表"
+
+  - name: SendAlertCardNotice
+    line: 147
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, alertCode int32, record *model.AlertNoticeRecordNew, sendEmailList []string, sendMobileList []string"
+    returns: "error"
+    logic: |
+      获取点位信息(isMonitor=0跳过) → 获取已发lark消息列表 → admin_config追加phone/email →
+      去重已发送 → 获取告警配置 → 构建pointName(设备型号/点位大小) →
+      追加预估订单数 → -901/-903从缓存追加 → 获取转发人列表 →
+      lark.AlertNotice发送 → 新增/更新记录 → 保存消息id关联
+    dao_calls:
+      - dao.PointDao.GetPointInfoById
+      - dao.LogDao.GetAlertNoticeRecordLarkList
+      - dao.AdminDao.GetAdminConfigValue
+      - dao.LogDao.GetAlertNoticeConfigNew
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.PointDao.GetPointExtInfo
+      - dao.OrderDao.GetLast7OrderCount
+      - dao.LogDao.InsertAlertNoticeRecordNew
+      - dao.LogDao.UpdateAlertNoticeRecordNew
+      - dao.LogDao.SaveAlertNoticeRecordLark
+    service_calls:
+      - lark.AlertNotice
+    notes: "发送Lark预警卡片通知"
+
+  - name: LarkAlertNoticeCallback
+    line: 330
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, req *proto.LarkAlertNoticeCallbackReq"
+    returns: "map[string]interface{}, error"
+    logic: |
+      构建toast响应 → 获取预警记录 → GetALertNoticeRecordContent获取卡片内容 →
+      异步handleLarkAlertNoticeCallback
+    dao_calls:
+      - dao.LogDao.GetAlertNoticeConfigNewByMessageId
+    service_calls:
+      - s.GetALertNoticeRecordContent
+      - go s.handleLarkAlertNoticeCallback
+    notes: "Lark预警卡片回调"
+
+  - name: GetALertNoticeRecordContent
+    line: 369
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, record *model.AlertNoticeRecordNew, req *proto.LarkAlertNoticeCallbackReq"
+    returns: "string, error"
+    logic: |
+      获取告警配置 → 解析callType(1跟进/2转给/3升级/4恢复/5归属/6备注) →
+      获取lark用户信息 → switch更新status/dealStatus → 首次响应记录 →
+      构建pointName → 获取openId列表 → lark.GetAlertContent生成卡片
+    dao_calls:
+      - dao.LogDao.GetAlertNoticeConfigNew
+      - dao.PointDao.GetPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.PointDao.GetPointExtInfo
+      - dao.OrderDao.GetLast7OrderCount
+    service_calls:
+      - lark.Lark.GetCommonAlertClient
+      - lark.GetAlertContent
+    notes: "callType: 1跟进 2转给 3升级 4恢复 5归属 6备注"
+
+  - name: handleLarkAlertNoticeCallback
+    line: 585
+    receiver: "*AlertNoticeService"
+    params: "ctx *qms.Context, record *model.AlertNoticeRecordNew, req *proto.LarkAlertNoticeCallbackReq"
+    returns: "error"
+    logic: |
+      获取告警配置 → 获取所有消息id → 解析callType → 获取lark用户 →
+      switch处理 → callType=2异步SendAlertCardNotice → 首次响应记录 →
+      lark.UpdateAlertNotice更新所有卡片 → 更新记录
+    dao_calls:
+      - dao.LogDao.GetAlertNoticeConfigNew
+      - dao.LogDao.GetAlertNoticeMessageIds
+      - dao.PointDao.GetPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.LogDao.UpdateAlertNoticeRecordNew
+    service_calls:
+      - lark.UpdateAlertNotice
+      - go s.SendAlertCardNotice
+    notes: "异步处理Lark回调;更新所有lark卡片"
+
+  - name: RecoverAlertNoticeLarkInfo
+    line: 741
+    receiver: "*AlertNoticeService"
+    params: "ctx context.Context, record *model.AlertNoticeRecordNew"
+    returns: "error"
+    logic: |
+      获取告警配置/消息id/点位/设备 → 计算修复耗时 →
+      lark.UpdateAlertNotice(Status=4) → 更新记录
+    dao_calls:
+      - dao.LogDao.GetAlertNoticeConfigNew
+      - dao.LogDao.GetAlertNoticeMessageIds
+      - dao.PointDao.GetPointInfoById
+      - dao.DeviceDao.GetDeviceInfo
+      - dao.LogDao.UpdateAlertNoticeRecordNew
+    service_calls:
+      - lark.UpdateAlertNotice
+    notes: "恢复告警更新Lark卡片"
+
+  - name: RecoverAlertNoticeLark
+    line: 812
+    receiver: "*AlertNoticeService"
+    params: "ctx context.Context, pointId int32, alertType int32, alertCode int32"
+    returns: "error"
+    logic: |
+      按alertCode或alertType查未恢复记录 → 设status=4 →
+      短时间恢复自动设faultCause → 异步RecoverAlertNoticeLarkInfo → 批量更新DB
+    dao_calls:
+      - dao.GormDB().Where().Find
+      - dao.GormDB().Model().Where().Updates
+    service_calls:
+      - go a.RecoverAlertNoticeLarkInfo
+    notes: "批量恢复告警;按恢复时间自动判定faultCause"

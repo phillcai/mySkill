@@ -1,0 +1,1743 @@
+source_file: model/point_extend.go
+line_count: 723
+
+structs:
+  - name: PointPurchasePlan
+    line: 22
+    comment: "CREATE TABLE `point_purchase_plan` ( `id` int(11) NOT NULL AUTO_INCREMENT, `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `plan_day` int(11)  NOT NULL DEFAULT '0' COMMENT '计划日期', `purchase_goods_num` int(11) NOT NULL DEFAULT '0' COMMENT '商品总数', PRIMARY KEY (`id`), UNIQUE KEY `idx_point_day` (`point_id`,`plan_day`), KEY `idx_day` (`plan_day`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='点位分拣计划'; 商品总数"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 23
+      - name: CompanyId
+        type: int32
+        column: company_id
+        line: 24
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 25
+      - name: PlanDay
+        type: string
+        column: plan_day
+        line: 26
+      - name: PurchaseGoodsNum
+        type: int32
+        column: purchase_goods_num
+        line: 27
+      - name: Status
+        type: int32
+        column: status
+        comment: "0:创建 1:部分上架 2:完整上架"
+        line: 28
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 29
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        line: 30
+  - name: PointPurchasePlanDetail
+    line: 50
+    comment: "CREATE TABLE `point_purchase_plan_detail` ( `id` int(11) NOT NULL AUTO_INCREMENT, `plan_id` int(11) NOT NULL DEFAULT '0', `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `commodity_id` int(11)  NOT NULL DEFAULT '0' COMMENT '商品id', `quantity` int(11) NOT NULL DEFAULT '0' COMMENT '商品数', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `idx_point_commodity_plan_id` (`point_id`,`commodity_id`,`plan_id`), KEY `idx_plan_id` (`plan_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='点位商品分拣计划详情';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 51
+      - name: PlanId
+        type: int32
+        column: plan_id
+        line: 52
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 53
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        line: 54
+      - name: Quantity
+        type: int32
+        column: quantity
+        line: 55
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 56
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        line: 57
+  - name: PointCommodityWait
+    line: 75
+    comment: "CREATE TABLE `point_commodity_wait` ( `id` int(11) NOT NULL AUTO_INCREMENT, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `commodity_id` int(11)  NOT NULL DEFAULT '0' COMMENT '商品id', `quantity` int(11) NOT NULL DEFAULT '0' COMMENT '商品数', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `idx_point_commodity` (`point_id`,`commodity_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='点位商品待上架表';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 76
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 77
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        line: 78
+      - name: Quantity
+        type: int32
+        column: quantity
+        line: 79
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 80
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        line: 81
+  - name: PointPurchasePlanRespData
+    line: 96
+    comment: "message AdminPointPurchasePlanRespDataList { int32 point_id = 1; //点位id string point_name = 2; //点位名称 int32 status = 3; //状态 1:未设置 2:已设置 int32 date = 4; //日期 int32 purchase_goods_num = 5; //分拣总商品数量 int32 plan_id = 6; //分拣计划id }"
+    fields:
+      - name: PointId
+        type: int32
+        json: point_id
+        line: 97
+      - name: PointName
+        type: string
+        json: point_name
+        line: 98
+      - name: Date
+        type: string
+        json: date
+        line: 99
+      - name: PurchaseGoodsNum
+        type: int32
+        json: purchase_goods_num
+        line: 100
+      - name: PlanId
+        type: int32
+        json: plan_id
+        line: 101
+      - name: PointStatus
+        type: int32
+        json: point_status
+        line: 102
+  - name: PointCommodityWaitLog
+    line: 119
+    comment: "CREATE TABLE `point_commodity_wait_log` ( `id` int(11) NOT NULL AUTO_INCREMENT, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `op_type` tinyint(4) NOT NULL DEFAULT '1' COMMENT '操作类型1:上架,2:修改分拣单', `commodity_id` int(11) NOT NULL DEFAULT '0' COMMENT '商品id', `quantity` int(11) NOT NULL DEFAULT '0' COMMENT '修改商品数', `before_quantity` int(11) NOT NULL DEFAULT '0' COMMENT '修改前商品数', `after_quantity` int(11) NOT NULL DEFAULT '0' COMMENT '修改后商品数', `admin_id` int(11) NOT NULL DEFAULT '0' COMMENT '操作人id', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', PRIMARY KEY (`id`), KEY `idx_point_commodity` (`point_id`,`commodity_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='点位商品待上架操作流水表';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 120
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 121
+      - name: OpType
+        type: int32
+        column: op_type
+        line: 122
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        line: 123
+      - name: Quantity
+        type: int32
+        column: quantity
+        line: 124
+      - name: BeforeQuantity
+        type: int32
+        column: before_quantity
+        line: 125
+      - name: AfterQuantity
+        type: int32
+        column: after_quantity
+        line: 126
+      - name: AdminId
+        type: int32
+        column: admin_id
+        line: 127
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 128
+  - name: PointCommodityInventoryAlarm
+    line: 147
+    comment: "CREATE TABLE `point_commodity_inventory_alarm` ( `id` bigint(20) NOT NULL AUTO_INCREMENT, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `commodity_id` int(11) NOT NULL DEFAULT '0' COMMENT '商品id', `quantity` int(11) NOT NULL DEFAULT '0' COMMENT '预警库存数', `alarm_time` datetime NOT NULL COMMENT '最后预警时间', `create_time` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' COMMENT '创建时间', `update_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00' ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`id`), UNIQUE KEY `idx-device-id` (`point_id`,`commodity_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='点位商品库存预警限制';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 148
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 149
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        line: 150
+      - name: Quantity
+        type: int32
+        column: quantity
+        line: 151
+      - name: AlarmTime
+        type: time.Time
+        column: alarm_time
+        line: 152
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 153
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        line: 154
+  - name: PointImage
+    line: 162
+    comment: 点位图片
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 163
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 164
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        line: 165
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 166
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 167
+      - name: ImageType
+        type: int32
+        column: image_type
+        json: image_type
+        comment: "类型 1普通图片, 2:营业执照 5:取餐无订单默认图 6:补货路线图/视频"
+        line: 168
+      - name: ImageUrl
+        type: string
+        column: image_url
+        json: image_url
+        line: 169
+  - name: PointImageQr
+    line: 177
+    comment: 点位二维码图片
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 178
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 179
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 1:正常 -1：删除"
+        line: 180
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 181
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 182
+      - name: Name
+        type: string
+        column: name
+        json: name
+        line: 183
+      - name: ImageUrl
+        type: string
+        column: image_url
+        json: image_url
+        line: 184
+  - name: PointIntelligentOrdering
+    line: 207
+    comment: "-- //智能订货表 CREATE TABLE `point_intelligent_ordering` ( `id` int(11) NOT NULL AUTO_INCREMENT, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `ordering_day` int(11) NOT NULL DEFAULT '20230811' COMMENT '预定日期', `commodity_id` int(11) NOT NULL DEFAULT '0' COMMENT '商品id', `quantity` int(11) NOT NULL DEFAULT '0' COMMENT '预定数量', `real_quantity` int(11) NOT NULL DEFAULT '0' COMMENT '实际预定数量', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间', PRIMARY KEY (`id`), KEY `idx_point` (`point_id`), KEY `idx_day_point_commodity` (`ordering_day`,`point_id`,`commodity_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='点位智能订货记录';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 208
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 209
+      - name: OrderingDay
+        type: int32
+        column: ordering_day
+        line: 210
+      - name: CommodityId
+        type: int32
+        column: commodity_id
+        line: 211
+      - name: Quantity
+        type: int32
+        column: quantity
+        line: 212
+      - name: RealQuantity
+        type: int32
+        column: real_quantity
+        line: 213
+      - name: IsNew
+        type: int32
+        column: is_new
+        line: 214
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 215
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        line: 216
+  - name: PointIntelligentOrderingConfig
+    line: 236
+    comment: "CREATE TABLE `point_intelligent_ordering_config` ( `id` int(11) NOT NULL AUTO_INCREMENT, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `week_order_times` varchar(255) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT '订货配置 1,4 周一+周四', `weather_effects` varchar(255) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT 'key 天气影响 0 正常 1 较差,2 恶劣 value 影响百分比-100到100[{\"key\":0,\"value\":0},{\"key\":1,\"value\":-50},{\"key\":2,\"value\":50}]', `holiday_effects` varchar(255) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT 'key 假日影响 0 工作日 1 休息日,2 节假日 value 影响百分比-100到100[{\"key\":0,\"value\":0},{\"key\":1,\"value\":-50},{\"key\":2,\"value\":50}]', `activity_effects` varchar(255) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT 'key 活动影响 0 无 1 小活动,2 重大活动 value 影响百分比-100到100 [{\"key\":0,\"value\":0},{\"key\":1,\"value\":-50},{\"key\":2,\"value\":50}]', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间', PRIMARY KEY (`id`), UNIQUE KEY `idx_point` (`point_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='点位智能订货配置';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 237
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 238
+      - name: WeekOrderTimes
+        type: string
+        column: week_order_times
+        line: 239
+      - name: WeatherEffects
+        type: string
+        column: weather_effects
+        line: 240
+      - name: HolidayEffects
+        type: string
+        column: holiday_effects
+        line: 241
+      - name: ActivityEffects
+        type: string
+        column: activity_effects
+        line: 242
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 243
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        line: 244
+  - name: PointIntelligentOrderingConfigSetting
+    line: 267
+    comment: "CREATE TABLE `point_intelligent_ordering_config_setting` ( `id` int(11) NOT NULL AUTO_INCREMENT, `point_id` int(11) NOT NULL DEFAULT '0' COMMENT '点位id', `ordering_day` int(11) NOT NULL DEFAULT '20230811' COMMENT '预定日期', `week_day` int(11) NOT NULL DEFAULT '0' COMMENT '开始预定周几 0-6 周日到周六', `ordering_days` int(11) NOT NULL DEFAULT '0' COMMENT '预定天数', `weather_effects` varchar(255) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT 'key:周几 value:天气影响 0 正常 1 较差,2 恶劣[{\"key\":0,\"value\":0},{\"key\":1,\"value\":1},{\"key\":2,\"value\":2}]', `holiday_effects` varchar(255) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT 'key:周几 value:假日影响 0 工作日 1 休息日,2 节假日[{\"key\":0,\"value\":0},{\"key\":1,\"value\":1},{\"key\":2,\"value\":2}]', `activity_effects` varchar(255) COLLATE utf8_unicode_ci NOT NULL DEFAULT '' COMMENT 'key:周几 value活动影响 0 无 1 小活动,2 重大活动[{\"key\":0,\"value\":0},{\"key\":1,\"value\":1},{\"key\":2,\"value\":2}]', `create_time` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00', `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间', PRIMARY KEY (`id`), UNIQUE KEY `idx_day_point_commodity` (`ordering_day`,`point_id`), KEY `idx_point` (`point_id`) ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci COMMENT='点位智能订货配置setting';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 268
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 269
+      - name: OrderingDay
+        type: int32
+        column: ordering_day
+        line: 270
+      - name: WeekDay
+        type: int32
+        column: week_day
+        line: 271
+      - name: OrderingDays
+        type: int32
+        column: ordering_days
+        line: 272
+      - name: WeatherEffects
+        type: string
+        column: weather_effects
+        line: 273
+      - name: HolidayEffects
+        type: string
+        column: holiday_effects
+        line: 274
+      - name: ActivityEffects
+        type: string
+        column: activity_effects
+        line: 275
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 276
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        line: 277
+  - name: IntelligentOrderingConfig
+    line: 284
+    fields:
+      - name: Key
+        type: int32
+        json: key
+        line: 285
+      - name: Value
+        type: int32
+        json: value
+        line: 286
+  - name: PointBookedTimeConf
+    line: 300
+    comment: "CREATE TABLE `point_booked_time_conf` ( `id` int(11) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID', `point_id` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '点位ID', `week_day` varchar(30) NOT NULL DEFAULT '' COMMENT '周几', `booked_type` tinyint(4) NOT NULL COMMENT '预约类型 0全天可预约，1全天不可预约，2区间范围', `time_range` varchar(1000) NOT NULL DEFAULT '' COMMENT '时间区间', `create_time` datetime NOT NULL COMMENT '创建时间', PRIMARY KEY (`id`), UNIQUE KEY `uk_point_week` (`point_id`,`week_day`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='点位可预订时间';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 301
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 302
+      - name: WeekDay
+        type: string
+        column: week_day
+        line: 303
+      - name: BookedType
+        type: int32
+        column: booked_type
+        line: 304
+      - name: TimeRange
+        type: string
+        column: time_range
+        line: 305
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 306
+  - name: PointCloseLog
+    table: point_close_log
+    line: 314
+    comment: 点位停业记录
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        line: 315
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        line: 316
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 317
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 318
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 -1:已删除"
+        line: 319
+      - name: OpType
+        type: int32
+        column: op_type
+        json: op_type
+        comment: "类型 1:后台手动暂停,2:设备异常导致的暂停,3:超温停业,4:点餐屏点击暂停,5:打包袋不足,6:运维工具暂停7:心跳(占位),8:有滞留餐盒 9:补货"
+        line: 320
+      - name: CloseReason
+        type: int32
+        column: close_reason
+        json: close_reason
+        comment: "关闭原因0:默认 1:补货 2:停电 3:自然灾害 4:假期 5:维护中 6:关店 7:设备异常 8:网络异常 9:冷柜温度异常3小时 10:调料柜温度异常3小时"
+        line: 321
+      - name: OpName
+        type: string
+        column: op_name
+        json: op_name
+        comment: 操作人
+        line: 322
+      - name: OpId
+        type: int32
+        column: op_id
+        json: op_id
+        comment: 操作人
+        line: 323
+      - name: RecoverTime
+        type: time.Time
+        column: recover_time
+        json: recover_time
+        comment: 恢复时间
+        line: 324
+      - name: CloseTimeout
+        type: int32
+        column: close_timeout
+        json: close_timeout
+        comment: "停业超时 1:超时(停业超过30分钟算超时)"
+        line: 325
+      - name: CloseTimeoutPrice
+        type: int32
+        column: close_timeout_price
+        json: close_timeout_price
+        comment: 停业超时 赔付分
+        line: 326
+      - name: CloseSecond
+        type: int32
+        column: close_second
+        json: close_second
+        comment: 秒
+        line: 327
+      - name: CheckTime
+        type: time.Time
+        column: check_time
+        json: check_time
+        comment: 检查时间
+        line: 328
+      - name: RepairTime
+        type: time.Time
+        column: repair_time
+        json: repair_time
+        comment: 开始上门维修时间
+        line: 329
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: 记录
+        line: 330
+      - name: PeakMinutes
+        type: int32
+        column: peak_minutes
+        json: peak_minutes
+        comment: 高峰分
+        line: 331
+      - name: OffPeakMinutes
+        type: int32
+        column: off_peak_minutes
+        json: off_peak_minutes
+        comment: 非高峰分
+        line: 332
+      - name: ErrorCode
+        type: int32
+        column: error_code
+        json: error_code
+        comment: 设备异常时异常的code
+        line: 333
+    methods:
+      - name: TableName
+        returns: string
+        value: point_close_log
+        line: 336
+      - name: GetOpTypeMsg
+        returns: string
+        line: 340
+  - name: PointAdyenStore
+    line: 372
+    comment: "CREATE TABLE `point_adyen_store` ( `id` int(11) unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID', `point_id` int(11) unsigned NOT NULL DEFAULT '0' COMMENT '点位ID', `merchant_id` varchar(32) NOT NULL DEFAULT '' COMMENT 'adyen商户号', `store_id` varchar(32) NOT NULL DEFAULT '' COMMENT '时间区间', `create_time` datetime NOT NULL COMMENT '创建时间', PRIMARY KEY (`id`), UNIQUE KEY `uk_point_week` (`point_id`,`merchant_id`), KEY `idx_store_id` (`store_id`) ) ENGINE=InnoDB AUTO_INCREMENT=89 DEFAULT CHARSET=utf8mb4 COMMENT='点位adyen对应门店信息记录';"
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 373
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 374
+      - name: MerchantId
+        type: string
+        column: merchant_id
+        line: 375
+      - name: StoreId
+        type: string
+        column: store_id
+        line: 376
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 377
+  - name: AiDeviceLightPlan
+    line: 385
+    comment: 智能零售柜节能计划
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 386
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 387
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 388
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        line: 389
+      - name: DeviceId
+        type: int32
+        column: device_id
+        json: device_id
+        line: 390
+      - name: WeekDay
+        type: string
+        column: week_day
+        json: week_day
+        line: 391
+      - name: BeginTime
+        type: string
+        column: begin_time
+        json: begin_time
+        line: 392
+      - name: EndTime
+        type: string
+        column: end_time
+        json: end_time
+        line: 393
+  - name: PointExt
+    line: 400
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        comment: 主键ID
+        line: 401
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位ID
+        line: 402
+      - name: OpenDate
+        type: time.Time
+        column: open_date
+        json: open_date
+        comment: 开业日期
+        line: 403
+      - name: PointSize
+        type: int32
+        column: point_size
+        json: point_size
+        comment: 点位规模 1大点位 2中点位 3小点位
+        line: 404
+      - name: PointType
+        type: int32
+        column: point_type
+        json: point_type
+        comment: 点位类型：3.商业空间 - 中央商务区 7.宗教场所 8.住宅 - 私人公寓 9.学校 - 中学 10.学校 - 大学/理工学院/国际学校 11.政府 - 机构 12.政府 - 医院 13.政府 - 军事 14.住宅 - 政府组屋 15.交通枢纽 - 地铁/巴士转换站 16.商业空间-工厂 17.酒店/服务公寓/共居空间 18.医院 - 私立 19.私人机构 20.交通枢纽 - 渡轮码头/机场 21.24小时工作场所
+        line: 405
+      - name: OperatingCost
+        type: int32
+        column: operating_cost
+        json: operating_cost
+        comment: 运营成本：设备租赁成本(分/月)
+        line: 406
+      - name: LogisticCost
+        type: int32
+        column: logistic_cost
+        json: logistic_cost
+        comment: "已废弃: 物流成本(分/盒菜)"
+        line: 407
+      - name: LocationLeasingCost
+        type: int32
+        column: location_leasing_cost
+        json: location_leasing_cost
+        comment: 位置租赁成本(分/月)：自营点位
+        line: 408
+      - name: UtilityCostType
+        type: int32
+        column: utility_cost_type
+        json: utility_cost_type
+        comment: 水电费收费方式 0固定收费 1读我们表收费 2读对方表收费 3不收费
+        line: 409
+      - name: UtilityCost
+        type: int32
+        column: utility_cost
+        json: utility_cost
+        comment: 水电成本(分/月)：自营点位
+        line: 410
+      - name: SaleCommissionCost
+        type: int32
+        column: sale_commission_cost
+        json: sale_commission_cost
+        comment: 销售提成成本(百分比/月)：自营点位
+        line: 411
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 412
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 413
+      - name: MachineDepreciationCost
+        type: int32
+        column: machine_depreciation_cost
+        json: machine_depreciation_cost
+        comment: "已废弃: 设备折旧成本分/月"
+        line: 415
+      - name: FiexedCost
+        type: int32
+        column: fiexed_cost
+        json: fiexed_cost
+        comment: "已废弃: 固定成本-fen"
+        line: 416
+      - name: NearPoint
+        type: int32
+        column: near_point
+        json: near_point
+        comment: "附近是否多点位 1:多点位"
+        line: 417
+      - name: OrderPre
+        type: string
+        column: order_pre
+        json: order_pre
+        comment: 附近多点位 订单前缀
+        line: 418
+      - name: HolidayStatus
+        type: int32
+        column: holiday_status
+        json: holiday_status
+        comment: 休假状态 1正常营业 2部分休假 3休假中
+        line: 419
+      - name: Day7AvgDishCnt
+        type: int32
+        column: day7_avg_dish_cnt
+        json: day7_avg_dish_cnt
+        comment: 最近7日日均盒菜数
+        line: 420
+      - name: CarTypeLimit
+        type: int32
+        column: car_type_limit
+        json: car_type_limit
+        comment: "车辆类型限制 0:不限制 1:限制小车 2:限制大车"
+        line: 421
+      - name: Sales
+        type: string
+        column: sales
+        json: sales
+        comment: 所属Sales
+        line: 422
+      - name: BDSales
+        type: string
+        column: bd_sales
+        json: bd_sales
+        comment: 所属BD
+        line: 423
+      - name: NeedPassport
+        type: int32
+        column: need_passport
+        json: need_passport
+        comment: "是否需要通行证: 0否 1是"
+        line: 424
+      - name: NewPowerCost
+        type: int32
+        column: new_power_cost
+        json: new_power_cost
+        comment: 拉电成本
+        line: 427
+      - name: DeviceInstallCost
+        type: int32
+        column: device_install_cost
+        json: device_install_cost
+        comment: 设备安装成本(分/月)
+        line: 428
+      - name: DeviceMoveCost
+        type: int32
+        column: device_move_cost
+        json: device_move_cost
+        comment: 设备移机成本(分/月)
+        line: 429
+      - name: IsEsg
+        type: int32
+        column: is_esg
+        json: is_esg
+        comment: 是否ESG 0否 1是
+        line: 430
+      - name: SecurityDeposit
+        type: int32
+        column: security_deposit
+        json: security_deposit
+        comment: 保证金--分
+        line: 431
+      - name: RestockRemark
+        type: string
+        column: restock_remark
+        json: restock_remark
+        comment: "补货备注: [\"Change Pass\",\"Escort\",\"Need to call before going over\"]"
+        line: 432
+      - name: RestockContacts
+        type: string
+        column: restock_contacts
+        json: restock_contacts
+        comment: "补货联系人: {\"name\":\"phone\"}"
+        line: 433
+      - name: RestockEscort
+        type: string
+        column: restock_escort
+        json: restock_escort
+        comment: "补货随行人: [{\"name\":\"phone\"}]"
+        line: 434
+      - name: FirstStockTime
+        type: time.Time
+        column: first_stock_time
+        json: first_stock_time
+        comment: 首次补货时间
+        line: 435
+  - name: PointAlertTimeConf
+    line: 468
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 469
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 470
+      - name: WeekDay
+        type: string
+        column: week_day
+        line: 471
+      - name: AlertType
+        type: int32
+        column: alert_type
+        line: 472
+      - name: TimeRange
+        type: string
+        column: time_range
+        line: 473
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 474
+  - name: CompanyAlertTimeConf
+    line: 481
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 482
+      - name: CompanyId
+        type: int32
+        column: company_id
+        line: 483
+      - name: WeekDay
+        type: string
+        column: week_day
+        line: 484
+      - name: AlertType
+        type: int32
+        column: alert_type
+        line: 485
+      - name: TimeRange
+        type: string
+        column: time_range
+        line: 486
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 487
+  - name: PointApproval
+    line: 495
+    comment: 点位审批表
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: id
+        line: 496
+      - name: SerialNumber
+        type: string
+        column: serial_number
+        json: serial_number
+        comment: 审批单编号
+        line: 497
+      - name: ApprovalType
+        type: int32
+        column: approval_type
+        json: approval_type
+        comment: 审批类型 1联合品牌 2自营 3投资商 4餐饮
+        line: 498
+      - name: ApprovalCode
+        type: string
+        column: approval_code
+        json: approval_code
+        comment: 审批唯一标识
+        line: 499
+      - name: Reverted
+        type: int32
+        column: reverted
+        json: reverted
+        comment: 单据是否被撤销 1是 0否
+        line: 500
+      - name: InstanceId
+        type: string
+        column: instance_id
+        json: instance_id
+        comment: 审批实例id
+        line: 501
+      - name: LarkUserId
+        type: string
+        column: lark_user_id
+        json: lark_user_id
+        comment: 发起审批lark_user_id
+        line: 502
+      - name: LarkUserName
+        type: string
+        column: lark_user_name
+        json: lark_user_name
+        comment: 发起审批lark_user_name
+        line: 503
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: "点位id, 0:未创建点位"
+        line: 504
+      - name: Ownership
+        type: string
+        column: ownership
+        json: ownership
+        comment: "已弃用 所有权 Aikit(自营), Franchisee(投资商)"
+        line: 505
+      - name: MenuType
+        type: string
+        column: menu_type
+        json: menu_type
+        comment: 菜单类型
+        line: 506
+      - name: MachineType
+        type: string
+        column: machine_type
+        json: machine_type
+        comment: 机器类型
+        line: 507
+      - name: CondimentCabinet
+        type: string
+        column: condiment_cabinet
+        json: condiment_cabinet
+        comment: 调料柜
+        line: 508
+      - name: PowerSupply
+        type: string
+        column: power_supply
+        json: power_supply
+        comment: 电源
+        line: 509
+      - name: PriceGroup
+        type: string
+        column: price_group
+        json: price_group
+        comment: 价格分组
+        line: 510
+      - name: LocationCategory
+        type: string
+        column: location_category
+        json: location_category
+        comment: 点位类型
+        line: 511
+      - name: LocationName
+        type: string
+        column: location_name
+        json: location_name
+        comment: 点位名称
+        line: 512
+      - name: PopulationSize
+        type: string
+        column: population_size
+        json: population_size
+        comment: 人口规模
+        line: 513
+      - name: LocationPermission
+        type: string
+        column: location_permission
+        json: location_permission
+        comment: 点位许可 Restricted Access Unlimited Access
+        line: 514
+      - name: Address
+        type: string
+        column: address
+        json: address
+        comment: 地址
+        line: 515
+      - name: DetailedLocation
+        type: string
+        column: detailed_location
+        json: detailed_location
+        comment: 详细地址
+        line: 516
+      - name: Description
+        type: string
+        column: description
+        json: description
+        comment: 描述
+        line: 517
+      - name: OperationHour
+        type: string
+        column: operation_hour
+        json: operation_hour
+        comment: 运营时间
+        line: 518
+      - name: FoodReplenishmentTiming
+        type: string
+        column: food_replenishment_timing
+        json: food_replenishment_timing
+        comment: 食品补货时间
+        line: 519
+      - name: LocationContactPerson
+        type: string
+        column: location_contact_person
+        json: location_contact_person
+        comment: 点位联系人
+        line: 520
+      - name: Hp
+        type: string
+        column: hp
+        json: hp
+        comment: 手机号
+        line: 521
+      - name: Email
+        type: string
+        column: email
+        json: email
+        comment: 邮箱
+        line: 522
+      - name: Rental
+        type: string
+        column: rental
+        json: rental
+        comment: 租金 SGD-新加坡元，显示2位小数
+        line: 523
+      - name: Utility
+        type: string
+        column: utility
+        json: utility
+        comment: 水电费 SGD-新加坡元，显示2位小数
+        line: 524
+      - name: GtoComm
+        type: string
+        column: gto_comm
+        json: gto_comm
+        comment: GTO/Comm 销售提成
+        line: 525
+      - name: DeliveryInstallationDate
+        type: string
+        column: delivery_installation_date
+        json: delivery_installation_date
+        comment: 交付和安装日期
+        line: 526
+      - name: Documents
+        type: string
+        column: documents
+        json: documents
+        comment: 附件
+        line: 527
+      - name: LocationMedia
+        type: string
+        column: location_media
+        json: location_media
+        comment: 点位图片
+        line: 528
+      - name: LocationVideo
+        type: string
+        column: location_video
+        json: location_video
+        comment: 点位视频
+        line: 529
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: 备注
+        line: 530
+      - name: OpenToFranchisee
+        type: int32
+        column: open_to_franchisee
+        json: open_to_franchisee
+        comment: "是否对投资商开放: 1是 0否"
+        line: 531
+      - name: IsFranchiseeSelected
+        type: int32
+        column: is_franchisee_selected
+        json: is_franchisee_selected
+        comment: "投资商是否选择该点位: 1是 0否"
+        line: 532
+      - name: IsCobrand
+        type: int32
+        column: is_cobrand
+        json: is_cobrand
+        comment: "是否联合品牌: 1是 0否"
+        line: 533
+      - name: FormData
+        type: string
+        column: form_data
+        json: form_data
+        comment: 原始表单数据
+        line: 534
+      - name: TaskList
+        type: string
+        column: task_list
+        json: task_list
+        comment: 审批任务列表
+        line: 535
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: "状态 -1删除, 1审批中, 2通过, 3拒绝, 4撤回"
+        line: 536
+      - name: StatusLabel
+        type: string
+        column: status_label
+        json: status_label
+        comment: 状态文本
+        line: 537
+      - name: OpeningTime
+        type: string
+        column: opening_time
+        json: opening_time
+        comment: 开业时间
+        line: 538
+      - name: StartTime
+        type: time.Time
+        column: start_time
+        json: start_time
+        comment: 审批创建时间
+        line: 539
+      - name: EndTime
+        type: time.Time
+        column: end_time
+        json: end_time
+        comment: 审批完成时间
+        line: 540
+      - name: OpTime
+        type: time.Time
+        column: op_time
+        json: op_time
+        comment: 审批操作时间
+        line: 541
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 542
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 543
+  - name: InvestorPointFavorite
+    line: 550
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: id
+        line: 551
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 552
+      - name: InvestorId
+        type: int32
+        column: investor_id
+        json: investor_id
+        comment: 投资商id
+        line: 553
+  - name: InvestorPointInfo
+    line: 560
+    embedded:
+      - name: PointApproval
+        line: 561
+    fields:
+      - name: PointFavoriteId
+        type: int64
+        json: point_favorite_id
+        comment: 点位收藏id
+        line: 562
+  - name: PointPassportTallyman
+    line: 565
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: id
+        line: 566
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 567
+      - name: TallymanId
+        type: int32
+        column: tallyman_id
+        json: tallyman_id
+        comment: 理货员id
+        line: 568
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 569
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 570
+  - name: PointAddr
+    line: 577
+    fields:
+      - name: Id
+        type: int32
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: 主键ID
+        line: 578
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        not_null: true
+        default: 0
+        comment: 点位ID
+        line: 579
+      - name: PointAddress
+        type: string
+        column: point_address
+        json: point_address
+        comment: 点位地址
+        line: 580
+      - name: DetailedLocation
+        type: string
+        column: detailed_location
+        json: detailed_location
+        comment: 点位详细地址
+        line: 581
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 582
+  - name: PointRestockStatus
+    line: 591
+    comment: 点位补货状态（含阈值触发时间）
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: 主键
+        line: 592
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        not_null: true
+        comment: 点位id
+        line: 593
+      - name: LastRestockAt
+        type: *time.Time
+        column: last_restock_at
+        json: last_restock_at
+        comment: 上次补货时间
+        line: 594
+      - name: LastRestockQty
+        type: int32
+        column: last_restock_qty
+        json: last_restock_qty
+        not_null: true
+        default: 0
+        comment: 上次补货数量（盒菜件数，按业务口径）
+        line: 595
+      - name: LastRestockOtherQty
+        type: int32
+        column: last_restock_other_qty
+        json: last_restock_other_qty
+        not_null: true
+        default: 0
+        comment: 上次补货数量（饮料甜品总件数）
+        line: 596
+      - name: LowStockLt8At
+        type: int64
+        column: low_stock_lt8_at
+        json: low_stock_lt8_at
+        default: 0
+        comment: "盒菜可售 SKU 数 < 8 的首次触发时间"
+        line: 597
+      - name: LowSkuLt7At
+        type: int64
+        column: low_sku_lt7_at
+        json: low_sku_lt7_at
+        default: 0
+        comment: "盒菜可售 SKU 数 < 7 的首次触发时间 加盟商缺货口径"
+        line: 598
+      - name: UpdatedTime
+        type: time.Time
+        column: updated_time
+        json: updated_time
+        comment: 更新时间
+        line: 599
+      - name: CreatedTime
+        type: time.Time
+        column: created_time
+        json: created_time
+        comment: 创建时间
+        line: 600
+  - name: PointCloseCancel
+    line: 607
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: id
+        line: 608
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 609
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态 0待取消 1已取消
+        line: 610
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 611
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 612
+      - name: CancelTime
+        type: time.Time
+        column: cancel_time
+        json: cancel_time
+        comment: 取消时间
+        line: 613
+      - name: Remark
+        type: string
+        column: remark
+        json: remark
+        comment: 记录
+        line: 614
+  - name: PointGto
+    table: point_gto
+    line: 621
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: 主键
+        line: 622
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        not_null: true
+        comment: 点位id
+        line: 623
+      - name: GtoMode
+        type: int32
+        column: gto_mode
+        json: gto_mode
+        comment: 合作模式 1实付金额 2盒菜数量
+        line: 624
+      - name: MinAmount
+        type: int32
+        column: min_amount
+        json: min_amount
+        comment: 最低保证金分 销售最低能拿到的钱
+        line: 625
+      - name: BoxPrice
+        type: int32
+        column: box_price
+        json: box_price
+        comment: 盒菜1盒多少钱
+        line: 626
+      - name: AmountTiers
+        type: string
+        column: amount_tiers
+        json: amount_tiers
+        comment: 金额分层
+        line: 627
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        line: 628
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        line: 629
+    methods:
+      - name: TableName
+        returns: string
+        value: point_gto
+        line: 632
+      - name: GetPointGtoAmountTiers
+        returns: "[]*PointGtoAmountTiers"
+        line: 637
+  - name: PointGtoAmountTiers
+    line: 647
+    fields:
+      - name: MinPrice
+        type: int32
+        json: min_price
+        comment: 最低多少钱
+        line: 648
+      - name: MaxPrice
+        type: int32
+        json: max_price
+        comment: 最高多少钱
+        line: 649
+      - name: GtoRate
+        type: float32
+        json: gto_rate
+        comment: 提成比例
+        line: 650
+  - name: ChildPointIdsItemReq
+    line: 653
+    fields:
+      - name: PointId
+        type: int32
+        json: point_id,omitempty
+        comment: 子点位id
+        line: 654
+      - name: OrderPre
+        type: string
+        json: order_pre,omitempty
+        comment: 订单前缀标签 A/B/C /等
+        line: 655
+  - name: PointSubsidyRule
+    line: 658
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: id
+        line: 659
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 660
+      - name: SubsidyRuleType
+        type: int32
+        column: subsidy_rule_type
+        json: subsidy_rule_type
+        comment: 点位类型：1.关联用户礼品卡授信模式 需当月使用完成 2.关联用户礼品卡使用模式 3 活动模式
+        line: 661
+      - name: TargetValue
+        type: string
+        column: target_value
+        json: target_value
+        comment: 逗号分隔
+        line: 662
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 663
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 664
+  - name: PointCloseLogDay
+    line: 671
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        line: 672
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 673
+      - name: Status
+        type: int32
+        column: status
+        json: status
+        comment: 状态  0免赔 1赔付 2高赔付 -1低不赔
+        line: 674
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 675
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 676
+      - name: OpType
+        type: int32
+        column: op_type
+        json: op_type
+        comment: "类型0:设备恢复 1:后台手动暂停,2:设备异常导致的暂停,3:超温停业,4:点餐屏点击暂停,5:打包袋不足,6:运维工具暂停7:心跳(占位),8:有滞留餐盒(占位)9:补货"
+        line: 677
+      - name: LogId
+        type: int32
+        column: log_id
+        json: log_id
+        comment: 主log的id
+        line: 678
+      - name: CloseReason
+        type: int32
+        column: close_reason
+        json: close_reason
+        comment: "关闭原因0:默认 1:补货 2:停电 3:自然灾害 4:假期 5:维护中 6:关店 7:设备异常 8:网络异常"
+        line: 679
+      - name: RecoverTime
+        type: time.Time
+        column: recover_time
+        json: recover_time
+        comment: 恢复时间
+        line: 680
+      - name: CloseTimeout
+        type: int32
+        column: close_timeout
+        json: close_timeout
+        comment: "停业超时 1:超时(停业超过30分钟算超时)"
+        line: 681
+      - name: CloseTimeoutPrice
+        type: int32
+        column: close_timeout_price
+        json: close_timeout_price
+        comment: 停业超时 赔付分
+        line: 682
+      - name: CloseSecond
+        type: int32
+        column: close_second
+        json: close_second
+        comment: 停业秒
+        line: 683
+      - name: PeakMinutes
+        type: int32
+        column: peak_minutes
+        json: peak_minutes
+        comment: 高峰分
+        line: 684
+      - name: OffPeakMinutes
+        type: int32
+        column: off_peak_minutes
+        json: off_peak_minutes
+        comment: 非高峰分
+        line: 685
+      - name: PaySource
+        type: int32
+        column: pay_source
+        json: pay_source
+        comment: "赔付原因 1停业, -1delay赔过不赔"
+        line: 686
+      - name: AbsolveSecond
+        type: int32
+        column: absolve_second
+        json: absolve_second
+        comment: 免赔秒
+        line: 687
+  - name: PointViewStats
+    line: 694
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        primary_key: true
+        auto_increment: true
+        comment: id
+        line: 695
+      - name: PointId
+        type: int32
+        column: point_id
+        json: point_id
+        comment: 点位id
+        line: 696
+      - name: Source
+        type: int32
+        column: source
+        json: source
+        comment: "来源 1:加盟商app"
+        line: 697
+      - name: Os
+        type: int32
+        column: os
+        json: os
+        comment: "操作系统 11:android 12:ios"
+        line: 698
+      - name: Page
+        type: string
+        column: page
+        json: page
+        comment: "页面: p9:加盟商推荐点位详情页"
+        line: 699
+      - name: Pv
+        type: int32
+        column: pv
+        json: pv
+        comment: 页面浏览量
+        line: 700
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        comment: 创建时间
+        line: 701
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        json: update_time
+        comment: 更新时间
+        line: 702
+  - name: ReportPointMarkV6
+    line: 710
+    comment: 点位标记
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        primary_key: true
+        auto_increment: true
+        line: 711
+      - name: PointId
+        type: int32
+        column: point_id
+        line: 712
+      - name: Day
+        type: string
+        column: day
+        line: 713
+      - name: Reason
+        type: string
+        column: reason
+        line: 714
+      - name: Status
+        type: int32
+        column: status
+        line: 715
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        line: 716
+      - name: UpdateTime
+        type: time.Time
+        column: update_time
+        line: 717

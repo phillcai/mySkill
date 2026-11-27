@@ -1,0 +1,70 @@
+source_file: app/internal/model/export_task.go
+line_count: 21
+imports:
+  - time
+
+structs:
+  - name: ExportTask
+    comment: "导出任务表"
+    table_name: export_task
+    fields:
+      - name: Id
+        type: int64
+        column: id
+        json: id
+        gorm_extra: "primaryKey;autoIncrement;type:bigint unsigned"
+        comment: "自增主键"
+      - name: TaskName
+        type: string
+        column: task_name
+        json: task_name
+        gorm_extra: "type:varchar(255);not null"
+        comment: "任务名称"
+      - name: TaskStatus
+        type: string
+        column: task_status
+        json: task_status
+        gorm_extra: "type:varchar(32);not null;default:'pending'"
+        comment: "任务状态"
+      - name: Params
+        type: string
+        column: params
+        json: params
+        gorm_extra: "type:text;not null"
+        comment: "参数"
+      - name: CreateTime
+        type: time.Time
+        column: create_time
+        json: create_time
+        gorm_extra: "type:datetime;not null;autoCreateTime"
+        comment: "创建时间"
+      - name: FileUrl
+        type: "*string"
+        column: file_url
+        json: file_url
+        gorm_extra: "type:varchar(512)"
+        comment: "文件下载链接"
+      - name: FileName
+        type: "*string"
+        column: file_name
+        json: file_name
+        gorm_extra: "type:varchar(255)"
+        comment: "文件名称"
+      - name: Description
+        type: "*string"
+        column: description
+        json: description
+        gorm_extra: "type:varchar(512)"
+        comment: "任务描述"
+      - name: FinishTime
+        type: "*time.Time"
+        column: finish_time
+        json: finish_time
+        gorm_extra: "type:datetime"
+        comment: "完成时间"
+      - name: CreatorId
+        type: int32
+        column: creator_id
+        json: creator_id
+        gorm_extra: "type:int;not null;index:idx_creator_id"
+        comment: "创建人ID"

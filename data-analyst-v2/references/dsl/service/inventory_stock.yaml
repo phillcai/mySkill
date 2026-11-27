@@ -1,0 +1,81 @@
+service_file: inventory_stock.go
+package: device_service
+receiver: InventoryService
+description: 库存管理服务，含商品门店可售库存查询、不可售商品过滤、下单锁库
+
+structs:
+  - name: ChildStockInfo
+    fields:
+      - {name: PointId, type: int32}
+      - {name: CommodityId, type: int32}
+      - {name: Amount, type: int32}
+      - {name: Sort, type: int32}
+
+methods:
+
+  - name: GetCommodityStocksByPoint
+    line: 21
+    receiver: "*InventoryService"
+    params: [ctx *qms.Context, point *model.Point, commodityIds []int32]
+    returns: ["map[int32]*proto.InventoryStocks"]
+    logic: >
+      根据点位和商品ID获取门店可售库存。
+      FatherId=0（默认点位）：查单点位库存 → FilterUnsellableCommodity 过滤。
+      FatherId=-1（聚合点位）：遍历子点位，各自查库存+过滤，按 CommodityId 累加 Amount/LockedAmount/UnshelfAmount。
+        首个有可售库存(Amount-LockedAmount>0)的子点位ID记录到 PointId。
+      FatherId>0（子点位）：查同父子点位，饮料机设备只返回自己点位，清真过滤，其余同聚合逻辑。
+    deps:
+      - GetCommodityStocks
+      - FilterUnsellableCommodity
+      - dao.PointDao.SearchPointListByFatherId
+      - dao.DeviceDao.GetDeviceInfoByPointId
+
+  - name: FilterUnsellableCommodity
+    line: 77
+    receiver: "*InventoryService"
+    params: [ctx *qms.Context, pointInfo *model.Point, stocks "map[int32]*proto.InventoryStocks"]
+    returns: ["map[int32]*proto.InventoryStocks"]
+    logic: >
+      根据设备状态过滤不可售商品。多层过滤规则：
+      1. 调料柜下架(SpiceCabinetStatus=1)：
+         X机型 → CommodityType>=3(调料及以上)下架。
+         XMini/X15 → 仅饮料(5)和甜品(6)下架。
+      2. 自研调料柜异常(SelfDrinkErr=1, X15/饮料机, SpiceCabinetType=Self)：饮料和甜品下架。
+      3. 内置调料柜异常（或冷柜食安停业）→ 过滤绑定商品（GetInnerCondimentDisabledCommodities）。
+      4. 微波仓不可用(WaveCanUse=0) → CookPlace=微波 下架。
+      5. 发热仓异常(HotNotErr=0) → CookPlace=发热仓 下架。
+      6. 发热仓菜品需检查工艺码：MagneticNum>0 需 CraftCodeMagnetic>0；CookNum>0 需 CraftCode 非空。
+      7. 食安停业：CloseOneStatus=1 → 发热仓和微波菜品下架，内置柜商品也下架；CloseTwoStatus=1 → 冷菜下架。
+      8. 点位停业 → 全部下架。
+      9. 不可卖盒菜(canBox=false) → 盒菜和米饭下架。
+    deps:
+      - dao.DeviceDao.GetDeviceInfoByPointId
+      - Point.GetOnlyOnePointCanOpenStatus
+      - dao.Commodity.GetByIds
+      - dao.PointDao.GetPointTemperatureAlarm
+      - cache.GetDeviceCellState
+      - cache.GetInnerCondimentDoorDisabled
+      - dao.Inventory.GetInnerCondimentDisabledCommodities
+
+  - name: CreateOrderLockCommodityStock
+    line: 173
+    receiver: "*InventoryService"
+    params: [ctx *qms.Context, order *model.Order, pointInfo *model.Point, orderProduct "[]*model.OrderProduct", source int32]
+    returns: [error]
+    logic: >
+      下单锁定库存。
+      FatherId=0（默认点位）：直接调 ApiLock。
+      聚合/子点位：
+      1. 获取所有子点位 → 各子点位查库存(Amount-LockedAmount)构建 ChildStockInfo 列表。
+      2. 查子点位设备 map，来源设备(order.DeviceId)优先(Sort=99)，降序排列。
+      3. 遍历 orderProduct，从 childStockList 中分配库存到不同子点位。
+         发热仓菜品：设备有 MagneticNum 时用 CraftCodeMagnetic 替换 CraftCode。
+      4. 未分配到库存报 "商品X库存不足" 错误。
+      5. 调 ApiLockV2 批量锁定（按子点位分组）。
+    deps:
+      - Inventory.ApiLock
+      - Inventory.ApiLockV2
+      - dao.PointDao.SearchPointListByFatherId
+      - dao.Commodity.GetByIds
+      - GetCommodityStocks
+      - dao.DeviceDao.GetDeviceMapByPointId
