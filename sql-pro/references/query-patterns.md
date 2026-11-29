@@ -1,9 +1,9 @@
-# 查询模式
+# Query Patterns
 
-## 公用表表达式（CTE）
+## Common Table Expressions (CTEs)
 
 ```sql
--- 基础 CTE，提升可读性
+-- Basic CTE for readability
 WITH active_users AS (
     SELECT user_id, username, created_at
     FROM users
@@ -26,7 +26,7 @@ LEFT JOIN user_orders o ON u.user_id = o.user_id
 WHERE COALESCE(o.order_count, 0) > 0
 ORDER BY o.total_spent DESC;
 
--- 多次引用同一 CTE（避免重复计算）
+-- CTE with multiple references (avoiding duplicate computation)
 WITH monthly_sales AS (
     SELECT
         DATE_TRUNC('month', sale_date) as month,
@@ -50,12 +50,12 @@ LEFT JOIN monthly_sales previous
     AND current.month = previous.month + INTERVAL '1 month';
 ```
 
-## 递归 CTE
+## Recursive CTEs
 
 ```sql
--- 组织架构层级遍历
+-- Organizational hierarchy traversal
 WITH RECURSIVE org_hierarchy AS (
-    -- 锚成员：顶层管理者
+    -- Anchor member: top-level managers
     SELECT
         employee_id,
         name,
@@ -68,7 +68,7 @@ WITH RECURSIVE org_hierarchy AS (
 
     UNION ALL
 
-    -- 递归成员：当前层级的下属员工
+    -- Recursive member: employees reporting to current level
     SELECT
         e.employee_id,
         e.name,
@@ -78,7 +78,7 @@ WITH RECURSIVE org_hierarchy AS (
         h.hierarchy_path || ' > ' || e.name
     FROM employees e
     INNER JOIN org_hierarchy h ON e.manager_id = h.employee_id
-    WHERE NOT e.employee_id = ANY(h.path)  -- 防止循环引用
+    WHERE NOT e.employee_id = ANY(h.path)  -- Prevent cycles
 )
 SELECT
     employee_id,
@@ -88,7 +88,7 @@ SELECT
 FROM org_hierarchy
 ORDER BY path;
 
--- 物料清单（零件展开）
+-- Bill of materials (parts explosion)
 WITH RECURSIVE parts_explosion AS (
     SELECT
         part_id,
@@ -119,10 +119,10 @@ FROM parts_explosion
 GROUP BY component_id;
 ```
 
-## 高级 JOIN 模式
+## Advanced JOIN Patterns
 
 ```sql
--- 自连接查找序列间隙
+-- Self-join for finding gaps in sequences
 SELECT
     a.order_id as current_id,
     MIN(b.order_id) as next_id,
@@ -132,7 +132,7 @@ LEFT JOIN orders b ON b.order_id > a.order_id
 GROUP BY a.order_id
 HAVING MIN(b.order_id) - a.order_id > 1;
 
--- LATERAL JOIN 用于关联子查询（PostgreSQL）
+-- LATERAL join for correlated subqueries (PostgreSQL)
 SELECT
     c.customer_id,
     c.name,
@@ -147,13 +147,13 @@ CROSS JOIN LATERAL (
     LIMIT 3
 ) recent;
 
--- 反连接模式（查找 A 中不存在于 B 的记录）
+-- Anti-join pattern (records in A not in B)
 SELECT u.user_id, u.email
 FROM users u
 LEFT JOIN orders o ON u.user_id = o.user_id
 WHERE o.order_id IS NULL;
 
--- 使用 EXISTS（对大数据集更高效）
+-- Using EXISTS (more efficient than IN for large sets)
 SELECT u.user_id, u.email
 FROM users u
 WHERE NOT EXISTS (
@@ -163,10 +163,10 @@ WHERE NOT EXISTS (
 );
 ```
 
-## 子查询优化
+## Subquery Optimization
 
 ```sql
--- SELECT 中的标量子查询（谨慎使用，容易引发 N+1）
+-- Scalar subquery in SELECT (use sparingly - can cause N+1)
 SELECT
     p.product_id,
     p.name,
@@ -174,7 +174,7 @@ SELECT
     (SELECT AVG(rating) FROM reviews r WHERE r.product_id = p.product_id) as avg_rating
 FROM products p;
 
--- 更优方案：使用 JOIN 配合聚合
+-- Better: Use JOINs with aggregation
 SELECT
     p.product_id,
     p.name,
@@ -190,7 +190,7 @@ LEFT JOIN (
     GROUP BY product_id
 ) r ON p.product_id = r.product_id;
 
--- 关联子查询用于过滤
+-- Correlated subquery for filtering
 SELECT
     order_id,
     customer_id,
@@ -202,7 +202,7 @@ WHERE total > (
     WHERE o2.customer_id = o1.customer_id
 );
 
--- 更优方案：使用窗口函数
+-- Better: Use window functions
 SELECT
     order_id,
     customer_id,
@@ -218,10 +218,10 @@ FROM (
 WHERE total > avg_customer_total;
 ```
 
-## PIVOT/UNPIVOT 操作
+## PIVOT/UNPIVOT Operations
 
 ```sql
--- PostgreSQL CROSSTAB（需要 tablefunc 扩展）
+-- PostgreSQL CROSSTAB (requires tablefunc extension)
 CREATE EXTENSION IF NOT EXISTS tablefunc;
 
 SELECT * FROM crosstab(
@@ -232,7 +232,7 @@ SELECT * FROM crosstab(
     'SELECT DISTINCT product_category FROM sales ORDER BY 1'
 ) AS ct(customer_id INT, electronics NUMERIC, clothing NUMERIC, food NUMERIC);
 
--- 手动 PIVOT（使用 CASE）
+-- Manual PIVOT with CASE
 SELECT
     customer_id,
     SUM(CASE WHEN product_category = 'electronics' THEN amount ELSE 0 END) as electronics,
@@ -241,7 +241,7 @@ SELECT
 FROM sales
 GROUP BY customer_id;
 
--- UNPIVOT 模式（列转行）
+-- UNPIVOT pattern (row to column)
 SELECT customer_id, 'electronics' as category, electronics as amount
 FROM customer_sales WHERE electronics > 0
 UNION ALL
@@ -252,34 +252,34 @@ SELECT customer_id, 'food', food
 FROM customer_sales WHERE food > 0;
 ```
 
-## 集合操作
+## Set Operations
 
 ```sql
--- UNION 合并不重复结果
+-- UNION for combining distinct results
 SELECT product_id FROM active_products
 UNION
 SELECT product_id FROM featured_products;
 
--- UNION ALL 性能更优（保留重复项）
+-- UNION ALL for better performance (includes duplicates)
 SELECT user_id, 'signup' as event FROM signups WHERE date = CURRENT_DATE
 UNION ALL
 SELECT user_id, 'purchase' as event FROM purchases WHERE date = CURRENT_DATE;
 
--- INTERSECT 取共同记录
+-- INTERSECT for common records
 SELECT email FROM newsletter_subscribers
 INTERSECT
 SELECT email FROM premium_members;
 
--- EXCEPT 取差集（A - B）
+-- EXCEPT for difference (A - B)
 SELECT email FROM all_users
 EXCEPT
 SELECT email FROM unsubscribed_users;
 ```
 
-## 性能提示
+## Performance Tips
 
-1. **CTE 物化**：PostgreSQL 12+ 默认对 CTE 进行物化。使用 `WITH cte AS MATERIALIZED` 或 `NOT MATERIALIZED` 来手动控制
-2. **JOIN 顺序**：数据库优化器会自动处理，手动优化时可将较小的表放在前面
-3. **EXISTS vs IN**：EXISTS 适用于关联检查，IN 适用于小型静态列表
-4. **子查询 vs JOIN**：优先使用 JOIN，可读性更好，也更有利于优化器
-5. **UNION ALL vs UNION**：允许重复时使用 UNION ALL（省去去重开销）
+1. **CTE Materialization**: PostgreSQL 12+ materializes CTEs by default. Use `WITH cte AS MATERIALIZED` or `NOT MATERIALIZED` to control
+2. **JOIN Order**: Database optimizers handle this, but put smaller tables first in manual optimization
+3. **EXISTS vs IN**: Use EXISTS for correlated checks, IN for small static lists
+4. **Subquery vs JOIN**: Prefer JOINs for readability and optimizer friendliness
+5. **UNION ALL vs UNION**: Use UNION ALL when duplicates are acceptable (no deduplication cost)

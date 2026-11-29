@@ -16,14 +16,14 @@ const path = require('path');
 
 // 解析命令行参数
 const args = process.argv.slice(2);
-let targetDir;
+let entryDir;
 const targetIdx = args.indexOf('--target');
 if (targetIdx !== -1 && args[targetIdx + 1]) {
-  targetDir = path.resolve(args[targetIdx + 1]);
+  entryDir = path.resolve(args[targetIdx + 1]);
 } else {
   // 默认安装路径: ~/.claude/skills/data-analyst-v2/
   const home = process.env.HOME || process.env.USERPROFILE;
-  targetDir = path.join(home, '.claude', 'skills', 'data-analyst-v2');
+  entryDir = path.join(home, '.claude', 'skills', 'data-analyst-v2');
 }
 
 // 源目录: install.js 所在目录的上一级
@@ -51,7 +51,54 @@ function copyDirRecursive(src, dest) {
   }
 }
 
+// 保留本机的软链接兼容逻辑，避免旧发行包覆盖它。
+const MANAGED_INSTALL_FILES = [
+  'scripts/install.js', 'scripts/install-remote.js', 'scripts/install-standalone.js', 'scripts/update.js',
+];
+
+function managedSkillDir() {
+  return path.join(require('os').homedir(), '.cc-switch', 'skills', 'data-analyst-v2');
+}
+
+function resolveInstallTarget(entry) {
+  if (!fs.lstatSync(entry, { throwIfNoEntry: false })?.isSymbolicLink()) return entry;
+
+  const managed = managedSkillDir();
+  // 只允许直接指向 CC Switch 中同名实目录的入口。
+  if (path.resolve(path.dirname(entry), fs.readlinkSync(entry)) !== managed
+      || fs.realpathSync(managed) !== managed || !fs.statSync(managed).isDirectory()) {
+    throw new Error(`安装目标是非托管软链接，已保留：${entry}`);
+  }
+  return managed;
+}
+
+function replaceManagedInstall(target, populate) {
+  const temporary = fs.mkdtempSync(path.join(path.dirname(target), '.data-analyst-v2-install-'));
+  const next = path.join(temporary, 'next');
+  const previous = path.join(temporary, 'previous');
+  let keepBackup = false;
+
+  try {
+    populate(next);
+    fs.renameSync(target, previous);
+    keepBackup = true;
+    try {
+      fs.renameSync(next, target);
+    } catch (error) {
+      fs.renameSync(previous, target);
+      keepBackup = false;
+      throw error;
+    }
+    keepBackup = false;
+  } finally {
+    // 恢复失败时保留旧目录，便于手动恢复。
+    if (!keepBackup) fs.rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
 function main() {
+  const targetDir = resolveInstallTarget(entryDir);
+  const managedInstall = targetDir === managedSkillDir() && fs.existsSync(targetDir);
   console.log('data-analyst-v2 安装工具\n');
   console.log(`源目录:   ${sourceDir}`);
   console.log(`安装到:   ${targetDir}`);
@@ -61,6 +108,11 @@ function main() {
   if (!fs.existsSync(skillFile)) {
     console.error('\n错误: 找不到 SKILL.md，请确认在正确的目录运行此脚本');
     process.exit(1);
+  }
+
+  if (fs.realpathSync(sourceDir) === targetDir) {
+    console.log('该 skill 已位于主目录，现有文件和入口已保留。');
+    return;
   }
 
   // 检查目标目录是否已存在
@@ -74,6 +126,7 @@ function main() {
 
     // 备份本地文件
     const preserveFiles = ['references/未命中口径记录.md'];
+    if (managedInstall) preserveFiles.push(...MANAGED_INSTALL_FILES);
     const backups = {};
     for (const file of preserveFiles) {
       const filePath = path.join(targetDir, file);
@@ -82,16 +135,20 @@ function main() {
       }
     }
 
-    // 清理旧文件并重新安装
-    fs.rmSync(targetDir, { recursive: true });
-    copyDirRecursive(sourceDir, targetDir);
-
-    // 恢复备份
-    for (const [file, content] of Object.entries(backups)) {
-      const filePath = path.join(targetDir, file);
-      fs.mkdirSync(path.dirname(filePath), { recursive: true });
-      fs.writeFileSync(filePath, content, 'utf-8');
-      console.log(`已恢复本地文件: ${file}`);
+    const populate = (destination) => {
+      copyDirRecursive(sourceDir, destination);
+      for (const [file, content] of Object.entries(backups)) {
+        const filePath = path.join(destination, file);
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        fs.writeFileSync(filePath, content, 'utf-8');
+        console.log(`已恢复本地文件: ${file}`);
+      }
+    };
+    if (managedInstall) {
+      replaceManagedInstall(targetDir, populate);
+    } else {
+      fs.rmSync(targetDir, { recursive: true });
+      populate(targetDir);
     }
   } else {
     copyDirRecursive(sourceDir, targetDir);

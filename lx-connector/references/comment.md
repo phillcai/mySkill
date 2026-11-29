@@ -9,24 +9,24 @@
 ### 查看页面有哪些评论
 
 ```bash
-lx comment list-comments --target-type kb_entry --target-id entry_xxx
+lx comment list --target-type kb_entry --target-id entry_xxx
 # → 返回评论列表（id, content, created_at, creator）
 ```
 
 ### 获取特定评论的详细内容
 
 ```bash
-lx comment describe-comment --comment-id comment_xxx
+lx comment describe --comment-id comment_xxx
 ```
 
 ### 先获取页面信息，再查看评论
 
 ```bash
 # 确认是 page 类型
-lx entry describe-entry --entry-id entry_xxx
+lx entry describe --entry-id entry_xxx
 
 # 获取评论列表
-lx comment list-comments --target-type kb_entry --target-id entry_xxx
+lx comment list --target-type kb_entry --target-id entry_xxx
 ```
 
 ## 关键规则

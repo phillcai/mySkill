@@ -1,78 +1,46 @@
-# lx comment - knowledge.comment
+# 乐享评论
 
-知识评论查询接口
+> **前置条件**：本 skill 需要已配置乐享 MCP 连接。如未配置，请先读取 `references/setup.md`。
+> **触发场景**：用户想查看某个知识页面的评论、讨论内容时使用。当前仅支持读取评论，不支持通过 MCP 发布评论。
 
-## 命令概览
+---
 
-| 命令 | 描述 |
+## 工具概览
+
+| 工具 | 说明 |
 |------|------|
-| `lx comment describe` | 获取知识评论详情
-- target_type: 评论类型,目前支持 "kb_entry" (页面)
-- target_id: 页面id
-返回comment... |
-| `lx comment list` | 获取知识评论列表 |
+| `comment_list_comments` | 获取知识条目的评论列表 |
+| `comment_describe_comment` | 获取评论详情（含评论内容） |
 
-## 命令详情
+---
 
-### `lx comment describe`
+## 使用流程
 
-获取知识评论详情
-- target_type: 评论类型,目前支持 "kb_entry" (页面)
-- target_id: 页面id
-返回comment列表，content不是普通的HTML，注意解析
+### 查看页面评论
 
+```
+Step 1: 获取 entry_id
+  - 从用户提供的页面链接中提取：{domain}/pages/{entry_id}
+  - 或通过 search_kb_search 搜索后获取
 
-**MCP Tool**: `comment_describe_comment`
+Step 2: comment_list_comments(
+  target_type="kb_entry",
+  target_id=<entry_id>
+)
+→ 返回评论列表（评论 ID、作者、时间等元信息）
 
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--comment-id` | string | 否 | 评论ID |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-
-**示例**:
-
-```bash
-lx comment describe
+Step 3（可选，获取评论正文）: comment_describe_comment(
+  target_type="kb_entry",
+  target_id=<entry_id>
+)
+→ 返回评论详情，含content 字段
 ```
 
 ---
 
-### `lx comment list`
+## ⚠️ 注意事项
 
-获取知识评论列表
-- target_type: 评论类型,目前支持 "kb_entry" (页面)
-- target_id: 页面id
-
-
-**MCP Tool**: `comment_list_comments`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--page-token` | string | 否 | 分页token |
-| `--limit` | number | 否 | 限制每页的数量 |
-| `--target-type` | string | 否 | 目标类型 |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--comment-ids` | string | 否 | 通过id查询 逗号分隔 |
-| `--sort-by` | string | 否 | 排序条件，如 -created_at,comment_count |
-| `--target-id` | string | 否 | 目标ID |
-
-**示例**:
-
-```bash
-lx comment list
-```
-
----
-
-## 典型工作流
-
-### 使用 comment namespace
-
-```bash
-# 查看 comment 命令帮助
-lx comment --help
-```
+1. **`content` 字段格式特殊**：评论的 `content` 不是普通 HTML，需要特别注意解析，不能直接当普通文本展示
+2. **`target_type` 固定值**：当前只支持 `"kb_entry"`（页面评论）
+3. **只读能力**：当前 MCP 只支持读取评论，无法通过 MCP 发布新评论或回复
+4. 参数不确定时用 `get_tool_schema(tool_name="xxx")` 获取定义；若当前只暴露元工具（代理模式），业务工具需经 `call_tool(tool_name=...)` 代理调用（见 `references/base.md`）

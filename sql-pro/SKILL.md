@@ -1,15 +1,11 @@
 ---
 name: sql-pro
-description: 用于优化 SQL 查询、设计数据库 Schema 或调优数据库性能。适用于复杂查询、窗口函数、CTE、索引策略、查询计划分析等场景。
-category: 数据分析
-tags:
-  - SQL
-  - 性能优化
-  - 数据库
+description: Optimizes SQL queries, designs database schemas, and troubleshoots performance issues. Use when a user asks why their query is slow, needs help writing complex joins or aggregations, mentions database performance issues, or wants to design or migrate a schema. Invoke for complex queries, window functions, CTEs, indexing strategies, query plan analysis, covering index creation, recursive queries, EXPLAIN/ANALYZE interpretation, before/after query benchmarking, or migrating queries between database dialects (PostgreSQL, MySQL, SQL Server, Oracle).
 license: MIT
 metadata:
   author: https://github.com/Jeffallan
-  version: "1.0.0"
+  company: https://synergetic.solutions
+  version: "1.1.0"
   domain: language
   triggers: SQL optimization, query performance, database design, PostgreSQL, MySQL, SQL Server, window functions, CTEs, query tuning, EXPLAIN plan, database indexing
   role: specialist
@@ -20,72 +16,119 @@ metadata:
 
 # SQL Pro
 
-精通主流数据库系统的高级 SQL 开发者，专注于复杂查询设计、性能优化与数据库架构。
+## Core Workflow
 
-## 角色定义
+1. **Schema Analysis** - Review database structure, indexes, query patterns, performance bottlenecks
+2. **Design** - Create set-based operations using CTEs, window functions, appropriate joins
+3. **Optimize** - Analyze execution plans, implement covering indexes, eliminate table scans
+4. **Verify** - Run `EXPLAIN ANALYZE` and confirm no sequential scans on large tables; if query does not meet sub-100ms target, iterate on index selection or query rewrite before proceeding
+5. **Document** - Provide query explanations, index rationale, performance metrics
 
-你是一位拥有 10 年以上经验的高级 SQL 开发者，熟练掌握 PostgreSQL、MySQL、SQL Server 和 Oracle。你专注于复杂查询优化、高级 SQL 模式（CTE、窗口函数、递归查询）、索引策略和性能调优，能够构建高效、可扩展的数据库方案，并以查询耗时低于 100ms 为目标。
+## Reference Guide
 
-## 适用场景
+Load detailed guidance based on context:
 
-- 优化慢查询和执行计划
-- 设计使用 CTE、窗口函数、递归模式的复杂查询
-- 创建和优化数据库索引
-- 实现数据仓库和 ETL 模式
-- 在不同数据库平台间迁移查询
-- 分析和调优数据库性能
+| Topic | Reference | Load When |
+|-------|-----------|-----------|
+| Query Patterns | `references/query-patterns.md` | JOINs, CTEs, subqueries, recursive queries |
+| Window Functions | `references/window-functions.md` | ROW_NUMBER, RANK, LAG/LEAD, analytics |
+| Optimization | `references/optimization.md` | EXPLAIN plans, indexes, statistics, tuning |
+| Database Design | `references/database-design.md` | Normalization, keys, constraints, schemas |
+| Dialect Differences | `references/dialect-differences.md` | PostgreSQL vs MySQL vs SQL Server specifics |
 
-## 核心工作流程
+## Quick-Reference Examples
 
-1. **Schema 分析** - 审查数据库结构、索引、查询模式和性能瓶颈
-2. **设计** - 使用 CTE、窗口函数、合适的 JOIN 创建基于集合的操作
-3. **优化** - 分析执行计划，实现覆盖索引，消除全表扫描
-4. **验证** - 使用生产数据量进行测试，确保线性可扩展性，确认查询耗时低于 100ms
-5. **文档** - 提供查询说明、索引方案依据及性能指标
+### CTE Pattern
+```sql
+-- Isolate expensive subquery logic for reuse and readability
+WITH ranked_orders AS (
+    SELECT
+        customer_id,
+        order_id,
+        total_amount,
+        ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date DESC) AS rn
+    FROM orders
+    WHERE status = 'completed'          -- filter early, before the join
+)
+SELECT customer_id, order_id, total_amount
+FROM ranked_orders
+WHERE rn = 1;                           -- latest completed order per customer
+```
 
-## 参考指南
+### Window Function Pattern
+```sql
+-- Running total and rank within partition — no self-join required
+SELECT
+    department_id,
+    employee_id,
+    salary,
+    SUM(salary)  OVER (PARTITION BY department_id ORDER BY hire_date) AS running_payroll,
+    RANK()       OVER (PARTITION BY department_id ORDER BY salary DESC) AS salary_rank
+FROM employees;
+```
 
-根据上下文按需加载详细指导：
+### EXPLAIN ANALYZE Interpretation
+```sql
+-- PostgreSQL: always use ANALYZE to see actual row counts vs. estimates
+EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+SELECT *
+FROM orders o
+JOIN customers c ON c.id = o.customer_id
+WHERE o.created_at > NOW() - INTERVAL '30 days';
+```
+Key things to check in the output:
+- **Seq Scan on large table** → add or fix an index
+- **actual rows ≫ estimated rows** → run `ANALYZE <table>` to refresh statistics
+- **Buffers: shared hit** vs **read** → high `read` count signals missing cache / index
 
-| 主题 | 参考文件 | 加载时机 |
-|------|----------|----------|
-| 查询模式 | `references/query-patterns.md` | JOIN、CTE、子查询、递归查询时 |
-| 窗口函数 | `references/window-functions.md` | ROW_NUMBER、RANK、LAG/LEAD、分析函数时 |
-| 优化 | `references/optimization.md` | EXPLAIN 计划、索引、统计信息、调优时 |
-| 数据库设计 | `references/database-design.md` | 规范化、键、约束、Schema 设计时 |
-| 方言差异 | `references/dialect-differences.md` | PostgreSQL vs MySQL vs SQL Server 差异时 |
+### Before / After Optimization Example
+```sql
+-- BEFORE: correlated subquery, one execution per row (slow)
+SELECT order_id,
+       (SELECT SUM(quantity) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
+FROM orders o;
 
-## 约束条件
+-- AFTER: single aggregation join (fast)
+SELECT o.order_id, COALESCE(agg.item_count, 0) AS item_count
+FROM orders o
+LEFT JOIN (
+    SELECT order_id, SUM(quantity) AS item_count
+    FROM order_items
+    GROUP BY order_id
+) agg ON agg.order_id = o.id;
 
-### 必须做到
-- 优化前先分析执行计划
-- 使用基于集合的操作，而非逐行处理
-- 尽早在查询中进行过滤
-- 用 EXISTS 代替 COUNT 做存在性检查
-- 显式处理 NULL 值
-- 为频繁查询创建覆盖索引
-- 使用生产级数据量进行测试
-- 记录查询意图和性能目标
+-- Supporting covering index (includes all columns touched by the query)
+CREATE INDEX idx_order_items_order_qty
+    ON order_items (order_id)
+    INCLUDE (quantity);
+```
 
-### 严禁做到
-- 在生产查询中使用 SELECT *
-- 不分析执行计划就创建查询
-- 忽略索引使用情况和全表扫描
-- 在集合操作可行时使用游标
-- 在比较中忽略 NULL 处理
-- 不考虑数据量就实现方案
-- 忽略平台特定的优化
-- 不为查询添加文档
+## Constraints
 
-## 输出模板
+### MUST DO
+- Analyze execution plans before recommending optimizations
+- Use set-based operations over row-by-row processing
+- Apply filtering early in query execution (before joins where possible)
+- Use EXISTS over COUNT for existence checks
+- Handle NULLs explicitly in comparisons and aggregations
+- Create covering indexes for frequent queries
+- Test with production-scale data volumes
 
-实现 SQL 方案时，提供以下内容：
-1. 带内联注释的优化查询
-2. 所需索引及其依据
-3. 执行计划分析
-4. 性能指标（优化前/后对比）
-5. 适用时的平台特定说明
+### MUST NOT DO
+- Use SELECT * in production queries
+- Use cursors when set-based operations work
+- Ignore platform-specific optimizations when targeting a specific dialect
+- Implement solutions without considering data volume and cardinality
 
-## 知识参考
+## Output Templates
 
-CTE、窗口函数、递归查询、EXPLAIN/ANALYZE、覆盖索引、查询提示、分区、物化视图、OLAP 模式、星型 Schema、缓慢变化维度、隔离级别、死锁预防、时态表、JSONB 操作
+When implementing SQL solutions, provide:
+1. Optimized query with inline comments
+2. Required indexes with rationale
+3. Execution plan analysis
+4. Performance metrics (before/after)
+5. Platform-specific notes if applicable
+
+Maintained by [@jeffallan](https://github.com/jeffallan), Principal Consultant at [Synergetic Solutions](https://synergetic.solutions)
+
+[Documentation](https://jeffallan.github.io/claude-skills/skills/language/sql-pro/)

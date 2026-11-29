@@ -1,353 +1,190 @@
-# lx smartsheet - knowledge.smartsheet
+# 乐享智能表格
 
-智能表格接口
-
-## 命令概览
-
-| 命令 | 描述 |
-|------|------|
-| `lx smartsheet create-field` | 创建字段 在智能表格中新增一列，需指定字段类型和配置 |
-| `lx smartsheet create-records` | 批量创建记录，单次最多 50 条。fields 中 key 为 field_id，value 为对应类型的 CellValue |
-| `lx smartsheet create-view` | 创建视图 |
-| `lx smartsheet delete-field` | 删除字段 删除智能表格中的一列定义 |
-| `lx smartsheet delete-records` | 批量删除记录，单次最多 50 条 |
-| `lx smartsheet delete-view` | 删除视图 |
-| `lx smartsheet describe-record` | 获取单条记录 |
-| `lx smartsheet list-fields` | 列出智能表格所有字段 返回字段定义列表，包含字段类型配置和选项信息 |
-| `lx smartsheet list-records` | 列出记录 分页获取智能表格中的记录，支持按视图筛选 |
-| `lx smartsheet list` | 列出条目下的所有智能表格。只需 entry_id 即可获取 smartsheet_id，后续操作均需 smartsheet_id |
-| `lx smartsheet list-views` | 列出视图 |
-| `lx smartsheet update-field` | 更新字段 修改字段名称或类型配置（如选项列表、日期格式等） |
-| `lx smartsheet update-records` | 批量部分更新记录，仅更新指定字段，单次最多 50 条 |
-| `lx smartsheet update-view` | 更新视图 |
-
-## 命令详情
-
-### `lx smartsheet create-field`
-
-创建字段 在智能表格中新增一列，需指定字段类型和配置
-
-**MCP Tool**: `smartsheet_create_field`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `--field` | string | 否 | - |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-
-**示例**:
-
-```bash
-lx smartsheet create-field
-```
+> **前置条件**：本skill 需要已配置乐享 MCP 连接。如未配置，请先读取 `references/setup.md`。
+> **触发场景**：用户提到「智能表格」「乐享表格」「知识库里的表格」或需要对乐享中的结构化数据增删查改时使用。
 
 ---
 
-### `lx smartsheet create-records`
+## 工具概览
 
-批量创建记录，单次最多 50 条。fields 中 key 为 field_id，value 为对应类型的 CellValue
+###📋 表格结构管理
+- `smartsheet_create` — 用SQL DDL CREATE TABLE 创建智能表格
+- `smartsheet_fetch` — 获取表格 schema、视图、摘要（不含行数据）
+- `smartsheet_list` — 列出条目关联的智能表格摘要
+- `smartsheet_list_smartsheets` — 列出条目下所有智能表格（获取 smartsheet_id）
+- `smartsheet_update_schema` — 用 ALTER TABLE SQL DDL 修改表格 schema
 
-**MCP Tool**: `smartsheet_create_records`
+### 📊 字段（列）管理
+- `smartsheet_list_fields` — 列出所有字段及类型配置
+- `smartsheet_create_field` — 新增字段（列）
+- `smartsheet_update_field` — 更新字段名称或配置（如选项、日期格式）
+- `smartsheet_delete_field` — 删除字段
 
-**参数**:
+### 👁️ 视图管理
+- `smartsheet_list_views` — 列出所有视图
+- `smartsheet_create_view` — 创建视图
+- `smartsheet_update_view` — 更新视图
+- `smartsheet_delete_view` — 删除视图
 
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--records` | array | 否 | 要创建的记录列表（record_id 留空，由服务端生成） 每条记录的 fields 中 key 为 field_... |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-
-**示例**:
-
-```bash
-lx smartsheet create-records
-```
-
----
-
-### `lx smartsheet create-view`
-
-创建视图
-
-**MCP Tool**: `smartsheet_create_view`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `--view` | string | 否 | - |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-
-**示例**:
-
-```bash
-lx smartsheet create-view
-```
+### 📝 记录（行）操作
+- `smartsheet_list_records` — 分页获取记录，支持按视图筛选
+- `smartsheet_describe_record` — 获取单条记录详情
+- `smartsheet_create_records` — 批量创建记录（单次≤ 50 条）
+- `smartsheet_update_records` — 批量更新记录（单次 ≤ 50 条，仅更新指定字段）
+- `smartsheet_delete_records` — 批量删除记录（单次 ≤ 50 条）
 
 ---
 
-### `lx smartsheet delete-field`
+## 🔑 CellValue 字段值格式（写入前必读）
 
-删除字段 删除智能表格中的一列定义
+`create_records` / `update_records` 中 `fields` 的 **value** 必须是乐享的 `CellValue` 结构。
+这是全模块最容易出错的地方，**构造参数时务必严格照抄本文档示例**。
 
-**MCP Tool**: `smartsheet_delete_field`
+### 常见字段类型 → 正确结构
 
-**参数**:
+| 字段类型 | 正确结构 |
+|---------|---------|
+| 文本 TEXT | `{"text": [{"text_run": {"content": "张三"}}]}` |
+| 数字 NUMBER | `{"number": 28}` |
+| 单选 SELECT | `{"single_select": {"name": "北京"}}` |
 
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--field-id` | string | 否 | 要删除的字段 ID |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
+> 上表未覆盖的类型，以 `get_tool_schema(tool_name="smartsheet_create_records")` 返回值、或表格中已有记录的真实结构为准。
 
-**示例**:
+### 结构原理
 
-```bash
-lx smartsheet delete-field
-```
+`CellValue.text` 是 `repeated TextElement`（数组），而 `TextElement` 是 `oneof { text_run / mention_staff / ... }`，
+因此**纯文本必须写在 `text_run.content` 里**。结构不符合该定义时，protojson 反序列化会失败，网关返回 **999 系统错误**。
 
----
-
-### `lx smartsheet delete-records`
-
-批量删除记录，单次最多 50 条
-
-**MCP Tool**: `smartsheet_delete_records`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `--record-ids` | array | 否 | 要删除的记录 ID 列表 单次请求最多删除 50 条 |
-
-**示例**:
-
-```bash
-lx smartsheet delete-records
-```
+> 🚨 **警示**：`text` 的值固定为 `[{"text_run": {"content": "..."}}]`。构造参数时**不要凭字面猜测**，直接照抄本文档示例或表格中已有记录的真实结构。
 
 ---
 
-### `lx smartsheet delete-view`
+## 标准工作流
 
-删除视图
+### 1. 找到智能表格
 
-**MCP Tool**: `smartsheet_delete_view`
+从条目（页面）找到关联的智能表格：
 
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `--view-id` | string | 否 | 要删除的视图 ID |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-
-**示例**:
-
-```bash
-lx smartsheet delete-view
 ```
+Step 1: 获取 entry_id（从用户提供的链接或搜索）
+
+Step 2: smartsheet_list_smartsheets(entry_id=<entry_id>)
+  → 返回智能表格列表，取smartsheet_id
+
+Step 3: smartsheet_fetch(entry_id, smartsheet_id)
+  → 获取表格 schema（字段定义、视图列表）
+```
+
+### 2. 查询/读取数据
+
+```
+smartsheet_list_records(
+  entry_id=<entry_id>,
+  smartsheet_id=<smartsheet_id>,
+  view_id=<可选，按视图筛选>
+)
+→ 分页返回记录列表
+```
+
+>如需获取字段 ID和字段名的映射关系，先调用 `smartsheet_list_fields`。
+
+### 3. 新增数据
+
+**⚠️ 先「照抄」再写入（防错关键）**：表格若已有记录，先读一条照着返回的 `fields` 结构构造参数，**不要凭空构造**——读接口返回的 CellValue 与写接口期望的结构完全一致。
+
+```
+smartsheet_list_records(entry_id=<entry_id>, smartsheet_id=<smartsheet_id>, page_size=1)
+  → 观察返回的 fields 结构，照此构造写入参数
+```
+
+表格为空（新建表）时，按上文 `CellValue` 示例构造：
+
+```
+smartsheet_create_records(
+  entry_id=<entry_id>,
+  smartsheet_id=<smartsheet_id>,
+  records=[
+    {
+      "fields": {
+        "<field_id_姓名>": {"text": [{"text_run": {"content": "张伟"}}]},
+        "<field_id_部门>": {"text": [{"text_run": {"content": "技术部"}}]},
+        "<field_id_年龄>": {"number": 28},
+        "<field_id_城市>": {"single_select": {"name": "北京"}}
+      }
+    },
+    ...
+  ]
+)
+```
+
+> `fields` 中的 key 为 `field_id`（通过 `smartsheet_list_fields` 获取），value 为对应类型的 CellValue（见上文「CellValue 字段值格式」）。
+
+### 4. 更新数据
+
+```
+smartsheet_update_records(
+  entry_id=<entry_id>,
+  smartsheet_id=<smartsheet_id>,
+  records=[
+    {
+      "record_id": "<record_id>",
+      "fields": { "<field_id>": {"text": [{"text_run": {"content": "新内容"}}]} }
+    },
+    ...
+  ]
+)
+```
+
+> 仅更新指定字段，其他字段保持不变。value 同样遵循 `CellValue` 结构（见上文）。
+
+### 5. 删除数据
+
+```
+smartsheet_delete_records(
+  entry_id=<entry_id>,
+  smartsheet_id=<smartsheet_id>,
+  record_ids=["<record_id1>", "<record_id2>", ...]
+)
+```
+
+### 6. 创建新智能表格
+
+```
+smartsheet_create(
+  entry_id=<entry_id>,
+  ddl="CREATE TABLE 表名 (
+    字段1 TEXT,
+    字段2 NUMBER,
+    字段3 SELECT OPTIONS ('选项A', '选项B')
+  )"
+)
+```
+
+> 使用 SQL DDL 语法定义表结构，支持 TEXT、NUMBER、DATE、SELECT 等常见类型。
+
+### 7. 修改表结构
+
+```
+smartsheet_update_schema(
+  entry_id=<entry_id>,
+  smartsheet_id=<smartsheet_id>,
+  ddl="ALTER TABLE 表名 ADD COLUMN 新字段 TEXT;
+       ALTER TABLE 表名 MODIFY COLUMN 字段名 NUMBER;"
+)
+```
+
+> 支持多条ALTER TABLE 语句。
 
 ---
 
-### `lx smartsheet describe-record`
-
-获取单条记录
-
-**MCP Tool**: `smartsheet_describe_record`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `--record-id` | string | 否 | 记录 ID |
-
-**示例**:
-
-```bash
-lx smartsheet describe-record
-```
-
----
-
-### `lx smartsheet list-fields`
-
-列出智能表格所有字段 返回字段定义列表，包含字段类型配置和选项信息
-
-**MCP Tool**: `smartsheet_list_fields`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-
-**示例**:
-
-```bash
-lx smartsheet list-fields
-```
-
----
-
-### `lx smartsheet list-records`
-
-列出记录 分页获取智能表格中的记录，支持按视图筛选
-
-**MCP Tool**: `smartsheet_list_records`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--page-token` | string | 否 | 分页标识 |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `--field-ids` | array | 否 | 指定返回哪些字段的值（可选） 为空时返回所有字段，指定后仅返回列出的字段，可减少响应体大小 |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--page-size` | number | 否 | 分页大小，默认 50，最大 200 |
-| `--view-id` | string | 否 | 视图 ID（可选，指定后按该视图的筛选和排序返回记录） |
-
-**示例**:
-
-```bash
-lx smartsheet list-records
-```
-
----
-
-### `lx smartsheet list`
-
-列出条目下的所有智能表格。只需 entry_id 即可获取 smartsheet_id，后续操作均需 smartsheet_id
-
-**MCP Tool**: `smartsheet_list_smartsheets`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--entry-id` | string | 否 | 条目唯一标识 |
-
-**示例**:
-
-```bash
-lx smartsheet list
-```
-
----
-
-### `lx smartsheet list-views`
-
-列出视图
-
-**MCP Tool**: `smartsheet_list_views`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-
-**示例**:
-
-```bash
-lx smartsheet list-views
-```
-
----
-
-### `lx smartsheet update-field`
-
-更新字段 修改字段名称或类型配置（如选项列表、日期格式等）
-
-**MCP Tool**: `smartsheet_update_field`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--field-id` | string | 否 | 要更新的字段 ID |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `--field` | string | 否 | - |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-
-**示例**:
-
-```bash
-lx smartsheet update-field
-```
-
----
-
-### `lx smartsheet update-records`
-
-批量部分更新记录，仅更新指定字段，单次最多 50 条
-
-**MCP Tool**: `smartsheet_update_records`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `--records` | array | 否 | 要更新的记录列表 每条记录必须指定 record_id，fields 中仅包含需要更新的字段（部分更新） 单次请求... |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-
-**示例**:
-
-```bash
-lx smartsheet update-records
-```
-
----
-
-### `lx smartsheet update-view`
-
-更新视图
-
-**MCP Tool**: `smartsheet_update_view`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--entry-id` | string | 否 | 所属条目的唯一标识 |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--smartsheet-id` | string | 否 | 智能表格 ID，通过 ListSmartsheets 接口获取 |
-| `--view-id` | string | 否 | 要更新的视图 ID |
-| `--view` | string | 否 | - |
-
-**示例**:
-
-```bash
-lx smartsheet update-view
-```
-
----
-
-## 典型工作流
-
-### 使用 smartsheet namespace
-
-```bash
-# 查看 smartsheet 命令帮助
-lx smartsheet --help
-```
+## ⚠️ 核心注意事项
+
+1. **所有记录操作都需要 `entry_id` + `smartsheet_id`**：`entry_id` 是知识条目 ID，`smartsheet_id` 是表格自身 ID，二者缺一不可
+2. **先获取 smartsheet_id**：操作记录前务必先调用 `smartsheet_list_smartsheets` 获取 `smartsheet_id`
+3. **field_id 而非字段名**：`create_records` / `update_records` 中 `fields` 的 key 是 `field_id`，需先调用 `smartsheet_list_fields` 获取
+4. **批量限制**：create/update/delete 单次 ≤ 50 条，超出时分批执行
+5. **`smartsheet_fetch` 不返回行数据**：行数据通过 `smartsheet_list_records` 获取
+6. 参数不确定时用 `get_tool_schema(tool_name="xxx")` 获取定义；若当前只暴露元工具（代理模式），业务工具需经 `call_tool(tool_name=...)` 代理调用（见 `references/base.md`）
+7. **`text` 固定写法**：富文本必须写成 `[{"text_run":{"content":"..."}}]`，内容放在 `text_run.content` 里
+8. **写入前先读**：表格非空时先 `list_records` 读一条真实记录，照抄 `fields` 结构再写入，可避免绝大多数格式错误
+9. **遇到 999 系统错误**：优先怀疑 `CellValue` 结构不符合定义导致的 protojson 反序列化失败。此时**不要原样重试**，应先读一条真实记录、照抄修正格式后再试

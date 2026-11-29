@@ -1,14 +1,14 @@
-# 数据库方言差异
+# Database Dialect Differences
 
-## 自增主键
+## Auto-Incrementing Primary Keys
 
 ```sql
 -- PostgreSQL
 CREATE TABLE users (
-    user_id SERIAL PRIMARY KEY,  -- 或使用 BIGSERIAL 对应 BIGINT
+    user_id SERIAL PRIMARY KEY,  -- or BIGSERIAL for BIGINT
     name VARCHAR(100)
 );
--- 替代方案（PostgreSQL 10+）
+-- Alternative (PostgreSQL 10+)
 CREATE TABLE users (
     user_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(100)
@@ -31,7 +31,7 @@ CREATE TABLE users (
     user_id NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR2(100)
 );
--- 或使用序列（旧版方式）
+-- Or using sequence (older approach)
 CREATE SEQUENCE user_id_seq;
 CREATE TABLE users (
     user_id NUMBER DEFAULT user_id_seq.NEXTVAL PRIMARY KEY,
@@ -39,16 +39,16 @@ CREATE TABLE users (
 );
 ```
 
-## 字符串拼接
+## String Concatenation
 
 ```sql
--- PostgreSQL（严格类型，自动转换）
+-- PostgreSQL (strict - automatic casting)
 SELECT first_name || ' ' || last_name AS full_name FROM users;
-SELECT CONCAT(first_name, ' ', last_name) AS full_name FROM users;  -- NULL 安全
+SELECT CONCAT(first_name, ' ', last_name) AS full_name FROM users;  -- NULL-safe
 
--- MySQL（自动类型转换）
+-- MySQL (automatic type conversion)
 SELECT CONCAT(first_name, ' ', last_name) AS full_name FROM users;
-SELECT first_name + ' ' + last_name FROM users;  -- MySQL 中会报错
+SELECT first_name + ' ' + last_name FROM users;  -- ERROR in MySQL
 
 -- SQL Server
 SELECT first_name + ' ' + last_name AS full_name FROM users;
@@ -56,13 +56,13 @@ SELECT CONCAT(first_name, ' ', last_name) AS full_name FROM users;  -- 2012+
 
 -- Oracle
 SELECT first_name || ' ' || last_name AS full_name FROM users;
-SELECT CONCAT(first_name, last_name) FROM users;  -- 仅支持 2 个参数！
+SELECT CONCAT(first_name, last_name) FROM users;  -- Only 2 arguments!
 ```
 
-## 日期/时间函数
+## Date/Time Functions
 
 ```sql
--- 获取当前时间戳
+-- Current timestamp
 -- PostgreSQL
 SELECT CURRENT_TIMESTAMP, NOW(), CURRENT_DATE, CURRENT_TIME;
 
@@ -75,16 +75,16 @@ SELECT GETDATE(), SYSDATETIME(), CAST(GETDATE() AS DATE);
 -- Oracle
 SELECT SYSDATE, SYSTIMESTAMP, TRUNC(SYSDATE) FROM DUAL;
 
--- 日期运算
+-- Date arithmetic
 -- PostgreSQL
 SELECT order_date + INTERVAL '7 days' FROM orders;
 SELECT order_date - INTERVAL '1 month' FROM orders;
-SELECT AGE(CURRENT_DATE, birth_date) FROM users;  -- 返回 Interval 类型
+SELECT AGE(CURRENT_DATE, birth_date) FROM users;  -- Interval type
 
 -- MySQL
 SELECT DATE_ADD(order_date, INTERVAL 7 DAY) FROM orders;
 SELECT DATE_SUB(order_date, INTERVAL 1 MONTH) FROM orders;
-SELECT DATEDIFF(CURRENT_DATE, birth_date) FROM users;  -- 仅返回天数
+SELECT DATEDIFF(CURRENT_DATE, birth_date) FROM users;  -- Days only
 
 -- SQL Server
 SELECT DATEADD(day, 7, order_date) FROM orders;
@@ -92,11 +92,11 @@ SELECT DATEADD(month, -1, order_date) FROM orders;
 SELECT DATEDIFF(year, birth_date, GETDATE()) FROM users;
 
 -- Oracle
-SELECT order_date + 7 FROM orders;  -- 加 7 天
+SELECT order_date + 7 FROM orders;  -- +7 days
 SELECT ADD_MONTHS(order_date, -1) FROM orders;
 SELECT MONTHS_BETWEEN(SYSDATE, birth_date) / 12 FROM users;
 
--- 日期格式化
+-- Date formatting
 -- PostgreSQL
 SELECT TO_CHAR(order_date, 'YYYY-MM-DD') FROM orders;
 
@@ -111,32 +111,32 @@ SELECT CONVERT(VARCHAR(10), order_date, 120) FROM orders;  -- Style 120 = yyyy-M
 SELECT TO_CHAR(order_date, 'YYYY-MM-DD') FROM orders;
 ```
 
-## 分页（LIMIT/OFFSET）
+## LIMIT/OFFSET (Pagination)
 
 ```sql
--- PostgreSQL 和 MySQL
+-- PostgreSQL & MySQL
 SELECT * FROM products
 ORDER BY product_id
 LIMIT 10 OFFSET 20;
 
--- SQL Server（2012+）
+-- SQL Server (2012+)
 SELECT * FROM products
 ORDER BY product_id
 OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY;
 
--- SQL Server（旧版 - 使用 ROW_NUMBER）
+-- SQL Server (older - ROW_NUMBER)
 SELECT * FROM (
     SELECT *, ROW_NUMBER() OVER (ORDER BY product_id) as rn
     FROM products
 ) x
 WHERE rn BETWEEN 21 AND 30;
 
--- Oracle（12c+）
+-- Oracle (12c+)
 SELECT * FROM products
 ORDER BY product_id
 OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY;
 
--- Oracle（旧版 - 使用 ROWNUM）
+-- Oracle (older - ROWNUM)
 SELECT * FROM (
     SELECT a.*, ROWNUM rnum FROM (
         SELECT * FROM products ORDER BY product_id
@@ -146,31 +146,31 @@ SELECT * FROM (
 WHERE rnum > 20;
 ```
 
-## 布尔数据类型
+## Boolean Data Type
 
 ```sql
--- PostgreSQL（原生 BOOLEAN）
+-- PostgreSQL (native BOOLEAN)
 CREATE TABLE users (
     user_id SERIAL PRIMARY KEY,
     is_active BOOLEAN DEFAULT true
 );
 SELECT * FROM users WHERE is_active = true;
 
--- MySQL（TINYINT(1) 或 BOOLEAN 别名）
+-- MySQL (TINYINT(1) or BOOLEAN alias)
 CREATE TABLE users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,
-    is_active BOOLEAN DEFAULT 1  -- 存储为 TINYINT(1)
+    is_active BOOLEAN DEFAULT 1  -- Stored as TINYINT(1)
 );
 SELECT * FROM users WHERE is_active = 1;
 
--- SQL Server（BIT）
+-- SQL Server (BIT)
 CREATE TABLE users (
     user_id INT IDENTITY(1,1) PRIMARY KEY,
     is_active BIT DEFAULT 1
 );
 SELECT * FROM users WHERE is_active = 1;
 
--- Oracle（表中无原生布尔类型，使用 NUMBER 或 CHAR）
+-- Oracle (no native boolean in tables, use NUMBER or CHAR)
 CREATE TABLE users (
     user_id NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     is_active NUMBER(1) DEFAULT 1 CHECK (is_active IN (0, 1))
@@ -178,10 +178,10 @@ CREATE TABLE users (
 SELECT * FROM users WHERE is_active = 1;
 ```
 
-## JSON/JSONB 支持
+## JSON/JSONB Support
 
 ```sql
--- PostgreSQL（JSONB - 二进制格式，可建索引）
+-- PostgreSQL (JSONB - binary, indexable)
 CREATE TABLE events (
     event_id SERIAL PRIMARY KEY,
     event_data JSONB NOT NULL
@@ -195,7 +195,7 @@ SELECT * FROM events WHERE event_data->>'user_id' = '123';
 
 CREATE INDEX idx_events_data ON events USING GIN (event_data);
 
--- MySQL（8.0+）
+-- MySQL (8.0+)
 CREATE TABLE events (
     event_id INT AUTO_INCREMENT PRIMARY KEY,
     event_data JSON NOT NULL
@@ -206,7 +206,7 @@ SELECT * FROM events WHERE JSON_EXTRACT(event_data, '$.action') = 'login';
 
 CREATE INDEX idx_events_user ON events ((CAST(event_data->>'$.user_id' AS UNSIGNED)));
 
--- SQL Server（2016+）
+-- SQL Server (2016+)
 CREATE TABLE events (
     event_id INT IDENTITY(1,1) PRIMARY KEY,
     event_data NVARCHAR(MAX) CHECK (ISJSON(event_data) = 1)
@@ -215,7 +215,7 @@ CREATE TABLE events (
 SELECT JSON_VALUE(event_data, '$.user_id') as user_id FROM events;
 SELECT * FROM events WHERE JSON_VALUE(event_data, '$.action') = 'login';
 
--- Oracle（12c+）
+-- Oracle (12c+)
 CREATE TABLE events (
     event_id NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     event_data CLOB CHECK (event_data IS JSON)
@@ -225,28 +225,28 @@ SELECT JSON_VALUE(event_data, '$.user_id') as user_id FROM events;
 SELECT * FROM events WHERE JSON_EXISTS(event_data, '$.action?(@ == "login")');
 ```
 
-## 字符串比较（大小写敏感性）
+## String Comparison (Case Sensitivity)
 
 ```sql
--- PostgreSQL（默认大小写敏感）
-SELECT * FROM users WHERE email = 'USER@EXAMPLE.COM';  -- 不会匹配 'user@example.com'
+-- PostgreSQL (case-sensitive by default)
+SELECT * FROM users WHERE email = 'USER@EXAMPLE.COM';  -- Won't match 'user@example.com'
 SELECT * FROM users WHERE LOWER(email) = LOWER('USER@EXAMPLE.COM');
-SELECT * FROM users WHERE email ILIKE 'user@example.com';  -- 大小写不敏感
+SELECT * FROM users WHERE email ILIKE 'user@example.com';  -- Case-insensitive
 
--- MySQL（utf8_general_ci 排序规则下默认大小写不敏感）
-SELECT * FROM users WHERE email = 'USER@EXAMPLE.COM';  -- 会匹配 'user@example.com'
-SELECT * FROM users WHERE email COLLATE utf8_bin = 'user@example.com';  -- 大小写敏感
+-- MySQL (case-insensitive by default with utf8_general_ci collation)
+SELECT * FROM users WHERE email = 'USER@EXAMPLE.COM';  -- Matches 'user@example.com'
+SELECT * FROM users WHERE email COLLATE utf8_bin = 'user@example.com';  -- Case-sensitive
 
--- SQL Server（取决于排序规则，通常大小写不敏感）
-SELECT * FROM users WHERE email = 'USER@EXAMPLE.COM';  -- 通常会匹配
-SELECT * FROM users WHERE email COLLATE Latin1_General_BIN = 'user@example.com';  -- 大小写敏感
+-- SQL Server (depends on collation, usually case-insensitive)
+SELECT * FROM users WHERE email = 'USER@EXAMPLE.COM';  -- Usually matches
+SELECT * FROM users WHERE email COLLATE Latin1_General_BIN = 'user@example.com';  -- Case-sensitive
 
--- Oracle（默认大小写敏感）
-SELECT * FROM users WHERE email = 'USER@EXAMPLE.COM';  -- 不会匹配 'user@example.com'
+-- Oracle (case-sensitive by default)
+SELECT * FROM users WHERE email = 'USER@EXAMPLE.COM';  -- Won't match 'user@example.com'
 SELECT * FROM users WHERE UPPER(email) = UPPER('user@example.com');
 ```
 
-## 递归 CTE
+## Recursive CTEs
 
 ```sql
 -- PostgreSQL
@@ -260,7 +260,7 @@ WITH RECURSIVE subordinates AS (
 )
 SELECT * FROM subordinates;
 
--- MySQL（8.0+）- 语法与 PostgreSQL 相同
+-- MySQL (8.0+) - Same syntax as PostgreSQL
 WITH RECURSIVE subordinates AS (
     SELECT employee_id, name, manager_id, 1 as level
     FROM employees WHERE manager_id IS NULL
@@ -271,7 +271,7 @@ WITH RECURSIVE subordinates AS (
 )
 SELECT * FROM subordinates;
 
--- SQL Server - 无需 RECURSIVE 关键字
+-- SQL Server - No RECURSIVE keyword
 WITH subordinates AS (
     SELECT employee_id, name, manager_id, 1 as level
     FROM employees WHERE manager_id IS NULL
@@ -282,17 +282,17 @@ WITH subordinates AS (
 )
 SELECT * FROM subordinates;
 
--- Oracle - CONNECT BY（传统层级查询语法）
+-- Oracle - CONNECT BY (traditional hierarchical queries)
 SELECT employee_id, name, manager_id, LEVEL
 FROM employees
 START WITH manager_id IS NULL
 CONNECT BY PRIOR employee_id = manager_id;
 ```
 
-## 窗口函数 - 帧规范
+## Window Functions - Frame Specifications
 
 ```sql
--- PostgreSQL - 完整支持
+-- PostgreSQL - Full support
 SELECT
     order_date,
     total,
@@ -302,7 +302,7 @@ SELECT
     ) as rolling_7day
 FROM orders;
 
--- MySQL（8.0+）- RANGE 支持有限（不支持时间间隔）
+-- MySQL (8.0+) - Limited RANGE support (no intervals)
 SELECT
     order_date,
     total,
@@ -312,7 +312,7 @@ SELECT
     ) as rolling_7rows
 FROM orders;
 
--- SQL Server - 完整支持
+-- SQL Server - Full support
 SELECT
     order_date,
     total,
@@ -322,7 +322,7 @@ SELECT
     ) as rolling_7rows
 FROM orders;
 
--- Oracle - 完整支持
+-- Oracle - Full support
 SELECT
     order_date,
     total,
@@ -333,26 +333,26 @@ SELECT
 FROM orders;
 ```
 
-## UPSERT（插入或更新）
+## UPSERT (Insert or Update)
 
 ```sql
--- PostgreSQL（ON CONFLICT）
+-- PostgreSQL (ON CONFLICT)
 INSERT INTO products (product_id, name, price)
 VALUES (123, 'Widget', 29.99)
 ON CONFLICT (product_id)
 DO UPDATE SET name = EXCLUDED.name, price = EXCLUDED.price;
 
--- MySQL（ON DUPLICATE KEY）
+-- MySQL (ON DUPLICATE KEY)
 INSERT INTO products (product_id, name, price)
 VALUES (123, 'Widget', 29.99)
 ON DUPLICATE KEY UPDATE name = VALUES(name), price = VALUES(price);
 
--- MySQL 8.0.19+（替代语法）
+-- MySQL 8.0.19+ (alternative)
 INSERT INTO products (product_id, name, price)
 VALUES (123, 'Widget', 29.99) AS new
 ON DUPLICATE KEY UPDATE name = new.name, price = new.price;
 
--- SQL Server（MERGE）
+-- SQL Server (MERGE)
 MERGE INTO products AS target
 USING (SELECT 123 AS product_id, 'Widget' AS name, 29.99 AS price) AS source
 ON target.product_id = source.product_id
@@ -362,7 +362,7 @@ WHEN NOT MATCHED THEN
     INSERT (product_id, name, price)
     VALUES (source.product_id, source.name, source.price);
 
--- Oracle（MERGE）
+-- Oracle (MERGE)
 MERGE INTO products target
 USING (SELECT 123 AS product_id, 'Widget' AS name, 29.99 AS price FROM DUAL) source
 ON (target.product_id = source.product_id)
@@ -373,47 +373,47 @@ WHEN NOT MATCHED THEN
     VALUES (source.product_id, source.name, source.price);
 ```
 
-## 数据类型映射
+## Data Type Mapping
 
-| 概念 | PostgreSQL | MySQL | SQL Server | Oracle |
-|------|-----------|-------|------------|--------|
-| 整数 | INT, BIGINT | INT, BIGINT | INT, BIGINT | NUMBER(10), NUMBER(19) |
-| 小数 | NUMERIC, DECIMAL | DECIMAL | DECIMAL, NUMERIC | NUMBER(p,s) |
-| 字符串 | VARCHAR, TEXT | VARCHAR, TEXT | VARCHAR, NVARCHAR | VARCHAR2, CLOB |
-| 二进制 | BYTEA | BLOB, BINARY | VARBINARY, IMAGE | BLOB, RAW |
-| 布尔 | BOOLEAN | BOOLEAN/TINYINT(1) | BIT | NUMBER(1) |
-| 日期 | DATE | DATE | DATE | DATE |
-| 时间戳 | TIMESTAMP | DATETIME, TIMESTAMP | DATETIME, DATETIME2 | TIMESTAMP |
+| Concept | PostgreSQL | MySQL | SQL Server | Oracle |
+|---------|-----------|-------|------------|--------|
+| Integer | INT, BIGINT | INT, BIGINT | INT, BIGINT | NUMBER(10), NUMBER(19) |
+| Decimal | NUMERIC, DECIMAL | DECIMAL | DECIMAL, NUMERIC | NUMBER(p,s) |
+| String | VARCHAR, TEXT | VARCHAR, TEXT | VARCHAR, NVARCHAR | VARCHAR2, CLOB |
+| Binary | BYTEA | BLOB, BINARY | VARBINARY, IMAGE | BLOB, RAW |
+| Boolean | BOOLEAN | BOOLEAN/TINYINT(1) | BIT | NUMBER(1) |
+| Date | DATE | DATE | DATE | DATE |
+| Timestamp | TIMESTAMP | DATETIME, TIMESTAMP | DATETIME, DATETIME2 | TIMESTAMP |
 | UUID | UUID | CHAR(36), BINARY(16) | UNIQUEIDENTIFIER | RAW(16) |
 | JSON | JSON, JSONB | JSON | NVARCHAR(MAX) | CLOB |
-| 数组 | ARRAY | JSON | 表变量 | VARRAY, 嵌套表 |
+| Array | ARRAY | JSON | Table variable | VARRAY, nested table |
 
-## 各数据库性能调优要点
+## Performance Tips by Database
 
-**PostgreSQL：**
-- 使用 EXPLAIN ANALYZE 并开启 BUFFERS 选项
-- 利用带 GIN 索引的 JSONB
-- 对大规模扫描调整并行查询参数
-- 定期执行 VACUUM 和 ANALYZE
-- 超过 1000 万行时考虑表分区
+**PostgreSQL:**
+- Use EXPLAIN ANALYZE with BUFFERS
+- Leverage JSONB with GIN indexes
+- Use parallel query settings for large scans
+- Vacuum and analyze regularly
+- Consider table partitioning for 10M+ rows
 
-**MySQL：**
-- 选择 InnoDB 而非 MyISAM
-- 优化 buffer pool 大小
-- 积极使用覆盖索引
-- 注意默认大小写不敏感的行为
-- 考虑用读副本分担读压力
+**MySQL:**
+- Choose InnoDB over MyISAM
+- Optimize buffer pool size
+- Use covering indexes aggressively
+- Be aware of case-insensitive defaults
+- Consider read replicas for scaling
 
-**SQL Server：**
-- 定期更新统计信息
-- 对数据仓库场景使用列存储索引
-- 谨慎使用查询提示
-- 持续监控执行计划
-- 对热点表考虑使用内存优化 OLTP
+**SQL Server:**
+- Update statistics regularly
+- Use columnstore indexes for warehousing
+- Leverage query hints sparingly
+- Monitor execution plans
+- Use In-Memory OLTP for hot tables
 
-**Oracle：**
-- 使用 EXPLAIN PLAN
-- 充分利用分区功能
-- 使用绑定变量避免重复解析
-- 合理配置 SGA/PGA
-- 考虑 Real Application Clusters（RAC）
+**Oracle:**
+- Use EXPLAIN PLAN
+- Leverage partitioning features
+- Use bind variables to avoid parsing
+- Configure SGA/PGA appropriately
+- Consider Real Application Clusters (RAC)

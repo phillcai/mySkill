@@ -9,13 +9,13 @@
 ### 搜索最近的会议记录
 
 ```bash
-lx meeting search-tx-meeting-records --meeting-code "123456789"
+lx meeting search-records --meeting-code "123456789"
 ```
 
 ### 按时间范围搜索
 
 ```bash
-lx meeting search-tx-meeting-records \
+lx meeting search-records \
   --start-time "1700000000" \
   --end-time "1700100000"
 ```
@@ -23,7 +23,7 @@ lx meeting search-tx-meeting-records \
 ### 列出会议录制记录
 
 ```bash
-lx meeting list-tx-meeting-records \
+lx meeting list-records \
   --meeting-code "123456789" \
   --limit 10
 ```
@@ -31,13 +31,13 @@ lx meeting list-tx-meeting-records \
 ### 查看录制详情
 
 ```bash
-lx meeting describe-tx-meeting-record --record-id rec_xxx
+lx meeting describe-record --record-id rec_xxx
 ```
 
 ### 导入会议记录到知识库
 
 ```bash
-lx meeting import-tx-meeting-record \
+lx meeting import-record \
   --record-file-id rec_file_xxx \
   --parent-entry-id folder_xxx \
   --start-time "1700000000" \
@@ -47,14 +47,14 @@ lx meeting import-tx-meeting-record \
 ### 重新加载已导入的会议记录
 
 ```bash
-lx meeting reload-tx-meeting-record \
+lx meeting reload-record \
   --record-id rec_xxx \
   --entry-id entry_xxx
 ```
 
 ## 关键规则
 
-1. **先搜再导**：不要直接导入。先 `lx meeting search-tx-meeting-records` 或 `lx meeting list-tx-meeting-records` 展示结果让用户确认要导入哪条会议记录。
+1. **先搜再导**：不要直接导入。先 `lx meeting search-records` 或 `lx meeting list-records` 展示结果让用户确认要导入哪条会议记录。
 2. **时间格式**：`--start-time` 和 `--end-time` 使用**时间戳**（秒级），不是 ISO 8601 格式。
 3. **导入位置**：`--parent-entry-id` 需要传。如果用户没指定位置，先引导用户选择目标知识库和文件夹。
 4. **导入结果**：导入后会在目标位置创建新的页面条目，包含会议的完整记录。

@@ -1,161 +1,95 @@
 ---
 name: lx-block
-version: 1.0.0
-description: "乐享文档块编辑。当用户需要对知识库页面进行结构化编辑（增删改查块、表格操作、章节替换、内容导入导出）时使用。触发词：block、编辑文档、修改内容、表格、块、插入、追加、替换章节"
+version: 1.3.0
+description: "乐享页面正文与文档块编辑。当用户需要读取或修改页面正文、替换章节、增删块、编辑表格或导入导出内容时使用。触发词：block、编辑页面、修改正文、替换内容、表格、块、MDX"
 metadata:
   requires:
     bins: ["lx"]
 ---
 
-# 文档块编辑
+# 页面与文档块编辑
 
-> **前置条件：** 需要 `lx` CLI 已配置并登录。
+> 前置条件：`lx` CLI 已配置并登录；所有远端修改都应明确携带 `entry_id`。
 
-## ⚡ 什么时候用这个 skill？
+## 默认工作流
 
-**进入场景：**
-
-- 用户说"编辑某个页面"/"修改某个章节"/"改表格"
-- 用户说"在文档里插入内容"/"追加内容"
-- 用户说"替换某个标题下的内容"/"导入 markdown 到文档"
-
-**禁止在本 skill 中执行：**
-
-- **不要创建新页面**：用户说"创建一个新页面" → **立即切换到 lx-entry skill**
-- **不要推送修改到远程**：用户说"推送"/"commit"/"push" → **立即切换到 lx-git skill**
-- **不要浏览目录结构**：用户说"浏览知识库"/"看看目录" → **立即切换到 lx-sh skill**
-
-## ⚡ 怎么选命令？（决策树）
+普通 `entry_type=page` 正文编辑，默认使用页面级协议：
 
 ```text
-├── 修改表格?
-│   ├── 读取表格 → lx block table-get
-│   ├── 改单元格 → lx block table-set
-│   ├── 加一行 → lx block table-add-row
-│   └── 删一行 → lx block table-del-row
-├── 替换某个章节? → lx block replace-section
-├── 在某处插入内容? → lx block insert-after
-├── 在页面末尾追加? → lx block append
-├── 导入整个 markdown 文件? → lx block import
-├── 导出文档内容? → lx block export
-├── 查看文档结构? → lx block tree
-└── 精细控制单个块?
-    ├── 读取块 → lx block describe-block / list-block-children
-    ├── 创建块 → lx block create-block-descendant
-    ├── 更新块 → lx block update-block / update-blocks
-    ├── 删除块 → lx block delete-block / delete-block-children
-    ├── 移动块 → lx block move-blocks
-    └── 转换内容 → lx block convert-content-to-blocks
+1. 发现并读取服务端 DSL Resource
+2. 获取页面 → lx block fetch
+3. 根据任务选择 markdown 或 mdx
+4. 先 dry-run → lx block update --dry-run
+5. 执行同一更新
+6. 再次 fetch 验证
 ```
 
-## ⚠️ 高风险操作与默认优先路径
+使用 MDX 或不确定页面协议时，不要凭记忆构造语法，先执行：
 
-**高级命令优先，原子命令兜底：**
+```bash
+lx mcp resource list --format json
+lx mcp resource read lexiang://docs/block-mdx/v0
+```
 
-- 能用高级命令（table-* / replace-section / import 等）就不要读原子命令
-- 原子命令只在高级命令无法表达时使用
-- 这是最重要的决策规则
+若列表返回了更新版本的 `block-mdx` URI，应读取并使用列表中的当前 URI。
 
-**默认优先路径：**
+- 文本搜索替换：先以 `render_mode=markdown` 获取原文，再用 `update_content`。
+- 结构化编辑：先以 `render_mode=mdx` 获取带 `data-id` 的内容，再用 `replace_blocks`。
+- 整页重写：使用 `replace_content`。
+- 明确删除若干块：使用 `delete_blocks`。
+- 数组或对象参数统一通过 `-d '<JSON>'` 传入。
 
-1. 表格操作 → 用 `table-*` 高级命令
-2. 章节替换 → 用 `replace-section`
-3. 批量导入 → 用 `import --chunk-size 20` 自动分批
-4. 精细控制单个块 → 才回退到原子命令
+具体命令见 [page-update.md](references/page-update.md)。
 
-**大文档必须分批：**
+## 边界
 
-- 大文档导入使用 `lx block import --chunk-size 20` 自动分批，避免单次请求过大
+- 创建页面条目、移动或重命名条目：切换到 `lx-entry`。
+- 智能表格 schema、记录和视图：切换到 `lx-smartsheet`。
+- 需要可回滚的多步修改：切换到 `lx-git`，先建立本地工作区。
+- 普通页面正文更新不要优先走导入/转换链路；导入只用于外部文件或格式转换。
+- 原子 block 命令只用于调用方明确要求的低层 block 操作。
 
-## 可用工具
+## 命令选择
 
-### 高级命令（默认优先使用）
+```text
+页面正文编辑？
+├── 阅读或取得可回写内容 → fetch
+├── 整页替换 → update / replace_content
+├── 精确搜索替换或追加 → update / update_content
+├── 按 block_id 删除 → update / delete_blocks
+├── 按 block_id 替换结构 → update / replace_blocks
+├── 智能表格 → lx-smartsheet
+└── 明确需要低层块能力
+    ├── 查找块 → find
+    ├── 单块增删改查 → get/create/update-block/delete
+    ├── 移动块 → move
+    ├── 表格块辅助操作 → table-*
+    └── 导入导出 → import/export
+```
 
-高级命令封装多步操作，自动处理块树遍历、内容转换等复杂逻辑。**能用高级命令就不要读原子命令。**
+## 页面级命令
 
-| 命令 | 说明 | 参考 |
+| 命令 | 用途 |
+|------|------|
+| `lx block fetch` | 获取可回写 markdown、结构化 mdx 或只读 clean 内容 |
+| `lx block update` | 命令式整页替换、精确替换、删除块或替换块 |
+
+兼容 alias `fetch-page` / `update-page` 仍可用；旧的单块更新命令现为 `lx block update-block`。
+
+## 低层与本地增强命令
+
+| 场景 | 命令 | 参考 |
 |------|------|------|
-| `lx block table-get` | 读取表格结构 | [block-advanced.md](references/block-advanced.md) |
-| `lx block table-set` | 修改单元格 | [block-advanced.md](references/block-advanced.md) |
-| `lx block table-add-row` | 追加行 | [block-advanced.md](references/block-advanced.md) |
-| `lx block table-del-row` | 删除行 | [block-advanced.md](references/block-advanced.md) |
-| `lx block replace-section` | 按标题替换章节 | [block-advanced.md](references/block-advanced.md) |
-| `lx block insert-after` | 在指定块后插入 | [block-advanced.md](references/block-advanced.md) |
-| `lx block append` | 追加到末尾 | [block-advanced.md](references/block-advanced.md) |
-| `lx block export` | 导出为 markdown/json | [block-advanced.md](references/block-advanced.md) |
-| `lx block tree` | 显示块树结构 | [block-advanced.md](references/block-advanced.md) |
-| `lx block import` | 导入 markdown（自动分批）| [block-advanced.md](references/block-advanced.md) |
+| 搜索和单块 CRUD | `find`, `ls`, `get`, `create`, `update-block`, `delete`, `move` | [block-basic.md](references/block-basic.md) |
+| 表格、章节、插入、导入导出 | `table-*`, `replace-section`, `insert-after`, `append`, `import`, `export`, `tree` | [block-advanced.md](references/block-advanced.md) |
+| MDX 组件格式 | `convert` 及结构化内容 | [mdx-reference.md](references/mdx-reference.md) |
 
-### 原子命令（仅在高级命令无法表达时使用）
+## 安全规则
 
-原子命令对应 MCP 接口，适合需要精确控制单个块的场景。**仅在高级命令无法表达时使用。**
-
-| 命令 | 说明 | 参考 |
-|------|------|------|
-| `lx block describe-block` | 获取块信息 | [block-basic.md](references/block-basic.md) |
-| `lx block list-block-children` | 列出子块 | [block-basic.md](references/block-basic.md) |
-| `lx block create-block-descendant` | 创建子块 | [block-basic.md](references/block-basic.md) |
-| `lx block update-block` | 更新块 | [block-basic.md](references/block-basic.md) |
-| `lx block update-blocks` | 批量更新块 | [block-basic.md](references/block-basic.md) |
-| `lx block delete-block` | 删除块 | [block-basic.md](references/block-basic.md) |
-| `lx block delete-block-children` | 批量删除子块 | [block-basic.md](references/block-basic.md) |
-| `lx block move-blocks` | 移动块 | [block-basic.md](references/block-basic.md) |
-| `lx block convert-content-to-blocks` | 内容转换为块结构 | [block-basic.md](references/block-basic.md) |
-
-## 🎯 执行规则
-
-1. **高级命令优先**：表格操作、章节替换、批量导入等场景，优先使用 `lx block` 高级命令。只有需要精确控制单个块时才回退到原子命令。
-2. **块移动限制**：`lx block move-blocks` 的目标父节点不能是叶子节点类型（h1-h5、code、image、attachment、video、divider、mermaid、plantuml）。
-3. **大文档分批**：大文档导入使用 `lx block import --chunk-size 20` 自动分批，避免单次请求过大。
-4. **批量更新**：修改多个块时用 `lx block update-blocks` 而非多次调用 `lx block update-block`。每个块在单次请求中只能执行一种更新操作。
-5. **内容转换流程**：需要从 Markdown/HTML 创建块时，先调 `lx block convert-content-to-blocks` 转换，再用 `lx block create-block-descendant` 插入。
-6. **命令调度**：高级命令与原子命令共存于 `lx block` 命名空间。高级命令名优先匹配，未匹配时自动回退到动态生成的原子命令。
-
-## 典型组合流程
-
-### 修改表格单元格
-
-```bash
-# 查看当前状态
-lx block table-get --block-id tbl_xxx --format table
-
-# 修改
-lx block table-set --block-id tbl_xxx --row 2 --col 1 --text "修正值"
-
-# 验证结果
-lx block table-get --block-id tbl_xxx --format json
-```
-
-### 替换文档中的某个章节
-
-```bash
-# 查看文档树，定位目标章节
-lx block tree --block-id root_xxx --recursive
-
-# 一键替换
-lx block replace-section --block-id root_xxx --heading "## API 参考" \
-  --file ./updated-api.md
-```
-
-### 使用原子命令精细编辑
-
-```bash
-# 获取完整块树
-lx block list-block-children --entry-id entry_xxx --with-descendants
-
-# 更新目标块内容
-lx block update-block --entry-id entry_xxx --block-id blk_xxx \
-  --update-text '{"elements": [{"text": {"content": "新内容"}}]}'
-
-# 在指定位置插入新块（先转换 markdown）
-lx block convert-content-to-blocks --content "## 新章节" --content-type markdown
-lx block create-block-descendant --entry-id entry_xxx --parent-block-id page_xxx \
-  --descendant '<转换结果>'
-```
-
-### 导入 Markdown 创建文档内容
-
-```bash
-# 直接从文件导入（推荐）
-lx block import --block-id page_xxx --file ./doc.md --chunk-size 20
-```
+1. 修改前必须 `fetch`，更新中的 `old_str` 必须精确取自其输出。
+2. 默认先设置 `dry_run=true`；通过后再以相同 payload 执行真实写入。
+3. 删除 child page、database 或 smartsheet 时，必须显式设置 `allow_deleting_content=true`。
+4. `clean` 只适合阅读，不作为回写输入。
+5. MDX 属性使用双引号，已有块保留 `data-id`。
+6. 修改完成后再次 `fetch` 页面，验证目标内容和结构。
+7. `--help` 中出现 Resource preflight 时，必须先执行其中的读取命令。

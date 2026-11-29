@@ -1,100 +1,100 @@
-# 规格说明模板
+# Specification Template
 
-## 完整模板
+## Full Template
 
 ```markdown
-# 逆向工程规格说明：[系统/功能名称]
+# Reverse-Engineered Specification: [System/Feature Name]
 
-## 概述
-[基于分析得出的高层级描述]
+## Overview
+[High-level description based on analysis]
 
-## 架构摘要
+## Architecture Summary
 
-### 技术栈
-- **语言**：TypeScript 5.x
-- **框架**：NestJS 10.x
-- **数据库**：PostgreSQL 15
-- **ORM**：Prisma 5.x
+### Technology Stack
+- **Language**: TypeScript 5.x
+- **Framework**: NestJS 10.x
+- **Database**: PostgreSQL 15
+- **ORM**: Prisma 5.x
 
-### 模块结构
+### Module Structure
 ```
 src/
-├── auth/         # 认证（JWT、守卫）
-├── users/        # 用户 CRUD 操作
-├── orders/       # 订单处理
-└── common/       # 共享工具
+├── auth/         # Authentication (JWT, guards)
+├── users/        # User CRUD operations
+├── orders/       # Order processing
+└── common/       # Shared utilities
 ```
 
-### 数据流
+### Data Flow
 ```
-请求 → 守卫 → 控制器 → 服务 → 数据仓库 → 数据库
-                                    ↓
-                              外部 API
-```
-
-## 观察到的功能性需求
-
-### [模块名称]
-
-**OBS-XXX-001**：[功能名称]
-[EARS 格式需求]
-
-**OBS-XXX-002**：[功能名称]
-[EARS 格式需求]
-
-## 观察到的非功能性需求
-
-### 安全性
-- JWT 令牌使用 RS256 签名
-- 密码使用 bcrypt 哈希（12 轮）
-- 速率限制：每 IP 每分钟 100 次请求
-
-### 性能
-- 数据库连接池：10 个连接
-- 响应超时：30 秒
-- 分页：默认 20 条，最大 100 条
-
-### 错误处理
-| 状态码 | 条件 | 响应 |
-|--------|------|------|
-| 400 | 验证失败 | `{ error: string, details: object }` |
-| 401 | 令牌无效或缺失 | `{ error: "Unauthorized" }` |
-| 404 | 资源未找到 | `{ error: "Not found" }` |
-| 500 | 未处理的错误 | `{ error: "Internal server error" }` |
-
-## 推断的验收标准
-
-### AC-001：[功能]
-前置条件：[前提]
-操作：[动作]
-预期结果：[期望结果]
-
-## 不确定性与待解问题
-
-- [ ] 什么触发订单状态转换？
-- [ ] 用户是否实现了软删除？
-- [ ] 调用了哪些外部 API？
-- [ ] 是否存在后台任务？
-
-## 改进建议
-
-1. 为控制器添加 OpenAPI 文档
-2. PATCH 端点缺少输入验证
-3. 考虑添加请求链路追踪
+Request → Guard → Controller → Service → Repository → Database
+                                     ↓
+                              External APIs
 ```
 
-## 输出位置
+## Observed Functional Requirements
 
-将规格说明保存为：`specs/{project_name}_reverse_spec.md`
+### [Module Name]
 
-## 必要章节
+**OBS-XXX-001**: [Feature Name]
+[EARS format requirement]
 
-| 章节 | 用途 |
-|------|------|
-| 概述 | 高层级摘要 |
-| 架构 | 技术栈、结构、数据流 |
-| 功能性需求 | EARS 格式观察 |
-| 非功能性需求 | 安全、性能、错误处理 |
-| 验收标准 | Given/When/Then 格式 |
-| 不确定性 | 待澄清的问题 |
-| 改进建议 | 发现的优化点 |
+**OBS-XXX-002**: [Feature Name]
+[EARS format requirement]
+
+## Observed Non-Functional Requirements
+
+### Security
+- JWT tokens signed with RS256
+- Passwords hashed with bcrypt (12 rounds)
+- Rate limiting: 100 req/min per IP
+
+### Performance
+- Database connection pool: 10 connections
+- Response timeout: 30 seconds
+- Pagination: default 20, max 100
+
+### Error Handling
+| Code | Condition | Response |
+|------|-----------|----------|
+| 400 | Validation failure | `{ error: string, details: object }` |
+| 401 | Invalid/missing token | `{ error: "Unauthorized" }` |
+| 404 | Resource not found | `{ error: "Not found" }` |
+| 500 | Unhandled error | `{ error: "Internal server error" }` |
+
+## Inferred Acceptance Criteria
+
+### AC-001: [Feature]
+Given [precondition]
+When [action]
+Then [expected result]
+
+## Uncertainties and Questions
+
+- [ ] What triggers order status transitions?
+- [ ] Is soft delete implemented for users?
+- [ ] What external APIs are called?
+- [ ] Are there background jobs?
+
+## Recommendations
+
+1. Add OpenAPI documentation to controllers
+2. Missing input validation on PATCH endpoints
+3. Consider adding request tracing
+```
+
+## Output Location
+
+Save specification as: `specs/{project_name}_reverse_spec.md`
+
+## Required Sections
+
+| Section | Purpose |
+|---------|---------|
+| Overview | High-level summary |
+| Architecture | Tech stack, structure, data flow |
+| Functional Requirements | EARS format observations |
+| Non-Functional | Security, performance, errors |
+| Acceptance Criteria | Given/When/Then format |
+| Uncertainties | Questions for clarification |
+| Recommendations | Improvements identified |

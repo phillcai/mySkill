@@ -1,9 +1,9 @@
-# 窗口函数
+# Window Functions
 
-## 排名函数
+## Ranking Functions
 
 ```sql
--- ROW_NUMBER：在分区内进行连续编号
+-- ROW_NUMBER: Sequential numbering within partition
 SELECT
     customer_id,
     order_date,
@@ -11,7 +11,7 @@ SELECT
     ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date DESC) as row_num
 FROM orders;
 
--- 获取每位客户最近的一条订单
+-- Get most recent order per customer
 SELECT *
 FROM (
     SELECT
@@ -24,7 +24,7 @@ FROM (
 ) ranked
 WHERE rn = 1;
 
--- RANK：相同值获得相同排名，排名序列有间隔
+-- RANK: Same values get same rank, gaps in sequence
 SELECT
     student_id,
     score,
@@ -38,7 +38,7 @@ score=100: rank=1, dense_rank=1, row_num=2
 score=95:  rank=3, dense_rank=2, row_num=3
 */
 
--- NTILE：将结果集划分为 N 个分桶
+-- NTILE: Divide into N buckets
 SELECT
     customer_id,
     total_spent,
@@ -46,10 +46,10 @@ SELECT
 FROM customer_lifetime_value;
 ```
 
-## 聚合窗口函数
+## Aggregate Window Functions
 
 ```sql
--- 累计汇总与累计求和
+-- Running totals and cumulative sums
 SELECT
     order_date,
     daily_revenue,
@@ -60,7 +60,7 @@ SELECT
     ) as rolling_7day_avg
 FROM daily_sales;
 
--- 使用 RANGE 计算移动平均
+-- Moving average with RANGE
 SELECT
     sale_date,
     amount,
@@ -70,7 +70,7 @@ SELECT
     ) as avg_last_7_days
 FROM sales;
 
--- 分区内的聚合指标
+-- Partition-specific aggregates
 SELECT
     product_id,
     sale_date,
@@ -81,10 +81,10 @@ SELECT
 FROM product_sales;
 ```
 
-## LAG 和 LEAD 函数
+## LAG and LEAD Functions
 
 ```sql
--- 与前一行/后一行进行比较
+-- Compare with previous/next row
 SELECT
     order_date,
     total,
@@ -93,7 +93,7 @@ SELECT
     total - LAG(total) OVER (ORDER BY order_date) as day_over_day_change
 FROM daily_orders;
 
--- 查找时间序列中的间隙
+-- Find gaps in time series
 SELECT
     event_date,
     LAG(event_date) OVER (ORDER BY event_date) as prev_date,
@@ -101,7 +101,7 @@ SELECT
 FROM events
 WHERE event_date - LAG(event_date) OVER (ORDER BY event_date) > 7;
 
--- 用于会话分析的时间间隔检测
+-- Session analysis with time gaps
 SELECT
     user_id,
     action_time,
@@ -118,10 +118,10 @@ SELECT
 FROM user_actions;
 ```
 
-## FIRST_VALUE 和 LAST_VALUE
+## FIRST_VALUE and LAST_VALUE
 
 ```sql
--- 将每一行与分区中的第一个/最后一个值进行比较
+-- Compare each row to first/last in partition
 SELECT
     product_id,
     price_date,
@@ -143,7 +143,7 @@ SELECT
     ) as price_change_from_start
 FROM product_price_history;
 
--- NTH_VALUE：获取指定位置的值
+-- NTH_VALUE: Get specific positioned value
 SELECT
     sale_date,
     amount,
@@ -154,44 +154,44 @@ SELECT
 FROM daily_sales;
 ```
 
-## 帧规范
+## Frame Specifications
 
 ```sql
--- ROWS 与 RANGE 的区别
+-- ROWS vs RANGE difference
 SELECT
     order_date,
     amount,
-    -- ROWS：基于物理行偏移
+    -- ROWS: Physical row offset
     SUM(amount) OVER (
         ORDER BY order_date
         ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING
     ) as sum_5_rows,
-    -- RANGE：基于逻辑值范围
+    -- RANGE: Logical value range
     SUM(amount) OVER (
         ORDER BY order_date
         RANGE BETWEEN INTERVAL '2 days' PRECEDING AND INTERVAL '2 days' FOLLOWING
     ) as sum_5_day_range
 FROM orders;
 
--- 常见帧模式
+-- Common frame patterns
 SELECT
     sale_date,
     revenue,
-    -- 所有前置行
+    -- All preceding rows
     SUM(revenue) OVER (
         ORDER BY sale_date
         ROWS UNBOUNDED PRECEDING
     ) as running_total,
-    -- 包含当前行在内的前 3 行
+    -- Last 3 rows including current
     AVG(revenue) OVER (
         ORDER BY sale_date
         ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
     ) as ma_3,
-    -- 整个分区
+    -- Entire partition
     SUM(revenue) OVER (
         PARTITION BY EXTRACT(YEAR FROM sale_date)
     ) as yearly_total,
-    -- 居中窗口
+    -- Centered window
     AVG(revenue) OVER (
         ORDER BY sale_date
         ROWS BETWEEN 3 PRECEDING AND 3 FOLLOWING
@@ -199,10 +199,10 @@ SELECT
 FROM sales;
 ```
 
-## 高级分析
+## Advanced Analytics
 
 ```sql
--- 百分位计算
+-- Percentile calculations
 SELECT
     employee_id,
     salary,
@@ -212,7 +212,7 @@ SELECT
     PERCENTILE_DISC(0.9) WITHIN GROUP (ORDER BY salary) OVER () as p90_salary
 FROM employees;
 
--- 同期群留存分析
+-- Cohort retention analysis
 WITH user_cohorts AS (
     SELECT
         user_id,
@@ -239,7 +239,7 @@ JOIN cohort_sizes cs ON uc.cohort_month = cs.cohort_month
 GROUP BY uc.cohort_month, uc.activity_month, cs.cohort_size
 ORDER BY uc.cohort_month, months_since_signup;
 
--- 时间序列补空（缺失日期填充）
+-- Time-series gap filling
 SELECT
     date_series.date,
     COALESCE(s.revenue, 0) as revenue,
@@ -255,10 +255,10 @@ FROM generate_series(
 LEFT JOIN sales s ON date_series.date = s.sale_date;
 ```
 
-## 条件聚合与窗口函数结合
+## Conditional Aggregation with Windows
 
 ```sql
--- 在窗口函数中使用 FILTER 过滤
+-- Filter within window function
 SELECT
     product_id,
     sale_date,
@@ -272,7 +272,7 @@ SELECT
     ) as total_bulk_orders
 FROM sales;
 
--- 多条件组合
+-- Multiple conditions
 SELECT
     customer_id,
     order_date,
@@ -286,24 +286,24 @@ SELECT
 FROM orders;
 ```
 
-## 性能注意事项
+## Performance Considerations
 
 ```sql
--- 避免多次窗口扫描，合并到一次完成
--- 反例：多次扫描
+-- Avoid multiple window passes - combine into one
+-- Bad: Multiple scans
 SELECT
     product_id,
     (SELECT AVG(price) FROM products) as avg_price,
     (SELECT MAX(price) FROM products) as max_price
 FROM products;
 
--- 正例：单次窗口扫描
+-- Good: Single window pass
 SELECT DISTINCT
     AVG(price) OVER () as avg_price,
     MAX(price) OVER () as max_price
 FROM products;
 
--- 将高成本窗口计算物化
+-- Materialize expensive windows
 CREATE MATERIALIZED VIEW product_rankings AS
 SELECT
     product_id,
@@ -316,13 +316,13 @@ FROM product_sales_summary;
 CREATE INDEX idx_product_rankings_category ON product_rankings(category, category_rank);
 ```
 
-## 常见模式
+## Common Patterns
 
-1. **每组取 Top N**：使用 ROW_NUMBER() 并过滤 WHERE rn <= N
-2. **累计汇总**：SUM() OVER (ORDER BY date)
-3. **移动平均**：AVG() 配合 ROWS BETWEEN N PRECEDING
-4. **会话分析**：使用 LAG() 检测时间间隔
-5. **去重保留最新**：ROW_NUMBER() OVER (PARTITION BY key ORDER BY priority) WHERE rn = 1
-6. **百分位计算**：PERCENT_RANK() 或 PERCENTILE_CONT()
-7. **同比分析（年对年）**：LAG(value, 12) OVER (ORDER BY month)
-8. **同期群分析**：PARTITION BY cohort_date，在活跃周期上聚合
+1. **Top N per Group**: Use ROW_NUMBER() with WHERE rn <= N
+2. **Running Totals**: SUM() OVER (ORDER BY date)
+3. **Moving Averages**: AVG() with ROWS BETWEEN N PRECEDING
+4. **Session Analysis**: LAG() to detect time gaps
+5. **Deduplication**: ROW_NUMBER() OVER (PARTITION BY key ORDER BY priority) WHERE rn = 1
+6. **Percentiles**: PERCENT_RANK() or PERCENTILE_CONT()
+7. **Year-over-Year**: LAG(value, 12) OVER (ORDER BY month)
+8. **Cohort Analysis**: PARTITION BY cohort_date, aggregate over activity periods

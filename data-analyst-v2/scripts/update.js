@@ -6,6 +6,11 @@ const https = require('https');
 const path = require('path');
 const { extractZip } = require('./archive-utils');
 
+// 保留本机的软链接兼容逻辑，避免旧发行包覆盖它。
+const MANAGED_INSTALL_FILES = [
+  'scripts/install.js', 'scripts/install-remote.js', 'scripts/install-standalone.js', 'scripts/update.js',
+];
+
 const CONFIG = {
   REMOTE_BASE_URL: process.env.SKILL_UPDATE_URL || 'https://cooker-pubic.geebento.com/sunchuan/data-analyst-v2',
   LOCAL_SKILL_DIR: path.resolve(__dirname, '..'),
@@ -112,7 +117,11 @@ function copyDirRecursive(src, dest) {
 async function downloadAndApply() {
   const tempZip = path.join(CONFIG.LOCAL_SKILL_DIR, '.update-temp.zip');
   const tempDir = path.join(CONFIG.LOCAL_SKILL_DIR, '.update-temp');
-  const backups = backupFiles(CONFIG.LOCAL_SKILL_DIR, CONFIG.PRESERVE_FILES);
+  const managedDir = path.join(require('os').homedir(), '.cc-switch', 'skills', 'data-analyst-v2');
+  const preserved = CONFIG.LOCAL_SKILL_DIR === managedDir
+    ? [...CONFIG.PRESERVE_FILES, ...MANAGED_INSTALL_FILES]
+    : CONFIG.PRESERVE_FILES;
+  const backups = backupFiles(CONFIG.LOCAL_SKILL_DIR, preserved);
 
   try {
     const zipData = await httpGet(`${CONFIG.REMOTE_BASE_URL}/latest.zip`);

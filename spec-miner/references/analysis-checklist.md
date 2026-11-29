@@ -1,65 +1,65 @@
-# 分析检查清单
+# Analysis Checklist
 
-## 综合检查清单
+## Comprehensive Checklist
 
-| 区域 | 查找目标 | Glob/Grep 模式 |
-|------|----------|----------------|
-| **入口点** | main.ts, app.ts, index.ts | `**/main.{ts,js,py}` |
-| **路由** | 控制器、路由文件 | `**/routes/**/*`, `@Controller` |
-| **模型** | 实体、Schema | `**/models/**/*`, `@Entity` |
-| **认证** | 守卫、中间件、JWT | `**/auth/**/*`, `passport` |
-| **验证** | DTO、验证器、管道 | `**/dto/**/*`, `@IsString` |
-| **错误处理** | 异常过滤器、try/catch | `ExceptionFilter`, `catch` |
-| **外部调用** | HTTP 客户端、SDK 使用 | `fetch(`, `axios.` |
-| **配置** | 环境文件、配置模块 | `**/.env*`, `ConfigService` |
-| **测试** | 测试文件揭示行为 | `**/*.spec.ts`, `**/*.test.ts` |
-| **后台任务** | 队列、定时任务、Worker | `@Cron`, `Bull`, `Queue` |
+| Area | What to Find | Glob/Grep Patterns |
+|------|--------------|-------------------|
+| **Entry points** | main.ts, app.ts, index.ts | `**/main.{ts,js,py}` |
+| **Routes** | Controllers, route files | `**/routes/**/*`, `@Controller` |
+| **Models** | Entities, schemas | `**/models/**/*`, `@Entity` |
+| **Auth** | Guards, middleware, JWT | `**/auth/**/*`, `passport` |
+| **Validation** | DTOs, validators, pipes | `**/dto/**/*`, `@IsString` |
+| **Error handling** | Exception filters, try/catch | `ExceptionFilter`, `catch` |
+| **External calls** | HTTP clients, SDK usage | `fetch(`, `axios.` |
+| **Config** | Env files, config modules | `**/.env*`, `ConfigService` |
+| **Tests** | Test files reveal behaviors | `**/*.spec.ts`, `**/*.test.ts` |
+| **Background jobs** | Queues, cron, workers | `@Cron`, `Bull`, `Queue` |
 
-## 分析阶段
+## Analysis Phases
 
-### 第一阶段：结构发现
-- [ ] 识别技术栈
-- [ ] 梳理目录结构
-- [ ] 找出入口点
-- [ ] 列举所有模块/包
+### Phase 1: Structure Discovery
+- [ ] Identify technology stack
+- [ ] Map directory structure
+- [ ] Find entry points
+- [ ] List all modules/packages
 
-### 第二阶段：API 接口
-- [ ] 记录所有端点
-- [ ] 注明 HTTP 方法和路径
-- [ ] 识别请求/响应格式
-- [ ] 找出认证要求
+### Phase 2: API Surface
+- [ ] Document all endpoints
+- [ ] Note HTTP methods and paths
+- [ ] Identify request/response formats
+- [ ] Find authentication requirements
 
-### 第三阶段：数据层
-- [ ] 梳理所有数据模型
-- [ ] 记录关联关系
-- [ ] 查找数据库迁移文件
-- [ ] 注明验证规则
+### Phase 3: Data Layer
+- [ ] Map all data models
+- [ ] Document relationships
+- [ ] Find migrations
+- [ ] Note validation rules
 
-### 第四阶段：业务逻辑
-- [ ] 追踪主要流程
-- [ ] 识别业务规则
-- [ ] 记录状态转换
-- [ ] 找出外部集成点
+### Phase 4: Business Logic
+- [ ] Trace main flows
+- [ ] Identify business rules
+- [ ] Document state transitions
+- [ ] Find external integrations
 
-### 第五阶段：安全性
-- [ ] 检查认证方式
-- [ ] 审查授权模式
-- [ ] 找出输入验证逻辑
-- [ ] 注明安全配置
+### Phase 5: Security
+- [ ] Check authentication method
+- [ ] Review authorization patterns
+- [ ] Find input validation
+- [ ] Note security configurations
 
-### 第六阶段：质量与测试
-- [ ] 审查现有测试
-- [ ] 注明测试覆盖率
-- [ ] 记录错误处理方式
-- [ ] 找出日志模式
+### Phase 6: Quality & Testing
+- [ ] Review existing tests
+- [ ] Note test coverage
+- [ ] Document error handling
+- [ ] Find logging patterns
 
-## 最终确认问题
+## Verification Questions
 
-在完成规格说明之前：
+Before finalizing specification:
 
-- [ ] 所有端点已记录？
-- [ ] 所有模型已梳理？
-- [ ] 认证流程是否清晰？
-- [ ] 错误响应已记录？
-- [ ] 外部依赖已列举？
-- [ ] 不确定性已标记？
+- [ ] All endpoints documented?
+- [ ] All models mapped?
+- [ ] Authentication flow clear?
+- [ ] Error responses documented?
+- [ ] External dependencies listed?
+- [ ] Uncertainties flagged?
