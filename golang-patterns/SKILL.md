@@ -1,33 +1,29 @@
 ---
 name: golang-patterns
-description: 构建健壮、高效、可维护的 Go 应用的惯用 Go 模式、最佳实践和约定。
-category: 后端开发
-tags:
-  - Go
-  - 设计模式
-  - 最佳实践
-  - 架构
+description: Idiomatic Go patterns, best practices, and conventions for building robust, efficient, and maintainable Go applications. Use when writing or reviewing Go code and idiomatic structure or conventions are in question.
+metadata:
+  origin: ECC
 ---
 
-# Go 开发模式
+# Go Development Patterns
 
-构建健壮、高效、可维护应用的惯用 Go 模式和最佳实践。
+Idiomatic Go patterns and best practices for building robust, efficient, and maintainable applications.
 
-## 何时激活
+## When to Activate
 
-- 编写新的 Go 代码
-- 审查 Go 代码
-- 重构现有 Go 代码
-- 设计 Go 包/模块
+- Writing new Go code
+- Reviewing Go code
+- Refactoring existing Go code
+- Designing Go packages/modules
 
-## 核心原则
+## Core Principles
 
-### 1. 简洁和清晰
+### 1. Simplicity and Clarity
 
-Go 偏好简洁而非巧妙。代码应该是显而易见且易于阅读的。
+Go favors simplicity over cleverness. Code should be obvious and easy to read.
 
 ```go
-// 好：清晰直接
+// Good: Clear and direct
 func GetUser(id string) (*User, error) {
     user, err := db.FindUser(id)
     if err != nil {
@@ -36,7 +32,7 @@ func GetUser(id string) (*User, error) {
     return user, nil
 }
 
-// 坏：过于巧妙
+// Bad: Overly clever
 func GetUser(id string) (*User, error) {
     return func() (*User, error) {
         if u, e := db.FindUser(id); e == nil {
@@ -48,15 +44,15 @@ func GetUser(id string) (*User, error) {
 }
 ```
 
-### 2. 让零值可用
+### 2. Make the Zero Value Useful
 
-设计类型时让其零值无需初始化即可立即使用。
+Design types so their zero value is immediately usable without initialization.
 
 ```go
-// 好：零值可用
+// Good: Zero value is useful
 type Counter struct {
     mu    sync.Mutex
-    count int // 零值是 0，可以直接使用
+    count int // zero value is 0, ready to use
 }
 
 func (c *Counter) Inc() {
@@ -65,22 +61,22 @@ func (c *Counter) Inc() {
     c.mu.Unlock()
 }
 
-// 好：bytes.Buffer 的零值可用
+// Good: bytes.Buffer works with zero value
 var buf bytes.Buffer
 buf.WriteString("hello")
 
-// 坏：需要初始化
+// Bad: Requires initialization
 type BadCounter struct {
-    counts map[string]int // nil map 会 panic
+    counts map[string]int // nil map will panic
 }
 ```
 
-### 3. 接受接口，返回结构体
+### 3. Accept Interfaces, Return Structs
 
-函数应该接受接口参数并返回具体类型。
+Functions should accept interface parameters and return concrete types.
 
 ```go
-// 好：接受接口，返回具体类型
+// Good: Accepts interface, returns concrete type
 func ProcessData(r io.Reader) (*Result, error) {
     data, err := io.ReadAll(r)
     if err != nil {
@@ -89,18 +85,18 @@ func ProcessData(r io.Reader) (*Result, error) {
     return &Result{Data: data}, nil
 }
 
-// 坏：返回接口（不必要地隐藏实现细节）
+// Bad: Returns interface (hides implementation details unnecessarily)
 func ProcessData(r io.Reader) (io.Reader, error) {
     // ...
 }
 ```
 
-## 错误处理模式
+## Error Handling Patterns
 
-### 错误包装与上下文
+### Error Wrapping with Context
 
 ```go
-// 好：用上下文包装错误
+// Good: Wrap errors with context
 func LoadConfig(path string) (*Config, error) {
     data, err := os.ReadFile(path)
     if err != nil {
@@ -116,10 +112,10 @@ func LoadConfig(path string) (*Config, error) {
 }
 ```
 
-### 自定义错误类型
+### Custom Error Types
 
 ```go
-// 定义领域特定错误
+// Define domain-specific errors
 type ValidationError struct {
     Field   string
     Message string
@@ -129,7 +125,7 @@ func (e *ValidationError) Error() string {
     return fmt.Sprintf("validation failed on %s: %s", e.Field, e.Message)
 }
 
-// 常见情况的哨兵错误
+// Sentinel errors for common cases
 var (
     ErrNotFound     = errors.New("resource not found")
     ErrUnauthorized = errors.New("unauthorized")
@@ -137,17 +133,17 @@ var (
 )
 ```
 
-### 使用 errors.Is 和 errors.As 检查错误
+### Error Checking with errors.Is and errors.As
 
 ```go
 func HandleError(err error) {
-    // 检查特定错误
+    // Check for specific error
     if errors.Is(err, sql.ErrNoRows) {
         log.Println("No records found")
         return
     }
 
-    // 检查错误类型
+    // Check for error type
     var validationErr *ValidationError
     if errors.As(err, &validationErr) {
         log.Printf("Validation error on field %s: %s",
@@ -155,28 +151,28 @@ func HandleError(err error) {
         return
     }
 
-    // 未知错误
+    // Unknown error
     log.Printf("Unexpected error: %v", err)
 }
 ```
 
-### 永远不要忽略错误
+### Never Ignore Errors
 
 ```go
-// 坏：使用空白标识符忽略错误
+// Bad: Ignoring error with blank identifier
 result, _ := doSomething()
 
-// 好：处理或明确记录为什么忽略是安全的
+// Good: Handle or explicitly document why it's safe to ignore
 result, err := doSomething()
 if err != nil {
     return err
 }
 
-// 可接受：当错误真的不重要时（罕见）
-_ = writer.Close() // 尽力清理，错误在别处记录
+// Acceptable: When error truly doesn't matter (rare)
+_ = writer.Close() // Best-effort cleanup, error logged elsewhere
 ```
 
-## 并发模式
+## Concurrency Patterns
 
 ### Worker Pool
 
@@ -199,7 +195,7 @@ func WorkerPool(jobs <-chan Job, results chan<- Result, numWorkers int) {
 }
 ```
 
-### 使用 Context 进行取消和超时
+### Context for Cancellation and Timeouts
 
 ```go
 func FetchWithTimeout(ctx context.Context, url string) ([]byte, error) {
@@ -221,7 +217,7 @@ func FetchWithTimeout(ctx context.Context, url string) ([]byte, error) {
 }
 ```
 
-### 优雅关闭
+### Graceful Shutdown
 
 ```go
 func GracefulShutdown(server *http.Server) {
@@ -242,7 +238,7 @@ func GracefulShutdown(server *http.Server) {
 }
 ```
 
-### 使用 errgroup 协调 Goroutines
+### errgroup for Coordinated Goroutines
 
 ```go
 import "golang.org/x/sync/errgroup"
@@ -252,7 +248,7 @@ func FetchAll(ctx context.Context, urls []string) ([][]byte, error) {
     results := make([][]byte, len(urls))
 
     for i, url := range urls {
-        i, url := i, url // 捕获循环变量
+        i, url := i, url // Capture loop variables
         g.Go(func() error {
             data, err := FetchWithTimeout(ctx, url)
             if err != nil {
@@ -270,22 +266,22 @@ func FetchAll(ctx context.Context, urls []string) ([][]byte, error) {
 }
 ```
 
-### 避免 Goroutine 泄漏
+### Avoiding Goroutine Leaks
 
 ```go
-// 坏：如果 context 被取消会导致 goroutine 泄漏
+// Bad: Goroutine leak if context is cancelled
 func leakyFetch(ctx context.Context, url string) <-chan []byte {
     ch := make(chan []byte)
     go func() {
         data, _ := fetch(url)
-        ch <- data // 如果没有接收者会永远阻塞
+        ch <- data // Blocks forever if no receiver
     }()
     return ch
 }
 
-// 好：正确处理取消
+// Good: Properly handles cancellation
 func safeFetch(ctx context.Context, url string) <-chan []byte {
-    ch := make(chan []byte, 1) // 带缓冲的 channel
+    ch := make(chan []byte, 1) // Buffered channel
     go func() {
         data, err := fetch(url)
         if err != nil {
@@ -300,12 +296,12 @@ func safeFetch(ctx context.Context, url string) <-chan []byte {
 }
 ```
 
-## 接口设计
+## Interface Design
 
-### 小而专注的接口
+### Small, Focused Interfaces
 
 ```go
-// 好：单方法接口
+// Good: Single-method interfaces
 type Reader interface {
     Read(p []byte) (n int, err error)
 }
@@ -318,7 +314,7 @@ type Closer interface {
     Close() error
 }
 
-// 按需组合接口
+// Compose interfaces as needed
 type ReadWriteCloser interface {
     Reader
     Writer
@@ -326,13 +322,13 @@ type ReadWriteCloser interface {
 }
 ```
 
-### 在使用处定义接口
+### Define Interfaces Where They're Used
 
 ```go
-// 在消费者包中定义，而不是提供者包
+// In the consumer package, not the provider
 package service
 
-// UserStore 定义此服务需要什么
+// UserStore defines what this service needs
 type UserStore interface {
     GetUser(id string) (*User, error)
     SaveUser(user *User) error
@@ -342,11 +338,11 @@ type Service struct {
     store UserStore
 }
 
-// 具体实现可以在另一个包中
-// 它不需要知道这个接口
+// Concrete implementation can be in another package
+// It doesn't need to know about this interface
 ```
 
-### 使用类型断言实现可选行为
+### Optional Behavior with Type Assertions
 
 ```go
 type Flusher interface {
@@ -358,7 +354,7 @@ func WriteAndFlush(w io.Writer, data []byte) error {
         return err
     }
 
-    // 如果支持则 flush
+    // Flush if supported
     if f, ok := w.(Flusher); ok {
         return f.Flush()
     }
@@ -366,55 +362,55 @@ func WriteAndFlush(w io.Writer, data []byte) error {
 }
 ```
 
-## 包组织
+## Package Organization
 
-### 标准项目布局
+### Standard Project Layout
 
 ```text
 myproject/
 ├── cmd/
 │   └── myapp/
-│       └── main.go           # 入口点
+│       └── main.go           # Entry point
 ├── internal/
-│   ├── handler/              # HTTP 处理器
-│   ├── service/              # 业务逻辑
-│   ├── repository/           # 数据访问
-│   └── config/               # 配置
+│   ├── handler/              # HTTP handlers
+│   ├── service/              # Business logic
+│   ├── repository/           # Data access
+│   └── config/               # Configuration
 ├── pkg/
-│   └── client/               # 公共 API 客户端
+│   └── client/               # Public API client
 ├── api/
-│   └── v1/                   # API 定义 (proto, OpenAPI)
-├── testdata/                 # 测试固件
+│   └── v1/                   # API definitions (proto, OpenAPI)
+├── testdata/                 # Test fixtures
 ├── go.mod
 ├── go.sum
 └── Makefile
 ```
 
-### 包命名
+### Package Naming
 
 ```go
-// 好：简短、小写、无下划线
+// Good: Short, lowercase, no underscores
 package http
 package json
 package user
 
-// 坏：冗长、混合大小写或冗余
+// Bad: Verbose, mixed case, or redundant
 package httpHandler
 package json_parser
-package userService // 冗余的 'Service' 后缀
+package userService // Redundant 'Service' suffix
 ```
 
-### 避免包级状态
+### Avoid Package-Level State
 
 ```go
-// 坏：全局可变状态
+// Bad: Global mutable state
 var db *sql.DB
 
 func init() {
     db, _ = sql.Open("postgres", os.Getenv("DATABASE_URL"))
 }
 
-// 好：依赖注入
+// Good: Dependency injection
 type Server struct {
     db *sql.DB
 }
@@ -424,9 +420,9 @@ func NewServer(db *sql.DB) *Server {
 }
 ```
 
-## 结构体设计
+## Struct Design
 
-### 功能选项模式
+### Functional Options Pattern
 
 ```go
 type Server struct {
@@ -452,8 +448,8 @@ func WithLogger(l *log.Logger) Option {
 func NewServer(addr string, opts ...Option) *Server {
     s := &Server{
         addr:    addr,
-        timeout: 30 * time.Second, // 默认值
-        logger:  log.Default(),    // 默认值
+        timeout: 30 * time.Second, // default
+        logger:  log.Default(),    // default
     }
     for _, opt := range opts {
         opt(s)
@@ -461,14 +457,14 @@ func NewServer(addr string, opts ...Option) *Server {
     return s
 }
 
-// 使用
+// Usage
 server := NewServer(":8080",
     WithTimeout(60*time.Second),
     WithLogger(customLogger),
 )
 ```
 
-### 使用嵌入实现组合
+### Embedding for Composition
 
 ```go
 type Logger struct {
@@ -480,7 +476,7 @@ func (l *Logger) Log(msg string) {
 }
 
 type Server struct {
-    *Logger // 嵌入 - Server 获得 Log 方法
+    *Logger // Embedding - Server gets Log method
     addr    string
 }
 
@@ -491,17 +487,17 @@ func NewServer(addr string) *Server {
     }
 }
 
-// 使用
+// Usage
 s := NewServer(":8080")
-s.Log("Starting...") // 调用嵌入的 Logger.Log
+s.Log("Starting...") // Calls embedded Logger.Log
 ```
 
-## 内存和性能
+## Memory and Performance
 
-### 在已知大小时预分配切片
+### Preallocate Slices When Size is Known
 
 ```go
-// 坏：多次增长切片
+// Bad: Grows slice multiple times
 func processItems(items []Item) []Result {
     var results []Result
     for _, item := range items {
@@ -510,7 +506,7 @@ func processItems(items []Item) []Result {
     return results
 }
 
-// 好：单次分配
+// Good: Single allocation
 func processItems(items []Item) []Result {
     results := make([]Result, 0, len(items))
     for _, item := range items {
@@ -520,7 +516,7 @@ func processItems(items []Item) []Result {
 }
 ```
 
-### 对频繁分配使用 sync.Pool
+### Use sync.Pool for Frequent Allocations
 
 ```go
 var bufferPool = sync.Pool{
@@ -537,15 +533,20 @@ func ProcessRequest(data []byte) []byte {
     }()
 
     buf.Write(data)
-    // 处理...
-    return buf.Bytes()
+    // Process...
+
+    // buf.Bytes() aliases the pooled buffer, which the deferred Put hands
+    // to the next Get. Copy before returning, or callers race with reuse.
+    return bytes.Clone(buf.Bytes()) // Go 1.20+; else append([]byte(nil), buf.Bytes()...)
 }
 ```
 
-### 避免在循环中拼接字符串
+Never return or retain `buf.Bytes()` from a pooled buffer past `Put`: copy it, or let the caller pass in an `io.Writer` so no copy is needed.
+
+### Avoid String Concatenation in Loops
 
 ```go
-// 坏：创建多次字符串分配
+// Bad: Creates many string allocations
 func join(parts []string) string {
     var result string
     for _, p := range parts {
@@ -554,7 +555,7 @@ func join(parts []string) string {
     return result
 }
 
-// 好：使用 strings.Builder 单次分配
+// Good: Single allocation with strings.Builder
 func join(parts []string) string {
     var sb strings.Builder
     for i, p := range parts {
@@ -566,41 +567,41 @@ func join(parts []string) string {
     return sb.String()
 }
 
-// 最好：使用标准库
+// Best: Use standard library
 func join(parts []string) string {
     return strings.Join(parts, ",")
 }
 ```
 
-## Go 工具集成
+## Go Tooling Integration
 
-### 基本命令
+### Essential Commands
 
 ```bash
-# 构建和运行
+# Build and run
 go build ./...
 go run ./cmd/myapp
 
-# 测试
+# Testing
 go test ./...
 go test -race ./...
 go test -cover ./...
 
-# 静态分析
+# Static analysis
 go vet ./...
 staticcheck ./...
 golangci-lint run
 
-# 模块管理
+# Module management
 go mod tidy
 go mod verify
 
-# 格式化
+# Formatting
 gofmt -w .
 goimports -w .
 ```
 
-### 推荐的 Linter 配置 (.golangci.yml)
+### Recommended Linter Configuration (.golangci.yml)
 
 ```yaml
 linters:
@@ -621,59 +622,60 @@ linters-settings:
   errcheck:
     check-type-assertions: true
   govet:
-    check-shadowing: true
+    enable:
+      - shadow
 
 issues:
   exclude-use-default: false
 ```
 
-## 快速参考：Go 惯用法
+## Quick Reference: Go Idioms
 
-| 惯用法 | 描述 |
+| Idiom | Description |
 |-------|-------------|
-| 接受接口，返回结构体 | 函数接受接口参数，返回具体类型 |
-| 错误是值 | 将错误视为一等值，而不是异常 |
-| 不要通过共享内存通信 | 使用 channel 在 goroutine 间协调 |
-| 让零值可用 | 类型应无需显式初始化即可工作 |
-| 少量复制优于少量依赖 | 避免不必要的外部依赖 |
-| 清晰优于巧妙 | 优先考虑可读性而非聪明 |
-| gofmt 不是任何人的最爱但是所有人的朋友 | 始终使用 gofmt/goimports 格式化 |
-| 尽早返回 | 首先处理错误，保持快乐路径不缩进 |
+| Accept interfaces, return structs | Functions accept interface params, return concrete types |
+| Errors are values | Treat errors as first-class values, not exceptions |
+| Don't communicate by sharing memory | Use channels for coordination between goroutines |
+| Make the zero value useful | Types should work without explicit initialization |
+| A little copying is better than a little dependency | Avoid unnecessary external dependencies |
+| Clear is better than clever | Prioritize readability over cleverness |
+| gofmt is no one's favorite but everyone's friend | Always format with gofmt/goimports |
+| Return early | Handle errors first, keep happy path unindented |
 
-## 要避免的反模式
+## Anti-Patterns to Avoid
 
 ```go
-// 坏：在长函数中使用裸返回
+// Bad: Naked returns in long functions
 func process() (result int, err error) {
-    // ... 50 行 ...
-    return // 返回什么？
+    // ... 50 lines ...
+    return // What is being returned?
 }
 
-// 坏：使用 panic 进行控制流
+// Bad: Using panic for control flow
 func GetUser(id string) *User {
     user, err := db.Find(id)
     if err != nil {
-        panic(err) // 不要这样做
+        panic(err) // Don't do this
     }
     return user
 }
 
-// 坏：在结构体中传递 context
+// Bad: Passing context in struct
 type Request struct {
-    ctx context.Context // Context 应该是第一个参数
+    ctx context.Context // Context should be first param
     ID  string
 }
 
-// 好：Context 作为第一个参数
+// Good: Context as first parameter
 func ProcessRequest(ctx context.Context, id string) error {
     // ...
 }
 
-// 坏：混合值和指针接收器
+// Bad: Mixing value and pointer receivers
 type Counter struct{ n int }
-func (c Counter) Value() int { return c.n }    // 值接收器
-func (c *Counter) Increment() { c.n++ }        // 指针接收器
-// 选择一种风格并保持一致
+func (c Counter) Value() int { return c.n }    // Value receiver
+func (c *Counter) Increment() { c.n++ }        // Pointer receiver
+// Pick one style and be consistent
 ```
 
-**记住**：Go 代码应该以最好的方式"无聊" - 可预测、一致且易于理解。如有疑问，保持简单。
+**Remember**: Go code should be boring in the best way - predictable, consistent, and easy to understand. When in doubt, keep it simple.

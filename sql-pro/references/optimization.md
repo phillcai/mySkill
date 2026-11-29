@@ -1,6 +1,6 @@
-# 查询优化
+# Query Optimization
 
-## EXPLAIN 执行计划分析
+## EXPLAIN Plan Analysis
 
 ```sql
 -- PostgreSQL EXPLAIN ANALYZE
@@ -17,14 +17,14 @@ GROUP BY c.customer_id, c.name
 HAVING COUNT(o.order_id) > 5;
 
 /*
-关键指标解读：
-- Planning Time：生成执行计划的耗时
-- Execution Time：实际执行时间
-- Seq Scan：全表扫描（大表时性能差）
-- Index Scan：使用索引（理想状态）
-- Rows：估算行数 vs 实际行数（差距大说明统计信息过时）
-- Buffers：shared hit = 缓存命中，read = 磁盘 I/O
-- Loops：嵌套循环迭代次数
+Key metrics to analyze:
+- Planning Time: Time to generate plan
+- Execution Time: Actual runtime
+- Seq Scan: Table scans (bad for large tables)
+- Index Scan: Using indexes (good)
+- Rows: Estimated vs actual (large difference = stale stats)
+- Buffers: shared hit = cache, read = disk I/O
+- Loops: Nested loop iterations
 */
 
 -- MySQL EXPLAIN
@@ -34,54 +34,54 @@ INNER JOIN customers c ON o.customer_id = c.customer_id
 WHERE o.order_date >= '2024-01-01'
   AND c.country = 'US';
 
--- SQL Server 执行计划
+-- SQL Server execution plan
 SET STATISTICS IO ON;
 SET STATISTICS TIME ON;
 
 SELECT ...;
 
--- 检查实际行数 vs 估算行数
+-- Check actual vs estimated rows
 SELECT * FROM sys.dm_exec_query_stats;
 ```
 
-## 索引设计与优化
+## Index Design and Optimization
 
 ```sql
--- 覆盖索引（所有查询列均在索引中）
+-- Covering index (all columns in index)
 CREATE INDEX idx_orders_covering ON orders (
     customer_id,
     order_date
 ) INCLUDE (total, status);
 
--- 查询可使用纯索引扫描（无需回表）
+-- Query uses index-only scan (no table access needed)
 SELECT customer_id, order_date, total, status
 FROM orders
 WHERE customer_id = 123
   AND order_date >= '2024-01-01';
 
--- 复合索引（列顺序很重要！）
+-- Composite index (order matters!)
 CREATE INDEX idx_orders_customer_date ON orders (customer_id, order_date DESC);
--- 有效：WHERE customer_id = X AND order_date > Y
--- 有效：WHERE customer_id = X
--- 无效：WHERE order_date > Y（无法使用该索引）
+-- Good: WHERE customer_id = X AND order_date > Y
+-- Good: WHERE customer_id = X
+-- Bad: WHERE order_date > Y (doesn't use index)
 
--- 部分/过滤索引（更小、更快）
+-- Partial/Filtered index (smaller, faster)
 CREATE INDEX idx_active_orders ON orders (customer_id, order_date)
 WHERE status = 'active';
 
--- 仅当查询包含该过滤条件时才会使用
+-- Only used when query includes the filter
 SELECT * FROM orders
 WHERE customer_id = 123
   AND status = 'active'
   AND order_date >= '2024-01-01';
 
--- 表达式/函数索引
+-- Expression/Function-based index
 CREATE INDEX idx_users_lower_email ON users (LOWER(email));
 
--- 现在可以使用该索引
+-- Now this uses the index
 SELECT * FROM users WHERE LOWER(email) = 'user@example.com';
 
--- GIN 索引（适用于数组/JSONB，PostgreSQL）
+-- GIN index for arrays/JSONB (PostgreSQL)
 CREATE INDEX idx_products_tags ON products USING GIN (tags);
 SELECT * FROM products WHERE tags @> ARRAY['electronics', 'sale'];
 
@@ -89,10 +89,10 @@ CREATE INDEX idx_orders_metadata ON orders USING GIN (metadata jsonb_path_ops);
 SELECT * FROM orders WHERE metadata @> '{"priority": "high"}';
 ```
 
-## 索引维护
+## Index Maintenance
 
 ```sql
--- PostgreSQL：查找缺失索引
+-- PostgreSQL: Find missing indexes
 SELECT
     schemaname,
     tablename,
@@ -105,7 +105,7 @@ WHERE seq_scan > 0
   AND seq_tup_read / seq_scan > 10000
 ORDER BY seq_tup_read DESC;
 
--- 查找未使用的索引
+-- Find unused indexes
 SELECT
     schemaname,
     tablename,
@@ -117,7 +117,7 @@ WHERE idx_scan = 0
   AND indexrelname NOT LIKE 'pg_toast%'
 ORDER BY pg_relation_size(indexrelid) DESC;
 
--- 查找重复索引
+-- Find duplicate indexes
 SELECT
     pg_size_pretty(SUM(pg_relation_size(idx))::BIGINT) as size,
     (array_agg(idx))[1] as idx1,
@@ -135,22 +135,22 @@ GROUP BY key
 HAVING COUNT(*) > 1
 ORDER BY SUM(pg_relation_size(idx)) DESC;
 
--- 重建索引以减少膨胀
+-- Reindex to reduce bloat
 REINDEX INDEX CONCURRENTLY idx_orders_customer_date;
 
--- 更新统计信息
+-- Update statistics
 ANALYZE orders;
-ANALYZE VERBOSE;  -- 显示进度
+ANALYZE VERBOSE;  -- Show progress
 ```
 
-## 查询重写模式
+## Query Rewriting Patterns
 
 ```sql
--- 尽量避免 SELECT DISTINCT
--- 反例：强制排序和去重
+-- Avoid SELECT DISTINCT when possible
+-- Bad: Forces sort/dedup
 SELECT DISTINCT customer_id FROM orders WHERE status = 'active';
 
--- 正例：使用 EXISTS
+-- Good: Use EXISTS
 SELECT customer_id FROM customers c
 WHERE EXISTS (
     SELECT 1 FROM orders o
@@ -158,25 +158,25 @@ WHERE EXISTS (
       AND o.status = 'active'
 );
 
--- 避免带 NULL 的 NOT IN
--- 反例：存在 NULL 处理问题且性能差
+-- Avoid NOT IN with NULLs
+-- Bad: NULL handling issues and poor performance
 SELECT * FROM customers
 WHERE customer_id NOT IN (SELECT customer_id FROM orders);
 
--- 正例：使用 NOT EXISTS
+-- Good: Use NOT EXISTS
 SELECT * FROM customers c
 WHERE NOT EXISTS (
     SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id
 );
 
--- 尽早下推过滤条件
--- 反例：JOIN 后再过滤
+-- Push down filtering early
+-- Bad: Filter after JOIN
 SELECT c.*, o.*
 FROM customers c
 JOIN orders o ON c.customer_id = o.customer_id
 WHERE c.country = 'US' AND o.order_date >= '2024-01-01';
 
--- 正例：在子查询/CTE 中先过滤，减少 JOIN 数据量
+-- Good: Use WHERE in subquery/CTE to reduce JOIN size
 WITH us_customers AS (
     SELECT customer_id, name
     FROM customers
@@ -191,15 +191,15 @@ SELECT c.*, o.*
 FROM us_customers c
 JOIN recent_orders o ON c.customer_id = o.customer_id;
 
--- 避免 SELECT 中的标量子查询
--- 反例：N+1 问题
+-- Avoid scalar subqueries in SELECT
+-- Bad: N+1 problem
 SELECT
     p.product_id,
     p.name,
     (SELECT COUNT(*) FROM reviews WHERE product_id = p.product_id) as review_count
 FROM products p;
 
--- 正例：单次 JOIN 配合 GROUP BY
+-- Good: Single JOIN with GROUP BY
 SELECT
     p.product_id,
     p.name,
@@ -209,10 +209,10 @@ LEFT JOIN reviews r ON p.product_id = r.product_id
 GROUP BY p.product_id, p.name;
 ```
 
-## 分区策略
+## Partitioning Strategies
 
 ```sql
--- 按日期范围分区（PostgreSQL）
+-- Range partitioning by date (PostgreSQL)
 CREATE TABLE orders (
     order_id SERIAL,
     customer_id INT,
@@ -226,11 +226,11 @@ CREATE TABLE orders_2024_q1 PARTITION OF orders
 CREATE TABLE orders_2024_q2 PARTITION OF orders
     FOR VALUES FROM ('2024-04-01') TO ('2024-07-01');
 
--- 分区裁剪效果
+-- Partition pruning in action
 EXPLAIN SELECT * FROM orders WHERE order_date >= '2024-02-01' AND order_date < '2024-03-01';
--- 仅扫描 orders_2024_q1 分区
+-- Only scans orders_2024_q1 partition
 
--- 按类别列表分区
+-- List partitioning by category
 CREATE TABLE products (
     product_id SERIAL,
     category VARCHAR(50) NOT NULL,
@@ -243,7 +243,7 @@ CREATE TABLE products_electronics PARTITION OF products
 CREATE TABLE products_clothing PARTITION OF products
     FOR VALUES IN ('clothing', 'shoes', 'accessories');
 
--- 哈希分区（均匀分布）
+-- Hash partitioning for even distribution
 CREATE TABLE users (
     user_id SERIAL,
     email VARCHAR(255)
@@ -255,10 +255,10 @@ CREATE TABLE users_p1 PARTITION OF users
     FOR VALUES WITH (MODULUS 4, REMAINDER 1);
 ```
 
-## 物化视图
+## Materialized Views
 
 ```sql
--- 为高成本聚合创建物化视图
+-- Create materialized view for expensive aggregations
 CREATE MATERIALIZED VIEW daily_sales_summary AS
 SELECT
     DATE_TRUNC('day', order_date) as day,
@@ -271,10 +271,10 @@ GROUP BY DATE_TRUNC('day', order_date);
 
 CREATE UNIQUE INDEX idx_daily_sales_day ON daily_sales_summary (day);
 
--- 刷新策略
+-- Refresh strategy
 REFRESH MATERIALIZED VIEW CONCURRENTLY daily_sales_summary;
 
--- 通过触发器自动刷新（PostgreSQL）
+-- Auto-refresh with trigger (PostgreSQL)
 CREATE OR REPLACE FUNCTION refresh_daily_sales()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -289,38 +289,38 @@ FOR EACH STATEMENT
 EXECUTE FUNCTION refresh_daily_sales();
 ```
 
-## 查询提示与优化
+## Query Hints and Optimization
 
 ```sql
--- PostgreSQL：强制使用索引（谨慎使用）
+-- PostgreSQL: Force index usage (use sparingly)
 SET enable_seqscan = OFF;
 SELECT /*+ IndexScan(orders idx_orders_customer) */ * FROM orders WHERE customer_id = 123;
 SET enable_seqscan = ON;
 
--- SQL Server：查询提示
+-- SQL Server: Query hints
 SELECT * FROM orders WITH (INDEX(idx_orders_customer_date))
 WHERE customer_id = 123;
 
--- 强制指定 JOIN 类型
+-- Force specific join type
 SELECT * FROM customers c
 INNER MERGE JOIN orders o ON c.customer_id = o.customer_id;
 
--- MySQL：索引提示
+-- MySQL: Index hints
 SELECT * FROM orders USE INDEX (idx_orders_customer_date)
 WHERE customer_id = 123;
 
 SELECT * FROM orders FORCE INDEX (idx_orders_customer_date)
 WHERE customer_id = 123;
 
--- PostgreSQL：并行查询调优
+-- PostgreSQL: Parallel query tuning
 SET max_parallel_workers_per_gather = 4;
 ALTER TABLE large_table SET (parallel_workers = 4);
 ```
 
-## 性能监控查询
+## Performance Monitoring Queries
 
 ```sql
--- PostgreSQL：查找慢查询
+-- PostgreSQL: Find slow queries
 SELECT
     query,
     calls,
@@ -332,7 +332,7 @@ FROM pg_stat_statements
 ORDER BY mean_exec_time DESC
 LIMIT 20;
 
--- 查找阻塞查询
+-- Find blocking queries
 SELECT
     blocked_locks.pid AS blocked_pid,
     blocked_activity.usename AS blocked_user,
@@ -357,7 +357,7 @@ JOIN pg_catalog.pg_locks blocking_locks
 JOIN pg_catalog.pg_stat_activity blocking_activity ON blocking_activity.pid = blocking_locks.pid
 WHERE NOT blocked_locks.granted;
 
--- 检测表膨胀
+-- Table bloat detection
 SELECT
     schemaname,
     tablename,
@@ -370,15 +370,15 @@ WHERE n_dead_tup > 1000
 ORDER BY n_dead_tup DESC;
 ```
 
-## 最佳实践清单
+## Best Practices Checklist
 
-1. 优化前始终执行 EXPLAIN ANALYZE
-2. 为外键及 WHERE/JOIN 列创建索引
-3. 对频繁查询使用覆盖索引
-4. 保持统计信息最新（定期执行 ANALYZE）
-5. 避免 SELECT *，明确指定所需列
-6. 子查询中用 EXISTS 代替 IN
-7. 先过滤，后聚合
-8. 超过 1000 万行的大表考虑分区
-9. 对高成本聚合使用物化视图
-10. 持续监控慢查询日志和 pg_stat_statements
+1. Always run EXPLAIN ANALYZE before optimizing
+2. Create indexes on foreign keys and WHERE/JOIN columns
+3. Use covering indexes for frequent queries
+4. Keep statistics up to date (ANALYZE regularly)
+5. Avoid SELECT *, specify needed columns
+6. Use EXISTS instead of IN for subqueries
+7. Filter early, aggregate late
+8. Consider partitioning for large tables (>10M rows)
+9. Use materialized views for expensive aggregations
+10. Monitor slow query log and pg_stat_statements

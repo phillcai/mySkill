@@ -1,107 +1,107 @@
 ---
 name: using-git-worktrees
-description: 当开始需要隔离当前工作区的新功能开发，或在执行实现计划前需要创建独立工作空间时使用。该技能会通过智能目录选择和安全校验创建隔离的 git worktree。
+description: Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback
 ---
 
-# 使用 Git Worktrees
+# Using Git Worktrees
 
-## 概览
+## Overview
 
-Git worktree 可以为同一个仓库创建多个相互隔离的工作空间，让你无需反复切换分支，也能同时处理多个分支上的工作。
+Ensure work happens in an isolated workspace. Prefer your platform's native worktree tools. Fall back to manual git worktrees only when no native tool is available.
 
-**核心原则：** 系统化选择目录 + 安全校验 = 可靠隔离。
+**Core principle:** Detect existing isolation first. Then use native tools. Then fall back to git. Never fight the harness.
 
-**开始时说明：** “我会使用 using-git-worktrees skill 来创建隔离工作区。”
+**Announce at start:** "I'm using the using-git-worktrees skill to set up an isolated workspace."
 
-## 目录选择流程
+## Step 0: Detect Existing Isolation
 
-按以下优先级选择目录：
-
-### 1. 检查已有目录
+**Before creating anything, check if you are already in an isolated workspace.**
 
 ```bash
-# 按优先级检查
-ls -d .worktrees 2>/dev/null     # 首选：隐藏目录
-ls -d worktrees 2>/dev/null      # 备选
+GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
+GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
+BRANCH=$(git branch --show-current)
 ```
 
-**如果找到目录：** 使用已存在的目录。如果两个目录都存在，优先使用 `.worktrees`。
-
-### 2. 检查 CLAUDE.md
+**Submodule guard:** `GIT_DIR != GIT_COMMON` is also true inside git submodules. Before concluding "already in a worktree," verify you are not in a submodule:
 
 ```bash
-grep -i "worktree.*director" CLAUDE.md 2>/dev/null
+# If this returns a path, you're in a submodule, not a worktree — treat as normal repo
+git rev-parse --show-superproject-working-tree 2>/dev/null
 ```
 
-**如果文件中指定了偏好：** 直接使用该配置，不再询问用户。
+**If `GIT_DIR != GIT_COMMON` (and not a submodule):** You are already in a linked worktree. Skip to Step 2 (Project Setup). Do NOT create another worktree.
 
-### 3. 询问用户
+Report with branch state:
+- On a branch: "Already in isolated workspace at `<path>` on branch `<name>`."
+- Detached HEAD: "Already in isolated workspace at `<path>` (detached HEAD, externally managed). Branch creation needed at finish time."
 
-如果没有已存在目录，也没有在 CLAUDE.md 中找到偏好配置：
+**If `GIT_DIR == GIT_COMMON` (or in a submodule):** You are in a normal repo checkout.
 
-```
-没有找到 worktree 目录。你希望我在哪里创建 worktree？
+Has the user already indicated their worktree preference in your instructions? If not, ask for consent before creating a worktree:
 
-1. .worktrees/（项目内隐藏目录）
-2. ~/.config/superpowers/worktrees/<project-name>/（全局目录）
+> "Would you like me to set up an isolated worktree? It protects your current branch from changes."
 
-你更倾向哪一种？
-```
+Honor any existing declared preference without asking. If the user declines consent, work in place and skip to Step 2.
 
-## 安全校验
+## Step 1: Create Isolated Workspace
 
-### 项目内目录（.worktrees 或 worktrees）
+**You have two mechanisms. Try them in this order.**
 
-**创建 worktree 前必须确认目录已被忽略：**
+### 1a. Native Worktree Tools (preferred)
+
+The user has asked for an isolated workspace (Step 0 consent). Do you already have a way to create a worktree? It might be a tool with a name like `EnterWorktree`, `WorktreeCreate`, a `/worktree` command, or a `--worktree` flag. If you do, use it and skip to Step 2.
+
+Native tools handle directory placement, branch creation, and cleanup automatically. Using `git worktree add` when you have a native tool creates phantom state your harness can't see or manage.
+
+Only proceed to Step 1b if you have no native worktree tool available.
+
+### 1b. Git Worktree Fallback
+
+**Only use this if Step 1a does not apply** — you have no native worktree tool available. Create a worktree manually using git.
+
+#### Directory Selection
+
+Follow this priority order. Explicit user preference always beats observed filesystem state.
+
+1. **Check your instructions for a declared worktree directory preference.** If the user has already specified one, use it without asking.
+
+2. **Check for an existing project-local worktree directory:**
+   ```bash
+   ls -d .worktrees 2>/dev/null     # Preferred (hidden)
+   ls -d worktrees 2>/dev/null      # Alternative
+   ```
+   If found, use it. If both exist, `.worktrees` wins.
+
+3. **If there is no other guidance available**, default to `.worktrees/` at the project root.
+
+#### Safety Verification (project-local directories only)
+
+**MUST verify directory is ignored before creating worktree:**
 
 ```bash
-# 检查目录是否被忽略；会同时尊重本地、全局和系统级 gitignore
 git check-ignore -q .worktrees 2>/dev/null || git check-ignore -q worktrees 2>/dev/null
 ```
 
-**如果目录没有被忽略：**
+**If NOT ignored:** Add to .gitignore, commit the change, then proceed.
 
-按 Jesse 的规则“发现问题立即修复”处理：
+**Why critical:** Prevents accidentally committing worktree contents to repository.
 
-1. 在 `.gitignore` 中加入对应目录。
-2. 提交这次 `.gitignore` 修改。
-3. 继续创建 worktree。
-
-**为什么这很关键：** 防止 worktree 内容被误加入仓库，污染版本控制状态。
-
-### 全局目录（~/.config/superpowers/worktrees）
-
-不需要 `.gitignore` 校验，因为目录位于项目外部。
-
-## 创建步骤
-
-### 1. 检测项目名
+#### Create the Worktree
 
 ```bash
-project=$(basename "$(git rev-parse --show-toplevel)")
-```
+# Determine path based on chosen location
+path="$LOCATION/$BRANCH_NAME"
 
-### 2. 创建 worktree
-
-```bash
-# 确定完整路径
-case $LOCATION in
-  .worktrees|worktrees)
-    path="$LOCATION/$BRANCH_NAME"
-    ;;
-  ~/.config/superpowers/worktrees/*)
-    path="~/.config/superpowers/worktrees/$project/$BRANCH_NAME"
-    ;;
-esac
-
-# 基于新分支创建 worktree
 git worktree add "$path" -b "$BRANCH_NAME"
 cd "$path"
 ```
 
-### 3. 运行项目初始化
+**Sandbox fallback:** If `git worktree add` fails with a permission error (sandbox denial), tell the user the sandbox blocked worktree creation and you're working in the current directory instead. Then run setup and baseline tests in place.
 
-自动识别项目类型并执行合适的初始化命令：
+## Step 2: Project Setup
+
+Auto-detect and run appropriate setup:
 
 ```bash
 # Node.js
@@ -118,79 +118,50 @@ if [ -f pyproject.toml ]; then poetry install; fi
 if [ -f go.mod ]; then go mod download; fi
 ```
 
+## Step 3: Verify Clean Baseline
 
-### 4. 报告位置
+Run tests to ensure workspace starts clean:
 
-```
-Worktree 已准备好：<full-path>
-可以开始实现 <feature-name>
-```
-
-## 快速参考
-
-| 情况 | 操作 |
-|------|------|
-| `.worktrees/` 存在 | 使用它，并确认已被忽略 |
-| `worktrees/` 存在 | 使用它，并确认已被忽略 |
-| 两者都存在 | 使用 `.worktrees/` |
-| 两者都不存在 | 检查 CLAUDE.md，然后询问用户 |
-| 目录没有被忽略 | 添加到 `.gitignore` 并提交 |
-| 没有 package.json/Cargo.toml | 跳过依赖安装 |
-
-## 常见错误
-
-### 跳过 ignore 校验
-
-- **问题：** worktree 内容被 Git 跟踪，污染 `git status`。
-- **修复：** 创建项目内 worktree 前始终使用 `git check-ignore`。
-
-### 假设目录位置
-
-- **问题：** 创建位置不一致，破坏项目约定。
-- **修复：** 严格按优先级处理：已有目录 > CLAUDE.md > 询问用户。
-
-
-### 硬编码初始化命令
-
-- **问题：** 遇到使用不同工具链的项目时会失败。
-- **修复：** 根据项目文件自动识别，例如 `package.json`、`Cargo.toml`、`go.mod` 等。
-
-## 示例流程
-
-```
-You: 我会使用 using-git-worktrees skill 来创建隔离工作区。
-
-[检查 .worktrees/：存在]
-[校验 ignore：git check-ignore 确认 .worktrees/ 已被忽略]
-[创建 worktree：git worktree add .worktrees/auth -b feature/auth]
-[运行 npm install]
-
-Worktree 已准备好：/Users/jesse/myproject/.worktrees/auth
-可以开始实现 auth 功能
+```bash
+# Use project-appropriate command
+npm test / cargo test / pytest / go test ./...
 ```
 
-## 风险信号
+**If tests fail:** Report failures, ask whether to proceed or investigate.
 
-**绝不要：**
+**If tests pass:** Report ready.
 
-- 在项目内创建 worktree 前跳过 ignore 校验。
-- 在目录位置不明确时自行假设。
-- 跳过 CLAUDE.md 检查。
+### Report
 
-**始终要：**
+```
+Worktree ready at <full-path>
+Tests passing (<N> tests, 0 failures)
+Ready to implement <feature-name>
+```
 
-- 按目录优先级选择：已有目录 > CLAUDE.md > 询问用户。
-- 对项目内目录确认已被 Git 忽略。
-- 自动识别并运行项目初始化。
+## Quick Reference
 
-## 集成关系
+| Situation | Action |
+|-----------|--------|
+| Already in linked worktree | Skip creation (Step 0) |
+| In a submodule | Treat as normal repo (Step 0 guard) |
+| Native worktree tool available | Use it (Step 1a) |
+| No native tool | Git worktree fallback (Step 1b) |
+| `.worktrees/` exists | Use it (verify ignored) |
+| `worktrees/` exists | Use it (verify ignored) |
+| Both exist | Use `.worktrees/` |
+| Neither exists | Check instruction file, then default `.worktrees/` |
+| Directory not ignored | Add to .gitignore + commit |
+| Permission error on create | Sandbox fallback, work in place |
+| Tests fail during baseline | Report failures + ask |
+| No package.json/Cargo.toml | Skip dependency install |
 
-**由以下场景调用：**
+## Common Rationalizations
 
-- **brainstorming**（第 4 阶段）：设计方案获批并准备进入实现时必须使用。
-- 任何需要隔离工作空间的 skill。
-
-**配合以下 skill 使用：**
-
-- **finishing-a-development-branch**：工作完成后的清理必须使用。
-- **executing-plans** 或 **subagent-driven-development**：实际实现工作在该 worktree 中进行。
+| Excuse | Reality |
+|--------|---------|
+| "I'm obviously not in a worktree — no need to check" | Run Step 0. Harness-created isolation and submodules both fool eyeballing; the detection commands settle it. |
+| "`git worktree add` is quicker than hunting for a native tool" | A native tool (e.g. `EnterWorktree`) owns placement, branching, and cleanup. Bypassing it is the #1 mistake — it creates phantom state your harness can't see or manage. |
+| "The worktree directory is surely ignored already" | Run `git check-ignore`. An unignored worktree directory commits the whole tree into the repo. |
+| "Any directory name works" | Explicit instructions beat an existing project-local directory, which beats the `.worktrees/` default. |
+| "The workspace is fresh — baseline tests can wait" | A dirty baseline makes every later failure ambiguous. Run the tests now; proceeding past failures is your human partner's call. |

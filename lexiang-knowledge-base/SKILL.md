@@ -1,680 +1,141 @@
 ---
 name: lexiang-knowledge-base
-description: "用于访问乐享知识库平台的专用 skill。当用户明确提到「乐享」「lexiang」「知识库」「知识」「文档」等关键词，或用户提供的链接 host 为 lexiangla.com，应优先调用本 skill。本 skill 支持：获取文档内容与元数据、搜索文档内容、查询知识库与目录结构、创建/编辑/移动文档、管理标签与评论、上传文件及维护附件等知识库操作能力。"
-homepage: https://lexiangla.com
-metadata: { "openclaw": { "category": "productivity", "emoji": "📚", "requires": { "env": ["LEXIANG_TOKEN", "COMPANY_FROM"] } } }
+version: 2.2.3
+description: "乐享知识库 MCP 全功能 Skill。当用户提到「乐享」「知识库」「个人知识库」「我的知识库」「lexiang」，或提供 lexiangla.com 链接，或涉及知识库的搜索/写入/编辑/文件/配置/评论/草稿/智能表格等操作时使用。"
 ---
 
-# 乐享 MCP 服务
+# 乐享知识库 MCP Skill
 
-> **触发场景**：当用户明确提到「**乐享**」「**lexiang**」「**知识**」「**文档**」，或提供 `lexiangla.com` 链接，或给出 `space_id`、`entry_id`、`team_id`、`/spaces/`、`/pages/` 等乐享标识时，应使用本服务。
->
-> **优先级**：处理乐享相关操作时，**优先使用本 Skill 提供的能力**，而非直接调用 MCP。本 Skill 封装了最佳实践和完整的使用说明。
->
-> 需要调用 MCP 时，请以 MCP 服务端返回的最新的 schema 为准。
+当用户提到「**乐享**」「**知识库**」「**个人知识库**」「**我的知识库**」「**lexiang**」，或提供 `lexiangla.com` 链接，或给出 `space_id`、`entry_id`、`/spaces/`、`/pages/` 等乐享标识时，读取本 Skill。
 
 ---
 
-> **⛔ 必读（调用前必须理解）：**
->
-> 1. 本服务**直接暴露所有业务工具**（如 `team_list_teams`、`search_kb_search` 等），可直接调用
-> 2. 调用前先确认工具参数定义，**以 MCP 返回的 schema 为准**
-> 3. 不确定参数时，使用 `get_tool_schema(tool_name="xxx")` 获取最新定义
+## ⛔ MANDATORY RULES — 必须遵守
+
+1. **遇到 401 / 连接断开**：立即停止重试，读取 `references/setup.md`；内置连接器平台（WorkBuddy/QClaw 等）引导重新授权，其他平台引导续期
+2. **写入操作**：必须基于用户明确提供的目标（URL/ID/名称确认），**禁止**自行遍历或猜测目标
+3. **链接生成**：必须使用 `whoami()` 返回的 `company.company_domain` 作为域名，**禁止**使用 MCP endpoint 拼接用户链接
+4. **company_from**：不能拼接为子域名，只能作 `?company_from=xxx` 查询参数
+5. **强制检索**：当用户消息同时包含「乐享/知识库」等平台词 + 「文档/论文/文章/内容/资料/笔记/之前写的/上次的/风格」等内容词时，**必须先调用 `search_kb_search` 或 `search_kb_embedding_search` 获取实际内容**，不得凭空分析或直接生成回答
+6. **大批量保护**：文件/条目数量 > 20 个时，**必须分批执行**（每批 ≤ 20 个）；操作前告知用户数量和策略，禁止一次性提交导致 token 超限，详见 `references/files.md`
 
 ---
 
-## 🔑 AccessToken 生命周期管理
+## 🔗 链接生成规则（全局通用）
 
-### 阶段 1：未配置 Token
+所有操作完成后返回链接时，统一遵循：
 
-当调用 MCP 连接失败或无认证信息时：
+| `company.company_domain` 类型 | 链接格式 | 示例 |
+|------------------------------|----------|------|
+| 包含三级域名（如 `csig.lexiangla.com`） | `{domain}/pages/{entry_id}` | `https://csig.lexiangla.com/pages/abc` |
+| 顶级域名（如 `lexiangla.com`） | `{domain}/pages/{entry_id}?company_from={company_from}` | `https://lexiangla.com/pages/abc?company_from=csig` |
 
-1. 告知用户需要获取乐享 MCP 的 `LEXIANG_TOKEN`
-2. 引导用户打开 `https://lexiangla.com/mcp` 获取配置信息
-3. 用户获取后，帮助完成 mcp.json 配置（参见「快速开始」）
-
-### 阶段 2：Token 即将过期
-
-当 MCP 返回正常结果但附带过期预警信息时：
-
-1. **先正常返回本次结果**
-2. 在结果末尾附加提醒，引导用户续期：
-
-```
-⚠️ 您的乐享访问令牌即将过期。请打开以下链接自动续期（需已登录）：
-https://lexiangla.com/mcp?action=renew&company_from={company_from}
-```
-
-### 阶段 3：Token 已过期（401 响应）
-
-当 MCP 返回 401 未授权时：
-
-1. **不要反复重试**
-2. 引导用户重新创建会话：
-
-```
-🔒 您的乐享访问令牌已过期。请打开以下链接创建新会话：
-https://lexiangla.com/mcp?action=recreate&company_from={company_from}
-创建后请将新的 LEXIANG_TOKEN 提供给我进行更新。
-```
-
-### 租户隔离规则
-
-- `COMPANY_FROM` 和 `LEXIANG_TOKEN` **必须属于同一租户**，不同租户的 token 不能混用
-- OAuth 不支持跨租户授权
-- 续期或重建 token 时，URL 中的 `company_from` 必须与当前配置一致
-- 如果用户切换了企业/租户，必须重新获取对应租户的 token
+**`{company_from}` 获取优先级：**
+1. mcp.json `url` 字段中的 `company_from` 参数
+2. 若无，使用 `whoami().company.code`
 
 ---
 
-## 📊 数据模型
+## 🛡️ 写入安全红线（全局通用）
 
-### 核心概念
+- 🚫 禁止遍历团队/知识库列表后自行选择写入目标
+- 🚫 禁止根据名称"看起来合适"就决定写入
+- 🚫 禁止在未确认时执行写入
 
-| 概念                | 说明                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------- |
-| **Team（团队）**    | 顶级组织单元，一个团队下可以有多个知识库(Space)                                           |
-| **Space（知识库）** | 知识的容器，属于某个团队，包含多个条目(Entry)，有 `root_entry_id` 作为根节点               |
-| **Entry（条目）**   | 知识库中的内容单元，可以是页面(page)、文件夹(folder)或文件(file)，支持树形结构(parent_id)  |
-| **File（文件）**    | 附件类型的条目，如 PDF、Word、图片等                                                      |
-
-### 层级关系
-
-```
-Team → Space → Entry（树形结构，root_entry_id 为根）
-                  ├── page（页面）
-                  ├── folder（文件夹）
-                  └── file（文件）
-```
-
-### URL 规则
-
-**域名固定为** `https://lexiangla.com`——即 `{domain}` = `https://lexiangla.com`
-
-> ⛔ **`company_from` 不是子域名，只能作为 URL 查询参数使用！**
->
-> ❌ 错误：`https://km.lexiangla.com/pages/xxx`（把 company_from 当子域名）
-> ❌ 错误：`https://abc.lexiangla.com/pages/xxx`
-> ✅ 正确：`https://lexiangla.com/pages/xxx?company_from=km`
-> ✅ 正确：`https://lexiangla.com/pages/xxx`（无 company_from 时）
-
-**链接拼接规则：**
-
-```
-https://lexiangla.com/pages/{entry_id}?company_from={company_from}
-```
-
-如果没有 `company_from`，直接使用 `https://lexiangla.com/pages/{entry_id}`（不加查询参数）。
-
-**`company_from` 获取方式**（按优先级）：
-1. MCP 连接 URL 中的 `company_from` 查询参数（如 `mcp?company_from=km` 中的 `km`）
-2. 环境变量 `COMPANY_FROM`
-3. 用户提供的 URL 中已有的 `company_from` 查询参数
-4. 如果均不可用，省略该参数
-
-> **⛔ 严禁使用 `mcp.lexiang-app.com` 拼接任何用户可访问的链接！** 该域名仅用于 MCP 接口调用，不是用户访问地址。
-> **⛔ 严禁将 `company_from` 拼接为子域名！** `company_from` 只能作为 URL 查询参数（`?company_from=xxx`），不能拼成 `https://{company_from}.lexiangla.com`。
-
-| 资源     | URL 格式                        |
-| -------- | ------------------------------- |
-| 团队首页 | `{domain}/t/{team_id}/spaces`   |
-| 知识库   | `{domain}/spaces/{space_id}`    |
-| 知识条目 | `{domain}/pages/{entry_id}`     |
-
-### URL 解析规则
-
-当用户提供链接时，从 URL 路径中提取 ID（**忽略查询参数**）：
-
-| URL 路径                      | 提取方式                                    |
-| ----------------------------- | ------------------------------------------- |
-| `/spaces/{space_id}`          | 取 `spaces/` 后面的部分作为 `space_id`      |
-| `/pages/{entry_id}`           | 取 `pages/` 后面的部分作为 `entry_id`       |
-| `/t/{team_id}/spaces`         | 取 `t/` 后面的部分作为 `team_id`            |
+> 完整安全规则（允许写入的条件、工具分类）见 `references/base.md`
 
 ---
 
-## 🛡️ 写入操作安全规则
+## 📋 意图路由表
 
-> **核心原则**：写入、修改、删除操作 **必须基于用户明确提供的目标信息**，禁止 Agent 自行选择或猜测目标。
+根据用户意图，Read 对应参考文件：
 
-### 🚫 绝对禁止
+| 用户意图 | 读取文件 | 典型触发词 |
+|---------|---------|-----------|
+| 配置乐享 / 401 错误 / Token 过期 | `references/setup.md` | 「配置乐享」「token 过期」「连不上」「401」 |
+| 搜索 / 查找 / 阅读 / 浏览 | `references/search.md` | 「找一下」「搜索」「读一下这个页面」「打开链接」 |
+| 创建文档 / 写入 / 保存 / 导入 | `references/writer.md` | 「写到乐享」「创建文档」「保存到知识库」「存到我的知识库」「保存到个人知识库」「导入」 |
+| 编辑已有页面 / Block 操作 | `references/blocks.md` | 「修改这个页面」「加个标题」「删掉这段」「在 /pages/xxx 里…」 |
+| 分析/引用文件内容（PDF/PPT/Word/图片） | `references/search.md` | 「这个文件讲了什么」「分析这份 PDF/方案」「引用的文档内容」 |
+| 上传/下载文件本体（PDF/Word/图片等） | `references/files.md` | 「传个 PDF」「上传文件」「下载这个文件」 |
+| 导入腾讯会议 | `references/connectors.md` | 「把会议录制导入」「导入会议录制」 |
+| 智能表格 / 结构化数据 | `references/smartsheet.md` | 「智能表格」「乐享表格」「表格里的数据」「新增一行」「查询记录」 |
+| 草稿 / 存草稿 / 发布 | `references/draft.md` | 「先存草稿」「保存为草稿」「发布草稿」「查看草稿」 |
+| 查看评论 | `references/comment.md` | 「这个页面有什么评论」「看看评论」「有没有讨论」 |
+| 数据模型 / URL 规则 / 完整安全规则 | `references/base.md` | 由上述模块内部引用 |
 
-1. 禁止遍历团队/知识库列表后自行选择写入目标
-2. 禁止根据名称"看起来合适"就决定写入
-3. 禁止在未确认时执行写入
+### ⚠️ 易混淆场景
 
-### ✅ 允许写入的条件（满足之一即可）
+| 场景 | 正确模块 | 说明 |
+|------|---------|------|
+| 用户提供 `/pages/xxx` 链接 + 要求「加内容/修改」 | `references/blocks.md` | 操作**已有页面** |
+| 用户提供 `/spaces/xxx` 链接 + 要求「写入/创建」 | `references/writer.md` | 在知识库下**新建文档** |
+| 用户提供 `/pages/xxx` 链接 + 仅要求「读/总结」 | `references/search.md` | **只读**操作 |
+| 上传 PDF/Word/图片 | `references/files.md` | 二进制文件，非文本文档 |
+| 分析/引用文件（PDF/PPT/Word/图片）的内容 | `references/search.md` → 直接 AI 解析 | **用 `entry_describe_ai_parse_content` 读解析文本，不要下载文件再本地解析** |
+| 创建 Markdown 文本文档 | `references/writer.md` | 文本内容，非二进制 |
+| 「乐享里有一篇关于 X 的文档」 | `references/search.md` → 先搜索 | **必须先检索**，不能直接回答 |
+| 「看看乐享里 XX 的写作风格」 | `references/search.md` → 先读取 | **必须先读取内容**，不能凭空分析 |
+| 「分析一下我知识库里关于 X 的内容」 | `references/search.md` → 先搜索 | **必须先检索**，不能凭空生成 |
 
-| 条件 | 示例 |
-| ---- | ---- |
-| 用户提供了明确 URL | `"写到这里：https://lexiangla.com/spaces/xxx"` |
-| 用户提供了明确 ID | `"写入 space_id 为 xxx 的知识库"` |
-| 用户指定名称 + Agent 回显确认 | Agent 搜到后展示详情，用户确认 |
-| 用户要求保存到知识库/个人知识库但未指定目标，且 `whoami` 返回了个人知识库 | `"保存到知识库"`、`"保存到我的知识库"` → 自动写入个人知识库 |
+### ⚠️ 跨模块任务
 
-### 📝 个人知识库默认写入规则
+需要同时读取多个文件时，按流程顺序读取：
 
-当用户要求保存内容到知识库或个人知识库，但**未指定具体目标知识库**时，按以下流程处理：
-
-1. **调用 `whoami()`** 获取当前用户信息
-2. **检查返回结果中是否包含个人知识库信息**（如 `personal_space_id` 等字段）
-3. **如果存在个人知识库**：
-   - 将内容直接写入该个人知识库，无需额外确认
-   - 使用 `space_describe_space` 获取个人知识库的 `root_entry_id`
-   - 使用 `entry_import_content` 写入内容
-   - 写入完成后返回访问链接
-4. **如果 `whoami` 返回中不包含个人知识库信息**：
-   - 回退到标准写入安全规则，要求用户提供具体的写入目标（URL / ID / 名称）
-
-> **注意**：此规则仅适用于用户明确表达"保存到知识库""保存到个人知识库""存到我的知识库"等意图且未指定具体目标的场景。如果用户指定了具体知识库，仍以用户指定的为准。
-
-### 写入操作涉及的工具
-
-`entry_create_entry`、`entry_import_content`、`entry_import_content_to_entry`、`block_update_block`、`block_update_blocks`、`block_create_block_descendant`、`block_delete_block`、`block_delete_block_children`、`block_move_blocks`、`entry_rename_entry`、`entry_move_entry`、`file_apply_upload`、`file_commit_upload`、`file_create_hyperlink`
-
-### 读取操作不受此限制
-
-`team_list_teams`、`team_describe_team`、`team_list_frequent_teams`、`space_list_spaces`、`space_describe_space`、`entry_list_children`、`block_list_block_children`、`search_kb_search`、`search_kb_embedding_search`、`space_list_recently_spaces`、`entry_list_latest_entries`、`entry_describe_ai_parse_content`、`file_describe_file`、`file_download_file`、`whoami` 等只读操作可正常执行。
+- **搜索后写入**：先 `references/search.md` → 再 `references/writer.md`
+- **读取后编辑**：先 `references/search.md` → 再 `references/blocks.md`
+- **上传后记录**：先 `references/files.md` → 再 `references/writer.md`
+- **生成内容+保存**：用户要求「帮我写一篇 X 并保存到知识库/个人知识库」→ 先生成内容，再读取 `references/writer.md` 执行保存；若未指定目标，默认写入个人知识库（见 writer.md 中「未指定知识库时写入个人知识库」）
 
 ---
 
-## 🔍 工具发现与调用
+## 🔑 凭证检查
 
-本服务**直接暴露所有业务工具**，可直接调用（如 `team_list_teams()`、`search_kb_search(keyword="xxx")`）。
-
-同时提供以下辅助元工具，帮助发现和理解工具：
-
-| 元工具                 | 用途                                           |
-| ---------------------- | ---------------------------------------------- |
-| `list_tool_categories` | 列出所有工具分类及其工具列表                   |
-| `search_tools`         | 按关键词或分类搜索工具                         |
-| `get_tool_schema`      | 获取具体工具的完整参数定义                     |
-
-### 标准工作流
+执行任何乐享操作前，确认 MCP 已连接。通过 `whoami()` 检查：
 
 ```
-1. 直接调用已知工具：team_list_teams()、search_kb_search(keyword="xxx") 等
-2. 不确定参数时：get_tool_schema(tool_name="xxx") → 获取参数定义
-3. 不确定工具名时：search_tools(query="关键词") → 找到工具名
-```
-
-> 大多数常用工具已在本 Skill 中列出，可直接使用；遇到新工具或不确定的参数时，再用 `get_tool_schema` 查询。
-
----
-
-## 🚀 快速开始
-
-### 获取配置参数
-
-访问：https://lexiangla.com/mcp
-
-登录后获取：
-- **COMPANY_FROM**：你的企业标识
-- **LEXIANG_TOKEN**：访问令牌（格式 `lxmcp_xxx`）
-
-### 配置方式
-
-#### 方式1：自动配置（推荐）
-
-请阅读 `setup.md` 中的步骤说明，按指引完成配置。
-
-#### 方式2：环境变量
-
-```bash
-export COMPANY_FROM="your_company"
-export LEXIANG_TOKEN="lxmcp_YOUR_TOKEN_HERE"
-```
-
-#### 方式3：直接修改 mcp.json
-
-编辑 `mcp.json`，将 `${COMPANY_FROM}` 和 `${LEXIANG_TOKEN}` 替换为实际值。
-
-### mcp.json 配置模板
-
-```json
-{
-    "mcpServers": {
-        "lexiang": {
-            "enabled": true,
-            "url": "https://mcp.lexiang-app.com/mcp?company_from=${COMPANY_FROM}",
-            "transportType": "streamable-http",
-            "headers": {
-                "Authorization": "Bearer ${LEXIANG_TOKEN}"
-            }
-        }
-    }
-}
-```
-
-### 安装后验证
-
-配置完成后，**立即调用** `whoami()` 进行连通性检查并获取用户身份信息：
-
-1. 调用 `whoami()`
-2. **成功**（返回用户信息）→ 向用户展示欢迎消息：
-
-```
-✅ 乐享 MCP 连接成功！
-
-👤 当前用户：{用户姓名}
-🏢 绑定乐享：{企业/租户名称}
-
-🎉 配置已就绪，你现在可以这样使用乐享知识库：
-
-💡 试试这样提问：
-• "看看我最近访问的知识库有什么更新"
-• "我要记录今天的工作内容，为我创建一个乐享文档并拟写一个模版"
-• "搜索关于 XXX 的知识文档"
-• "帮我总结一下这个知识库的内容：{知识库链接}"
-```
-
-> 根据 `whoami` 返回的实际字段灵活调整展示内容。
-
-3. **401 错误** → token 无效或已过期，引导用户重新获取（参见「AccessToken 生命周期管理」）
-4. **连接超时/其他错误** → 检查 mcp.json 配置是否正确
-
-### 遇到问题？
-
-| 问题 | 解决方案 |
-|------|----------|
-| 连接无响应 | 确认 mcp.json 中 URL 包含 `company_from` 且格式正确 |
-| 401 未授权 | token 过期或租户不匹配，参见「AccessToken 生命周期管理」 |
-| 参数报错 | 执行 `get_tool_schema(tool_name="xxx")` 获取最新参数定义 |
-
----
-
-## 🎯 意图识别与澄清
-
-### 明确使用本 Skill 的场景
-
-1. **关键词触发**：用户提到「乐享」「lexiang」「知识库」「知识」「文档」
-2. **链接触发**：用户提供的链接 host 为 `lexiangla.com`
-3. **上下文延续**：用户之前已明确使用乐享，后续操作默认继续
-
-### 🛡️ 写入安全提醒
-
-- ❌ 禁止遍历团队/知识库列表后自行选择写入目标
-- ✅ 用户提供了 URL / ID / 精确名称 + 确认后方可写入
-- ✅ 写入目标不明确时（如"帮我写到乐享""执行吧"但未指定知识库），需要求用户提供具体写入位置
-- ✅ 读取操作（搜索、浏览、查看）不受此限制
-
----
-
-## 工具概述
-
-本 MCP 服务提供以下工具，**可直接调用**。参数不确定时以 `get_tool_schema` 返回为准。
-
-### 📚 知识库管理
-- `entry_create_entry` — 创建文档/文件夹
-- `entry_import_content` — 导入 Markdown/HTML 创建新文档（⚠️ 仅新建）
-- `entry_import_content_to_entry` — 导入内容到已有页面（支持覆盖/追加）
-- `entry_list_latest_entries` — 获取最近更新条目
-- `entry_rename_entry` — 重命名条目
-
-### 📎 文件管理
-- `file_apply_upload` — 申请文件上传（返回 upload_url 和 session_id）
-- `file_commit_upload` — 确认上传完成
-- `file_describe_file` — 获取文件详情
-- `file_download_file` — 下载文件
-
-### 🧩 Block 操作
-- `block_convert_content_to_blocks` — Markdown/HTML 转 Block 结构
-- `block_create_block_descendant` — 创建 Block 结构
-- `block_update_block` — 单块更新
-- `block_update_blocks` — 批量更新
-- `block_move_blocks` — 移动 Block
-- `block_delete_block_children` — 删除子节点
-- `block_delete_block` — 删除指定 Block（含子孙）
-- `block_describe_block` — 获取单个 Block 详情
-- `block_list_block_children` — 读取 Block 内容
-
-### 👤 用户与身份
-- `whoami` — 获取当前用户信息（包括用户姓名、企业信息、个人知识库等）
-
-### 🔍 搜索与发现
-- `search_kb_search` — 关键词搜索
-- `search_kb_embedding_search` — 语义向量搜索
-- `team_list_teams` — 获取团队列表
-- `team_describe_team` — 获取团队详情
-- `team_list_frequent_teams` — 获取常用团队列表
-- `space_list_spaces` — 获取知识库列表
-- `space_describe_space` — 获取知识库详情（返回 `root_entry_id`）
-- `space_list_recently_spaces` — 获取最近访问知识库
-
-### 📖 条目与结构浏览
-- `entry_list_children` — 浏览目录结构
-- `entry_describe_entry` — 获取条目元信息（不含正文）
-- `entry_describe_ai_parse_content` — 获取 AI 解析内容（含正文）
-- `entry_list_parents` — 获取父级路径（面包屑）
-
-### 🔗 外部内容导入
-- `file_create_hyperlink` — 导入公众号文章等外部链接
-
----
-
-## 内容搜索
-
-### 关键词搜索 vs 语义搜索
-
-| 工具 | 适用场景 |
-|------|----------|
-| `search_kb_search` | 精确关键词匹配 |
-| `search_kb_embedding_search` | 模糊查询、"记得大意但忘了标题" |
-
-**建议**：语义搜索召回后，再用 `entry_describe_entry` 或 `entry_describe_ai_parse_content` 精确读取。
-
-### 搜索结果链接格式
-
-根据返回的 `target_type` 拼接链接：
-
-| target_type            | URL 格式                                    |
-| ---------------------- | ------------------------------------------- |
-| `kb_page`              | `{domain}/pages/<target_id>`                |
-| `kb_file` / `kb_video` | `{domain}/teams/<team_id>/docs/<target_id>` |
-
----
-
-## 🔗 结果链接生成规则（通用）
-
-> **适用于所有返回 `entry_id` 的操作**，包括但不限于：`entry_import_content`、`entry_create_entry`、`entry_import_content_to_entry`、`file_commit_upload`、搜索结果等。
-
-### 拼接规则
-
-当操作成功返回了 `entry_id`（或 `target_id`），向用户展示访问链接时，使用上方「URL 规则」中定义的 `{domain}` 拼接：
-
-```
-{domain}/pages/{entry_id}
-```
-
-### ⛔ 禁止
-
-- **禁止**使用 `mcp.lexiang-app.com` 拼接用户访问链接
-- **禁止**使用 MCP 连接 URL（`mcp.lexiang-app.com`）的域名作为用户访问域名
-- **禁止**将 `company_from` 拼接为子域名（如 `https://{company_from}.lexiangla.com` 是**错误**的）
-- **禁止**编造或猜测域名，必须严格使用上方定义的 `{domain}`
-
----
-
-## 📖 内容读取
-
-| 工具 | 返回内容 | 用途 |
-|------|----------|------|
-| `entry_describe_entry` | 条目元信息（ID、名称、类型等） | 获取基本信息 |
-| `entry_describe_ai_parse_content` | **条目正文内容** | 读取实际内容进行分析 |
-
----
-
-## 常见操作流程
-
-### 从知识库链接写入文档
-
-> ⚠️ 仅在用户**主动提供了知识库链接**时执行。详见下方「常见使用场景 > 场景0」。
-
-核心步骤：提取 `space_id` → `space_describe_space` 获取 `root_entry_id` → `entry_import_content` 写入 → 用 `{domain}/pages/{entry_id}` 拼接访问链接返回给用户。
-
-### 微信公众号导入
-
-当用户提供 `mp.weixin.qq.com` 链接且意图是"导入/收藏/保存到乐享"时，使用 `file_create_hyperlink`。
-
-> 如果用户只是想阅读或总结内容，不要默认导入。
-
-### 文件上传完整流程（三步）
-
-> ⚠️ **必须严格按顺序执行以下三步，缺一不可。**
-
-**Step 1: 申请上传凭证（MCP 调用）**
-
-```
-MCP Tool: file_apply_upload
-Arguments: {
-  "parent_entry_id": "<目标目录的 entry_id>",
-  "name": "example.pdf",
-  "size": 12345,
-  "mime_type": "application/pdf",
-  "upload_type": "PRE_SIGNED_URL"
-}
-```
-
-必填参数说明：
-
-| 参数 | 说明 | 获取方式 |
-|------|------|----------|
-| `parent_entry_id` | 目标目录的 entry_id | 从知识库 URL 提取 `space_id`，或通过 `entry_list_entries` 查找 |
-| `name` | 文件名（含扩展名） | 本地文件名 |
-| `size` | 文件大小（**字节数，必填**） | 通过 `wc -c <文件>` 或 `stat -f%z <文件>` 获取 |
-| `mime_type` | MIME 类型 | 见下方常见类型表 |
-| `upload_type` | 固定填 `"PRE_SIGNED_URL"` | — |
-
-返回值包含 `session.session_id` 和 `session.upload_url`。
-
-**Step 2: HTTP PUT 上传文件内容（curl 命令，非 MCP）**
-
-> ⚠️ **这一步不是 MCP 调用，必须用 curl 命令执行 HTTP PUT 请求。**
-
-```bash
-curl -X PUT \
-  -H "Content-Type: <mime_type>" \
-  --data-binary "@<本地文件路径>" \
-  "<Step 1 返回的 upload_url>"
-```
-
-实际示例：
-
-```bash
-# 上传 PDF 文件
-curl -X PUT \
-  -H "Content-Type: application/pdf" \
-  --data-binary "@/path/to/example.pdf" \
-  "https://cos.example.com/upload?sign=xxx"
-
-# 上传图片
-curl -X PUT \
-  -H "Content-Type: image/png" \
-  --data-binary "@/path/to/screenshot.png" \
-  "https://cos.example.com/upload?sign=xxx"
-```
-
-curl 参数说明：
-- `-X PUT`：必须是 PUT 方法（不是 POST）
-- `--data-binary`：必须用 `--data-binary`（不是 `-d` 或 `--data`），保持二进制完整性
-- `@文件路径`：`@` 前缀表示读取文件内容，路径必须用绝对路径
-- `Content-Type`：必须与 Step 1 中的 `mime_type` 一致
-
-成功标志：curl 返回 HTTP 200 或空响应（无报错）
-
-**Step 3: 确认上传完成（MCP 调用）**
-
-```
-MCP Tool: file_commit_upload
-Arguments: {
-  "session_id": "<Step 1 返回的 session_id>"
-}
-```
-
-返回值包含新文件的 `entry_id`，上传完成。
-
-### 常用 MIME 类型速查
-
-| 文件类型 | 扩展名 | mime_type |
-|----------|--------|-----------|
-| PDF | .pdf | `application/pdf` |
-| Word | .docx | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
-| Excel | .xlsx | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
-| PPT | .pptx | `application/vnd.openxmlformats-officedocument.presentationml.presentation` |
-| 图片 PNG | .png | `image/png` |
-| 图片 JPG | .jpg/.jpeg | `image/jpeg` |
-| Markdown | .md | `text/markdown` |
-| 文本 | .txt | `text/plain` |
-| ZIP | .zip | `application/zip` |
-
-### 更新已有文件
-
-更新文件需要额外的 `file_id` 参数，且 `parent_entry_id` 填**文件自身的 entry_id**（不是父目录）。
-
-1. 先获取 file_id：`entry_describe_entry(entry_id=<文件的 entry_id>)` → 返回值中 `target_id` 就是 `file_id`
-2. 调用 `file_apply_upload` 时额外传入 `file_id` 参数
-3. 同样执行 Step 2（curl PUT）和 Step 3（commit_upload）
-
-### 文件上传常见错误
-
-| 错误 | 原因 | 修复 |
-|------|------|------|
-| apply_upload 失败 | 缺少 `size` 参数 | **必须传文件字节数** |
-| curl PUT 返回 403 | upload_url 过期或格式错误 | 重新执行 Step 1 获取新 URL |
-| curl PUT 上传 0 字节 | 用了 `-d` 而不是 `--data-binary` | 改用 `--data-binary "@文件"` |
-| commit 后文件为空 | 跳过了 Step 2 | 必须先 curl PUT 上传文件内容 |
-| 更新文件变成新建 | 没传 `file_id` | 更新时必须传 `file_id` |
-| 更新时 parent_entry_id 错误 | 填了父目录 ID | 更新时填**文件自身的 entry_id** |
-
----
-
-## 常见使用场景
-
-### 场景0: 用户给了知识库链接，写入文档
-
-> 用户："把报告写入乐享，链接是 https://lexiangla.com/spaces/16c4224607ea45ebacce6c15130a4957"
-
-```
-Step 1: 从 URL 提取 space_id = "16c4224607ea45ebacce6c15130a4957"
-Step 2: call_tool("space_describe_space", {"space_id": "..."}) → 获取 root_entry_id
-Step 3: call_tool("entry_import_content", {"space_id": "...", "parent_id": root_entry_id, "name": "报告", "content": "...", "content_type": "markdown"})
-Step 4: 从返回结果取 entry_id，向用户展示访问链接：{domain}/pages/{entry_id}
-```
-
-> **要点**：`space_id` 和 `parent_id` 要同时传；`parent_id` 用 `root_entry_id` 表示写入根目录；链接中 `{domain}` 见上方 URL 规则定义。
-
-### 场景1: 创建文档
-
-```
-call_tool("entry_create_entry", {"name": "技术文档", "parent_entry_id": "abc123", "entry_type": "page"})
-```
-
-### 场景2: 导入 Markdown
-
-```
-call_tool("entry_import_content", {"parent_id": "folder123", "name": "技术文档", "content": "...", "content_type": "markdown"})
-```
-
-### 场景3: 创建结构化 Block 文档
-
-```
-call_tool("block_create_block_descendant", {
-  "entry_id": "doc123",
-  "descendant": [
-    {"block_id": "h1", "block_type": "h1", "heading1": {"elements": [{"text_run": {"content": "项目文档"}}]}},
-    {"block_id": "tip", "block_type": "callout", "callout": {"color": "#FFF3E0"}, "children": ["tip_p"]},
-    {"block_id": "tip_p", "block_type": "p", "text": {"elements": [{"text_run": {"content": "重要提示内容"}}]}},
-    {"block_id": "li1", "block_type": "bulleted_list", "bulleted": {"elements": [{"text_run": {"content": "功能一"}}]}}
-  ],
-  "children": ["h1", "tip", "li1"]
-})
-```
-
-### 场景4: 上传文件（3 步）
-
-```
-Step 1: call_tool("file_apply_upload", {"parent_entry_id": "folder123", "name": "README.md", "size": 1024, "mime_type": "text/markdown", "upload_type": "PRE_SIGNED_URL"})
-        → 返回 upload_url, session_id
-Step 2: 用 curl 命令执行 HTTP PUT（非 MCP 调用）：
-        curl -X PUT -H "Content-Type: text/markdown" --data-binary "@/path/to/README.md" "<upload_url>"
-Step 3: call_tool("file_commit_upload", {"session_id": "..."})
-```
-
-> ⚠️ Step 2 必须用 `curl -X PUT --data-binary`（不是 `-d`），参见 SKILL.md「文件上传完整流程」。
-
-### 场景5: 读取 Block 内容
-
-```
-call_tool("block_list_block_children", {"entry_id": "abc123", "with_descendants": true})
-```
-
-### 场景6: 批量更新 Block
-
-```
-call_tool("block_update_blocks", {
-  "entry_id": "abc123",
-  "updates": {
-    "actual_block_id": {
-      "update_text_elements": {
-        "elements": [{"text_run": {"content": "更新后的内容"}}]
-      }
-    }
-  }
-})
+MCP Tool: whoami
+ → 成功：返回用户信息，继续执行
+ → 401：读取 references/setup.md，引导续期（点续期按钮，无需重新配置）
+ → 连接失败：读取 references/setup.md，引导完成初始配置
 ```
 
 ---
 
-## Block 结构核心规则
+## 📚 参考文件索引
 
-### 🍃 叶子节点（不能有 children）
-- 标题块：h1, h2, h3, h4, h5
-- 代码块：code
-- 图片块：image
-- 分割线：divider
-- 图表块：mermaid, plantuml
+> **按需加载**：根据意图路由表，只 Read 对应文件，无需一次性加载全部。
 
-### 📦 容器节点（必须指定 children）
-- 提示框：callout
-- 表格：table, table_cell
-- 分栏布局：column_list, column
-- 折叠块：toggle
+| 文件 | 职责 |
+|------|------|
+| `references/setup.md` | Token 配置、续期、WorkBuddy OAuth、故障排查 |
+| `references/search.md` | 关键词/语义搜索、内容读取（含文件附件 AI 解析）、目录浏览 |
+| `references/writer.md` | 新建文档、导入内容、公众号收藏 |
+| `references/blocks.md` | 已有页面的 Block 级增删改移 |
+| `references/files.md` | 二进制文件上传/下载（三步流程）；内容分析优先直接解析，下载仅限原始文件需求 |
+| `references/connectors.md` | 腾讯会议录制导入 |
+| `references/smartsheet.md` | 智能表格增删查改、schema 管理 |
+| `references/draft.md` | Markdown 草稿保存、发布、管理 |
+| `references/comment.md` | 知识页面评论查看 |
+| `references/base.md` | 数据模型、完整安全规则、Block 结构、工具发现 |
+| `references/index.md` | 完整索引 + 按场景推荐加载顺序 |
 
-> **详细说明**：完整 Block 类型和字段定义见 `references/block-schema.md`。
+### 补充参考文档
 
----
-
-## ⚠️ 核心注意事项
-
-1. **Block ID 映射**：`block_id` 为客户端临时 ID，服务端返回实际 ID 映射
-2. **叶子节点限制**：标题、代码块、图片等不支持 children 字段
-3. **容器节点要求**：callout、table、column_list 等必须指定 children
-4. **文件上传**：必须获取准确的文件大小（字节数），Step 2 必须用 `curl -X PUT --data-binary` 执行（非 MCP 调用）
-5. **`_mcp_fields` 优化**：所有工具支持 `_mcp_fields` 参数选择返回字段，减少 token 消耗
-
-> **更多细节**：见 `references/common-errors.md` 和 `references/markdown-import.md`。
-
----
-
-## 辅助资源
-
-### 参考文档（references/ 目录）
-
-| 文档                    | 说明                   |
-| ----------------------- | ---------------------- |
-| `block-schema.md`       | Block 类型完整说明     |
-| `mcp-examples.md`       | 复杂 Block 结构示例    |
-| `markdown-to-block.md`  | Markdown 转 Block 指南 |
-| `block-update.md`       | 批量更新 Block 方法    |
-| `content-reorganize.md` | 文档结构重组           |
-| `folder-sync.md`        | 文件夹同步方案         |
-| `markdown-import.md`    | Markdown 导入详解      |
-| `common-errors.md`      | 常见错误排查           |
-| `skill-maintenance.md`  | 维护与反馈流程         |
-
-### 辅助脚本（scripts/ 目录）
-
-| 脚本               | 说明               |
-| ------------------ | ------------------ |
-| `sync-folder.ts`   | 文件夹增量同步     |
-| `block-helper.ts`  | Block 构建辅助工具 |
-| `mcp-validator.ts` | MCP 参数校验       |
+| 文档 | 说明 |
+|------|------|
+| `references/block-schema.md` | Block 类型完整字段定义 |
+| `references/mcp-examples.md` | 复杂 Block 结构示例 |
+| `references/markdown-to-block.md` | Markdown 转 Block 指南 |
+| `references/block-update.md` | 批量更新 Block 方法 |
+| `references/content-reorganize.md` | 文档结构重组方案 |
+| `references/folder-sync.md` | 文件夹同步方案 |
+| `references/markdown-import.md` | Markdown 导入详解 |
+| `references/common-errors.md` | 常见错误排查（高频错误速查表） |
+| `references/doc-templates.md` | 文档类型与大纲模板 |
+| `references/theme-config.md` | 主题配色配置 |
+| `references/skill-maintenance.md` | Skill 维护指南 |
 
 ---
 
-## ❓ 问题与排查
-
-遇到问题时，请先查阅 `references/common-errors.md`。
-
----
-
-## 📮 维护与反馈
-
-Issue 反馈流程和 Skill 自我进化机制见 `references/skill-maintenance.md`。
-
----
-
-## 相关链接
-
-- 乐享平台：https://lexiangla.com
-- MCP 协议：https://modelcontextprotocol.io
+> Skill version: **2.2.3**

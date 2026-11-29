@@ -10,111 +10,33 @@
 ### 查看页面块结构
 
 ```bash
-lx block list-block-children --entry-id entry_xxx --with-descendants
-# → 返回完整块树，包含每个块的 ID、类型、内容
+lx block ls --entry-id entry_xxx --recursive
+lx block get --entry-id entry_xxx --block-id blk_xxx
+lx block find --entry-id entry_xxx --query "项目进展"
 ```
 
-### 获取单个块详情
+### 转换内容与插入块
+
+转换可在本地执行。创建时也可以直接传入 Markdown 或 MDX 文件，由 CLI 自动转换。
 
 ```bash
-lx block describe-block --entry-id entry_xxx --block-id blk_xxx
+lx block convert --file content.md --from mdx --to blocks
+lx block create --block-id parent_xxx --file content.md
 ```
 
-### 将 Markdown 转为块结构，再插入页面
-
-这是向页面插入内容的标准两步流程：
-
-#### Step 1 — 转换内容
+### 更新、移动与删除
 
 ```bash
-lx block convert-content-to-blocks --content "## 新章节\n\n段落内容" --content-type markdown
-# → 返回 descendant 结构（JSON）
+lx block update-block --block-id blk_xxx --text "新内容"
+lx block move --block-ids blk_xxx --parent-block-id new_parent_xxx
+lx block delete --block-id blk_xxx
 ```
 
-#### Step 2 — 插入到页面
+修改前先用 `lx block ls --entry-id entry_xxx --recursive` 核对块所属页面。移动目标需要是可容纳子块的父块，删除会同时移除该块的子孙块。内容较大时分批创建。
 
-```bash
-lx block create-block-descendant \
-  --entry-id entry_xxx \
-  --parent-block-id parent_xxx \
-  --descendant '<上一步返回的 JSON 结构>'
-```
-
-> 不要手动构造 `descendant` 结构，始终先通过 `lx block convert-content-to-blocks` 转换。
-
-### 更新块文本
-
-```bash
-lx block update-block \
-  --entry-id entry_xxx \
-  --block-id blk_xxx \
-  --update-text '{"elements": [{"text": {"content": "新内容"}}]}'
-```
-
-### 批量更新多个块
-
-```bash
-lx block update-blocks \
-  --entry-id entry_xxx \
-  --updates '{"blk_1": {"UpdateText": {"elements": [...]}}, "blk_2": {"SetTaskDone": true}}'
-```
-
-> 每个块在单次请求中只能执行一种更新操作。如需同时更新文本和样式，用 `UpdateText`。单次最多更新 20 个块。
-
-### 移动块到新位置
-
-```bash
-lx block move-blocks \
-  --entry-id entry_xxx \
-  --block-ids blk_xxx \
-  --parent-block-id new_parent_xxx
-```
-
-### 删除块
-
-```bash
-lx block delete-block --entry-id entry_xxx --block-id blk_xxx
-# ⚠️ 会级联删除所有子孙节点
-```
-
-### 批量删除子块
-
-```bash
-lx block delete-block-children \
-  --entry-id entry_xxx \
-  --parent-block-id parent_xxx \
-  --ids blk_1 --ids blk_2
-```
-
-## 关键规则
-
-1. **高级命令优先**：如果能用 `lx block replace-section` / `table-set` / `append` 等高级命令完成，不要用原子操作。
-2. **转换后创建**：要向页面插入 Markdown/HTML 内容时，先 `lx block convert-content-to-blocks` 转为块结构，再 `lx block create-block-descendant` 插入。不要手动构造块结构。
-3. **批量更新**：需要同时修改多个块时用 `lx block update-blocks`，比逐个调用 `lx block update-block` 更高效。
-4. **大文档分批**：`lx block create-block-descendant` 内容较大时（如长文档或大量块），**必须分批调用**，每批控制在合理大小。
-5. **移动限制**：`lx block move-blocks` 的目标父节点**不能是叶子节点类型**，包括：h1-h5（标题）、code（代码）、image（图片）、attachment（附件）、video（视频）、divider（分割线）、mermaid、plantuml。
-6. **删除级联**：`lx block delete-block` 会同时删除所有子孙节点，操作不可逆。`lx block delete-block-children` 只删除指定的直接子块。
-
-## ⚠️ 副作用与风险
-
-- 所有写入操作（create、update、delete、move）执行前确认用户意图
-- `lx block create-block-descendant` 大量内容时必须分批，单次请求过大会超时
-- `lx block move-blocks` 所有块只能移动到同一个目标父节点，不支持分别移到不同父节点
-- 手动构造块结构容易出错，优先用 `lx block convert-content-to-blocks` 从 Markdown/HTML 转换
-- 暂不支持视频（VOD）上传，video block 请使用 `file_id` 字段
-
-## 详细参数
-
-所有命令的完整参数说明请运行：
-
-```bash
-lx block --help
-lx block create-block-descendant --help
-lx block update-blocks --help
-# ...
-```
+批量更新可用 `lx block update-blocks`，需要携带 `--entry-id` 和 `--updates`，单次最多更新 20 个块。用 `lx block update-blocks --help` 查看参数。
 
 ## 参考
 
-- [lx-block](../SKILL.md) — block 操作完整决策树
-- [block-advanced.md](block-advanced.md) — 高级命令（优先使用）
+- [lx-block](../SKILL.md)
+- [高级命令](block-advanced.md)

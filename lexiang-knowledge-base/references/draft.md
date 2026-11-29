@@ -1,112 +1,81 @@
-# lx draft - knowledge.draft
+# 乐享Markdown 草稿
 
-Markdown草稿接口
+> **前置条件**：本 skill 需要已配置乐享 MCP 连接。如未配置，请先读取 `references/setup.md`。
+> **触发场景**：用户需要先保存草稿再发布，或查看/管理某个页面的未发布草稿时使用。
 
-## 命令概览
+---
 
-| 命令 | 描述 |
+## 工具概览
+
+| 工具 | 说明 |
 |------|------|
-| `lx draft delete-markdown` | 删除 Markdown 草稿，放弃未发布的修改。entry_id 为条目ID |
-| `lx draft describe-markdown` | 获取 Markdown 草稿。entry_id 为条目ID，返回草稿内容和版本信息（为空表示无草稿） |
-| `lx draft publish-markdown` | 发布 Markdown 草稿为正式版本。entry_id 为条目ID，revision_id 为版本ID，可选传入 content 覆盖草稿内容，forc... |
-| `lx draft save-markdown` | 保存 Markdown 草稿（创建或更新）。entry_id 为条目ID，revision_id 为当前版本ID，content 为草稿内容，seq 为版... |
+| `draft_save_markdown_draft` | 保存草稿（创建或更新） |
+| `draft_describe_markdown_draft` | 获取草稿内容和版本信息 |
+| `draft_publish_markdown_draft` | 发布草稿为正式版本 |
+| `draft_delete_markdown_draft` | 删除草稿，放弃未发布的修改 |
 
-## 命令详情
+---
 
-### `lx draft delete-markdown`
+## 标准草稿工作流
 
-删除 Markdown 草稿，放弃未发布的修改。entry_id 为条目ID
+### 新建草稿并发布
 
-**MCP Tool**: `draft_delete_markdown_draft`
+```
+Step 1: 获取当前版本 revision_id
+  entry_describe_entry(entry_id=<entry_id>)
+  → 取返回值中的 revision_id
 
-**参数**:
+Step 2: 保存草稿
+  draft_save_markdown_draft(
+    entry_id=<entry_id>,
+    revision_id=<revision_id>,
+    content=<markdown内容>,
+    seq=0← 首次创建传0
+  )
+  → 返回草稿信息，包含 seq
 
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--entry-id` | string | 否 | 条目ID |
+Step 3: 查看草稿（可选确认）
+  draft_describe_markdown_draft(entry_id=<entry_id>)
+  → 返回草稿内容，空表示无草稿
 
-**示例**:
+Step 4: 发布
+  draft_publish_markdown_draft(
+    entry_id=<entry_id>,
+    revision_id=<revision_id>,
+    content=<可选，传入则覆盖草稿内容>
+  )
+```
 
-```bash
-lx draft delete-markdown
+### 更新已有草稿
+
+```
+Step 1: 查看当前草稿
+  draft_describe_markdown_draft(entry_id=<entry_id>)
+  → 取返回值中的 seq
+
+Step 2: 更新草稿
+  draft_save_markdown_draft(
+    entry_id=<entry_id>,
+    revision_id=<revision_id>,
+    content=<新内容>,
+    seq=<当前seq>← 乐观锁校验，防止并发冲突
+  )
+```
+
+### 放弃草稿
+
+```
+draft_delete_markdown_draft(entry_id=<entry_id>)
+→ 删除未发布草稿，页面内容恢复到上次发布状态
 ```
 
 ---
 
-### `lx draft describe-markdown`
+## ⚠️ 注意事项
 
-获取 Markdown 草稿。entry_id 为条目ID，返回草稿内容和版本信息（为空表示无草稿）
-
-**MCP Tool**: `draft_describe_markdown_draft`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--entry-id` | string | 否 | 条目ID |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-
-**示例**:
-
-```bash
-lx draft describe-markdown
-```
-
----
-
-### `lx draft publish-markdown`
-
-发布 Markdown 草稿为正式版本。entry_id 为条目ID，revision_id 为版本ID，可选传入 content 覆盖草稿内容，force_publish=true 可跳过版本冲突检测
-
-**MCP Tool**: `draft_publish_markdown_draft`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--force-publish` | boolean | 否 | 强制发布，跳过版本检测 |
-| `--entry-id` | string | 否 | 条目ID |
-| `--revision-id` | string | 否 | 版本ID |
-| `--content` | string | 否 | 发布的内容（若不为空则使用此内容，否则使用草稿中保存的内容） |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-
-**示例**:
-
-```bash
-lx draft publish-markdown
-```
-
----
-
-### `lx draft save-markdown`
-
-保存 Markdown 草稿（创建或更新）。entry_id 为条目ID，revision_id 为当前版本ID，content 为草稿内容，seq 为版本序列号用于乐观锁校验（首次创建传 0，更新时传当前 seq）
-
-**MCP Tool**: `draft_save_markdown_draft`
-
-**参数**:
-
-| 参数 | 类型 | 必填 | 描述 |
-|------|------|------|------|
-| `--content` | string | 否 | 草稿内容 |
-| `--entry-id` | string | 否 | 条目ID |
-| `--revision-id` | string | 否 | 版本ID |
-| `---mcp-fields` | string | 否 | Optional response field exclusion list. Use a JSON array ... |
-| `--seq` | string | 否 | 版本序列号，用于乐观锁校验（创建时传 0，更新时传当前 seq） |
-
-**示例**:
-
-```bash
-lx draft save-markdown
-```
-
----
-
-## 典型工作流
-
-### 使用 draft namespace
-
-```bash
-# 查看 draft 命令帮助
-lx draft --help
-```
+1. **`seq` 参数是乐观锁**：首次创建传 `0`，更新时必须传当前草稿的 `seq` 值，防止并发冲突
+2. **草稿与正式版本独立**：草稿不影响页面当前的正式内容，发布后才生效
+3. **`draft_describe_markdown_draft` 返回空**：表示该页面当前没有未发布的草稿，属于正常状态
+4. **`draft_publish_markdown_draft` 的 `content` 参数**：可选传入，用于在发布时覆盖草稿内容；不传则直接发布当前草稿
+5. **`force_publish=true`**：跳过版本冲突检测，强制发布，谨慎使用
+6.参数不确定时用 `get_tool_schema(tool_name="xxx")` 获取定义；若当前只暴露元工具（代理模式），业务工具需经 `call_tool(tool_name=...)` 代理调用（见 `references/base.md`）
