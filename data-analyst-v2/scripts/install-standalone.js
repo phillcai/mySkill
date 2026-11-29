@@ -151,13 +151,60 @@ function copyDir(src, dest) {
 
 // ─── 主流程 ───────────────────────────────────────────────
 
+// 保留本机的软链接兼容逻辑，避免旧发行包覆盖它。
+const MANAGED_INSTALL_FILES = [
+  'scripts/install.js', 'scripts/install-remote.js', 'scripts/install-standalone.js', 'scripts/update.js',
+];
+
+function managedSkillDir() {
+  return path.join(require('os').homedir(), '.cc-switch', 'skills', 'data-analyst-v2');
+}
+
+function resolveInstallTarget(entry) {
+  if (!fs.lstatSync(entry, { throwIfNoEntry: false })?.isSymbolicLink()) return entry;
+
+  const managed = managedSkillDir();
+  // 只允许直接指向 CC Switch 中同名实目录的入口。
+  if (path.resolve(path.dirname(entry), fs.readlinkSync(entry)) !== managed
+      || fs.realpathSync(managed) !== managed || !fs.statSync(managed).isDirectory()) {
+    throw new Error(`安装目标是非托管软链接，已保留：${entry}`);
+  }
+  return managed;
+}
+
+function replaceManagedInstall(target, populate) {
+  const temporary = fs.mkdtempSync(path.join(path.dirname(target), '.data-analyst-v2-install-'));
+  const next = path.join(temporary, 'next');
+  const previous = path.join(temporary, 'previous');
+  let keepBackup = false;
+
+  try {
+    populate(next);
+    fs.renameSync(target, previous);
+    keepBackup = true;
+    try {
+      fs.renameSync(next, target);
+    } catch (error) {
+      fs.renameSync(previous, target);
+      keepBackup = false;
+      throw error;
+    }
+    keepBackup = false;
+  } finally {
+    // 恢复失败时保留旧目录，便于手动恢复。
+    if (!keepBackup) fs.rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const targetIdx = args.indexOf('--target');
   const homeDir = process.env.HOME || process.env.USERPROFILE;
-  const targetDir = targetIdx !== -1 && args[targetIdx + 1]
+  const entryDir = targetIdx !== -1 && args[targetIdx + 1]
     ? path.resolve(args[targetIdx + 1])
     : path.join(homeDir, '.claude', 'skills', SKILL_NAME);
+  const targetDir = resolveInstallTarget(entryDir);
+  const managedInstall = targetDir === managedSkillDir() && fs.existsSync(targetDir);
 
   console.log(`\n${SKILL_NAME} 一键安装\n`);
 
@@ -198,16 +245,16 @@ async function main() {
 
   // 3. 解压安装
   const tempParent = path.dirname(targetDir);
-  const tempZip = path.join(tempParent, '.install-temp.zip');
-  const tempDir = path.join(tempParent, '.install-temp');
-  const backups = backupFiles(targetDir, PRESERVE_FILES);
+  const preserved = managedInstall ? [...PRESERVE_FILES, ...MANAGED_INSTALL_FILES] : PRESERVE_FILES;
+  const backups = backupFiles(targetDir, preserved);
 
+  fs.mkdirSync(tempParent, { recursive: true });
+  const scratch = fs.mkdtempSync(path.join(tempParent, '.data-analyst-v2-download-'));
+  const tempZip = path.join(scratch, 'package.zip');
+  const tempDir = path.join(scratch, 'extracted');
   try {
-    fs.mkdirSync(tempParent, { recursive: true });
     fs.writeFileSync(tempZip, zipData);
-
-    if (fs.existsSync(tempDir)) fs.rmSync(tempDir, { recursive: true, force: true });
-    fs.mkdirSync(tempDir, { recursive: true });
+    fs.mkdirSync(tempDir);
 
     extractZip(tempZip, tempDir);
 
@@ -217,15 +264,21 @@ async function main() {
       sourceDir = path.join(tempDir, entries[0]);
     }
 
-    if (fs.existsSync(targetDir)) fs.rmSync(targetDir, { recursive: true, force: true });
-    copyDir(sourceDir, targetDir);
-    restoreFiles(targetDir, backups);
+    const populate = (destination) => {
+      copyDir(sourceDir, destination);
+      restoreFiles(destination, backups);
+    };
+    if (managedInstall) {
+      replaceManagedInstall(targetDir, populate);
+    } else {
+      if (fs.existsSync(targetDir)) fs.rmSync(targetDir, { recursive: true, force: true });
+      populate(targetDir);
+    }
   } catch (error) {
     console.error(`安装失败: ${error.message}`);
     process.exitCode = 1;
   } finally {
-    if (fs.existsSync(tempZip)) fs.rmSync(tempZip, { force: true });
-    if (fs.existsSync(tempDir)) fs.rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(scratch, { recursive: true, force: true });
   }
 
   if (process.exitCode) return;
